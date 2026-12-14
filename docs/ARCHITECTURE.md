@@ -1,0 +1,211 @@
+# Readers Planet — Architecture
+
+Status: **Accepted** (2026-12-14). Changes to this document go through a PR like any other change.
+
+## 1. Context
+
+Readers Planet is an online bookstore for customers in Pakistan.
+
+- **Payments:** cash on delivery (COD) is the main method. JazzCash and Easypaisa wallets and manual
+  bank transfer are also offered. All prices are in PKR.
+- **Language:** the UI is in English only. Book titles may be in Urdu.
+
+Scope for v1:
+- one store, not a marketplace
+- new books only
+- guest checkout allowed
+- courier booked by hand from the admin panel
+
+## 2. Decisions
+
+| Area | Decision | Reason |
+|---|---|---|
+| Hosting | One VPS running Docker Compose, with Cloudflare (free plan) in front | Lowest cost for this traffic level. Vercel Hobby doesn't allow commercial use, and Pro is $20 per team member per month. |
+| Frontend | Next.js (App Router), `output: "standalone"` | Pre-built (ISR) catalog pages for SEO and speed. Can move to Vercel later with no code changes. |
+| API | Fastify (TypeScript) | Typed, fast, with built-in schema validation. Owns all business logic. |
+| Database | Supabase Postgres via Prisma | Managed backups. Storage for covers and receipts. Prisma gives typed queries and migrations. |
+| Jobs | pg-boss (runs on Postgres) | No Redis to operate. |
+| Search | Postgres full-text search + `pg_trgm` | Good enough for the catalog size. Meilisearch only if needed later. |
+| Auth | Better Auth inside the API, with a cookie session | Same-domain cookies, Prisma adapter, admin role. |
+| Email | Resend | Order confirmation and shipped/tracking emails. |
+
+## 3. System overview
+
+```
+Customer browser
+   │  HTTPS
+   ▼
+Cloudflare ── DNS, CDN cache for static files and images, DDoS protection, TLS to visitors
+   │  HTTPS (Cloudflare origin certificate, SSL mode "Full (strict)")
+   ▼
+VPS (Ubuntu, 2 vCPU / 4 GB, Docker Compose, same region as Supabase)
+   ├─ caddy    domain.pk/*      → web
+   │           domain.pk/api/*  → api
+   ├─ web      Next.js: storefront + /admin
+   ├─ api      Fastify + Prisma, REST under /api/v1/*
+   └─ worker   pg-boss jobs: emails, payment reconcile, stock release
+   │
+   ▼
+Supabase ── Postgres (data + job queue) · Storage (covers: public, receipts: private)
+
+External: JazzCash, Easypaisa (hosted checkout + callbacks), Resend,
+couriers later (PostEx / Leopards / TCS)
+```
+
+### How the pieces fit
+- **Same domain for the site and the API.** The browser calls `/api/...` directly. Auth uses
+  first-party cookies, with no CORS setup.
+- **Next.js server components call the API over the internal Docker network**
+  (`http://api:4000`). Only `api` and `worker` talk to the database.
+- **Page refresh after admin edits.** ISR uses the Next.js on-disk cache, which is enough for one
+  instance. When an admin changes catalog data, the API calls the web app's revalidate endpoint over
+  the internal network, protected by a shared secret.
+- **Cloudflare caching:**
+  - Cached: `/_next/static/*` and images.
+  - Never cached: cart, checkout, account, admin, or anything under `/api`.
+  - Payment callback routes are excluded from Cloudflare's bot/WAF challenges, so gateway callbacks
+    are never blocked.
+- **Network access:**
+  - The VPS firewall accepts ports 80/443 only from Cloudflare's IP ranges, plus SSH for admins.
+  - Supabase connections from `api`/`worker` use the pooled connection string (`DATABASE_URL`).
+  - Migrations use a direct connection (`DIRECT_URL`).
+- **Region:** the VPS and Supabase are in the same region, Mumbai (`ap-south-1`) or Singapore.
+  Measure ping from Lahore/Karachi before choosing.
+
+### Reliability
+The VPS is a single point of failure. Mitigations:
+- Docker restart policies bring crashed containers back.
+- External uptime checks alert us when the site goes down.
+- Daily VPS snapshots.
+- Supabase backups, with PITR if the budget allows.
+- Cloudflare keeps serving cached pages during short outages.
+
+## 4. Repository layout
+
+pnpm workspaces + Turborepo:
+
+```
+apps/web          Next.js — storefront routes, (admin)/admin/* routes, typed API client
+apps/api          Fastify — routes/, services/, plugins/ (auth, prisma, errors), worker.ts
+packages/db       prisma/schema.prisma, migrations, seed, exported PrismaClient
+packages/shared   zod schemas and DTO types shared by web and api; money/pricing helpers
+infra/            docker-compose (prod + staging), Caddyfile, deploy script, firewall setup
+.github/workflows ci.yml (lint, typecheck, test), deploy.yml (build images → GHCR → SSH pull + up)
+```
+
+Docker images are built in GitHub Actions, never on the VPS, because a Next.js build can run a
+4 GB server out of memory.
+
+## 5. Data model (first cut)
+
+- **Catalog:**
+  - `Book`: isbn, slug, title, subtitle, description, language, binding, pages, publishedAt,
+    pricePaisa, salePricePaisa?, stock, coverPath, isActive
+  - `Author`, `Publisher`, `Category` (tree via `parentId`)
+  - join tables `BookAuthor`, `BookCategory`
+- **Customers:**
+  - `User` (role `CUSTOMER` | `ADMIN`), `Address` (city, area, line1, phone)
+  - Guest orders keep the contact details on the `Order` itself.
+- **Orders:**
+  - `Order`: number, status, paymentMethod, subtotal, shipping, discount, total
+  - `OrderItem` copies the title and price at the time of purchase.
+  - `OrderEvent` is the audit trail.
+- **Payments:** `Payment` (method `COD | JAZZCASH | EASYPAISA | BANK`, status, providerRef, rawPayload,
+  receiptPath).
+- **Shipping & discounts:** `ShippingRate` (city/zone → fee, free-shipping threshold),
+  `Shipment` (courier, trackingNo, status), `Coupon`.
+
+**Money is stored as integer paisa everywhere.** No floats.
+
+### Order status flow
+
+```
+PENDING_PAYMENT ──► PAID ─────────┐
+COD_UNCONFIRMED ──► CONFIRMED ────┴──► PACKED ──► SHIPPED ──► DELIVERED
+          any of the above ──► CANCELLED          DELIVERED ──► RETURNED
+```
+
+- Stock is held when the order is created.
+- A job puts the stock back if an unpaid order expires, or a COD order is cancelled.
+
+## 6. Key flows
+
+- **Browse and search:**
+  - Category, book and author pages are pre-built (ISR).
+  - Search goes through `GET /api/v1/search`.
+  - Covers come from Supabase Storage through `next/image`.
+- **Cart:** kept in the browser (localStorage). The API re-checks prices and stock at checkout,
+  so a stale cart can never undercharge.
+- **Checkout:**
+  1. The customer enters an address and phone (`03xx-xxxxxxx`).
+  2. The shipping fee is calculated by city.
+  3. The customer chooses a payment method.
+  4. `POST /api/v1/orders` creates the order and holds the stock inside one transaction.
+- **COD:** the order starts as `COD_UNCONFIRMED`. Admin confirms with the customer by phone or
+  WhatsApp before dispatch, to cut down on fake orders.
+- **JazzCash / Easypaisa (hosted checkout):**
+  1. The API builds a signed request (JazzCash: HMAC-SHA256 `pp_SecureHash`; Easypaisa: hashed
+     request).
+  2. The browser submits it to the gateway.
+  3. The gateway posts the result back to `/api/v1/payments/<provider>/callback`.
+  4. The API checks the hash and marks the order paid. Handling the same callback twice is safe.
+  5. A job checks back with the gateway on orders still pending.
+- **Bank transfer:** the customer uploads a receipt to a private bucket. Admin verifies it and marks
+  the order paid.
+- **Admin (`/admin`):**
+  - book CRUD, cover upload, CSV import
+  - stock, orders and status changes, courier and tracking entry
+  - payment verification, coupons, shipping rates
+
+## 7. Environments
+
+| Env | Branch | Where | Database |
+|---|---|---|---|
+| Local | any | `docker compose up` (Caddy, web, api, worker, Postgres) | local Postgres container |
+| Staging | `develop` | second Compose stack on the VPS, `staging.<domain>` | separate Supabase project |
+| Production | `prod` | main Compose stack on the VPS, `<domain>` | production Supabase project |
+
+Secrets live in GitHub Actions environments (`staging`, `production`) and in each stack's `.env`
+on the VPS. They are never committed.
+
+## 8. Delivery phases
+
+1. **Foundation:**
+   - monorepo, Prisma schema + seed
+   - API and web skeletons, health check
+   - Compose + Caddy, CI, deploy pipeline
+   - VPS hardening, Cloudflare DNS
+2. **Catalog:** admin book CRUD, covers, CSV import; storefront home, category, book and search
+   pages; SEO (metadata, sitemap, JSON-LD).
+3. **Orders + COD:** cart, checkout, shipping rates, order creation, COD confirmation, admin order
+   management, customer accounts, emails.
+4. **Online payments:** bank transfer with receipt upload; JazzCash, then Easypaisa, both in
+   sandbox first, then live.
+5. **Launch hardening:** rate limits, backups, monitoring (uptime + Sentry), analytics, policy pages,
+   load test.
+6. **After launch:** courier API booking, WhatsApp notifications, reviews, wishlist, used books, Urdu UI.
+
+## 9. Testing strategy
+
+- **Unit (Vitest, written before the implementation):**
+  - pricing and shipping calculations
+  - order status transitions
+  - payment hash signing and verification, checked against the gateways' documented examples
+  - phone/ISBN validators, slug builder
+- **Integration:**
+  - Every API route is tested through `app.inject()` against a real Postgres container.
+  - Each route is tested with no login, as a customer, and as an admin.
+  - Order creation is tested for stock holds and for two orders racing for the last copy.
+- **End-to-end (Playwright):**
+  - browse → cart → COD checkout → admin confirms → order shows `CONFIRMED`
+  - bank-transfer upload → admin verify
+  - Gateways are stubbed only at the HTTP boundary.
+- **Smoke:** after each deploy, `GET /api/health` responds and the home page renders through Cloudflare.
+
+## 10. Open items
+
+- [ ] Domain (.pk through PKNIC, or .com) on Cloudflare nameservers
+- [ ] VPS in Mumbai or Singapore (2 vCPU / 4 GB) with SSH access
+- [ ] JazzCash and Easypaisa merchant onboarding (start early; approval takes weeks)
+- [ ] Shipping rates by city and the current courier
+- [ ] Catalog source (spreadsheet, POS export, or entered by hand)
