@@ -14,7 +14,11 @@ Requirements: Node 24 LTS (22.12 or later works), pnpm 11 (`corepack enable` pic
 
 ```sh
 pnpm install
-pnpm test        # unit tests in every workspace
+cp .env.example .env               # local values; never commit .env
+docker compose up -d postgres      # Postgres 17 on localhost:56432
+pnpm --filter @rp/db migrate:deploy
+pnpm --filter @rp/db seed          # sample catalog; refuses non-local databases
+pnpm test        # unit and integration tests in every workspace
 pnpm lint
 pnpm typecheck
 pnpm format      # Prettier; CI runs format:check
@@ -25,6 +29,11 @@ Workspaces:
 | Path | What |
 |---|---|
 | `packages/shared` | Pure helpers shared by web and API: money in paisa, Pakistani mobile numbers, ISBN, slugs |
+| `packages/db` | Prisma 7 schema, migrations, client (`createPrismaClient`) and sample seed |
+
+Schema changes: edit `packages/db/prisma/schema.prisma`, then `pnpm --filter @rp/db migrate --create-only --name <change>`,
+add any SQL rules and the RLS line for new tables to the migration, and cover them in `packages/db/test/`.
+Database tests create their own `readers_planet_test_<run>` database and drop it afterwards.
 
 pnpm refuses package versions published in the last 14 days (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 CI (`.github/workflows/ci.yml`) runs format, lint, typecheck and tests on every PR into `develop` or `prod`.

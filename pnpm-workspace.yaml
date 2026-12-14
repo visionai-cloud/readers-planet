@@ -5,3 +5,9 @@ packages:
 # Don't install any package version published in the last 14 days (CLAUDE.md: no fresh dependencies
 # without a reason in the PR). The value is in minutes. Exclude a package here only with a PR note.
 minimumReleaseAge: 20160
+
+# Packages allowed to run install scripts. Prisma installs its schema engine; esbuild checks its binary.
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true

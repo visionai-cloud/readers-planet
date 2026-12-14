@@ -96,35 +96,49 @@ infra/            docker-compose (prod + staging), Caddyfile, deploy script, fir
 Docker images are built in GitHub Actions, never on the VPS, because a Next.js build can run a
 4 GB server out of memory.
 
-## 5. Data model (first cut)
+## 5. Data model
 
-- **Catalog:**
-  - `Book`: isbn, slug, title, subtitle, description, language, binding, pages, publishedAt,
-    pricePaisa, salePricePaisa?, stock, coverPath, isActive
-  - `Author`, `Publisher`, `Category` (tree via `parentId`)
-  - join tables `BookAuthor`, `BookCategory`
-- **Customers:**
-  - `User` (role `CUSTOMER` | `ADMIN`), `Address` (city, area, line1, phone)
-  - Guest orders keep the contact details on the `Order` itself.
-- **Orders:**
-  - `Order`: number, status, paymentMethod, subtotal, shipping, discount, total
-  - `OrderItem` copies the title and price at the time of purchase.
-  - `OrderEvent` is the audit trail.
-- **Payments:** `Payment` (method `COD | JAZZCASH | EASYPAISA | BANK`, status, providerRef, rawPayload,
-  receiptPath).
-- **Shipping & discounts:** `ShippingRate` (city/zone → fee, free-shipping threshold),
-  `Shipment` (courier, trackingNo, status), `Coupon`.
+The Prisma schema is `packages/db/prisma/schema.prisma`; this section is the summary. Rules Prisma can't
+express (CHECK constraints, partial unique indexes, row-level security) are in the migration SQL and
+covered by `packages/db/test/`.
+
+- **Catalog (work and editions):**
+  - `Work`: the book as a creative work (title, Urdu title, original language, description, slug).
+    A translation is its own `Work`, linked to the original by `originalWorkId` and `relationType`.
+  - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, pages, size,
+    price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock with
+    notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
+    edition per work.
+  - `Contributor` (authors, translators…) with `WorkContributor` and `EditionContributor` roles;
+    `Publisher`; `Series` with `SeriesWork` reading order.
+  - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
+    several categories with exactly one primary, which drives the breadcrumb and canonical URL.
+- **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164, `requiresPrepayment` after
+  refused COD parcels) and `Address`. Sessions come with Better Auth in Phase 3.
+  Guest orders keep contact and delivery details on the `Order` itself.
+- **Orders:** `Order` (number from 10001, shown as `RP-10001`; subtotal, shipping, discount and total,
+  with total = subtotal + shipping − discount enforced), `OrderItem` (title, format, ISBN and price
+  copied at purchase), `OrderEvent` (audit trail).
+- **Payments:** `Payment` per attempt (method `COD | JAZZCASH | EASYPAISA | BANK_TRANSFER`, status,
+  provider reference unique per method so a repeated callback can't pay twice, raw payload, receipt).
+- **Delivery and discounts:** `ShippingZone` (cities, first-kg and extra-kg fees, free-over threshold,
+  COD allowed, delivery days), `Shipment` (courier, tracking number, status, COD amount; order items
+  point at the shipment that carries them), `Coupon` (percent, fixed or free delivery, limits).
 
 **Money is stored as integer paisa everywhere.** No floats.
 
-### Order status flow
+### Order statuses
 
-```
-PENDING_PAYMENT ──► PAID ─────────┐
-COD_UNCONFIRMED ──► CONFIRMED ────┴──► PACKED ──► SHIPPED ──► DELIVERED
-          any of the above ──► CANCELLED          DELIVERED ──► RETURNED
-```
+An order has three independent statuses:
 
+| Status | Values |
+|---|---|
+| Order | `PENDING_CONFIRMATION` → `CONFIRMED` → `COMPLETED`, or `CANCELLED` |
+| Payment | `UNPAID` → `AWAITING_VERIFICATION` (bank receipt uploaded) → `PAID`; `PARTIALLY_REFUNDED`, `REFUNDED` |
+| Fulfilment | `UNFULFILLED` → `PARTIALLY_SHIPPED` → `SHIPPED` → `DELIVERED`, or `RETURNED_TO_ORIGIN` |
+
+- A COD order can't be booked with a courier until it is `CONFIRMED`; a prepaid order can't be booked
+  until it is `PAID`. COD payment becomes `PAID` when the courier remits the cash.
 - Stock is held when the order is created.
 - A job puts the stock back if an unpaid order expires, or a COD order is cancelled.
 

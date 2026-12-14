@@ -1,0 +1,22 @@
+# Local development stack. Phase 1 grows this into Caddy + web + api + worker + Postgres.
+# Host port 56432 avoids clashing with a Postgres installed on the machine. Dev-only credentials; staging and production use Supabase.
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: rp
+      POSTGRES_PASSWORD: rp
+      POSTGRES_DB: readers_planet
+    ports:
+      - '56432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rp -d readers_planet']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

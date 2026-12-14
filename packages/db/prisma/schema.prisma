@@ -1,0 +1,480 @@
+// Readers Planet data model. See docs/ARCHITECTURE.md §5.
+// Money is integer paisa everywhere (1 rupee = 100 paisa). Constraints Prisma can't express
+// (CHECKs, partial unique indexes, RLS) live in the migration SQL and are covered by tests.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Catalog ────────────────────────────────────────────────────────────────
+// A Work is the book as a creative work; an Edition is one sellable printing of it
+// (format, publisher, language). A translation is its own Work linked to the original.
+
+enum WorkRelation {
+  TRANSLATION
+  ADAPTATION
+  ABRIDGEMENT
+}
+
+enum BookFormat {
+  PAPERBACK
+  HARDCOVER
+  BOARD_BOOK
+  SPIRAL
+  BOX_SET
+  OTHER
+}
+
+/// What happens when stockQty is 0: STOCKED shows "Out of stock" with notify-me; ON_ORDER shows
+/// "Available in about etaDays"; PREORDER shows the release date; OUT_OF_PRINT can't be bought.
+enum Supply {
+  STOCKED
+  ON_ORDER
+  PREORDER
+  OUT_OF_PRINT
+}
+
+enum ContributorRole {
+  AUTHOR
+  TRANSLATOR
+  EDITOR
+  ILLUSTRATOR
+  COMPILER
+  FOREWORD
+}
+
+model Work {
+  id               String        @id @default(uuid(7)) @db.Uuid
+  slug             String        @unique
+  title            String
+  /// Title in Urdu script, when the work has one.
+  titleUr          String?
+  /// BCP 47 code, e.g. "en", "ur".
+  originalLanguage String        @db.VarChar(8)
+  description      String?
+  originalWorkId   String?       @db.Uuid
+  originalWork     Work?         @relation("Derived", fields: [originalWorkId], references: [id], onDelete: SetNull)
+  derivedWorks     Work[]        @relation("Derived")
+  relationType     WorkRelation?
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
+
+  editions     Edition[]
+  contributors WorkContributor[]
+  categories   WorkCategory[]
+  series       SeriesWork[]
+
+  @@index([originalWorkId])
+}
+
+model Edition {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  workId           String     @db.Uuid
+  work             Work       @relation(fields: [workId], references: [id], onDelete: Restrict)
+  /// ISBN-13 digits only. Some local editions have none.
+  isbn13           String?    @unique @db.Char(13)
+  titleAsPrinted   String
+  titleAsPrintedUr String?
+  languageCode     String     @db.VarChar(8)
+  format           BookFormat
+  publisherId      String?    @db.Uuid
+  publisher        Publisher? @relation(fields: [publisherId], references: [id], onDelete: Restrict)
+  editionStatement String?
+  publishedOn      DateTime?  @db.Date
+  pages            Int?
+  widthMm          Int?
+  heightMm         Int?
+  weightGrams      Int?
+  /// Storage object key in the public covers bucket.
+  coverPath        String?
+  pricePaisa       Int
+  salePricePaisa   Int?
+  stockQty         Int        @default(0)
+  supply           Supply     @default(STOCKED)
+  etaDays          Int?
+  releaseDate      DateTime?  @db.Date
+  /// The edition shown first for its work. At most one per work (partial unique index).
+  isDefault        Boolean    @default(false)
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+
+  contributors EditionContributor[]
+  orderItems   OrderItem[]
+
+  @@index([workId])
+  @@index([publisherId])
+}
+
+model Contributor {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique
+  name      String
+  nameUr    String?
+  bio       String?
+  photoPath String?
+  /// Other spellings, so search and import can match them.
+  aliases   String[] @default([])
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  works    WorkContributor[]
+  editions EditionContributor[]
+}
+
+model WorkContributor {
+  workId        String          @db.Uuid
+  work          Work            @relation(fields: [workId], references: [id], onDelete: Cascade)
+  contributorId String          @db.Uuid
+  contributor   Contributor     @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  role          ContributorRole
+  position      Int             @default(0)
+
+  @@id([workId, contributorId, role])
+  @@index([contributorId])
+}
+
+/// Contributors specific to one edition, such as the translator or illustrator of that printing.
+model EditionContributor {
+  editionId     String          @db.Uuid
+  edition       Edition         @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  contributorId String          @db.Uuid
+  contributor   Contributor     @relation(fields: [contributorId], references: [id], onDelete: Restrict)
+  role          ContributorRole
+  position      Int             @default(0)
+
+  @@id([editionId, contributorId, role])
+  @@index([contributorId])
+}
+
+model Publisher {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique
+  name      String
+  nameUr    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  editions Edition[]
+}
+
+model Series {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  slug      String   @unique
+  name      String
+  nameUr    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  works SeriesWork[]
+}
+
+model SeriesWork {
+  seriesId String @db.Uuid
+  series   Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  workId   String @db.Uuid
+  work     Work   @relation(fields: [workId], references: [id], onDelete: Cascade)
+  /// Reading order within the series, from 1.
+  position Int
+
+  @@id([seriesId, workId])
+  @@unique([seriesId, position])
+  @@index([workId])
+}
+
+/// Category tree. `path` is the slugs from the root ("fiction/literary-fiction"); descendants share its prefix.
+model Category {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  parentId  String?    @db.Uuid
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Category[] @relation("CategoryTree")
+  slug      String
+  path      String     @unique
+  depth     Int
+  name      String
+  nameUr    String?
+  sortOrder Int        @default(0)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  works WorkCategory[]
+
+  @@index([parentId])
+}
+
+/// A work can be listed in several categories. Exactly one primary category drives the breadcrumb
+/// and canonical URL (partial unique index).
+model WorkCategory {
+  workId     String   @db.Uuid
+  work       Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  categoryId String   @db.Uuid
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  isPrimary  Boolean  @default(false)
+
+  @@id([workId, categoryId])
+  @@index([categoryId])
+}
+
+// ─── Customers ──────────────────────────────────────────────────────────────
+// Sign-in sessions and accounts come with Better Auth in Phase 3.
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+model User {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  /// E.164, e.g. +923001234567.
+  phone              String?  @unique
+  email              String?  @unique
+  name               String
+  role               Role     @default(CUSTOMER)
+  /// Set by staff after refused COD deliveries: this customer must pay online.
+  requiresPrepayment Boolean  @default(false)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  addresses Address[]
+  orders    Order[]
+}
+
+model Address {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String?
+  recipientName String
+  phone         String
+  city          String
+  area          String
+  line1         String
+  landmark      String?
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+// ─── Orders ─────────────────────────────────────────────────────────────────
+// Three independent statuses. A COD order can't be booked with a courier until it is CONFIRMED;
+// a prepaid order can't be booked until payment is PAID.
+
+enum OrderStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  UNPAID
+  AWAITING_VERIFICATION
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum FulfilmentStatus {
+  UNFULFILLED
+  PARTIALLY_SHIPPED
+  SHIPPED
+  DELIVERED
+  RETURNED_TO_ORIGIN
+}
+
+enum PaymentMethod {
+  COD
+  JAZZCASH
+  EASYPAISA
+  BANK_TRANSFER
+}
+
+model Order {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  /// Shown to customers as "RP-" + number. Starts at 10001.
+  number           Int              @unique @default(autoincrement())
+  userId           String?          @db.Uuid
+  user             User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  // Contact and delivery details are copied onto the order, so guest orders and later address edits work.
+  customerName     String
+  phone            String
+  email            String?
+  shipCity         String
+  shipArea         String
+  shipLine1        String
+  shipLandmark     String?
+  status           OrderStatus      @default(PENDING_CONFIRMATION)
+  paymentStatus    PaymentStatus    @default(UNPAID)
+  fulfilmentStatus FulfilmentStatus @default(UNFULFILLED)
+  paymentMethod    PaymentMethod
+  subtotalPaisa    Int
+  shippingPaisa    Int
+  discountPaisa    Int              @default(0)
+  /// Always subtotal + shipping − discount (CHECK constraint).
+  totalPaisa       Int
+  couponId         String?          @db.Uuid
+  coupon           Coupon?          @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  giftWrap         Boolean          @default(false)
+  customerNote     String?
+  placedAt         DateTime         @default(now()) @db.Timestamptz(3)
+  confirmedAt      DateTime?        @db.Timestamptz(3)
+  cancelledAt      DateTime?        @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+
+  items     OrderItem[]
+  events    OrderEvent[]
+  payments  Payment[]
+  shipments Shipment[]
+
+  @@index([status, placedAt])
+  @@index([userId])
+  @@index([phone])
+  @@index([couponId])
+}
+
+/// Title, format and price are copied at purchase time so later catalog edits don't change old orders.
+model OrderItem {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  orderId        String    @db.Uuid
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  editionId      String    @db.Uuid
+  edition        Edition   @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  shipmentId     String?   @db.Uuid
+  shipment       Shipment? @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  title          String
+  formatLabel    String
+  isbn13         String?   @db.Char(13)
+  unitPricePaisa Int
+  quantity       Int
+  /// Always unitPrice × quantity (CHECK constraint).
+  lineTotalPaisa Int
+
+  @@index([orderId])
+  @@index([editionId])
+  @@index([shipmentId])
+}
+
+/// Audit trail: every status change and staff action on an order.
+model OrderEvent {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  orderId     String   @db.Uuid
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type        String
+  message     String?
+  actorUserId String?  @db.Uuid
+  data        Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
+}
+
+enum PaymentAttemptStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  orderId          String               @db.Uuid
+  order            Order                @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  method           PaymentMethod
+  status           PaymentAttemptStatus @default(PENDING)
+  amountPaisa      Int
+  /// Gateway transaction reference. Unique per method, so a repeated callback can't record a payment twice.
+  providerRef      String?
+  rawPayload       Json?
+  /// Storage object key in the private receipts bucket (bank transfer).
+  receiptPath      String?
+  verifiedByUserId String?              @db.Uuid
+  verifiedAt       DateTime?            @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@unique([method, providerRef])
+  @@index([orderId])
+}
+
+// ─── Delivery and discounts ─────────────────────────────────────────────────
+
+enum ShipmentStatus {
+  BOOKED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED_TO_ORIGIN
+  CANCELLED
+}
+
+model Shipment {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  orderId        String         @db.Uuid
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  courier        String
+  trackingNo     String?
+  status         ShipmentStatus @default(BOOKED)
+  /// Cash the rider collects for this package (0 for prepaid orders).
+  codAmountPaisa Int            @default(0)
+  bookedAt       DateTime       @default(now()) @db.Timestamptz(3)
+  deliveredAt    DateTime?      @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+
+  items OrderItem[]
+
+  @@unique([courier, trackingNo])
+  @@index([orderId])
+}
+
+model ShippingZone {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  name          String   @unique
+  /// Cities in this zone. One zone may have an empty list and act as "rest of Pakistan".
+  cities        String[] @default([])
+  firstKgPaisa  Int
+  extraKgPaisa  Int
+  freeOverPaisa Int?
+  codAllowed    Boolean  @default(true)
+  etaMinDays    Int
+  etaMaxDays    Int
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum CouponKind {
+  PERCENT
+  FIXED
+  FREE_DELIVERY
+}
+
+model Coupon {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  /// Stored upper case.
+  code             String     @unique
+  kind             CouponKind
+  percentOff       Int?
+  amountOffPaisa   Int?
+  minOrderPaisa    Int        @default(0)
+  startsAt         DateTime?  @db.Timestamptz(3)
+  endsAt           DateTime?  @db.Timestamptz(3)
+  usageLimit       Int?
+  perCustomerLimit Int?
+  usedCount        Int        @default(0)
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+
+  orders Order[]
+}
