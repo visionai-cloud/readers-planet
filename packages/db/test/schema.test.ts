@@ -1,0 +1,137 @@
+import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { createPrismaClient, type PrismaClient } from '../src/index';
+import { resetTables } from './test-db';
+
+const db: PrismaClient = createPrismaClient(inject('databaseUrl'));
+afterAll(() => db.$disconnect());
+
+// Every test starts from empty tables in this run's own database (see global-setup).
+beforeEach(() => resetTables(db));
+
+let n = 0;
+const work = (extra: object = {}) =>
+  db.work.create({ data: { slug: `work-${++n}`, title: `Work ${n}`, originalLanguage: 'en', ...extra } });
+const edition = (workId: string, extra: object = {}) =>
+  db.edition.create({
+    data: { workId, titleAsPrinted: 'Edition', languageCode: 'en', format: 'PAPERBACK', pricePaisa: 109_500, ...extra },
+  });
+const category = (slug: string) => db.category.create({ data: { slug, path: slug, depth: 0, name: slug } });
+const orderData = (extra: object = {}) => ({
+  customerName: 'Test Customer',
+  phone: '+923001234567',
+  shipCity: 'Lahore',
+  shipArea: 'Johar Town',
+  shipLine1: 'House 1',
+  paymentMethod: 'COD' as const,
+  subtotalPaisa: 200_000,
+  shippingPaisa: 25_000,
+  discountPaisa: 5_000,
+  totalPaisa: 220_000,
+  ...extra,
+});
+
+describe('database safety', () => {
+  it('enables row-level security on every table, so the Supabase Data API exposes nothing', async () => {
+    const open = await db.$queryRaw<{ relname: string }[]>`
+      SELECT c.relname FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
+      WHERE ns.nspname = 'public' AND c.relkind = 'r' AND NOT c.relrowsecurity`;
+    expect(open).toEqual([]);
+  });
+});
+
+describe('catalog rules', () => {
+  it('rejects negative prices and stock', async () => {
+    const w = await work();
+    await expect(edition(w.id, { pricePaisa: -1 })).rejects.toThrow();
+    await expect(edition(w.id, { stockQty: -1 })).rejects.toThrow();
+  });
+
+  it('requires a sale price to be below the normal price', async () => {
+    const w = await work();
+    await expect(edition(w.id, { salePricePaisa: 109_500 })).rejects.toThrow();
+    await expect(edition(w.id, { salePricePaisa: 99_500 })).resolves.toBeTruthy();
+  });
+
+  it('allows only one default edition per work', async () => {
+    const w = await work();
+    await edition(w.id, { isDefault: true });
+    await edition(w.id, { isDefault: false });
+    await expect(edition(w.id, { isDefault: true })).rejects.toThrow();
+  });
+
+  it('rejects an ISBN-13 that is not 13 digits', async () => {
+    const w = await work();
+    await expect(edition(w.id, { isbn13: '97807352112X2' })).rejects.toThrow();
+  });
+
+  it('allows only one primary category per work, but many secondary ones', async () => {
+    const w = await work();
+    const [a, b, c] = await Promise.all([category('a'), category('b'), category('c')]);
+    await db.workCategory.create({ data: { workId: w.id, categoryId: a.id, isPrimary: true } });
+    await db.workCategory.create({ data: { workId: w.id, categoryId: b.id } });
+    await expect(
+      db.workCategory.create({ data: { workId: w.id, categoryId: c.id, isPrimary: true } }),
+    ).rejects.toThrow();
+  });
+
+  it('links a translation to its original work', async () => {
+    const original = await work();
+    const urdu = await work({ originalLanguage: 'ur', originalWorkId: original.id, relationType: 'TRANSLATION' });
+    const found = await db.work.findUniqueOrThrow({ where: { id: original.id }, include: { derivedWorks: true } });
+    expect(found.derivedWorks.map((d) => d.id)).toEqual([urdu.id]);
+  });
+});
+
+describe('order rules', () => {
+  it('numbers orders from 10001', async () => {
+    const order = await db.order.create({ data: orderData() });
+    expect(order.number).toBeGreaterThanOrEqual(10_001);
+  });
+
+  it('requires total = subtotal + shipping − discount', async () => {
+    await expect(db.order.create({ data: orderData({ totalPaisa: 225_000 }) })).rejects.toThrow();
+  });
+
+  it('requires a positive quantity and line total = unit price × quantity', async () => {
+    const w = await work();
+    const e = await edition(w.id);
+    const order = await db.order.create({ data: orderData() });
+    const item = (extra: object) =>
+      db.orderItem.create({
+        data: {
+          orderId: order.id,
+          editionId: e.id,
+          title: 'Edition',
+          formatLabel: 'Paperback',
+          unitPricePaisa: 100_000,
+          quantity: 2,
+          lineTotalPaisa: 200_000,
+          ...extra,
+        },
+      });
+    await expect(item({ quantity: 0, lineTotalPaisa: 0 })).rejects.toThrow();
+    await expect(item({ lineTotalPaisa: 199_999 })).rejects.toThrow();
+    await expect(item({})).resolves.toBeTruthy();
+  });
+
+  it('records a gateway payment reference only once per method', async () => {
+    const order = await db.order.create({ data: orderData({ paymentMethod: 'JAZZCASH' }) });
+    const pay = () =>
+      db.payment.create({ data: { orderId: order.id, method: 'JAZZCASH', amountPaisa: 220_000, providerRef: 'T-1' } });
+    await pay();
+    await expect(pay()).rejects.toThrow();
+  });
+});
+
+describe('coupon rules', () => {
+  it('needs a percentage between 1 and 100 for PERCENT coupons', async () => {
+    await expect(db.coupon.create({ data: { code: 'BAD0', kind: 'PERCENT' } })).rejects.toThrow();
+    await expect(db.coupon.create({ data: { code: 'BAD101', kind: 'PERCENT', percentOff: 101 } })).rejects.toThrow();
+    await expect(db.coupon.create({ data: { code: 'OK10', kind: 'PERCENT', percentOff: 10 } })).resolves.toBeTruthy();
+  });
+
+  it('needs a positive amount for FIXED coupons and stores codes in upper case', async () => {
+    await expect(db.coupon.create({ data: { code: 'NOAMOUNT', kind: 'FIXED' } })).rejects.toThrow();
+    await expect(db.coupon.create({ data: { code: 'lower', kind: 'FREE_DELIVERY' } })).rejects.toThrow();
+  });
+});

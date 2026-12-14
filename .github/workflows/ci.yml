@@ -18,6 +18,21 @@ jobs:
     name: Format, lint, typecheck, test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      # Integration tests create and drop their own database per run on this server.
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: rp
+          POSTGRES_PASSWORD: rp
+          POSTGRES_DB: readers_planet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rp -d readers_planet_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://rp:rp@localhost:5432/readers_planet_test
     steps:
       # Actions are pinned to commit SHAs; the comment shows the release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
