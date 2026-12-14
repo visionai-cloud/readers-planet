@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authors and publishers · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="authors">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Authors and publishers</h1><p class="sub">People and publishers are shared across all their books. Fix a name once and every book updates.</p></div>
+        <div class="row"><button class="btn primary" type="button">Add author</button></div>
+      </div>
+      <nav class="tabs" aria-label="Type"><a href="#" aria-current="page">Authors <span class="count">2,140</span></a><a href="#">Translators <span class="count">186</span></a><a href="#">Publishers <span class="count">312</span></a><a href="#">Series <span class="count">94</span></a></nav>
+
+      <section class="card" style="border-color:#F0D49A">
+        <div class="hd"><h2>Possible duplicates</h2><span class="pill warn">4 pairs</span></div>
+        <div id="dupes"></div>
+      </section>
+
+      <div class="split">
+        <section class="card wide">
+          <div class="toolbar"><input class="input" style="width:280px" placeholder="Name in English or Urdu" aria-label="Search authors"><button class="chip" type="button">+ Has no photo</button><button class="chip" type="button">+ Has no bio</button><button class="chip" type="button">+ Followed by readers</button></div>
+          <div id="list"></div>
+        </section>
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>Umera Ahmed</h2><a class="btn sm" href="#storefront">View page</a></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+              <div class="row" style="flex-wrap:nowrap"><span style="width:64px;height:64px;border-radius:50%;background:#E3E8F1;display:flex;align-items:center;justify-content:center;font-size:11px;color:#4A5468;text-align:center">Photo</span><button class="btn sm" type="button">Upload photo</button></div>
+              <div class="field"><label for="ne">Name (English)</label><input id="ne" class="input" value="Umera Ahmed"></div>
+              <div class="field"><label for="nu">Name (Urdu)</label><input id="nu" class="input urdu" dir="rtl" value="عمیرہ احمد" style="height:44px"></div>
+              <div class="field"><label for="al">Other spellings (help search)</label><input id="al" class="input" value="Umera Ahmad, Umaira Ahmed"></div>
+              <div class="field"><label for="bio">Biography</label><textarea id="bio" class="input" rows="4" placeholder="Two short paragraphs, checked before publishing"></textarea></div>
+              <dl class="dl" style="grid-template-columns:1fr auto"><dt>Works</dt><dd class="num">14</dd><dt>Editions</dt><dd class="num">23</dd><dt>Followers</dt><dd class="num">318</dd></dl>
+              <button class="btn primary" type="button">Save</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+RP.table('#dupes', [
+  { label: 'Keep', html: (r) => '<b>' + r.a + '</b><br><span class="muted" style="font-size:12px">' + r.an + ' books</span>' },
+  { label: 'Possible duplicate', html: (r) => '<b>' + r.b + '</b><br><span class="muted" style="font-size:12px">' + r.bn + ' books</span>' },
+  { label: 'Why', key: 'why' },
+  { label: '', html: () => '<span class="row"><button class="btn sm dark" type="button">Merge</button><button class="btn sm" type="button">Not the same</button></span>' }
+], [
+  { a: 'Umera Ahmed', an: 14, b: 'Umera Ahmad', bn: 2, why: 'Spelling, same Urdu name' },
+  { a: 'Qudrat Ullah Shahab', an: 3, b: 'Qudratullah Shahab', bn: 1, why: 'Spacing' },
+  { a: 'Ashfaq Ahmed', an: 9, b: 'Ashfaq Ahmad', bn: 1, why: 'Spelling' },
+  { a: '[Publisher]', an: 40, b: '[Publisher] (Pvt) Ltd', bn: 6, why: 'Publisher suffix' }
+]);
+RP.table('#list', [
+  { label: 'Author', html: (r) => '<b>' + r.n + '</b> <span class="urdu" style="font-size:13px;color:#4A5468">' + r.u + '</span>' },
+  { label: 'Works', cls: 'num', key: 'w' }, { label: 'Followers', cls: 'num', key: 'f' },
+  { label: 'Photo', html: (r) => r.p ? RP.pill('ok', 'Yes') : RP.pill('warn', 'Missing') },
+  { label: 'Bio', html: (r) => r.b ? RP.pill('ok', 'Yes') : RP.pill('warn', 'Missing') }
+], [
+  { n: 'Umera Ahmed', u: 'عمیرہ احمد', w: 14, f: 318, p: false, b: false, _sel: true },
+  { n: 'Bano Qudsia', u: 'بانو قدسیہ', w: 11, f: 204, p: true, b: true },
+  { n: 'Mohsin Hamid', u: 'محسن حامد', w: 5, f: 156, p: true, b: true },
+  { n: 'Nimra Ahmed', u: 'نمرہ احمد', w: 9, f: 290, p: true, b: false },
+  { n: 'James Clear', u: '', w: 2, f: 88, p: true, b: true },
+  { n: 'Ashfaq Ahmed', u: 'اشفاق احمد', w: 9, f: 97, p: false, b: true }
+]);
+</script>
+</body>
+</html>

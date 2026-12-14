@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Checkout (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}a:hover{color:#0B1222}
+.rp-plain{text-decoration:none}.rp-plain:hover{text-decoration:underline}
+.rp-btn:hover{filter:brightness(0.96)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E3E5EA">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 18px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px">
+      <a class="rp-plain" href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #172033">
+        <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="11" fill="#F2B33D"></circle><ellipse cx="18" cy="18" rx="17" ry="6" fill="none" stroke="#172033" stroke-width="2.2" transform="rotate(-20 18 18)"></ellipse></svg>
+        <span style="font-family: Literata, Georgia, serif; font-size: 22px; font-weight: 700">Readers Planet</span>
+      </a>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; font-size: 14px; color: #3A4356">
+        <span style="display: flex; align-items: center; gap: 8px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+          Secure checkout
+        </span>
+        <span>Questions? WhatsApp [number]</span>
+      </div>
+    </div>
+  </header>
+
+  <main style="max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Checkout</h1>
+      <span style="font-size: 15px; color: #4A5468">Checking out as a guest. <a href="#signin" style="font-weight: 600; color: #172033">Sign in</a> to see your order history.</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+      <form style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 18px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 50%; background: #172033; color: #FBFBF9; font-size: 15px; display: inline-flex; align-items: center; justify-content: center">1</span>Contact</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="name" style="font-size: 15px; font-weight: 600">Full name</label>
+              <input id="name" autocomplete="name" defaultValue="Ayesha Khan" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="phone" style="font-size: 15px; font-weight: 600">Mobile number</label>
+              <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+              <span style="font-size: 13px; color: #4A5468">We call or WhatsApp this number to confirm your order.</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="email" style="font-size: 15px; font-weight: 600">Email <span style="font-weight: 400; color: #4A5468">(optional, for your receipt)</span></label>
+            <input id="email" type="email" inputmode="email" autocomplete="email" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+          </div>
+        </section>
+
+        <section style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 18px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 50%; background: #172033; color: #FBFBF9; font-size: 15px; display: inline-flex; align-items: center; justify-content: center">2</span>Delivery address</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="city" style="font-size: 15px; font-weight: 600">City</label>
+              <select id="city" style="height: 48px; padding: 0 12px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px">
+                <option>Lahore</option><option>Karachi</option><option>Islamabad</option><option>Rawalpindi</option><option>Faisalabad</option><option>Multan</option><option>Peshawar</option><option>Other city</option>
+              </select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <label for="area" style="font-size: 15px; font-weight: 600">Area or town</label>
+              <input id="area" placeholder="e.g. Model Town" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="addr" style="font-size: 15px; font-weight: 600">House, street and block</label>
+            <textarea id="addr" rows="2" style="padding: 12px 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; resize: vertical"></textarea>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="landmark" style="font-size: 15px; font-weight: 600">Nearest landmark <span style="font-weight: 400; color: #4A5468">(optional, helps the rider)</span></label>
+            <input id="landmark" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+          </div>
+          <div style="display: flex; gap: 12px; padding: 12px 14px; border-radius: 8px; background: #F0F2F6; font-size: 15px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#172033" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7"></path><circle cx="7" cy="17.5" r="1.5"></circle><circle cx="17" cy="17.5" r="1.5"></circle></svg>
+            <span>Delivery to Lahore: Rs [fee], [2–4] working days.</span>
+          </div>
+        </section>
+
+        <section style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0 0 4px; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 30px; height: 30px; border-radius: 50%; background: #172033; color: #FBFBF9; font-size: 15px; display: inline-flex; align-items: center; justify-content: center">3</span>Payment</h2>
+          <sc-for list="{{ payments }}" as="p" hint-placeholder-count="4">
+            <label style="{{ p.boxStyle }}">
+              <input type="radio" name="pay" defaultChecked="{{ p.selected }}" style="width: 20px; height: 20px; margin: 2px 0 0; accent-color: #172033; flex: none">
+              <span style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 16px; font-weight: 700">{{ p.name }}</span>
+                <span style="font-size: 14px; color: #4A5468">{{ p.desc }}</span>
+              </span>
+            </label>
+          </sc-for>
+        </section>
+
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <a class="rp-btn rp-plain" href="Confirmation.dc.html" style="height: 58px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #F2B33D; color: #172033; font-size: 18px; font-weight: 700">Place order</a>
+          <p style="margin: 0; font-size: 13px; color: #4A5468; text-align: center">By placing your order you agree to our <a href="#terms">terms</a> and <a href="#returns">returns policy</a>.</p>
+        </div>
+      </form>
+
+      <aside aria-label="Order summary" style="flex: 1 1 340px; max-width: 400px; padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 700">Your order</h2>
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; gap: 14px">
+            <span aria-hidden="true" style="width: 52px; height: 78px; flex: none; background: #E9C46A; border-radius: 2px 4px 4px 2px; box-shadow: inset 4px 0 0 rgba(0,0,0,0.12)"></span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-family: Literata, Georgia, serif; font-weight: 600">Atomic Habits</span>
+              <span style="font-size: 14px; color: #4A5468">Paperback, qty 1</span>
+            </div>
+            <span style="font-weight: 600">Rs 1,095</span>
+          </div>
+          <div style="display: flex; gap: 14px">
+            <span aria-hidden="true" style="width: 52px; height: 78px; flex: none; background: #C8553D; border-radius: 2px 4px 4px 2px; box-shadow: inset 4px 0 0 rgba(0,0,0,0.16)"></span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-family: Literata, Georgia, serif; font-weight: 600">Peer-e-Kamil</span>
+              <span lang="ur" dir="rtl" style="font-family: 'Noto Nastaliq Urdu', serif; font-size: 14px; line-height: 1.7; text-align: left">پیرِ کامل</span>
+              <span style="font-size: 14px; color: #4A5468">Paperback, qty 1</span>
+            </div>
+            <span style="font-weight: 600">Rs 1,200</span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <label for="coupon" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Discount code</label>
+          <input id="coupon" placeholder="Discount code" style="flex: 1; min-width: 0; height: 44px; padding: 0 12px; font: inherit; font-size: 15px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+          <button type="button" style="height: 44px; padding: 0 16px; font: inherit; font-size: 15px; font-weight: 600; color: #172033; background: #FFFFFF; border: 1.5px solid #172033; border-radius: 8px; cursor: pointer">Apply</button>
+        </div>
+        <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; font-size: 15px; padding-top: 16px; border-top: 1px solid #E3E5EA">
+          <dt style="color: #4A5468">Subtotal</dt><dd style="margin: 0; text-align: right">Rs 2,295</dd>
+          <dt style="color: #4A5468">Delivery to Lahore</dt><dd style="margin: 0; text-align: right">Rs [fee]</dd>
+          <dt style="color: #4A5468">You saved</dt><dd style="margin: 0; text-align: right; color: #A32019">Rs 365</dd>
+          <dt style="font-size: 18px; font-weight: 700; padding-top: 10px; border-top: 1px solid #E3E5EA">Total</dt><dd style="margin: 0; text-align: right; font-size: 18px; font-weight: 700; padding-top: 10px; border-top: 1px solid #E3E5EA">Rs [total]</dd>
+        </dl>
+        <p style="margin: 0; font-size: 13px; color: #4A5468">Add Rs [amount] more for free delivery.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer style="border-top: 1px solid #E3E5EA">
+    <div style="max-width: 1200px; margin: 0 auto; padding: 20px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 13px; color: #4A5468">
+      <span>© 2027 Readers Planet</span>
+      <span style="display: flex; gap: 20px"><a href="#returns" style="color: #4A5468">Returns and refunds</a><a href="#delivery" style="color: #4A5468">Delivery and charges</a><a href="#privacy" style="color: #4A5468">Privacy</a></span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const box = (sel) => 'display: flex; gap: 14px; padding: 16px; border-radius: 10px; cursor: pointer; ' + (sel ? 'border: 2px solid #172033; background: #FFFBF0' : 'border: 1px solid #D3D8E1; background: #FFFFFF');
+    const pay = (name, desc, selected) => ({ name, desc, selected: !!selected, boxStyle: box(selected) });
+    return {
+      payments: [
+        pay('Cash on delivery', 'Pay the rider in cash when your books arrive. We call or WhatsApp to confirm before we ship.', true),
+        pay('JazzCash', 'Pay from your JazzCash wallet. You approve the payment on the JazzCash page.'),
+        pay('Easypaisa', 'Pay from your Easypaisa account. You approve the payment on the Easypaisa page.'),
+        pay('Bank transfer', 'Transfer to our bank account and upload the receipt. We ship once it is verified.')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkout (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .step { padding: 22px var(--gutter) 0; display: flex; flex-direction: column; gap: 14px; }
+  .step h2 { font-family: var(--sans); font-size: 18px; font-weight: 800; letter-spacing: 0; display: flex; align-items: center; gap: 10px; }
+  .step h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+  .pay-more { display: none; padding: 0 0 4px 32px; font-size: 14px; color: var(--ink-2); }
+  .opt:has(input:checked) + .pay-more { display: block; }
+</style>
+</head>
+<body>
+<header class="hdr"><div class="back-bar"><a class="icon-btn" href="m-cart.html" aria-label="Back to cart" id="bk"></a><h1>Checkout</h1><span class="row hint" style="padding-right:12px;gap:4px"><span id="lock"></span>Secure</span></div></header>
+<main>
+  <details class="box" style="margin:14px var(--gutter) 0;padding:0">
+    <summary style="min-height:56px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer"><span><b>Order summary</b> <span class="hint">3 books</span></span><b class="num">Rs 4,945 + delivery</b></summary>
+    <div style="padding:0 16px 14px;display:flex;flex-direction:column;gap:6px;font-size:15px"><div class="spread"><span>Atomic Habits</span><span class="num">Rs 1,095</span></div><div class="spread"><span>Peer-e-Kamil</span><span class="num">Rs 1,200</span></div><div class="spread"><span>Thinking, Fast and Slow <span class="tag warn">On order</span></span><span class="num">Rs 2,650</span></div></div>
+  </details>
+
+  <p class="pad hint" style="padding-top:14px">Checking out as a guest. <a href="m-signin.html" style="font-weight:700">Sign in</a> to use a saved address.</p>
+
+  <form class="stack" style="gap:0" onsubmit="event.preventDefault();location.href='m-confirmation.html'">
+    <section class="step">
+      <h2><span class="n">1</span>Your details</h2>
+      <div class="field"><label for="ph">Mobile number</label><input id="ph" class="input" type="tel" inputmode="numeric" autocomplete="tel" value="0300 4567890"><span class="hint">We’ll WhatsApp you to confirm the order. No spam.</span></div>
+      <div class="field"><label for="nm">Full name</label><input id="nm" class="input" autocomplete="name" value="Hamza R."></div>
+      <div class="field"><label for="em">Email <span class="muted" style="font-weight:500">(optional, for the receipt)</span></label><input id="em" class="input" type="email" autocomplete="email"></div>
+    </section>
+
+    <section class="step">
+      <h2><span class="n">2</span>Delivery address</h2>
+      <div class="field"><label for="ct">City</label><select id="ct" class="input" autocomplete="address-level2"><option>Lahore</option><option>Karachi</option><option>Islamabad</option><option>Rawalpindi</option><option>Faisalabad</option><option>Multan</option><option>Other city…</option></select></div>
+      <div class="field"><label for="ar">Area</label><input id="ar" class="input" value="Johar Town"></div>
+      <div class="field"><label for="ad">House, street and block</label><input id="ad" class="input" autocomplete="street-address" value="House 12, Street 4, Block G"></div>
+      <div class="field"><label for="lm">Nearby landmark <span class="muted" style="font-weight:500">(helps the rider)</span></label><input id="lm" class="input" placeholder="e.g. near Emporium Mall"></div>
+      <div class="note"><b>Delivery to Lahore: Rs [fee]</b><br>In-stock books in [1–2] days. The on-order book follows in about [2–3] weeks at no extra charge.</div>
+    </section>
+
+    <section class="step">
+      <h2><span class="n">3</span>Payment</h2>
+      <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px">
+        <legend class="sr">Payment method</legend>
+        <label class="opt"><input type="radio" name="pay" checked><span class="grow"><b>Cash on delivery</b><br><span class="hint">Pay the rider when the books arrive</span></span></label>
+        <p class="pay-more">We’ll WhatsApp you to confirm before we ship. Orders over Rs [limit] need online payment.</p>
+        <label class="opt"><input type="radio" name="pay"><span class="grow"><b>JazzCash</b><br><span class="hint">Mobile account or card, on the JazzCash page</span></span></label>
+        <p class="pay-more">You’ll go to JazzCash to pay, then come straight back here.</p>
+        <label class="opt"><input type="radio" name="pay"><span class="grow"><b>Easypaisa</b><br><span class="hint">Mobile account</span></span></label>
+        <p class="pay-more">Approve the payment in your Easypaisa app when asked.</p>
+        <label class="opt"><input type="radio" name="pay"><span class="grow"><b>Bank transfer</b><br><span class="hint">Upload the receipt after ordering</span></span></label>
+        <p class="pay-more">Bank details are shown on the next page. We ship once the payment shows in our account.</p>
+      </fieldset>
+    </section>
+
+    <section class="step">
+      <label class="opt"><input type="checkbox"><span class="grow">Gift wrap this order <span class="muted">(Rs [fee])</span></span></label>
+      <div class="field"><label for="nt">Note for us <span class="muted" style="font-weight:500">(optional)</span></label><textarea id="nt" class="input" rows="2" placeholder="e.g. call after 5 pm"></textarea></div>
+      <dl class="dl" style="font-size:16px;padding-top:6px">
+        <dt>Subtotal</dt><dd class="num">Rs 4,945</dd><dt>Delivery</dt><dd class="num">Rs [fee]</dd>
+        <dt style="color:var(--ink);font-weight:800;font-size:18px">Total</dt><dd class="num" style="font-size:18px;font-weight:800">Rs [total]</dd>
+      </dl>
+      <p class="hint">By placing the order you agree to our <a href="#terms">terms</a> and <a href="#returns">returns policy</a>.</p>
+    </section>
+
+    <div class="buybar" style="margin-top:20px">
+      <div class="grow"><span class="hint">Pay on delivery</span><br><b class="num" style="font-size:18px">Rs [total]</b></div>
+      <button class="btn primary" type="submit" style="min-width:180px">Place order</button>
+    </div>
+  </form>
+</main>
+<script src="assets/store.js"></script>
+<script>
+document.getElementById('bk').innerHTML = RP.ic.back;
+document.getElementById('lock').innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+RP.bindCommon();
+</script>
+</body>
+</html>

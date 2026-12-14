@@ -1,0 +1,25 @@
+from rdlib import *
+with sync_playwright() as pw:
+    b = browser(pw); c = rctx(b); p = c.new_page()
+    rgo(p, "https://www.readings.com.pk/advance-search")
+    shot(p, "readings_advsearch_desk", True)
+    print("ADV FORM", json.dumps(p.evaluate(FORM_JS, "main") or p.evaluate(FORM_JS, "body"), ensure_ascii=False))
+    print("ADV TEXT", text(p, "body", 2500)[350:1500])
+    rgo(p, "https://www.readings.com.pk/search?keyword=zzqxwv%20qqq&isbn=")
+    p.wait_for_timeout(4000); shot(p, "readings_search_noresults_desk")
+    print("NORES", text(p, "body", 1200)[330:900])
+    rgo(p, "https://www.readings.com.pk/search?keyword=atomic%20habits&isbn=")
+    p.wait_for_timeout(3000)
+    p.locator("text=/Atomic Habits: An Easy And Proven Way/i").first.click(); p.wait_for_timeout(4000)
+    for i in range(20):
+        if "/search" not in p.url and p.evaluate("document.body.innerText.length")>800: break
+        p.wait_for_timeout(3000)
+    p.wait_for_timeout(4000)
+    print("PDP URL", p.url)
+    p.evaluate("window.scrollTo(0, 99999)"); p.wait_for_timeout(3000); p.evaluate("window.scrollTo(0,0)"); p.wait_for_timeout(1000)
+    shot(p, "readings_pdp_atomic_desk", True); save_html(p, "readings_pdp_atomic")
+    print(text(p, "body", 9000)[330:])
+    L = links(p)
+    print("PDP LINKS", [(t[:40],h) for t,h in L if h and h not in ('#',) and not re.search(r'/category|/sub-menu|our-publication|high-discount|age-group|by-languages', h)][:80])
+    print("FIXED", p.evaluate(FIXED_JS))
+    b.close()

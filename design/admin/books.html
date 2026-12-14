@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Books and editions · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+<style>
+  tr.edition td:nth-child(2) { padding-left: 46px; }
+  tr.work td { background: #FAFBFC; }
+  .cellin { width: 76px; height: 30px; padding: 0 6px; font: inherit; font-size: 13px; text-align: right; border: 1px solid var(--line-strong); border-radius: 6px; }
+</style>
+</head>
+<body data-page="books">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Books and editions</h1><p class="sub">A <b>work</b> is the book itself; each <b>edition</b> is a language, format or publisher you can stock and sell. 4,812 works · 7,390 editions.</p></div>
+        <div class="row"><a class="btn" href="#import">Import CSV / ISBN</a><a class="btn primary" href="book-edit.html">Add a book</a></div>
+      </div>
+
+      <section class="card">
+        <div class="toolbar">
+          <label class="sr" for="bq">Search catalog</label>
+          <input id="bq" class="input" style="width:300px" placeholder="Title, author, ISBN, publisher">
+          <button class="chip on" type="button">Stock: low or out ×</button>
+          <button class="chip" type="button">+ Category</button>
+          <button class="chip" type="button">+ Language</button>
+          <button class="chip" type="button">+ Format</button>
+          <button class="chip" type="button">+ Publisher</button>
+          <button class="chip" type="button">+ Missing data</button>
+          <span style="margin-left:auto" class="row"><span class="muted" style="font-size:13px">View</span><button class="btn sm dark" type="button">Grouped by work</button><button class="btn sm" type="button">Editions only</button><button class="btn sm" type="button">Bulk edit grid</button></span>
+        </div>
+        <div style="padding:12px 14px 0"><div class="bulk"><b>2 editions selected</b><span class="row" style="margin-left:auto"><button class="btn sm" type="button">Set stock</button><button class="btn sm" type="button">Set price / sale</button><button class="btn sm" type="button">Add to category</button><button class="btn sm" type="button">Add to homepage shelf</button><button class="btn sm" type="button">Hide from store</button></span></div></div>
+        <div id="tbl" style="margin-top:8px"></div>
+        <div class="pager"><span>Showing 6 of 214 works with low or no stock</span><span class="row"><button class="btn sm" disabled>Previous</button><button class="btn sm">Next</button></span></div>
+      </section>
+
+      <section class="card" id="import">
+        <div class="hd"><h2>Import</h2><span class="muted" style="font-size:13px">Matches by ISBN. New ISBNs become editions of an existing work when the title and author match.</span></div>
+        <div class="bd grid g3">
+          <label for="csv" style="padding:22px;border:2px dashed var(--line-strong);border-radius:12px;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;cursor:pointer"><b>Drop a CSV or Excel file</b><span class="muted" style="font-size:13px">Columns: ISBN, title, author, language, format, publisher, price, stock. <a href="#tpl">Download template</a></span><input id="csv" type="file" class="sr"></label>
+          <div class="field"><label for="isbns">Or paste ISBNs, one per line</label><textarea id="isbns" class="input" rows="5" placeholder="9780735211292&#10;…"></textarea><span class="hint">We fill title, author, cover and pages from [book data source]; you set price and stock.</span></div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <span class="label">Last import · 12 Dec</span>
+            <div class="row"><span class="pill ok">312 updated</span><span class="pill info">48 new editions</span><span class="pill warn">9 need review</span><span class="pill bad">3 failed</span></div>
+            <a class="btn sm" href="#review" style="align-self:flex-start">Review 12 rows</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const W = (t, a, n, bg, cats) => ({ work: true, t, a, n, bg, cats });
+const E = (lang, fmt, pub, isbn, price, sale, stock, st, sc, sel) => ({ work: false, lang, fmt, pub, isbn, price, sale, stock, st, sc, _sel: sel });
+const rows = [
+  W('Atomic Habits', 'James Clear', 3, '#E9C46A', 'Self-help › Habits'),
+  E('English', 'Paperback', '[Publisher A]', '[ISBN]', 1460, 1095, 2, 'Low', 'warn', true),
+  E('English', 'Hardcover', '[Publisher A]', '[ISBN]', 3200, null, 0, 'On order', 'info'),
+  E('Urdu translation', 'Paperback', '[Urdu publisher]', '[ISBN]', 850, null, 11, 'In stock', 'ok'),
+  W('Peer-e-Kamil  پیرِ کامل', 'Umera Ahmed', 2, '#C8553D', 'Urdu books › Novels'),
+  E('Urdu', 'Paperback', '[Publisher]', '[ISBN]', 1200, null, 1, 'Low', 'warn', true),
+  E('English translation', 'Paperback', '[Publisher]', '[ISBN]', 1650, null, 0, 'On order', 'info'),
+  W('Mindset', 'Carol S. Dweck', 1, '#8C2F39', 'Self-help › Motivation'),
+  E('English', 'Paperback', '[Publisher]', '[ISBN]', 1550, null, 0, 'Out · 4 waiting', 'bad')
+];
+const head = '<th class="cb"><input type="checkbox" aria-label="Select all"></th><th>Book / edition</th><th>Language, format</th><th>Publisher</th><th>ISBN</th><th class="num">Price</th><th class="num">Sale</th><th class="num">Stock</th><th>Status</th><th></th>';
+const body = rows.map((r) => r.work
+  ? '<tr class="work"><td class="cb"></td><td colspan="9"><span class="row" style="flex-wrap:nowrap">' + RP.cover(r.bg) + '<span><a href="book-edit.html"><b style="font-family:Literata,Georgia,serif;font-size:15px">' + r.t + '</b></a> <span class="muted">by ' + r.a + '</span><br><span class="muted" style="font-size:12px">' + r.n + ' editions · ' + r.cats + '</span></span></span></td></tr>'
+  : '<tr class="edition' + (r._sel ? ' sel' : '') + '"><td class="cb"><input type="checkbox" aria-label="Select edition"' + (r._sel ? ' checked' : '') + '></td><td><a href="book-edit.html">Edit edition</a></td><td>' + r.lang + ', ' + r.fmt + '</td><td>' + r.pub + '</td><td>' + r.isbn + '</td><td class="num">' + RP.money(r.price) + '</td><td class="num">' + (r.sale ? RP.money(r.sale) : '—') + '</td><td class="num"><input class="cellin" aria-label="Stock" value="' + r.stock + '"></td><td>' + RP.pill(r.sc, r.st) + '</td><td><button class="btn sm ghost" type="button">More</button></td></tr>').join('');
+document.getElementById('tbl').innerHTML = '<div class="tablewrap"><table class="t keep"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+</script>
+</body>
+</html>

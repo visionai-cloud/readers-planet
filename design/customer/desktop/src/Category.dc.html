@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Self-help</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.cg a{text-decoration:none}.cg a:hover{text-decoration:underline}
+.cg .tile:hover{border-color:#172033;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="cg" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" active="Non-fiction" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 26px 32px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 26px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <nav aria-label="Breadcrumb" style="font-size: 14px; color: #4A5468; display: flex; gap: 8px"><a href="Main.dc.html" style="color: #4A5468">Home</a><span aria-hidden="true">/</span><a href="Category.dc.html" style="color: #4A5468">Non-fiction</a><span aria-hidden="true">/</span><span>Self-help</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px">
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">Self-help</h1>
+        <span style="font-size: 15px; color: #4A5468">412 books</span>
+      </div>
+    </div>
+
+    <!-- Subcategory tiles -->
+    <nav aria-label="Self-help subcategories" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px">
+      <sc-for list="{{ subcats }}" as="s" hint-placeholder-count="6">
+        <a class="tile" href="Category.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #D3D8E1; border-radius: 12px">
+          <span aria-hidden="true" style="position: relative; width: 44px; height: 54px; flex: none">
+            <span style="{{ s.a }}"></span><span style="{{ s.b }}"></span>
+          </span>
+          <span style="display: flex; flex-direction: column; min-width: 0">
+            <span style="font-size: 15px; font-weight: 700; line-height: 1.3">{{ s.name }}</span>
+            <span style="font-size: 13px; color: #4A5468">{{ s.count }} books</span>
+          </span>
+        </a>
+      </sc-for>
+    </nav>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+      <!-- Filters -->
+      <aside aria-label="Filters" style="flex: 1 1 250px; max-width: 270px; display: flex; flex-direction: column">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #E3E5EA">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 700">Filter</h2>
+          <button type="button" style="min-height: 36px; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: none; border: 0; text-decoration: underline; cursor: pointer">Clear all</button>
+        </div>
+
+        <div style="padding: 16px 0; border-bottom: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 4px">
+          <h3 style="margin: 0 0 6px; font-size: 15px; font-weight: 700">Category</h3>
+          <a href="Category.dc.html" style="font-size: 14px; color: #4A5468">‹ Non-fiction</a>
+          <span style="font-size: 15px; font-weight: 700; padding: 4px 0">Self-help <span style="font-weight: 400; color: #5F6778">412</span></span>
+          <sc-for list="{{ subcats }}" as="s" hint-placeholder-count="6">
+            <a href="Category.dc.html" style="padding: 5px 0 5px 14px; font-size: 14px; display: flex; justify-content: space-between"><span>{{ s.name }}</span><span style="color: #5F6778">{{ s.count }}</span></a>
+          </sc-for>
+        </div>
+
+        <sc-for list="{{ facets }}" as="f" hint-placeholder-count="5">
+          <fieldset style="margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 2px">
+            <legend style="float: left; width: 100%; padding: 0 0 8px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between">{{ f.title }}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>
+            </legend>
+            <sc-if value="{{ f.search }}" hint-placeholder-val="{{ false }}">
+              <input type="search" aria-label="Search {{ f.title }}" placeholder="Search {{ f.lower }}" style="height: 38px; margin-bottom: 6px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+            </sc-if>
+            <sc-for list="{{ f.options }}" as="o" hint-placeholder-count="4">
+              <label style="min-height: 34px; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer">
+                <input type="checkbox" defaultChecked="{{ o.checked }}" style="width: 18px; height: 18px; margin: 0; accent-color: #172033">
+                <span style="flex: 1">{{ o.label }}</span>
+                <span style="font-size: 13px; color: #5F6778">{{ o.count }}</span>
+              </label>
+            </sc-for>
+            <sc-if value="{{ f.more }}" hint-placeholder-val="{{ false }}">
+              <button type="button" style="align-self: flex-start; min-height: 34px; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: none; border: 0; text-decoration: underline; cursor: pointer">{{ f.more }}</button>
+            </sc-if>
+          </fieldset>
+        </sc-for>
+
+        <fieldset style="margin: 0; padding: 16px 0; border: 0; border-bottom: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 10px">
+          <legend style="float: left; width: 100%; padding: 0 0 8px; font-size: 15px; font-weight: 700">Price (Rs)</legend>
+          <div style="display: flex; align-items: center; gap: 8px">
+            <label for="pmin" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Minimum price</label>
+            <input id="pmin" inputmode="numeric" placeholder="500" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+            <span aria-hidden="true" style="color: #5F6778">to</span>
+            <label for="pmax" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Maximum price</label>
+            <input id="pmax" inputmode="numeric" placeholder="5,000" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Under Rs 1,000</button>
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Rs 1,000–2,000</button>
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Over Rs 2,000</button>
+          </div>
+        </fieldset>
+      </aside>
+
+      <!-- Results -->
+      <section aria-label="Results" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+            <span style="font-size: 15px; font-weight: 600; margin-right: 4px">96 results</span>
+            <sc-for list="{{ applied }}" as="a" hint-placeholder-count="3">
+              <button type="button" style="min-height: 36px; padding: 0 8px 0 14px; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFF4DC; border: 1px solid #F0D49A; border-radius: 999px; cursor: pointer">{{ a }}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="Remove {{ a }}"><path d="M7 7l10 10M17 7L7 17"></path></svg>
+              </button>
+            </sc-for>
+            <button type="button" style="min-height: 36px; padding: 0 8px; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: none; border: 0; text-decoration: underline; cursor: pointer">Clear all</button>
+          </div>
+          <label style="display: flex; align-items: center; gap: 10px; font-size: 15px">Sort by
+            <select style="height: 44px; padding: 0 12px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px">
+              <option>Most relevant</option><option>Bestselling</option><option>Newest</option><option>Price: low to high</option><option>Price: high to low</option><option>Highest rated</option><option>Biggest discount</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 36px 24px">
+          <sc-for list="{{ books }}" as="b" hint-placeholder-count="12"><dc-import name="BookCard" book="{{ b }}" hint-size="100%,520px"></dc-import></sc-for>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px">
+          <span style="font-size: 14px; color: #4A5468">Showing 1–12 of 96</span>
+          <nav aria-label="Pages" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+            <a href="#prev" aria-disabled="true" style="min-width: 44px; height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; color: #5F6778; box-sizing: border-box">Previous</a>
+            <a href="#p1" aria-current="page" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-weight: 700">1</a>
+            <a href="#p2" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">2</a>
+            <a href="#p3" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">3</a>
+            <span aria-hidden="true" style="color: #5F6778">…</span>
+            <a href="#p8" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">8</a>
+            <a href="#next" style="min-width: 44px; height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #172033; border-radius: 8px; font-weight: 600; box-sizing: border-box">Next</a>
+          </nav>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+  <dc-import name="WhatsAppFab" hint-size="1px,1px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = [['#E9C46A', '#1E2A38'], ['#1F3A5F', '#F4EBD9'], ['#C8553D', '#FFF6E8'], ['#2E5E4E', '#EFE7D3'], ['#3D2C4E', '#F1E4F3'], ['#8C2F39', '#FBE9E7'], ['#264653', '#E9F1F2'], ['#5B7553', '#F3F1E7'], ['#D4A373', '#2A1E14'], ['#1B1B1E', '#F2C14E'], ['#A8C5DA', '#12263A'], ['#F1E9DA', '#2B2B2B']];
+    let k = 0;
+    const b = (title, author, price, was, extra) => { const [bg, fg] = C[k++ % C.length]; return Object.assign({ title, author, price, was, stock: 'in', bg, fg }, extra || {}); };
+    const sub = (name, count, c1, c2) => ({ name, count,
+      a: 'position: absolute; left: 0; top: 4px; width: 30px; height: 46px; border-radius: 2px 3px 3px 2px; box-shadow: inset 3px 0 0 rgba(0,0,0,0.18); background: ' + c1,
+      b: 'position: absolute; left: 14px; top: 0; width: 30px; height: 46px; border-radius: 2px 3px 3px 2px; box-shadow: inset 3px 0 0 rgba(0,0,0,0.18); background: ' + c2 });
+    const o = (label, count, checked) => ({ label, count, checked: !!checked });
+    return {
+      subcats: [sub('Habits and productivity', 86, '#E9C46A', '#1F3A5F'), sub('Mindfulness', 54, '#5B7553', '#F1E9DA'), sub('Relationships', 61, '#C8553D', '#264653'), sub('Motivation', 73, '#3D2C4E', '#E9C46A'), sub('Personal finance', 48, '#2E5E4E', '#D4A373'), sub('Communication', 39, '#8C2F39', '#A8C5DA')],
+      facets: [
+        { title: 'Availability', lower: 'availability', options: [o('In stock', 71, true), o('Pre-order', 4), o('On order (imported)', 21), o('Include out of stock', 18)] },
+        { title: 'Language', lower: 'language', options: [o('English', 312, true), o('Urdu', 97), o('Urdu translations of English books', 41)] },
+        { title: 'Format', lower: 'format', options: [o('Paperback', 356), o('Hardcover', 44), o('Box set', 12)] },
+        { title: 'Author', lower: 'authors', search: true, more: 'Show all 180 authors', options: [o('James Clear', 4), o('Morgan Housel', 3), o('Qasim Ali Shah', 9), o('Brian Tracy', 11), o('Dale Carnegie', 6)] },
+        { title: 'Publisher', lower: 'publishers', search: true, more: 'Show all 42 publishers', options: [o('Penguin', 64), o('Jaico', 38), o('Ilm-o-Irfan', 22), o('Sang-e-Meel', 14)] },
+        { title: 'Customer rating', lower: 'rating', options: [o('4 stars and up', 58), o('3 stars and up', 77)] },
+        { title: 'Offers', lower: 'offers', options: [o('On sale', 33), o('Bank card offer', 12)] }
+      ],
+      applied: ['In stock', 'English'],
+      books: [
+        b('Atomic Habits', 'James Clear', 1095, 1460, { rating: 4.8, reviews: 126 }),
+        b('The Psychology of Money', 'Morgan Housel', 1350, null, { rating: 4.8, reviews: 112 }),
+        b('Deep Work', 'Cal Newport', 1450, null, { rating: 4.6, reviews: 40 }),
+        b('Ikigai', 'Héctor García', 1150, null, { rating: 4.5, reviews: 61 }),
+        b('The Power of Habit', 'Charles Duhigg', 1600, 1850, { rating: 4.5, reviews: 33 }),
+        b('How to Win Friends and Influence People', 'Dale Carnegie', 895, null, { rating: 4.7, reviews: 158 }),
+        b('The 7 Habits of Highly Effective People', 'Stephen R. Covey', 1750, null, { stock: 'order' }),
+        b('Thinking, Fast and Slow', 'Daniel Kahneman', 2650, null, { rating: 4.4, reviews: 22 }),
+        b('Can’t Hurt Me', 'David Goggins', 2300, null, { stock: 'pre' }),
+        b('The Mountain Is You', 'Brianna Wiest', 1250, 1500, { rating: 4.3, reviews: 54 }),
+        b('Mindset', 'Carol S. Dweck', 1550, null, { stock: 'out' }),
+        b('Atmi Aadatain', 'James Clear (Urdu)', 850, null, { urdu: 'ایٹمی عادتیں', edition: 'Paperback, Urdu translation', rating: 4.7, reviews: 29 })
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

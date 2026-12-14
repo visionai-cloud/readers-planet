@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Print jobs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.pj a{text-decoration:none}.pj a:hover{text-decoration:underline}
+.pj .nav a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="pj" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" signedIn="{{ true }}" active="Print on demand" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+    <nav class="nav" aria-label="Account" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 2px">
+      <span style="padding: 0 12px 12px; display: flex; flex-direction: column"><strong style="font-size: 17px">Ayesha Khan</strong><span style="font-size: 14px; color: #4A5468">+92 300 1234567</span></span>
+      <a href="AccountOrders.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Orders</a>
+      <a href="Wishlist.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Wishlist and alerts</a>
+      <a href="Addresses.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Addresses</a>
+      <a href="PrintStatus.dc.html" aria-current="page" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; background: #FFF4DC; font-weight: 700">Print jobs</a>
+      <a href="#profile" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Profile and phone</a>
+    </nav>
+
+    <section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700">Print jobs</h1>
+        <a href="PrintCalculator.dc.html" style="height: 44px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; background: #F2B33D; color: #172033; font-weight: 700">Start a new print job</a>
+      </div>
+
+      <article style="background: #FFFFFF; border: 2px solid #A32019; border-radius: 12px; padding: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px">
+        <span style="padding: 4px 12px; border-radius: 999px; background: #FBE7E5; color: #8E1B15; font-size: 13px; font-weight: 700">Needs your attention</span>
+        <span style="flex: 1 1 300px; display: flex; flex-direction: column"><strong>PJ-[2033] · Thesis, A4 hardcover, 5 copies</strong><span style="font-size: 15px; color: #3A4356">Cover file rejected: the spine is 9 mm but your book needs 18.4 mm. Your order and payment are kept.</span></span>
+        <a href="PrintUpload.dc.html" style="height: 44px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-weight: 600">Upload a new cover</a>
+      </article>
+
+      <article style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; overflow: hidden">
+        <div style="padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #E3E5EA">
+          <span style="display: flex; flex-direction: column"><strong style="font-size: 18px">PJ-[2041] · My Novel</strong><span style="font-size: 14px; color: #4A5468">20 copies · 214 pages · A5 · paperback · B&amp;W · 80 gsm · matte</span></span>
+          <span style="padding: 4px 12px; border-radius: 999px; background: #FFF4DC; color: #7A4B00; font-size: 13px; font-weight: 700">Printing</span>
+        </div>
+        <ol style="margin: 0; padding: 20px; list-style: none; display: flex; flex-direction: column">
+          <sc-for list="{{ stages }}" as="s" hint-placeholder-count="8">
+            <li style="display: flex; gap: 14px">
+              <span style="display: flex; flex-direction: column; align-items: center">
+                <span style="{{ s.dot }}">{{ s.mark }}</span>
+                <sc-if value="{{ s.line }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="flex: 1; width: 2px; min-height: 14px; background: #D3D8E1"></span></sc-if>
+              </span>
+              <span style="padding: 3px 0 14px; display: flex; flex-direction: column"><strong style="font-size: 15px">{{ s.title }}</strong><span style="font-size: 14px; color: #4A5468">{{ s.when }}</span></span>
+            </li>
+          </sc-for>
+        </ol>
+        <div style="padding: 16px 20px; border-top: 1px solid #E3E5EA; display: flex; flex-wrap: wrap; gap: 10px">
+          <a href="#proof" style="height: 42px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #172033; font-size: 14px; font-weight: 600; box-sizing: border-box">View approved proof</a>
+          <a href="#invoice" style="height: 42px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #172033; font-size: 14px; font-weight: 600; box-sizing: border-box">Invoice</a>
+          <a href="https://wa.me/92XXXXXXXXXX?text=Hi%2C%20about%20print%20job%20PJ-%5B2041%5D%3A%20" style="height: 42px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-size: 14px; font-weight: 700">Ask on WhatsApp</a>
+        </div>
+      </article>
+
+      <article style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+        <span style="display: flex; flex-direction: column"><strong>PJ-[1987] · Collected Poems, A5 hardcover, 50 copies</strong><span style="font-size: 14px; color: #4A5468">Delivered [12 Nov]</span></span>
+        <div style="display: flex; gap: 10px">
+          <span style="padding: 4px 12px; border-radius: 999px; background: #E3F2EA; color: #14603A; font-size: 13px; font-weight: 700; align-self: center">Delivered</span>
+          <a href="PrintCalculator.dc.html" style="height: 42px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-size: 14px; font-weight: 600">Print more copies</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = [['Quote saved', '[9 Dec]', 'done'], ['Files checked', '[9 Dec], 1 warning accepted', 'done'], ['Proof approved', '[10 Dec, 11:20 am]', 'done'], ['Payment received', '[50]% deposit by JazzCash, [10 Dec]', 'done'], ['Printing', 'Started [Thu 12 Dec]', 'now'], ['Binding', 'Next', 'next'], ['Quality check', 'We photograph a copy and send it to you on WhatsApp', 'next'], ['Shipped', 'Expected [Tue 17 Dec]', 'next']];
+    return {
+      stages: S.map(([title, when, st], i) => ({ title, when, mark: st === 'done' ? '✓' : String(i + 1), line: i < S.length - 1,
+        dot: 'width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; box-sizing: border-box; ' + (st === 'done' ? 'background: #1E7B4F; color: #FFFFFF' : st === 'now' ? 'background: #F2B33D; color: #172033; box-shadow: 0 0 0 4px #FFF4DC' : 'background: #FFFFFF; color: #5F6778; border: 2px solid #C5CBD6') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

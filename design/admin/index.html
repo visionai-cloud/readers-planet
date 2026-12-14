@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="dashboard">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Good morning, Sana</h1><p class="sub">Here is what needs doing today. All figures on these mockups are sample data.</p></div>
+        <div class="row">
+          <label class="sr" for="range">Date range</label>
+          <select id="range" class="input" style="width:auto"><option>Today</option><option>Last 7 days</option><option>Last 30 days</option><option>This month</option></select>
+          <a class="btn" href="reports.html">Full reports</a>
+        </div>
+      </div>
+
+      <section aria-label="Needs attention" class="grid g3" id="todo"></section>
+
+      <section aria-label="Key numbers" class="grid g4" id="kpis"></section>
+
+      <div class="split">
+        <div class="wide">
+          <section class="card">
+            <div class="hd"><h2>Orders, last 14 days</h2><div class="row" style="font-size:13px"><span class="row"><i style="width:10px;height:10px;border-radius:2px;background:#172033;display:inline-block"></i>Cash on delivery</span><span class="row"><i style="width:10px;height:10px;border-radius:2px;background:#F2B33D;display:inline-block"></i>Paid online</span></div></div>
+            <div class="bd"><svg id="chart" viewBox="0 0 700 220" width="100%" role="img" aria-label="Daily orders for the last 14 days, split by cash on delivery and paid online"></svg></div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Latest orders</h2><a class="btn sm" href="orders.html">All orders</a></div>
+            <div id="recent"></div>
+          </section>
+        </div>
+        <div class="narrow">
+          <section class="card">
+            <div class="hd"><h2>Low stock</h2><a class="btn sm" href="books.html">Catalog</a></div>
+            <div id="lowstock"></div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Returned to origin, by courier</h2><span class="muted" style="font-size:12px">30 days</span></div>
+            <div class="bd" id="rto" style="display:flex;flex-direction:column;gap:12px"></div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Book requests</h2><span class="pill warn">6 new</span></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:10px;font-size:14px">
+              <div class="spread"><span><b>Aag Ka Darya</b>, hardcover · Karachi</span><a class="btn sm" href="#req">Quote</a></div>
+              <div class="spread"><span><b>Class 7 book list</b>, photo · Beaconhouse</span><a class="btn sm" href="#req">Quote</a></div>
+              <div class="spread"><span><b>The Covenant of Water</b> · Lahore</span><a class="btn sm" href="#req">Quote</a></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const todo = [
+  ['12 cash-on-delivery orders to confirm', 'Oldest waiting 3 h 10 min', 'cod-queue.html', 'Start calling', 'warn'],
+  ['5 payments to verify', '3 bank transfers, 2 JazzCash', 'payments.html', 'Check payments', 'warn'],
+  ['3 print jobs need action', '1 file failed checks, 2 proofs waiting', 'print-jobs.html', 'Open jobs', 'bad'],
+  ['18 orders ready to book with couriers', 'Confirmed and packed', 'orders.html', 'Book couriers', 'info'],
+  ['8 reviews to moderate', '2 are 1-star', 'reviews.html', 'Moderate', 'neutral'],
+  ['14 books low on stock', '5 bestsellers under 3 copies', 'books.html', 'Reorder', 'neutral']
+];
+document.getElementById('todo').innerHTML = todo.map(([t, s, h, b, c]) => '<a class="card" href="' + h + '" style="padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">' + t + '</b><span class="muted" style="font-size:13px">' + s + '</span></span>' + RP.pill(c, b) + '</a>').join('');
+const k = [['Orders today', '48', '+12% vs last Monday', 'up'], ['Sales today', RP.money(184200), '+8%', 'up'], ['COD confirmation rate', '86%', '−3 pts this week', 'down'], ['Returned to origin', '7.4%', '30 days, −1.1 pts', 'up'], ['Average order', RP.money(3840), '+Rs 120', 'up'], ['Print jobs in production', '9', '2 due today', ''], ['Awaiting stock (on order)', '23 orders', '6 past ETA', 'down'], ['New customers', '31', 'today', '']];
+document.getElementById('kpis').innerHTML = k.map(([a, b, c, d]) => '<div class="card kpi' + (d === 'down' ? ' alert' : '') + '"><span class="k">' + a + '</span><span class="v">' + b + '</span><span class="d ' + d + '">' + c + '</span></div>').join('');
+// chart
+const cod = [31, 28, 35, 40, 33, 22, 18, 36, 39, 41, 37, 30, 25, 38], paid = [6, 5, 8, 9, 7, 4, 3, 8, 10, 11, 9, 7, 6, 10];
+const max = 55, W = 700, H = 220, pad = 28, bw = (W - pad * 2) / 14 * 0.62, step = (W - pad * 2) / 14;
+let s = '';
+[0, 20, 40].forEach((v) => { const y = H - pad - (v / max) * (H - pad * 2); s += '<line x1="' + pad + '" x2="' + (W - 6) + '" y1="' + y + '" y2="' + y + '" stroke="#E3E5EA"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#6B7385">' + v + '</text>'; });
+cod.forEach((c, i) => { const x = pad + i * step + (step - bw) / 2; const h1 = c / max * (H - pad * 2), h2 = paid[i] / max * (H - pad * 2); const y1 = H - pad - h1; s += '<rect x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + h1 + '" fill="#172033" rx="2"/><rect x="' + x + '" y="' + (y1 - h2) + '" width="' + bw + '" height="' + h2 + '" fill="#F2B33D" rx="2"/>'; if (i % 2 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#6B7385">' + (3 + i) + ' Dec</text>'; });
+document.getElementById('chart').innerHTML = s;
+RP.table('#recent', [
+  { label: 'Order', html: (r) => '<a href="order-detail.html"><b>' + r.id + '</b></a>' },
+  { label: 'Customer', key: 'c' }, { label: 'City', key: 'city' },
+  { label: 'Payment', key: 'pay' }, { label: 'Total', cls: 'num', html: (r) => RP.money(r.t) },
+  { label: 'Status', html: (r) => RP.pill(r.sc, r.s) }
+], [
+  { id: 'RP-10531', c: 'Hamza R.', city: 'Lahore', pay: 'COD', t: 2295, s: 'Unconfirmed', sc: 'warn' },
+  { id: 'RP-10530', c: 'Mehwish K.', city: 'Karachi', pay: 'JazzCash', t: 4890, s: 'Paid', sc: 'ok' },
+  { id: 'RP-10529', c: 'Bilal A.', city: 'Multan', pay: 'Bank transfer', t: 6120, s: 'Proof uploaded', sc: 'info' },
+  { id: 'RP-10528', c: 'Ayesha K.', city: 'Lahore', pay: 'COD', t: 3455, s: 'Confirmed', sc: 'ok' },
+  { id: 'RP-10527', c: 'Usman T.', city: 'Peshawar', pay: 'COD', t: 1795, s: 'No answer ×2', sc: 'bad' },
+  { id: 'RP-10526', c: 'Fatima Z.', city: 'Islamabad', pay: 'Easypaisa', t: 2650, s: 'Paid', sc: 'ok' }
+]);
+RP.table('#lowstock', [
+  { label: 'Book', html: (r) => '<span class="row" style="flex-wrap:nowrap">' + RP.cover(r.bg) + '<span><b>' + r.t + '</b><br><span class="muted" style="font-size:12px">' + r.e + '</span></span></span>' },
+  { label: 'Left', cls: 'num', html: (r) => '<b style="color:' + (r.n < 3 ? '#8E1B15' : 'inherit') + '">' + r.n + '</b>' },
+  { label: 'Sold 7d', cls: 'num', key: 's' }
+], [
+  { t: 'Atomic Habits', e: 'Paperback, [Publisher A]', n: 2, s: 19, bg: '#E9C46A' },
+  { t: 'Peer-e-Kamil', e: 'Paperback, Urdu', n: 1, s: 14, bg: '#C8553D' },
+  { t: 'The Psychology of Money', e: 'Paperback', n: 4, s: 11, bg: '#3D2C4E' },
+  { t: 'Namal', e: 'Paperback, Urdu', n: 3, s: 9, bg: '#8C2F39' }
+]);
+document.getElementById('rto').innerHTML = [['[Courier A]', 9.8], ['[Courier B]', 6.1], ['[Courier C]', 4.2]].map(([c, v]) => '<div style="display:flex;flex-direction:column;gap:5px"><div class="spread" style="font-size:14px"><span>' + c + '</span><b class="num">' + v + '%</b></div><div class="bar"><i style="width:' + v * 8 + '%;background:' + (v > 8 ? '#C0392B' : '#172033') + '"></i></div></div>').join('');
+</script>
+</body>
+</html>

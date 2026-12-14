@@ -149,3 +149,80 @@ Takeaways:
 - Digital payments are 29% of retail payments by value (SBP data cited by Dawn: https://www.dawn.com/news/amp/1962597).
 - Web traffic split is roughly half mobile, half desktop. StatCounter's pages disagree month to month: https://gs.statcounter.com/platform-market-share/desktop-mobile-tablet/pakistan
 - About 149M internet users, 57.3% penetration (DataReportal Digital 2027 Pakistan: https://datareportal.com/reports/digital-2027-pakistan).
+
+## Readings info and legal pages (captured 14 Dec 2026)
+
+Readings' footer items are click handlers, not `<a>` links (the homepage has zero anchors), so crawlers can't follow them.
+URLs were found by clicking each item and probing likely slugs:
+
+| Group | Page | URL | Sections |
+|---|---|---|---|
+| About | Who We Are | `/who-we-are` (also `/about-us`) | prose |
+| | Outlets | `/outlets` | store list |
+| | Careers | `/careers` | short |
+| | Contact | `/contact-us` | phone, WhatsApp, email |
+| Help | Placing an Order | `/placing-order` | Website / Email / Telephone / SMS orders |
+| | Payment | `/payments` | — |
+| | Packing and Shipping | `/packing-shipping` | Packing, Shipping, Charges, Methods, Delivery time (Nationwide, Lahore) |
+| | Tracking Orders | `/tracking-order` | short |
+| | Cancelling Orders | `/cancelling-order` | — |
+| | Returns | `/returns` | Replacements / Refunds |
+| | International Orders | `/international-orders` | — |
+| | Mobile App | `/readings-mobile-app` | — |
+| Legal | Privacy Policy | `/privacy-policy` | — |
+| | Terms & Conditions | `/terms-conditions` | — |
+| Offers | Bank Card Discounts | `/card-discounts` | table: BIN number, card category, card type, discount %, cap |
+
+No FAQ, request-a-book or manuscript-submission page was found (all 404).
+Scripts: `research/scripts/readings_footer_click.py`, `research/scripts/readings_guess_urls.py`.
+
+## Feature study (captured 14 Dec 2026)
+
+Headless Playwright pass over Readings, Liberty, OBO and Paramount, plus Bookberry's print page.
+Nothing was submitted and no account was created; one item went into each cart to see the cart and the first checkout step.
+Full notes and screenshots: `research/raw/features/` (git-ignored). Scripts: `research/scripts/rd_*.py`, `lb*.py`, `obo*.py`, `pm*.py`, `shop_*.py`, `bb_calc.py`, helpers `rdlib.py`, `fx.py`.
+
+**Not checked:** product pages on Liberty, OBO and Paramount (Shopify) showed a "verify you are human" page to the headless browser,
+so their reviews, Q&A, edition links and notify-me were not seen. Also not checked: Paramount's mobile filters, Liberty's tracking page,
+Readings' mobile menu, and the privacy and terms pages of Readings and OBO.
+
+**Category depth**
+
+| Site | Top level | Depth | Size |
+|---|---|---|---|
+| Readings | 11 | Mega menu: curated lists, "Popular" column, 5-column "All Categories" grid | ~524 menu links, 278 category IDs, URLs up to 4 levels; Fiction sidebar lists 46 subcategories with counts |
+| Liberty | 9 | 2 | ~105 subcategory links, 346 collections |
+| OBO | 12 | 3 (12 / 107 / 61) | 169 collections |
+| Paramount | 7 | 3 | 40 leaf categories in the menu; 3,000+ collections, mostly one per author |
+
+**What each site does**
+- Filters:
+  - Readings: subcategory and language with counts, plus one status/sort select. Its search results have no filters.
+  - Liberty: messy facets: raw tag strings, binding codes such as "No Finding (4)", and an ISBN facet.
+  - OBO: author, language, category, availability and price, with counts. Facets disappear on very large collections (Fiction, 25,001 products).
+  - Paramount: availability and price only.
+- Search: Readings' autosuggest is text only. Liberty shows chips and product cards. OBO shows query suggestions with thumbnails, and the Urdu translation of Atomic Habits appears right under the original.
+- Authors and editions: no site has a real author page or links between editions. Each format is a separate product. No series or reading-order pages anywhere.
+- Accounts: Readings uses email and password; the Shopify sites use an emailed code. All four allow guest checkout.
+- Carts:
+  - Readings: cart page split by availability, with gift wrap, "do not include invoice", notes, promo and gift-card fields; Rs 150 shipping.
+  - OBO: drawer with a free-delivery progress line, a volume-discount nudge and cross-sells; Rs 199 delivery, free over Rs 3,000.
+  - Liberty: fake countdown timer and a "Pay in 3" option; Rs 250 shipping.
+  - Paramount: Rs 249 shipping plus a Rs 1 FBR POS fee.
+- WhatsApp: only OBO has a floating button, with messages prefilled for each page. OBO's "Track your order" opens WhatsApp; Readings asks for order number and email.
+- Reviews: OBO shows stars on cards, Google (4.8, 1,417) and Facebook (1,570) badges, and a reviews page filtered by photos and verified buyers. Readings has none.
+- Quick view: only Liberty.
+- Print on demand:
+  - OBO: instant total; Rs 3, 4, 5 and 6 per page (B&W novel size, B&W A4, colour novel size, colour A4). Paperback binding Rs 150, free at 300+ pages; hardcover +Rs 400. Orders hand off to WhatsApp with the spec prefilled; dispatch in 24 hours.
+  - Bookberry (page linked only from the sitemap): paper, size, colour, binding, lamination, quantity under 50, 5 MB upload. Rs 7.04 per page for B&W A5 70 gsm, up to Rs 26.93 for colour art paper; binding Rs 60–350; 200 pages × 1 copy came to Rs 1,608.
+
+**Copy:** OBO's page-specific WhatsApp messages; OBO's cart drawer; instant print calculators with a WhatsApp handoff;
+Readings' mega menu and category lists with counts; OBO's faceted filters and mobile filter drawer; autosuggest that shows the translation next to the original;
+Readings' checkout extras and cart split by availability; Readings' out-of-stock handling and advanced search; OBO's review badges and class-wise school collections.
+
+**Avoid:** dirty facet values and duplicate author spellings; policy pages that are blank, swapped or contradict each other
+(Paramount's shipping URL holds the privacy text and its refund pages say 24 hours and 3 days; OBO's shipping policy is blank);
+fake countdown timers and entry popups; on Readings, one Add to Cart click added 2 copies, lead times differ between search and product page ("4-6" vs "6-8 weeks"),
+list prices show in £ or $, and dimensions show as "0"; search results with no filters, a bare "No result found." page and a bare empty cart.
+
+**The gap Readers Planet can own:** no competitor links an author to all their books, or a book to its other editions and translations.

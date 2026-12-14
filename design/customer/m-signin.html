@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .otp { letter-spacing: 14px; font-size: 26px; font-weight: 800; text-align: center; height: 60px; font-variant-numeric: tabular-nums; }
+  #s2 { display: none; } .code-sent #s1 { display: none; } .code-sent #s2 { display: flex; }
+</style>
+</head>
+<body class="no-buybar">
+<header class="hdr"><div class="back-bar"><a class="icon-btn" href="m-home.html" aria-label="Close" id="x"></a><h1>Sign in or create an account</h1></div></header>
+<main class="pad" style="padding-top:24px">
+  <form id="s1" class="stack" style="gap:16px" onsubmit="event.preventDefault();document.body.classList.add('code-sent');document.getElementById('otp').focus()">
+    <h2 style="font-size:24px">Your mobile number</h2>
+    <p class="muted" style="font-size:15px">We’ll send a 6-digit code on WhatsApp. New here? The same step creates your account.</p>
+    <div class="field"><label for="ph">Mobile number</label><input id="ph" class="input" type="tel" inputmode="numeric" autocomplete="tel" placeholder="03xx xxxxxxx" value="0300 4567890"></div>
+    <button class="btn primary block" type="submit">Send code on WhatsApp</button>
+    <div class="row" style="justify-content:center;gap:8px;color:var(--muted);font-size:14px"><span style="height:1px;width:60px;background:var(--line)"></span>or<span style="height:1px;width:60px;background:var(--line)"></span></div>
+    <a class="btn block" href="#email">Use email and password</a>
+    <p class="hint">Signing in lets you track orders, save addresses and get back-in-stock alerts. You can always check out as a guest.</p>
+  </form>
+
+  <form id="s2" class="stack" style="gap:16px;flex-direction:column" onsubmit="event.preventDefault();location.href='m-track.html'">
+    <h2 style="font-size:24px">Enter the code</h2>
+    <p class="muted" style="font-size:15px">Sent on WhatsApp to <b>0300 •••• 890</b>. <button class="btn ghost sm" type="button" onclick="document.body.classList.remove('code-sent')" style="padding:0;min-height:0;text-decoration:underline">Change</button></p>
+    <div class="field"><label for="otp" class="sr">6-digit code</label><input id="otp" class="input otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></div>
+    <button class="btn primary block" type="submit">Continue</button>
+    <p class="hint" style="text-align:center">Didn’t get it? Resend in 0:28 · <a href="#sms">Send by SMS instead</a></p>
+  </form>
+</main>
+<script src="assets/store.js"></script>
+<script>document.getElementById('x').innerHTML = RP.ic.close; RP.bindCommon();</script>
+</body>
+</html>

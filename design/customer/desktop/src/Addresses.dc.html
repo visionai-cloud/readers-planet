@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Addresses</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.ad a{text-decoration:none}.ad a:hover{text-decoration:underline}
+.ad .nav a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="ad" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" signedIn="{{ true }}" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+    <nav class="nav" aria-label="Account" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 2px">
+      <span style="padding: 0 12px 12px; display: flex; flex-direction: column"><strong style="font-size: 17px">Ayesha Khan</strong><span style="font-size: 14px; color: #4A5468">+92 300 1234567</span></span>
+      <a href="AccountOrders.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Orders</a>
+      <a href="Wishlist.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Wishlist and alerts</a>
+      <a href="Addresses.dc.html" aria-current="page" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; background: #FFF4DC; font-weight: 700">Addresses</a>
+      <a href="PrintStatus.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Print jobs</a>
+      <a href="#profile" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Profile and phone</a>
+    </nav>
+
+    <section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700">Addresses</h1>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 16px">
+        <div style="padding: 20px; background: #FFFFFF; border: 2px solid #172033; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15px">
+          <span style="display: flex; align-items: center; justify-content: space-between"><strong style="font-size: 16px">Home</strong><span style="padding: 2px 10px; border-radius: 999px; background: #FFF4DC; font-size: 12px; font-weight: 700">Default</span></span>
+          <span>Ayesha Khan · +92 300 1234567</span><span>[House and street], Model Town, Lahore</span><span style="color: #4A5468">Landmark: [near …]</span>
+          <span style="display: flex; gap: 16px; margin-top: 6px"><a href="#edit" style="font-weight: 600; text-decoration: underline">Edit</a><a href="#remove" style="font-weight: 600; color: #A32019; text-decoration: underline">Remove</a></span>
+        </div>
+        <div style="padding: 20px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 15px">
+          <strong style="font-size: 16px">Office</strong>
+          <span>Ayesha Khan · +92 300 1234567</span><span>[Office address], Gulberg III, Lahore</span><span style="color: #4A5468">Deliver 9 am – 5 pm, Mon–Fri</span>
+          <span style="display: flex; gap: 16px; margin-top: 6px"><a href="#edit" style="font-weight: 600; text-decoration: underline">Edit</a><a href="#default" style="font-weight: 600; text-decoration: underline">Make default</a><a href="#remove" style="font-weight: 600; color: #A32019; text-decoration: underline">Remove</a></span>
+        </div>
+      </div>
+
+      <form style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 700">Add an address</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="an" style="font-size: 15px; font-weight: 600">Full name <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="an" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="ap" style="font-size: 15px; font-weight: 600">Mobile number <span style="font-weight: 400; color: #4A5468">(required, for the rider)</span></label><input id="ap" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; position: relative">
+            <label for="ac" style="font-size: 15px; font-weight: 600">City <span style="font-weight: 400; color: #4A5468">(required)</span></label>
+            <input id="ac" role="combobox" aria-expanded="true" aria-controls="cities" defaultValue="Rawal" style="height: 48px; padding: 0 14px; font: inherit; border: 2px solid #172033; border-radius: 8px; box-sizing: border-box">
+            <ul id="cities" role="listbox" style="position: absolute; top: 84px; left: 0; right: 0; z-index: 2; margin: 0; padding: 6px 0; list-style: none; background: #FFFFFF; border: 1px solid #D3D8E1; border-radius: 8px; box-shadow: 0 12px 24px -12px rgba(23,32,51,0.4)">
+              <li role="option" aria-selected="true" style="padding: 10px 14px; background: #F0F2F6"><strong>Rawal</strong>pindi</li>
+              <li role="option" aria-selected="false" style="padding: 10px 14px"><strong>Rawal</strong>akot</li>
+            </ul>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="aa" style="font-size: 15px; font-weight: 600">Area or town <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="aa" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="ah" style="font-size: 15px; font-weight: 600">House, street and block <span style="font-weight: 400; color: #4A5468">(required)</span></label><textarea id="ah" rows="2" style="padding: 12px 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; resize: vertical"></textarea></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="al" style="font-size: 15px; font-weight: 600">Nearest landmark <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="al" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <legend style="float: left; margin-right: 6px; font-size: 15px; font-weight: 600">Label</legend>
+          <label style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #D3D8E1; border-radius: 999px; cursor: pointer"><input type="radio" name="lab" style="margin: 0; accent-color: #172033">Home</label>
+          <label style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #D3D8E1; border-radius: 999px; cursor: pointer"><input type="radio" name="lab" style="margin: 0; accent-color: #172033">Office</label>
+          <label style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #D3D8E1; border-radius: 999px; cursor: pointer"><input type="radio" name="lab" style="margin: 0; accent-color: #172033">Other</label>
+        </fieldset>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer"><input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #172033">Make this my default address</label>
+        <button type="submit" style="align-self: flex-start; height: 50px; padding: 0 24px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Save address</button>
+      </form>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

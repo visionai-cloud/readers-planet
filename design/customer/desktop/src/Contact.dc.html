@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Contact us</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.co a{text-decoration:none}.co a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="co" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1180px; margin: 0 auto; padding: 36px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">Contact us</h1>
+      <p style="margin: 0; color: #4A5468">The fastest way to reach us is WhatsApp, [days and hours].</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 14px">
+      <a href="https://wa.me/92XXXXXXXXXX" style="padding: 20px; border-radius: 12px; background: #17804A; color: #FFFFFF; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 18px">WhatsApp</strong><span>[number]</span><span style="font-size: 14px; opacity: 0.9">Replies within [1 hour] in working hours</span></a>
+      <div style="padding: 20px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 18px">Phone</strong><span>[number]</span><span style="font-size: 14px; color: #4A5468">[days and hours]</span></div>
+      <div style="padding: 20px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 18px">Email</strong><span>[address]</span><span style="font-size: 14px; color: #4A5468">Replies within [1 working day]</span></div>
+      <div style="padding: 20px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E3E5EA; display: flex; flex-direction: column; gap: 4px"><strong style="font-size: 18px">Visit the shop</strong><span>[Street address], [area], Lahore</span><span style="font-size: 14px; color: #4A5468">[Opening hours]</span></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px; align-items: start">
+      <form style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 700">Send us a message</h2>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cn" style="font-size: 15px; font-weight: 600">Name</label><input id="cn" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cp" style="font-size: 15px; font-weight: 600">Mobile number</label><input id="cp" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="ct" style="font-size: 15px; font-weight: 600">What is it about?</label>
+          <select id="ct" style="height: 48px; padding: 0 12px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF; color: #172033"><option>An order</option><option>Finding a book</option><option>Print on demand</option><option>Return or replacement</option><option>Bulk or school order</option><option>Something else</option></select></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="co" style="font-size: 15px; font-weight: 600">Order number <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="co" placeholder="RP-" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cm" style="font-size: 15px; font-weight: 600">Message</label><textarea id="cm" rows="4" style="padding: 12px 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; resize: vertical"></textarea></div>
+        <button type="submit" style="align-self: flex-start; height: 50px; padding: 0 24px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Send message</button>
+      </form>
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <div data-picture-slot style="width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; background: #E3E8F1; display: flex; align-items: center; justify-content: center; color: #4A5468">Map or photo of the shop (static image, links to Google Maps)</div>
+        <div style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 700">Complaints</h2>
+          <p style="margin: 0; font-size: 15px; color: #2C3548">If something went wrong, message us with your order number. We reply within [N] working days and tell you what we will do. [Escalation contact.]</p>
+          <span style="font-size: 14px; color: #4A5468">[Registered business name] · [registered address] · NTN [number]</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · All categories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.ac a{text-decoration:none}.ac a:hover{text-decoration:underline}
+a:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main class="ac" style="max-width: 1280px; margin: 0 auto; padding: 28px 32px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <nav aria-label="Breadcrumb" style="font-size: 14px; color: #4A5468; display: flex; gap: 8px"><a href="Main.dc.html" style="color: #4A5468">Home</a><span aria-hidden="true">/</span><span>All categories</span></nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em">All categories</h1>
+          <span style="font-size: 15px; color: #4A5468">[n] categories in 11 departments</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; width: 380px; max-width: 100%">
+          <label for="catfind" style="font-size: 14px; font-weight: 600">Find a category</label>
+          <input id="catfind" type="search" placeholder="e.g. Partition, MDCAT, poetry" style="height: 46px; padding: 0 14px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+        </div>
+      </div>
+    </div>
+
+    <nav aria-label="Jump to department" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; border-top: 1px solid #E3E5EA; border-bottom: 1px solid #E3E5EA">
+      <sc-for list="{{ depts }}" as="d" hint-placeholder-count="11">
+        <a href="#{{ d.id }}" style="min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: #FFFFFF; border: 1px solid #D3D8E1; font-size: 14px; font-weight: 500">{{ d.name }}</a>
+      </sc-for>
+    </nav>
+
+    <sc-for list="{{ depts }}" as="d" hint-placeholder-count="6">
+      <section id="{{ d.id }}" style="display: flex; flex-direction: column; gap: 18px; padding-bottom: 28px; border-bottom: 1px solid #E3E5EA">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px">
+          <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 26px; font-weight: 600"><a href="Category.dc.html">{{ d.name }}</a></h2>
+          <sc-if value="{{ d.urdu }}" hint-placeholder-val="{{ false }}"><span lang="ur" dir="rtl" style="font-family: 'Noto Nastaliq Urdu', serif; font-size: 18px; line-height: 1.6; color: #4A5468">{{ d.urdu }}</span></sc-if>
+          <span style="font-size: 14px; color: #4A5468">[n] books</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 22px 28px">
+          <sc-for list="{{ d.groups }}" as="g" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <a href="Category.dc.html" style="font-size: 15px; font-weight: 700">{{ g.name }}</a>
+              <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+                <a href="Category.dc.html" style="font-size: 14px; color: #3A4356">{{ i }}</a>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+  <dc-import name="WhatsAppFab" hint-size="1px,1px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const D = (id, name, urdu, groups) => ({ id, name, urdu: urdu || '', groups: groups.map(([n, items]) => ({ name: n, items })) });
+    return {
+      depts: [
+        D('fiction', 'Fiction', '', [['Literary fiction', ['Contemporary', 'Prize winners', 'Translated fiction']], ['Pakistani and South Asian', ['Pakistani writers', 'Partition fiction', 'Diaspora']], ['Genre fiction', ['Crime and thriller', 'Fantasy', 'Science fiction', 'Romance']], ['Classics', ['English classics', 'Russian classics', 'World classics']]]),
+        D('urdu', 'Urdu books', 'اردو کتب', [['Novels', ['Social novels', 'Digest novels', 'Historical novels']], ['Poetry', ['Ghazal', 'Nazm', 'Collected works']], ['Afsanay and prose', ['Short stories', 'Essays', 'Mazah (humour)']], ['Travel and memoir', ['Safarnama', 'Autobiography', 'Letters']]]),
+        D('nonfiction', 'Non-fiction', '', [['Self-help', ['Habits', 'Mindfulness', 'Personal finance']], ['Business and money', ['Entrepreneurship', 'Investing', 'Leadership']], ['Biography and memoir', ['Political leaders', 'Sports', 'Pakistani lives']], ['Science, health and travel', ['Popular science', 'Health and fitness', 'Travel writing']]]),
+        D('islamic', 'Religion and Islamic', '', [['Quran and tafsir', ['Translations', 'Tafsir', 'Tajweed']], ['Hadith and seerah', ['Hadith collections', 'Seerah', 'Companions']], ['Fiqh and practice', ['Salah and fasting', 'Family', 'Finance']], ['Sufism and spirituality', ['Sufi poetry', 'Biographies of saints']]]),
+        D('children', 'Children', '', [['By age', ['0–3 years', '4–6 years', '7–9 years', '10–12 years']], ['Picture books', ['Bedtime', 'Animals', 'Learning']], ['Activity and learning', ['Colouring', 'Phonics', 'Urdu qaida']], ['Children’s Islamic', ['Prophets’ stories', 'Duas']]]),
+        D('exam', 'Exam and academic', '', [['Competitive exams', ['CSS', 'PMS', 'PPSC and FPSC', 'ISSB']], ['Entry tests', ['MDCAT', 'ECAT', 'NTS and GAT']], ['School', ['O Levels', 'A Levels', 'Matric and FSc', 'School book lists by class']], ['Language tests', ['IELTS', 'TOEFL', 'GRE and GMAT']]])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

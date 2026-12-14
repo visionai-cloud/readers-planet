@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Print price calculator</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.pc a{text-decoration:none}.pc a:hover{text-decoration:underline}
+.pc .opt:hover:not(:disabled){border-color:#172033}
+.pc .btn:hover{filter:brightness(0.96);text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="pc" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" active="Print on demand" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 28px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <nav aria-label="Breadcrumb" style="font-size: 14px; color: #4A5468; display: flex; gap: 8px"><a href="PrintService.dc.html" style="color: #4A5468">Print on demand</a><span aria-hidden="true">/</span><span>Price calculator</span></nav>
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 38px; line-height: 1.15; font-weight: 700">Work out your printing price</h1>
+      <p style="margin: 0; color: #4A5468">Change any option and the price updates straight away.</p>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px">
+      <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+
+        <section style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 700">Number of pages</h2>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+            <div style="display: flex; align-items: center; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF">
+              <button type="button" aria-label="Fewer pages" onClick="{{ pagesDown }}" style="width: 46px; height: 50px; font: inherit; font-size: 20px; background: none; border: 0; color: #172033; cursor: pointer">−</button>
+              <label for="pages" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Number of pages</label>
+              <input id="pages" inputmode="numeric" value="{{ pagesText }}" onChange="{{ typePages }}" onBlur="{{ setPages }}" style="width: 80px; height: 46px; text-align: center; font: inherit; font-size: 20px; font-weight: 700; border: 0; background: transparent; color: #172033">
+              <button type="button" aria-label="More pages" onClick="{{ pagesUp }}" style="width: 46px; height: 50px; font: inherit; font-size: 20px; background: none; border: 0; color: #172033; cursor: pointer">+</button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{ presets }}" as="p" hint-placeholder-count="4">
+                <button type="button" onClick="{{ p.pick }}" style="{{ p.style }}">{{ p.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <span style="font-size: 14px; color: #4A5468">{{ pagesNote }}</span>
+        </section>
+
+        <sc-for list="{{ groups }}" as="g" hint-placeholder-count="5">
+          <section style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 700">{{ g.title }}</h2>
+            <div role="radiogroup" aria-label="{{ g.title }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px">
+              <sc-for list="{{ g.options }}" as="o" hint-placeholder-count="3">
+                <button type="button" class="opt" role="radio" aria-checked="{{ o.checked }}" disabled="{{ o.disabled }}" onClick="{{ o.pick }}" style="{{ o.style }}">
+                  <span style="font-size: 15px; font-weight: 700">{{ o.label }}</span>
+                  <span style="font-size: 13px">{{ o.sub }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ g.note }}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: #7A4B00">{{ g.note }}</span></sc-if>
+          </section>
+        </sc-for>
+
+        <section style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 700">How many copies?</h2>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+            <div style="display: flex; align-items: center; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF">
+              <button type="button" aria-label="Fewer copies" onClick="{{ qtyDown }}" style="width: 46px; height: 50px; font: inherit; font-size: 20px; background: none; border: 0; color: #172033; cursor: pointer">−</button>
+              <span aria-live="polite" style="width: 64px; text-align: center; font-size: 20px; font-weight: 700">{{ qty }}</span>
+              <button type="button" aria-label="More copies" onClick="{{ qtyUp }}" style="width: 46px; height: 50px; font: inherit; font-size: 20px; background: none; border: 0; color: #172033; cursor: pointer">+</button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{ tiers }}" as="t" hint-placeholder-count="4">
+                <button type="button" onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside aria-label="Your price" style="flex: 1 1 340px; max-width: 400px; position: sticky; top: 16px; padding: 24px; background: #172033; color: #FBFBF9; border-radius: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700">Your price</h2>
+        <div style="display: flex; flex-direction: column">
+          <span aria-live="polite" style="font-size: 40px; font-weight: 700; line-height: 1.1">{{ totalText }}</span>
+          <span style="font-size: 15px; color: #D5DAE4">{{ perCopyText }} per copy × {{ qty }}</span>
+        </div>
+        <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 14px; color: #E6E9F0">
+          <dt>Book</dt><dd style="margin: 0; text-align: right">{{ summary }}</dd>
+          <dt>Before discount</dt><dd style="margin: 0; text-align: right">{{ grossText }}</dd>
+          <dt>Quantity discount</dt><dd style="margin: 0; text-align: right; color: #9EE2BC">{{ discountText }}</dd>
+          <dt>Spine width</dt><dd style="margin: 0; text-align: right">{{ spine }}</dd>
+          <dt>Ready to ship in</dt><dd style="margin: 0; text-align: right">{{ turnaround }}</dd>
+          <dt>Delivery</dt><dd style="margin: 0; text-align: right">By city, at checkout</dd>
+        </dl>
+        <a class="btn" href="PrintUpload.dc.html" style="height: 54px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #F2B33D; color: #172033; font-size: 17px; font-weight: 700">Upload your files</a>
+        <div style="display: flex; gap: 10px">
+          <button type="button" style="flex: 1; height: 46px; font: inherit; font-size: 14px; font-weight: 600; color: #FBFBF9; background: transparent; border: 1.5px solid #8C96AB; border-radius: 8px; cursor: pointer">Save quote</button>
+          <a href="{{ waHref }}" style="flex: 1; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-size: 14px; font-weight: 700">Send on WhatsApp</a>
+        </div>
+        <span style="font-size: 12px; color: #AEB6C6">Sample rates for this mockup. Real rates are set in the admin panel.</span>
+      </aside>
+    </div>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1850}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { size: 'A5', pages: 200, binding: 'paperback', interior: 'bw', paper: '80w', finish: 'matte', qty: 20 };
+  }
+  renderVals() {
+    const s = this.state;
+    const set = (patch) => () => this.setState(patch);
+    const rs = (n) => 'Rs ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const limits = { paperback: [24, 800], hardcover: [48, 800], spiral: [24, 300] };
+    const fixPages = (n, binding) => {
+      const [mn, mx] = limits[binding || s.binding];
+      let p = Math.max(mn, Math.min(mx, Math.round(Number(n) || 0)));
+      if (p % 2) p += 1;
+      return p;
+    };
+    const pages = fixPages(s.pages);
+    const colour = s.interior !== 'bw';
+    const paper = colour && s.paper === '80c' ? '80w' : s.paper;
+    const perPage = s.interior === 'bw' ? { '70w': 1.6, '80w': 1.9, '80c': 2.1 }[paper] : s.interior === 'std' ? { '70w': 6.0, '80w': 6.5 }[paper] : 11;
+    const sizeX = { A5: 1, '6x9': 1.08, B5: 1.25, A4: 1.7 }[s.size];
+    const bind = { paperback: 150, hardcover: 550, spiral: 180 }[s.binding];
+    const finish = s.finish === 'matte' ? 30 : 20;
+    const perCopy = pages * perPage * sizeX + bind + finish;
+    const qty = Math.max(1, s.qty);
+    const disc = qty >= 200 ? 0.25 : qty >= 50 ? 0.18 : qty >= 10 ? 0.10 : 0;
+    const gross = perCopy * qty;
+    const total = gross * (1 - disc);
+    const spineMm = ((pages / (paper === '80c' ? 400 : 444)) + 0.06) * 25.4;
+    const optStyle = (on, dis) => 'min-height: 64px; padding: 10px 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font: inherit; text-align: left; border-radius: 10px; cursor: ' + (dis ? 'not-allowed' : 'pointer') + '; ' +
+      (dis ? 'background: #F7F8FA; color: #8A92A3; border: 1px dashed #D3D8E1' : on ? 'background: #FFF4DC; color: #172033; border: 2px solid #172033' : 'background: #FFFFFF; color: #172033; border: 1px solid #C5CBD6');
+    const chip = (on) => 'min-height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (on ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #D3D8E1');
+    const opt = (key, value, label, sub, disabled) => ({ label, sub, checked: s[key] === value ? 'true' : 'false', disabled: !!disabled,
+      style: optStyle(s[key] === value, disabled), pick: disabled ? () => {} : () => this.setState(key === 'binding' ? { binding: value, pages: fixPages(s.pages, value) } : { [key]: value }) });
+    const sizeLabel = { A5: 'A5', '6x9': '6 × 9 in', B5: 'B5', A4: 'A4' }[s.size];
+    const bindLabel = { paperback: 'paperback', hardcover: 'hardcover', spiral: 'spiral' }[s.binding];
+    const intLabel = { bw: 'B&W', std: 'colour', prem: 'premium colour' }[s.interior];
+    const [mn, mx] = limits[s.binding];
+    return {
+      pagesText: s.pagesRaw != null ? s.pagesRaw : String(pages),
+      pagesNote: 'Between ' + mn + ' and ' + mx + ' pages for ' + bindLabel + '. Odd numbers round up to the next even page.',
+      typePages: (e) => this.setState({ pagesRaw: e.target.value }),
+      setPages: (e) => this.setState({ pages: fixPages(e.target.value), pagesRaw: null }),
+      pagesDown: () => this.setState({ pages: fixPages(pages - 2), pagesRaw: null }),
+      pagesUp: () => this.setState({ pages: fixPages(pages + 2), pagesRaw: null }),
+      presets: [100, 200, 300, 500].map((n) => ({ label: n + ' pages', style: chip(pages === n), pick: () => this.setState({ pages: fixPages(n), pagesRaw: null }) })),
+      groups: [
+        { title: 'Book size', options: [opt('size', 'A5', 'A5', '148 × 210 mm, most novels'), opt('size', '6x9', '6 × 9 in', '152 × 229 mm'), opt('size', 'B5', 'B5', '176 × 250 mm'), opt('size', 'A4', 'A4', '210 × 297 mm, theses')] },
+        { title: 'Binding', options: [opt('binding', 'paperback', 'Paperback', 'Glued spine, 24–800 pages'), opt('binding', 'hardcover', 'Hardcover', 'Case bound, 48–800 pages'), opt('binding', 'spiral', 'Spiral', 'Lies flat, up to 300 pages')] },
+        { title: 'Inside pages', options: [opt('interior', 'bw', 'Black and white', 'Text and line art'), opt('interior', 'std', 'Standard colour', 'Charts, diagrams'), opt('interior', 'prem', 'Premium colour', 'Photos, picture books')] },
+        { title: 'Paper', note: colour ? 'Cream paper is for black-and-white books only.' : '', options: [opt('paper', '70w', '70 gsm white', 'Lighter, thinner'), opt('paper', '80w', '80 gsm white', 'Standard'), opt('paper', '80c', '80 gsm cream', 'Easier on the eyes', colour)] },
+        { title: 'Cover finish', options: [opt('finish', 'matte', 'Matte', 'Soft, no glare'), opt('finish', 'gloss', 'Gloss', 'Shiny, bright colours')] }
+      ],
+      qty,
+      qtyDown: () => this.setState({ qty: Math.max(1, qty - 1) }),
+      qtyUp: () => this.setState({ qty: qty + 1 }),
+      tiers: [[1, '1–9 copies'], [10, '10–49: 10% off'], [50, '50–199: 18% off'], [200, '200+: 25% off']].map(([n, label]) => ({ label, style: chip((n === 1 && qty < 10) || (n === 10 && qty >= 10 && qty < 50) || (n === 50 && qty >= 50 && qty < 200) || (n === 200 && qty >= 200)), pick: () => this.setState({ qty: n }) })),
+      totalText: rs(total), perCopyText: rs(total / qty), grossText: rs(gross),
+      discountText: disc ? '−' + rs(gross * disc) + ' (' + Math.round(disc * 100) + '%)' : 'None under 10 copies',
+      summary: pages + ' pp, ' + sizeLabel + ', ' + bindLabel + ', ' + intLabel,
+      spine: '≈ ' + spineMm.toFixed(1) + ' mm',
+      turnaround: qty >= 50 ? '[7–10] working days' : '[5–7] working days',
+      waHref: 'https://wa.me/92XXXXXXXXXX?text=' + encodeURIComponent('Print quote: ' + qty + ' copies, ' + pages + ' pages, ' + sizeLabel + ', ' + bindLabel + ', ' + intLabel + ', ' + rs(total) + ' total')
+    };
+  }
+}
+</script>
+</body>
+</html>
