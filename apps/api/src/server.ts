@@ -8,7 +8,7 @@ const rootEnv = new URL('../../../.env', import.meta.url);
 if (process.env.NODE_ENV !== 'production' && existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const config = loadConfig(process.env);
-const db = createPrismaClient(config.DATABASE_URL);
+const db = createPrismaClient(config.DATABASE_URL, { poolMax: config.DB_POOL_MAX });
 const app = buildApp({ db, logLevel: config.LOG_LEVEL, version: process.env.APP_VERSION ?? 'dev' });
 app.addHook('onClose', () => db.$disconnect());
 

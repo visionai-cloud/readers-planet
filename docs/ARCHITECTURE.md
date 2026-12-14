@@ -67,8 +67,10 @@ couriers later (PostEx / Leopards / TCS)
     are never blocked.
 - **Network access:**
   - The VPS firewall accepts ports 80/443 only from Cloudflare's IP ranges, plus SSH for admins.
-  - Supabase connections from `api`/`worker` use the pooled connection string (`DATABASE_URL`).
-  - Migrations use a direct connection (`DIRECT_URL`).
+  - `api`/`worker` are long-running, so they connect through Supabase's **session pooler** (port 5432,
+    IPv4) as `DATABASE_URL`, each with a small app-side pool (`DB_POOL_MAX`, default 10). The transaction
+    pooler (6543) is for serverless clients and isn't used. The instance allows 60 connections in total.
+  - Migrations use `DIRECT_URL`: the direct connection (IPv6), or the session pooler from IPv4-only hosts.
 - **Region:** the VPS and Supabase are in the same region, Mumbai (`ap-south-1`) or Singapore.
   Measure ping from Lahore/Karachi before choosing.
 
