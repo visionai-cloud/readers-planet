@@ -6,7 +6,8 @@
     },
     "build": {
       "dependsOn": ["^build", "generate", "^generate"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "passThroughEnv": ["ALLOW_INDEXING", "API_INTERNAL_URL"]
     },
     "lint": {},
     "typecheck": {
@@ -20,6 +21,10 @@
     "dev": {
       "cache": false,
       "persistent": true
+    },
+    "e2e": {
+      "dependsOn": ["build"],
+      "cache": false
     }
   }
 }

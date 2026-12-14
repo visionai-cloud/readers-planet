@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* Design tokens from the approved mockups (design/customer/assets/store.css). */
+@theme {
+  --color-paper: #fbfbf9;
+  --color-surface: #ffffff;
+  --color-soft: #f0f2f6;
+  --color-ink: #172033;
+  --color-ink-2: #3a4356;
+  --color-muted: #4a5468;
+  --color-line: #e3e5ea;
+  --color-line-strong: #c5cbd6;
+  --color-marigold: #f2b33d;
+  --color-marigold-soft: #fff4dc;
+  --color-ok: #1e7b4f;
+  --color-warn: #b26a00;
+  --color-bad: #a32019;
+  --color-whatsapp: #17804a;
+
+  --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: var(--font-literata), Georgia, serif;
+  --font-urdu: var(--font-nastaliq), serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
