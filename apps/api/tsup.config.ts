@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
-// One ESM bundle for the container. Workspace packages (@rp/*) are compiled in; npm dependencies stay
-// external and come from node_modules (installed with `pnpm deploy --prod`).
+// One self-contained ESM bundle: workspace packages and npm dependencies (Fastify, Zod, Prisma client,
+// pg) are all compiled in, so the runtime image needs no node_modules.
 export default defineConfig({
   entry: ['src/server.ts'],
   format: ['esm'],
@@ -9,5 +9,11 @@ export default defineConfig({
   target: 'node22',
   sourcemap: true,
   clean: true,
-  noExternal: [/^@rp\//],
+  // .mjs so the bundle runs as ESM without a package.json next to it.
+  outExtension: () => ({ js: '.mjs' }),
+  noExternal: [/.*/],
+  // Optional native driver that pg only loads when asked to; we never ask.
+  external: ['pg-native'],
+  // Some bundled dependencies are CommonJS and call require().
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 });
