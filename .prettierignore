@@ -1,0 +1,8 @@
+# Hand-written design mockups, research, vendored skills and generated files keep their own formatting.
+design/
+research/
+.claude/
+docs/
+*.md
+pnpm-lock.yaml
+**/generated/
