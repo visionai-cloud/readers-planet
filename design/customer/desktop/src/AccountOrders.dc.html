@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Your orders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.ac a{text-decoration:none}.ac a:hover{text-decoration:underline}
+.ac .nav a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="ac" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" signedIn="{{ true }}" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+    <nav class="nav" aria-label="Account" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 2px">
+      <span style="padding: 0 12px 12px; display: flex; flex-direction: column"><strong style="font-size: 17px">Ayesha Khan</strong><span style="font-size: 14px; color: #4A5468">+92 300 1234567</span></span>
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+        <a href="{{ n.href }}" aria-current="{{ n.current }}" style="{{ n.style }}">{{ n.label }}</a>
+      </sc-for>
+    </nav>
+
+    <section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700">Your orders</h1>
+      <div role="tablist" aria-label="Filter orders" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+          <button type="button" role="tab" aria-selected="{{ t.sel }}" style="{{ t.style }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+
+      <sc-for list="{{ orders }}" as="o" hint-placeholder-count="4">
+        <article style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; overflow: hidden">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 14px 20px; background: #F7F8FA; border-bottom: 1px solid #E3E5EA; font-size: 14px">
+            <div style="display: flex; flex-wrap: wrap; gap: 6px 28px">
+              <span><span style="color: #4A5468">Order</span> <strong>{{ o.id }}</strong></span>
+              <span><span style="color: #4A5468">Placed</span> {{ o.date }}</span>
+              <span><span style="color: #4A5468">Total</span> <strong>{{ o.total }}</strong></span>
+              <span><span style="color: #4A5468">Payment</span> {{ o.pay }}</span>
+            </div>
+            <span style="{{ o.pill }}">{{ o.status }}</span>
+          </div>
+          <div style="padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+            <div style="display: flex; align-items: center; gap: 14px; min-width: 0">
+              <span style="display: flex; gap: 8px">
+                <sc-for list="{{ o.covers }}" as="c" hint-placeholder-count="2"><span aria-hidden="true" style="{{ c }}"></span></sc-for>
+              </span>
+              <span style="display: flex; flex-direction: column; min-width: 0">
+                <span style="font-family: Literata, Georgia, serif; font-weight: 600">{{ o.items }}</span>
+                <span style="font-size: 14px; color: #3A4356">{{ o.note }}</span>
+              </span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <sc-for list="{{ o.actions }}" as="a" hint-placeholder-count="2">
+                <a href="{{ a.href }}" style="{{ a.style }}">{{ a.label }}</a>
+              </sc-for>
+            </div>
+          </div>
+        </article>
+      </sc-for>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const navItems = [['Orders', 'AccountOrders.dc.html'], ['Wishlist and alerts', 'Wishlist.dc.html'], ['Addresses', 'Addresses.dc.html'], ['Print jobs', 'PrintStatus.dc.html'], ['Profile and phone', '#profile'], ['Notifications', '#notifications'], ['Sign out', 'Main.dc.html']];
+    const cov = (bg) => 'width: 40px; height: 60px; border-radius: 2px 3px 3px 2px; box-shadow: inset 3px 0 0 rgba(0,0,0,0.16); background: ' + bg;
+    const pill = (bg, fg) => 'padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: ' + bg + '; color: ' + fg;
+    const primary = 'height: 42px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-size: 14px; font-weight: 600';
+    const ghost = 'height: 42px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #172033; color: #172033; font-size: 14px; font-weight: 600; box-sizing: border-box';
+    const wa = 'height: 42px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-size: 14px; font-weight: 700';
+    const act = (label, href, style) => ({ label, href, style });
+    return {
+      nav: navItems.map(([label, href], i) => ({ label, href, current: i === 0 ? 'page' : 'false',
+        style: 'min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; ' + (i === 0 ? 'background: #FFF4DC; font-weight: 700' : 'font-weight: 500') })),
+      tabs: ['All (4)', 'In progress (2)', 'Delivered (1)', 'Cancelled and returns (1)'].map((label, i) => ({ label, sel: i === 0 ? 'true' : 'false',
+        style: 'min-height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (i === 0 ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #D3D8E1') })),
+      orders: [
+        { id: 'RP-[10521]', date: '[Sat 21 Dec]', total: 'Rs [total]', pay: 'Cash on delivery', status: 'Waiting for your confirmation', pill: pill('#FFF4DC', '#7A4B00'),
+          covers: [cov('#3D2C4E')], items: 'The Psychology of Money', note: 'We tried to call you. Confirm so we can ship today.',
+          actions: [act('Confirm on WhatsApp', '#confirm', wa), act('Cancel order', '#cancel', ghost)] },
+        { id: 'RP-[10482]', date: '[Mon 16 Dec]', total: 'Rs [total]', pay: 'Cash on delivery', status: 'Shipped', pill: pill('#E3EDFB', '#1D4A8F'),
+          covers: [cov('#E9C46A'), cov('#C8553D')], items: 'Atomic Habits and 1 more', note: 'Arrives [Thu 19 Dec] with [Courier]',
+          actions: [act('Track order', 'OrderDetail.dc.html', primary), act('View details', 'OrderDetail.dc.html', ghost)] },
+        { id: 'RP-[10377]', date: '[Tue 3 Dec]', total: 'Rs [total]', pay: 'JazzCash', status: 'Delivered', pill: pill('#E3F2EA', '#14603A'),
+          covers: [cov('#2E5E4E')], items: 'Raja Gidh', note: 'Delivered [Fri 6 Dec]. Return or replace until [date].',
+          actions: [act('Buy again', 'MiniCart.dc.html', primary), act('Write a review', 'Product.dc.html#reviews', ghost), act('Return or replace', '#return', ghost)] },
+        { id: 'RP-[10230]', date: '[Thu 21 Nov]', total: 'Rs [total]', pay: 'Bank transfer', status: 'Cancelled, refunded', pill: pill('#ECEEF2', '#3A4356'),
+          covers: [cov('#264653')], items: 'Deep Work', note: 'Refunded to your bank account on [date]',
+          actions: [act('View details', 'OrderDetail.dc.html', ghost)] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

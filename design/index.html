@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Readers Planet · design screens</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800&family=Literata:opsz,wght@7..72,700&display=swap">
+<style>
+  :root { --ink: #172033; --muted: #4A5468; --line: #D5DAE3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E9ECF1; color: var(--ink); font-family: 'Hanken Grotesk', system-ui, sans-serif; }
+  header { padding: 28px 32px 8px; }
+  h1 { font-family: Literata, Georgia, serif; margin: 0; font-size: 28px; }
+  h2 { margin: 0; padding: 28px 32px 4px; font-size: 20px; }
+  p { margin: 6px 0 0; color: var(--muted); max-width: 820px; }
+  .sub { padding: 0 32px; }
+  .rail { display: flex; gap: 28px; padding: 18px 32px 12px; overflow-x: auto; }
+  figure { margin: 0; flex: none; display: flex; flex-direction: column; gap: 10px; }
+  .phone { width: 390px; height: 844px; border-radius: 34px; border: 10px solid #111827; background: #111827; overflow: hidden; box-shadow: 0 20px 40px rgba(17,24,39,.22); }
+  .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 24px; background: #fff; }
+  figcaption { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; padding: 0 6px; }
+  figcaption a { color: var(--muted); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 360px); gap: 28px; padding: 18px 32px 12px; }
+  .thumb { width: 360px; height: 260px; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); background: #fff; box-shadow: 0 10px 24px rgba(17,24,39,.12); }
+  .thumb iframe { width: 1440px; height: 1040px; border: 0; transform: scale(.25); transform-origin: 0 0; pointer-events: none; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 32px 0; }
+  .links a { padding: 8px 12px; border-radius: 8px; background: #fff; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Readers Planet · design screens</h1>
+  <p>Local mockups. Prices, ratings and counts are sample data; anything in [brackets] is a store fact still to come from the client. Each phone frame scrolls and is clickable. Open a screen on its own to try it at full size.</p>
+</header>
+
+<h2>Customer, mobile</h2>
+<p class="sub">Price and Add to cart sit on the first screen of the product page. Menus open in two taps. The WhatsApp button carries a message for the page you are on.</p>
+<div class="rail" id="cust"></div>
+
+<h2>Customer, desktop</h2>
+<p class="sub">The 30 desktop screens from the design canvas, rebuilt to open from disk. Previews are scaled to a quarter; open one to use it at full size.</p>
+<div class="grid" id="desk"></div>
+
+<h2>Admin, mobile</h2>
+<p class="sub">The same admin pages at phone width: the sidebar becomes a drawer and tables turn into one card per row. Books and the permissions table scroll sideways instead.</p>
+<div class="rail" id="adm"></div>
+
+<h2>Admin, desktop</h2>
+<div class="links" id="admd"></div>
+
+<script src="customer/desktop/assets/screens.js"></script>
+<script>
+const frame = (src, name) => '<figure><div class="phone"><iframe loading="lazy" src="' + src + '" title="' + name + '"></iframe></div><figcaption><span>' + name + '</span><a href="' + src + '">Open</a></figcaption></figure>';
+document.getElementById('cust').innerHTML = [
+  ['m-home.html', 'Home'], ['m-home.html#menu', 'Menu, two taps'], ['m-search.html', 'Search suggestions'], ['m-category.html', 'Category'],
+  ['m-category.html#filters', 'Filter sheet'], ['m-product.html', 'Product'], ['m-product.html#added', 'Added to cart'], ['m-cart.html', 'Cart'],
+  ['m-checkout.html', 'Checkout'], ['m-confirmation.html', 'Order placed'], ['m-signin.html', 'Sign in with WhatsApp code'], ['m-track.html', 'Track order'],
+  ['m-author.html', 'Author'], ['m-print.html', 'Print-on-demand calculator']
+].map(([f, n]) => frame('customer/' + f, n)).join('');
+document.getElementById('desk').innerHTML = (window.DESKTOP_SCREENS || []).map((s) => '<figure><a class="thumb" href="customer/desktop/' + s.file + '" aria-label="Open ' + s.title + '"><iframe loading="lazy" tabindex="-1" src="customer/desktop/' + s.file + '" title="' + s.title + '"></iframe></a><figcaption><span>' + s.title + '</span><a href="customer/desktop/' + s.file + '">Open</a></figcaption></figure>').join('');
+document.getElementById('adm').innerHTML = [
+  ['index.html', 'Dashboard'], ['cod-queue.html', 'COD confirmation'], ['orders.html', 'Orders'], ['order-detail.html', 'Order detail'],
+  ['payments.html', 'Payment checks'], ['print-jobs.html', 'Print jobs'], ['reviews.html', 'Reviews'], ['settings.html#print', 'Print rates']
+].map(([f, n]) => frame('admin/' + f, n)).join('');
+document.getElementById('admd').innerHTML = ['index', 'orders', 'cod-queue', 'order-detail', 'payments', 'books', 'book-edit', 'categories', 'authors', 'print-jobs', 'customers', 'reviews', 'merchandising', 'promotions', 'shipping', 'reports', 'settings']
+  .map((f) => '<a href="admin/' + f + '.html">' + f.replace('-', ' ') + '</a>').join('');
+</script>
+</body>
+</html>

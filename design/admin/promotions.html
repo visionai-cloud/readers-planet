@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discounts and offers · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="promos">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Discounts and offers</h1><p class="sub">Codes, automatic sales, free delivery and bank card offers. Only one offer applies per order unless you allow stacking.</p></div>
+        <div class="row"><button class="btn primary" type="button">Create discount</button></div>
+      </div>
+      <nav class="tabs" aria-label="Offer types"><a href="#" aria-current="page">Discount codes <span class="count">6</span></a><a href="#">Automatic sales <span class="count">3</span></a><a href="#">Free delivery <span class="count">1</span></a><a href="#">Bank card offers <span class="count">0</span></a></nav>
+      <div class="split">
+        <section class="card wide"><div id="codes"></div></section>
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>New discount code</h2></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+              <div class="field"><label for="cd">Code</label><input id="cd" class="input" value="EXAM20"></div>
+              <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px"><legend class="label" style="margin-bottom:6px">Type</legend>
+                <label class="check"><input type="radio" name="ty" checked>Percentage off</label><label class="check"><input type="radio" name="ty">Fixed amount off</label><label class="check"><input type="radio" name="ty">Free delivery</label></fieldset>
+              <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px"><div class="field"><label for="vl">Value</label><input id="vl" class="input" value="20%"></div><div class="field"><label for="mn">Minimum order</label><input id="mn" class="input" value="Rs 2,000"></div></div>
+              <div class="field"><label for="ap">Applies to</label><select id="ap" class="input"><option>Category: Exam and academic</option><option>Whole store</option><option>Selected books</option></select></div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px"><div class="field"><label for="lm">Uses per customer</label><input id="lm" class="input" value="1"></div><div class="field"><label for="en">Ends</label><input id="en" class="input" value="[31 Jan]"></div></div>
+              <label class="check"><input type="checkbox">Exclude print-on-demand orders</label>
+              <button class="btn primary" type="button">Save code</button>
+            </div>
+          </section>
+          <section class="card" style="border-color:#EBB9B4">
+            <div class="hd"><h2>Bank card offers</h2><span class="pill bad">Needs card gateway</span></div>
+            <div class="bd" style="font-size:14px;display:flex;flex-direction:column;gap:8px">
+              <span>Card offers check the first 6 digits of the card at payment, so they need card payments (for example Safepay or PayFast). None is connected.</span>
+              <a class="btn sm" href="settings.html#payments" style="align-self:flex-start">Payment settings</a>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+RP.table('#codes', [
+  { label: 'Code', html: (r) => '<b style="font-family:ui-monospace,Menlo,monospace">' + r.c + '</b>' },
+  { label: 'Offer', key: 'o' }, { label: 'Min. order', cls: 'num', key: 'm' },
+  { label: 'Used', cls: 'num', key: 'u' }, { label: 'Ends', key: 'e' }, { label: 'Status', html: (r) => RP.pill(r.sc, r.s) }
+], [
+  { c: 'WELCOME10', o: '10% off first order', m: 'Rs 1,500', u: 412, e: 'No end', s: 'Active', sc: 'ok' },
+  { c: 'URDU15', o: '15% off Urdu books', m: 'Rs 2,000', u: 96, e: '[31 Dec]', s: 'Active', sc: 'ok' },
+  { c: 'PRINT500', o: 'Rs 500 off print orders', m: 'Rs 10,000', u: 12, e: '[15 Jan]', s: 'Active', sc: 'ok' },
+  { c: 'EIDGIFT', o: 'Free delivery', m: 'Rs 1,000', u: 0, e: 'Starts [date]', s: 'Scheduled', sc: 'info' },
+  { c: 'BOOKFAIR', o: '20% off', m: '—', u: 1204, e: '[30 Nov]', s: 'Ended', sc: 'neutral' },
+  { c: 'TEST100', o: '100% off', m: '—', u: 3, e: '—', s: 'Disabled', sc: 'bad' }
+]);
+</script>
+</body>
+</html>

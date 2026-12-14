@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order RP-10524 · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="orders">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div>
+          <div class="crumbs"><a href="orders.html">Orders</a><span>/</span><span>RP-10524</span></div>
+          <h1>Order RP-10524</h1>
+          <div class="row" style="margin-top:8px">
+            <span class="muted" style="font-size:13px">Order</span><span class="pill info">Open</span>
+            <span class="muted" style="font-size:13px;margin-left:8px">Payment</span><span class="pill warn">COD, to collect</span>
+            <span class="muted" style="font-size:13px;margin-left:8px">Delivery</span><span class="pill info">Packed</span>
+            <span class="muted" style="font-size:13px;margin-left:8px">Placed 16 Dec, 11:02 · Web</span>
+          </div>
+        </div>
+        <div class="row"><button class="btn" type="button">Print invoice</button><button class="btn" type="button">Edit order</button><button class="btn danger" type="button">Cancel</button><a class="btn primary" href="#book">Book courier</a></div>
+      </div>
+
+      <div class="split">
+        <div class="wide">
+          <section class="card">
+            <div class="hd"><h2>Package 1 of 2 · ready to ship</h2><span class="pill info">Packed by Bilal, 12:40</span></div>
+            <div id="p1"></div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Package 2 of 2 · on order</h2><span class="pill warn">Supplier ETA [28 Dec]</span></div>
+            <div id="p2"></div>
+            <div class="bd" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted)">Ships separately at no extra charge. Customer was told at checkout. Purchase order PO-[0441] to [Importer].</div>
+          </section>
+
+          <section class="card" id="book">
+            <div class="hd"><h2>Book with courier</h2><span class="muted" style="font-size:13px">Package 1</span></div>
+            <div class="bd grid g4" style="align-items:end">
+              <div class="field"><label for="cr">Courier</label><select id="cr" class="input"><option>[Courier A] · Rs [rate]</option><option>[Courier B] · Rs [rate]</option><option>[Courier C] · Rs [rate]</option></select></div>
+              <div class="field"><label for="sv">Service</label><select id="sv" class="input"><option>Overnight</option><option>Standard</option></select></div>
+              <div class="field"><label for="wt">Weight (kg)</label><input id="wt" class="input" value="0.9"></div>
+              <div class="field"><label for="cod">COD amount</label><input id="cod" class="input" value="Rs 2,295 + Rs [fee]"></div>
+            </div>
+            <div class="bd" style="padding-top:0" ><div class="spread"><span class="muted" style="font-size:13px">[Courier A] has 9.8% returns in Lahore this month. [Courier B] is 6.1%.</span><button class="btn primary" type="button">Book and print airway bill</button></div></div>
+          </section>
+
+          <section class="card">
+            <div class="hd"><h2>Activity</h2><span class="muted" style="font-size:13px">Internal notes are never shown to the customer</span></div>
+            <div class="bd">
+              <ol class="tl">
+                <li><span class="dot now"></span><span><b>Packed</b> by Bilal · Package 1 <span class="when">· today 12:40</span></span></li>
+                <li><span class="dot ok"></span><span><b>Confirmed by phone</b> by Sana · “Deliver after 5 pm” <span class="when">· today 11:20</span></span></li>
+                <li><span class="dot ok"></span><span><b>WhatsApp confirmation sent</b> (automatic) <span class="when">· today 11:07</span></span></li>
+                <li><span class="dot ok"></span><span><b>Order placed</b> on the website · COD · Rs 2,295 + Rs [fee] <span class="when">· today 11:02</span></span></li>
+              </ol>
+              <div class="field" style="margin-top:6px"><label for="nt">Add internal note</label><textarea id="nt" class="input" rows="2" placeholder="Visible to staff only"></textarea></div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>Customer</h2><a class="btn sm" href="customers.html">Profile</a></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:10px">
+              <b>Ayesha Khan</b>
+              <span>0300 1234567 · ayesha@[example]</span>
+              <div class="row"><span class="tag">4 orders</span><span class="tag">3 delivered</span><span class="tag">0 refused</span></div>
+              <a class="btn wa" href="https://wa.me/923001234567">WhatsApp customer</a>
+            </div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Delivery address</h2><button class="btn sm" type="button">Edit</button></div>
+            <div class="bd" style="font-size:14px;display:flex;flex-direction:column;gap:4px">
+              <span>[House and street], Model Town, Lahore</span>
+              <span class="muted">Landmark: [near …]</span>
+              <span class="muted">Note: deliver after 5 pm</span>
+            </div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Payment</h2></div>
+            <div class="bd">
+              <dl class="dl" style="grid-template-columns:1fr auto">
+                <dt>Items</dt><dd class="num">Rs 6,245</dd>
+                <dt>Discount</dt><dd class="num">−Rs 365</dd>
+                <dt>Delivery</dt><dd class="num">Rs [fee]</dd>
+                <dt>Collect, package 1</dt><dd class="num">Rs 2,295 + fee</dd>
+                <dt>Collect, package 2</dt><dd class="num">Rs 3,950</dd>
+              </dl>
+            </div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Tags</h2></div>
+            <div class="bd row"><span class="tag">Returning customer</span><span class="tag">Split shipment</span><button class="chip" type="button">+ Add tag</button></div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const cols = [
+  { label: 'Book', html: (r) => '<span class="row" style="flex-wrap:nowrap">' + RP.cover(r.bg) + '<span><b>' + r.t + '</b><br><span class="muted" style="font-size:12px">' + r.e + '</span></span></span>' },
+  { label: 'ISBN', key: 'isbn' }, { label: 'Shelf', key: 'bin' },
+  { label: 'Qty', cls: 'num', key: 'q' }, { label: 'Price', cls: 'num', html: (r) => RP.money(r.p) }
+];
+RP.table('#p1', cols, [
+  { t: 'Atomic Habits', e: 'Paperback, English, [Publisher A]', isbn: '[ISBN]', bin: 'B-14', q: 1, p: 1095, bg: '#E9C46A' },
+  { t: 'Peer-e-Kamil', e: 'Paperback, Urdu', isbn: '[ISBN]', bin: 'U-03', q: 1, p: 1200, bg: '#C8553D' }
+]);
+RP.table('#p2', cols, [{ t: 'Project Hail Mary', e: 'Paperback, English', isbn: '[ISBN]', bin: 'On order', q: 1, p: 3950, bg: '#1F3A5F' }]);
+</script>
+</body>
+</html>

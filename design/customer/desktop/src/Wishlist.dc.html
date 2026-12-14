@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Wishlist and alerts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.wl a{text-decoration:none}.wl a:hover{text-decoration:underline}
+.wl .nav a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="wl" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" signedIn="{{ true }}" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px">
+    <nav class="nav" aria-label="Account" style="flex: 1 1 220px; max-width: 250px; display: flex; flex-direction: column; gap: 2px">
+      <span style="padding: 0 12px 12px; display: flex; flex-direction: column"><strong style="font-size: 17px">Ayesha Khan</strong><span style="font-size: 14px; color: #4A5468">+92 300 1234567</span></span>
+      <a href="AccountOrders.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Orders</a>
+      <a href="Wishlist.dc.html" aria-current="page" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; background: #FFF4DC; font-weight: 700">Wishlist and alerts</a>
+      <a href="Addresses.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Addresses</a>
+      <a href="PrintStatus.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Print jobs</a>
+      <a href="#profile" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 500">Profile and phone</a>
+    </nav>
+
+    <section style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 30px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700">Wishlist <span style="font-weight: 400; font-size: 22px; color: #4A5468">(4)</span></h1>
+        <div style="display: flex; gap: 10px">
+          <button type="button" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: #FFFFFF; border: 1.5px solid #172033; border-radius: 8px; cursor: pointer">Share list on WhatsApp</button>
+          <button type="button" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Add all in stock to cart</button>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 32px 24px">
+        <sc-for list="{{ books }}" as="b" hint-placeholder-count="4"><dc-import name="BookCard" book="{{ b }}" hint-size="100%,500px"></dc-import></sc-for>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 24px; font-weight: 600">Alerts</h2>
+        <div style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
+          <sc-for list="{{ alerts }}" as="a" hint-placeholder-count="4">
+            <div style="{{ a.row }}">
+              <span style="{{ a.badge }}">{{ a.kind }}</span>
+              <span style="flex: 1 1 260px; display: flex; flex-direction: column"><a href="{{ a.href }}" style="font-weight: 600">{{ a.title }}</a><span style="font-size: 14px; color: #4A5468">{{ a.note }}</span></span>
+              <span style="font-size: 14px; color: #3A4356">{{ a.via }}</span>
+              <button type="button" style="height: 38px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: none; border: 1px solid #D3D8E1; border-radius: 8px; cursor: pointer">Stop</button>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const badge = (bg, fg) => 'min-width: 110px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; text-align: center; background: ' + bg + '; color: ' + fg;
+    const row = (i) => 'display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 16px 20px; ' + (i ? 'border-top: 1px solid #E3E5EA' : '');
+    const alerts = [
+      ['Back in stock', badge('#E3F2EA', '#14603A'), 'Mindset, Carol S. Dweck', 'Out of stock. We will message you when it arrives.', 'WhatsApp', 'Product.dc.html'],
+      ['Pre-order', badge('#E3EDFB', '#1D4A8F'), 'Can’t Hurt Me, paperback', 'Expected [date]. Pay when it ships.', 'WhatsApp and SMS', 'Product.dc.html'],
+      ['Author', badge('#FFF4DC', '#7A4B00'), 'Umera Ahmed', 'New books by this author', 'Email', 'Author.dc.html'],
+      ['Price drop', badge('#FBE7E5', '#8E1B15'), 'Sapiens, hardcover', 'Tell me if it goes below Rs 3,000', 'WhatsApp', 'Product.dc.html']
+    ];
+    return {
+      books: [
+        { title: 'Deep Work', author: 'Cal Newport', price: 1450, stock: 'in', bg: '#264653', fg: '#E9F1F2', rating: 4.6, reviews: 40 },
+        { title: 'Aab-e-Hayat', author: 'Umera Ahmed', urdu: 'آبِ حیات', price: 1800, stock: 'in', bg: '#2E5E4E', fg: '#EFE7D3' },
+        { title: 'Mindset', author: 'Carol S. Dweck', price: 1550, stock: 'out', bg: '#8C2F39', fg: '#FBE9E7' },
+        { title: 'Dune', author: 'Frank Herbert', price: 3200, stock: 'order', bg: '#D4A373', fg: '#2A1E14' }
+      ],
+      alerts: alerts.map((a, i) => ({ kind: a[0], badge: a[1], title: a[2], note: a[3], via: 'By ' + a[4], href: a[5], row: row(i) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Upload your book files</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.pu a{text-decoration:none}.pu a:hover{text-decoration:underline}
+.pu .btn:hover{filter:brightness(0.96);text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="pu" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" active="Print on demand" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 28px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <ol aria-label="Steps" style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px">
+      <li style="display: flex; align-items: center; gap: 8px; color: #1E7B4F; font-weight: 600"><span style="width: 26px; height: 26px; border-radius: 50%; background: #1E7B4F; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 13px">✓</span>Options</li>
+      <li aria-current="step" style="display: flex; align-items: center; gap: 8px; font-weight: 700"><span style="width: 26px; height: 26px; border-radius: 50%; background: #F2B33D; display: inline-flex; align-items: center; justify-content: center; font-size: 13px">2</span>Upload files</li>
+      <li style="display: flex; align-items: center; gap: 8px; color: #4A5468"><span style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #C5CBD6; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; box-sizing: border-box">3</span>Approve proof</li>
+      <li style="display: flex; align-items: center; gap: 8px; color: #4A5468"><span style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #C5CBD6; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; box-sizing: border-box">4</span>Pay and confirm</li>
+    </ol>
+    <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 700">Upload your book files</h1>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px">
+      <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+        <section style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 700">Interior PDF</h2>
+            <button type="button" style="min-height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: #FFFFFF; border: 1.5px solid #172033; border-radius: 8px; cursor: pointer">Replace file</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 10px; background: #F7F8FA">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#172033" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path></svg>
+            <span style="flex: 1; display: flex; flex-direction: column"><strong>my-novel-interior.pdf</strong><span style="font-size: 14px; color: #4A5468">214 pages · 12.4 MB · uploaded</span></span>
+          </div>
+          <h3 style="margin: 4px 0 0; font-size: 15px; font-weight: 700">Automatic checks</h3>
+          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{ checks }}" as="c" hint-placeholder-count="6">
+              <li style="{{ c.row }}">
+                <span aria-hidden="true" style="{{ c.icon }}">{{ c.mark }}</span>
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px">{{ c.title }}</strong><span style="font-size: 14px; color: #3A4356">{{ c.text }}</span></span>
+                <span style="font-size: 12px; font-weight: 700; text-transform: none; color: #3A4356">{{ c.kind }}</span>
+              </li>
+            </sc-for>
+          </ul>
+          <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer"><input type="checkbox" style="width: 18px; height: 18px; margin: 3px 0 0; accent-color: #172033">I understand the two images on pages 34 and 87 may print slightly blurry.</label>
+        </section>
+
+        <section style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 18px; font-weight: 700">Cover PDF</h2>
+          <label for="coverfile" style="padding: 30px 20px; border: 2px dashed #C5CBD6; border-radius: 12px; background: #FBFBF9; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; cursor: pointer">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#172033" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 16v4h16v-4"></path></svg>
+            <strong>Drag your cover PDF here, or choose a file</strong>
+            <span style="font-size: 14px; color: #4A5468">One PDF with back cover, spine and front cover. Up to [200] MB.</span>
+            <input id="coverfile" type="file" accept="application/pdf" style="position: absolute; width: 1px; height: 1px; opacity: 0">
+          </label>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #F0F2F6; font-size: 15px">
+            <span>Cover template for <strong>214 pages, A5, paperback</strong>: spine <strong>≈ 13.8 mm</strong></span>
+            <a href="#template" style="font-weight: 700; text-decoration: underline">Download template (PDF)</a>
+          </div>
+          <span style="font-size: 14px; color: #4A5468">No cover yet? <a href="https://wa.me/92XXXXXXXXXX?text=Hi%2C%20I%20need%20help%20designing%20a%20book%20cover" style="text-decoration: underline; font-weight: 600">Ask us about cover design</a> ([price]).</span>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 340px; max-width: 400px; display: flex; flex-direction: column; gap: 16px">
+        <div style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 700">Preview</h2>
+          <div aria-label="Page 1 preview with trim and bleed lines" role="img" style="position: relative; align-self: center; width: 220px; height: 300px; background: #FFFFFF; box-shadow: 0 6px 20px -8px rgba(23,32,51,0.4)">
+            <span style="position: absolute; inset: 8px; border: 1px dashed #A32019"></span>
+            <span style="position: absolute; inset: 24px; border: 1px dashed #2457A6"></span>
+            <span style="position: absolute; left: 34px; right: 34px; top: 44px; display: flex; flex-direction: column; gap: 7px"><span style="height: 10px; width: 70%; background: #9AA3B5"></span><span style="height: 4px; background: #D3D8E1"></span><span style="height: 4px; background: #D3D8E1"></span><span style="height: 4px; width: 80%; background: #D3D8E1"></span><span style="height: 4px; background: #D3D8E1"></span><span style="height: 4px; width: 60%; background: #D3D8E1"></span></span>
+          </div>
+          <div style="display: flex; justify-content: center; gap: 16px; font-size: 13px"><span style="color: #A32019">--- trim edge</span><span style="color: #2457A6">--- safe area</span></div>
+          <a href="#flip" style="text-align: center; font-weight: 600; text-decoration: underline">Open page-by-page preview</a>
+        </div>
+        <div style="padding: 22px; background: #172033; color: #FBFBF9; border-radius: 12px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 14px; color: #D5DAE4">20 copies · 214 pages · A5 · paperback · B&amp;W · 80 gsm</span>
+          <span style="font-size: 30px; font-weight: 700">Rs [updated total]</span>
+          <span style="font-size: 13px; color: #F2C66B">Price updated: your file has 214 pages, not 200.</span>
+          <button type="button" disabled style="height: 52px; font: inherit; font-size: 16px; font-weight: 700; color: #5F6778; background: #D3D8E1; border: 0; border-radius: 8px; cursor: not-allowed">Continue to proof</button>
+          <span style="font-size: 13px; color: #C9D0DD">Upload the cover and tick the image warning to continue.</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const K = { ok: ['#1E7B4F', '#E3F2EA', '✓', 'Passed'], warn: ['#7A4B00', '#FFF4DC', '!', 'Warning'], fix: ['#8E1B15', '#FBE7E5', '×', 'Must fix'], info: ['#1D4A8F', '#E3EDFB', 'i', 'Updated'] };
+    const c = (kind, title, text) => { const [fg, bg, mark, label] = K[kind]; return { title, text, mark, kind: label,
+      row: 'display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px; background: ' + bg,
+      icon: 'width: 26px; height: 26px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #FFFFFF; background: ' + fg }; };
+    return {
+      checks: [
+        c('ok', 'Page size matches A5 with 3 mm bleed', '154 × 216 mm on every page'),
+        c('ok', 'Fonts are embedded', 'Including Jameel Noori Nastaleeq on 12 pages'),
+        c('ok', 'Not password-protected', 'We can print it as it is'),
+        c('info', 'Page count changed the price', 'Your file has 214 pages; the quote was for 200. The new price is on the right.'),
+        c('warn', '2 images are below 300 ppi', 'Pages 34 and 87 are 150 ppi and may look soft. Replace them, or tick to accept.'),
+        c('ok', 'Text is inside the safe area', 'Nothing closer than 12 mm to the trim edge')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

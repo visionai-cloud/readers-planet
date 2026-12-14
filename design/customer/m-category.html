@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fiction (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .tools { position: sticky; top: 0; z-index: 10; background: var(--paper); padding: 10px var(--gutter); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-bottom: 1px solid var(--line); }
+  .tools .btn { min-height: 44px; font-size: 15px; border-color: var(--line-strong); }
+  .facet { border-bottom: 1px solid var(--line); }
+  .facet summary { list-style: none; min-height: 56px; padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; font-weight: 800; cursor: pointer; }
+  .facet summary::-webkit-details-marker { display: none; }
+  .facet[open] summary .chev { transform: rotate(90deg); }
+  .facet .chev { transition: transform .25s var(--spring); }
+  .facet .opts { padding: 0 var(--gutter) 14px; display: flex; flex-direction: column; gap: 2px; }
+  .facet label { min-height: 44px; display: flex; align-items: center; gap: 12px; font-size: 15px; }
+  .facet label input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
+  .facet label .n { margin-left: auto; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body class="no-buybar">
+<div id="hdr"></div>
+<main>
+  <nav aria-label="Breadcrumb" class="pad hint" style="padding-top:12px"><a href="m-home.html">Home</a> › Fiction</nav>
+  <div class="pad" style="padding-top:6px;padding-bottom:10px"><h1 style="font-size:28px">Fiction</h1><p class="hint">4,120 books · sample count</p></div>
+  <div class="chips noscroll" style="padding-bottom:10px" id="subs"></div>
+  <div class="tools">
+    <button class="btn" type="button" data-open="filters">Filter <span class="tag" style="background:var(--ink);color:#fff">2</span></button>
+    <label class="sr" for="sort">Sort by</label>
+    <select id="sort" class="btn" style="appearance:auto;padding:0 10px"><option>Sort: Bestselling</option><option>Newest</option><option>Price: low to high</option><option>Price: high to low</option><option>Top rated</option></select>
+  </div>
+  <div class="row pad" style="padding-top:12px;padding-bottom:16px">
+    <button class="chip" type="button" aria-label="Remove filter: In stock">In stock ✕</button>
+    <button class="chip" type="button" aria-label="Remove filter: English">English ✕</button>
+    <button class="btn ghost sm" type="button" style="text-decoration:underline">Clear all</button>
+  </div>
+  <div class="grid2" id="grid"></div>
+  <div class="pad stack" style="padding-top:24px;align-items:center">
+    <span class="hint">Showing 8 of 1,284</span>
+    <div class="progress" style="width:160px"><i style="width:8%;background:var(--ink)"></i></div>
+    <button class="btn block" type="button">Show more books</button>
+  </div>
+</main>
+
+<div class="overlay" id="filters">
+  <div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fh">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sh-hd"><h2 id="fh">Filter</h2><button class="icon-btn" type="button" data-close aria-label="Close filters">✕</button></div>
+    <div class="sh-bd" id="facets"></div>
+    <div class="sh-ft"><button class="btn" type="button" style="flex:1">Clear all</button><button class="btn dark" type="button" data-close style="flex:2">Show 1,284 books</button></div>
+  </div>
+</div>
+
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header();
+const B = RP.B;
+document.getElementById('subs').innerHTML = ['Literary fiction 820', 'Classics 610', 'Crime and thrillers 540', 'Fantasy 380', 'Pakistani writing in English 210', 'See all 46'].map((s) => { const p = s.split(/ (?=[\d,]+$)/); return '<a class="chip" href="m-category.html">' + p[0] + ' <span class="muted" style="font-weight:500">' + p[1] + '</span></a>'; }).join('');
+document.getElementById('grid').innerHTML = [B.homefire, B.klara, B.exitwest, B.kite, B.alchemist, B.burnt, B.thinking, B.atomic].map((b) => RP.card(b)).join('');
+const facet = (name, open, opts) => '<details class="facet"' + (open ? ' open' : '') + '><summary>' + name + RP.ic.chev + '</summary><div class="opts">' + opts.map(([l, n, on]) => '<label><input type="checkbox"' + (on ? ' checked' : '') + '>' + l + '<span class="n">' + n + '</span></label>').join('') + '</div></details>';
+document.getElementById('facets').innerHTML =
+  facet('Availability', true, [['In stock', '1,284', 1], ['On order', '2,410'], ['Pre-order', '38']]) +
+  facet('Language', true, [['English', '3,050', 1], ['Urdu', '960'], ['Other', '110']]) +
+  facet('Format', false, [['Paperback', '3,320'], ['Hardcover', '690'], ['Box set', '45']]) +
+  facet('Price', false, [['Under Rs 1,000', '880'], ['Rs 1,000 – 2,000', '2,140'], ['Rs 2,000 – 4,000', '930'], ['Over Rs 4,000', '170']]) +
+  facet('Author', false, [['Kamila Shamsie', '12'], ['Mohsin Hamid', '9'], ['Khaled Hosseini', '7'], ['Kazuo Ishiguro', '11']]) +
+  facet('Publisher', false, [['[Publisher A]', '410'], ['[Publisher B]', '380'], ['[Publisher C]', '120']]) +
+  '<p class="hint pad" style="padding-top:12px;padding-bottom:16px">Counts update as you tick. Sample numbers.</p>';
+RP.footer(); RP.menu(); RP.fab('I am looking for a book in Fiction'); RP.bindCommon();
+</script>
+</body>
+</html>

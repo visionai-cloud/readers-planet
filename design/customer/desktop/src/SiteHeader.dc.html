@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site header</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+.rph a{text-decoration:none}.rph a:hover{text-decoration:underline}
+.rph a:focus-visible,.rph button:focus-visible,.rph input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="rph" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <div style="background: #172033; color: #E6E9F0; font-size: 13px">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 9px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 24px"><span>Cash on delivery across Pakistan</span><a href="BankOffers.dc.html" style="color: #F2C66B">Bank card discounts</a></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 24px"><a href="TrackOrder.dc.html" style="color: #E6E9F0">Track your order</a><a href="RequestBook.dc.html" style="color: #E6E9F0">Request a book</a><a href="Faq.dc.html" style="color: #E6E9F0">Help</a><span>WhatsApp [number]</span></div>
+    </div>
+  </div>
+  <header style="max-width: 1280px; margin: 0 auto; padding: 20px 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px">
+    <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; color: #172033">
+      <svg width="38" height="38" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="11" fill="#F2B33D"></circle><ellipse cx="18" cy="18" rx="17" ry="6" fill="none" stroke="#172033" stroke-width="2.2" transform="rotate(-20 18 18)"></ellipse></svg>
+      <span style="font-family: Literata, Georgia, serif; font-size: 25px; font-weight: 700; letter-spacing: -0.01em">Readers Planet</span>
+    </a>
+    <form role="search" action="Search.dc.html" style="flex: 1 1 420px; display: flex; max-width: 680px">
+      <label for="site-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search books</label>
+      <input id="site-q" type="search" defaultValue="{{ query }}" placeholder="Search by title, author, ISBN or publisher" style="flex: 1; min-width: 0; height: 50px; padding: 0 16px; font: inherit; font-size: 16px; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-right: 0; border-radius: 8px 0 0 8px; box-sizing: border-box">
+      <button type="submit" style="height: 50px; padding: 0 22px; display: flex; align-items: center; gap: 8px; font: inherit; font-size: 16px; font-weight: 600; color: #172033; background: #F2B33D; border: 0; border-radius: 0 8px 8px 0; cursor: pointer">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        Search
+      </button>
+    </form>
+    <div style="display: flex; align-items: center; gap: 22px; margin-left: auto">
+      <a href="{{ accountHref }}" style="display: flex; align-items: center; gap: 8px; color: #172033; font-weight: 500; min-height: 44px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>
+        {{ accountLabel }}
+      </a>
+      <a href="Wishlist.dc.html" style="display: flex; align-items: center; gap: 8px; color: #172033; font-weight: 500; min-height: 44px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg>
+        Wishlist
+      </a>
+      <a href="Cart.dc.html" style="display: flex; align-items: center; gap: 8px; color: #172033; font-weight: 500; min-height: 44px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.2 13H6.2L5 7z"></path><path d="M9 7a3 3 0 0 1 6 0"></path></svg>
+        Cart
+        <span style="min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: #172033; color: #FBFBF9; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{ cartCount }}</span>
+      </a>
+    </div>
+  </header>
+  <nav aria-label="Categories" style="border-top: 1px solid #E3E5EA; border-bottom: 1px solid #E3E5EA; background: #FFFFFF">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; font-size: 15px; font-weight: 500">
+      <a href="MegaMenu.dc.html" aria-expanded="{{ open }}" style="{{ triggerStyle }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        Browse categories
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ chevron }}"></path></svg>
+      </a>
+      <sc-for list="{{ links }}" as="l" hint-placeholder-count="8">
+        <a href="{{ l.href }}" aria-current="{{ l.current }}" style="{{ l.style }}">{{ l.label }}</a>
+      </sc-for>
+    </div>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["","Fiction","Urdu books","Non-fiction","Children","Exam & academic","Islamic","Print on demand","High discounts"],"default":""},"open":{"editor":"boolean","default":false},"query":{"editor":"text","default":""},"signedIn":{"editor":"boolean","default":false},"cartCount":{"editor":"int","default":2},"$preview":{"width":1440,"height":180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? '';
+    const open = !!(this.props.open ?? false);
+    const signedIn = !!(this.props.signedIn ?? false);
+    const items = [
+      ['Fiction', 'Category.dc.html'], ['Urdu books', 'Category.dc.html'], ['Non-fiction', 'Category.dc.html'],
+      ['Children', 'Category.dc.html'], ['Exam & academic', 'Category.dc.html'], ['Islamic', 'Category.dc.html'],
+      ['Print on demand', 'PrintService.dc.html'], ['High discounts', 'Category.dc.html']
+    ];
+    return {
+      open: open ? 'true' : 'false',
+      query: this.props.query ?? '',
+      cartCount: this.props.cartCount ?? 2,
+      accountLabel: signedIn ? 'Ayesha' : 'Sign in',
+      accountHref: signedIn ? 'AccountOrders.dc.html' : 'SignIn.dc.html',
+      chevron: open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
+      triggerStyle: 'display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; height: 46px; margin-left: -16px; font-weight: 700; ' + (open ? 'background: #172033; color: #FBFBF9' : 'color: #172033'),
+      links: items.map(([label, href]) => {
+        const on = label === active;
+        const red = label === 'High discounts';
+        return {
+          label, href, current: on ? 'page' : 'false',
+          style: 'padding: ' + (on ? '12px 0 9px' : '12px 0') + '; ' + (on ? 'border-bottom: 3px solid #F2B33D; font-weight: 700; ' : '') + 'color: ' + (red ? '#A32019' : '#172033')
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

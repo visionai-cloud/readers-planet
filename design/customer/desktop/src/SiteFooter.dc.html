@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site footer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+.rpf a{text-decoration:none}.rpf a:hover{text-decoration:underline;color:#FFFFFF}
+.rpf a:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<footer class="rpf" style="background: #172033; color: #E6E9F0; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.5">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 52px 32px 26px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 32px">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <span style="font-family: Literata, Georgia, serif; font-size: 22px; font-weight: 700; color: #FFFFFF">Readers Planet</span>
+        <p style="margin: 0; color: #C9D0DD; max-width: 240px">An online bookstore and print shop for readers across Pakistan.</p>
+        <span style="color: #C9D0DD">WhatsApp [number]<br>[days and hours]</span>
+      </div>
+      <sc-for list="{{ cols }}" as="col" hint-placeholder-count="5">
+        <nav aria-label="{{ col.title }}" style="display: flex; flex-direction: column; gap: 9px">
+          <h3 style="margin: 0 0 2px; font-size: 14px; font-weight: 700; color: #FFFFFF">{{ col.title }}</h3>
+          <sc-for list="{{ col.links }}" as="l" hint-placeholder-count="5">
+            <a href="{{ l.href }}" style="color: #C9D0DD">{{ l.label }}</a>
+          </sc-for>
+        </nav>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,0.14)">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+        <span style="color: #FFFFFF; font-weight: 600; margin-right: 6px">Follow us</span>
+        <sc-for list="{{ socials }}" as="s" hint-placeholder-count="4">
+          <a href="#social" style="height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid rgba(255,255,255,0.28); border-radius: 999px; color: #E6E9F0">{{ s }}</a>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 20px; color: #C9D0DD; font-size: 13px">
+        <span>Pay by cash on delivery, JazzCash, Easypaisa or bank transfer</span>
+        <span>© 2027 Readers Planet</span>
+      </div>
+    </div>
+  </div>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":360}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = (label, href) => ({ label, href: href || '#' });
+    return {
+      cols: [
+        { title: 'Shop', links: [L('All categories', 'AllCategories.dc.html'), L('New releases', 'Category.dc.html'), L('Bestsellers', 'Category.dc.html'), L('Urdu books', 'Category.dc.html'), L('Gift cards')] },
+        { title: 'Help', links: [L('Help and FAQ', 'Faq.dc.html'), L('Delivery and charges', 'InfoDelivery.dc.html'), L('Track your order', 'TrackOrder.dc.html'), L('Returns and refunds', 'InfoTerms.dc.html'), L('Contact us', 'Contact.dc.html')] },
+        { title: 'Services', links: [L('Print on demand', 'PrintService.dc.html'), L('Price calculator', 'PrintCalculator.dc.html'), L('Request a book', 'RequestBook.dc.html'), L('Bank card offers', 'BankOffers.dc.html')] },
+        { title: 'About', links: [L('About us'), L('Our shop'), L('Careers'), L('Publish with us')] },
+        { title: 'Legal', links: [L('Terms and conditions', 'InfoTerms.dc.html'), L('Privacy policy', 'InfoTerms.dc.html'), L('Refund policy', 'InfoTerms.dc.html')] }
+      ],
+      socials: ['Instagram', 'Facebook', 'TikTok', 'YouTube']
+    };
+  }
+}
+</script>
+</body>
+</html>

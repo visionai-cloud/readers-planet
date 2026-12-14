@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivery and couriers · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+<style>.cellin{width:90px;height:32px;padding:0 8px;font:inherit;font-size:13px;text-align:right;border:1px solid var(--line-strong);border-radius:6px}</style>
+</head>
+<body data-page="shipping">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Delivery and couriers</h1><p class="sub">These rates drive the fee customers see in the cart and at checkout, and the public Delivery and charges page.</p></div>
+        <div class="row"><button class="btn primary" type="button">Save rates</button></div>
+      </div>
+      <section class="card">
+        <div class="hd"><h2>Delivery zones and fees</h2><button class="btn sm" type="button">Add zone</button></div>
+        <div id="zones"></div>
+      </section>
+      <div class="grid g2">
+        <section class="card">
+          <div class="hd"><h2>Couriers</h2><button class="btn sm" type="button">Connect a courier</button></div>
+          <div id="couriers"></div>
+        </section>
+        <section class="card">
+          <div class="hd"><h2>Rules</h2></div>
+          <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+            <div class="field"><label for="cl">Cash-on-delivery limit</label><input id="cl" class="input" value="Rs [limit]"><span class="hint">Orders above this must be paid online.</span></div>
+            <div class="field"><label for="ft">Free delivery over</label><input id="ft" class="input" value="Rs [amount]"></div>
+            <label class="check"><input type="checkbox" checked>Ship in-stock books first when an order has books on order (no extra fee)</label>
+            <label class="check"><input type="checkbox" checked>Use book weight to price delivery (books without weight use 500 g)</label>
+            <label class="check"><input type="checkbox">Offer same-day delivery in Lahore</label>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const ci = (v) => '<input class="cellin" value="' + v + '" aria-label="Value">';
+RP.table('#zones', [
+  { label: 'Zone', html: (r) => '<b>' + r.z + '</b>' }, { label: 'Cities', key: 'c' },
+  { label: 'First kg', cls: 'num', html: (r) => ci(r.f) }, { label: 'Each extra kg', cls: 'num', html: (r) => ci(r.x) },
+  { label: 'Delivery time', key: 't' }, { label: 'Default courier', key: 'k' }, { label: 'COD', html: (r) => RP.pill(r.cod ? 'ok' : 'neutral', r.cod ? 'Allowed' : 'Off') }
+], [
+  { z: 'Lahore', c: 'Lahore', f: 'Rs [fee]', x: 'Rs [fee]', t: '[1–2] days', k: '[Courier B]', cod: true },
+  { z: 'Major cities', c: 'Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, +6', f: 'Rs [fee]', x: 'Rs [fee]', t: '[2–4] days', k: '[Courier A]', cod: true },
+  { z: 'Rest of Pakistan', c: 'All other serviceable cities (412)', f: 'Rs [fee]', x: 'Rs [fee]', t: '[3–6] days', k: '[Courier C]', cod: true },
+  { z: 'Remote areas', c: 'Gilgit-Baltistan, AJK, interior Balochistan', f: 'Rs [fee]', x: 'Rs [fee]', t: '[5–9] days', k: '[Courier C]', cod: false }
+]);
+RP.table('#couriers', [
+  { label: 'Courier', html: (r) => '<b>' + r.n + '</b>' }, { label: 'Connection', html: (r) => RP.pill(r.cc, r.c) },
+  { label: 'Pickup', key: 'p' }, { label: 'Returns, 30 days', cls: 'num', key: 'r' }
+], [
+  { n: '[Courier A]', c: 'API connected', cc: 'ok', p: 'Daily 4 pm', r: '9.8%' },
+  { n: '[Courier B]', c: 'API connected', cc: 'ok', p: 'Daily 3 pm', r: '6.1%' },
+  { n: '[Courier C]', c: 'Manual booking', cc: 'warn', p: 'Mon, Wed, Fri', r: '4.2%' }
+]);
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Quick view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.qv a{text-decoration:none}.qv a:hover{text-decoration:underline}
+.qv .btn:hover{filter:brightness(0.96);text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="qv" style="position: relative; min-height: 1000px; background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" active="Non-fiction" hint-size="100%,180px"></dc-import>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23,32,51,0.5)"></div>
+
+  <div role="dialog" aria-modal="true" aria-labelledby="qv-title" style="position: absolute; left: 50%; top: 150px; transform: translateX(-50%); width: 900px; max-width: calc(100% - 64px); background: #FFFFFF; border-radius: 16px; box-shadow: 0 30px 60px -20px rgba(23,32,51,0.6); display: flex; flex-wrap: wrap; overflow: hidden">
+    <button type="button" aria-label="Close quick view" style="position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #F0F2F6; color: #172033; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 2">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+
+    <div style="flex: 1 1 320px; background: #F0F2F6; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 28px 30px; gap: 0">
+      <div role="img" aria-label="Cover of Atomic Habits" style="width: 230px; height: 345px; box-sizing: border-box; padding: 28px 22px; display: flex; flex-direction: column; justify-content: space-between; background: #E9C46A; color: #1E2A38; border-radius: 3px 6px 6px 3px; box-shadow: inset 8px 0 0 rgba(0,0,0,0.12), 0 22px 34px -16px rgba(23,32,51,0.55)">
+        <span style="font-size: 12px">Tiny changes, remarkable results</span>
+        <span style="font-family: Literata, Georgia, serif; font-size: 38px; line-height: 1.02; font-weight: 700">Atomic Habits</span>
+        <span style="font-size: 14px; font-weight: 600">James Clear</span>
+      </div>
+      <div aria-hidden="true" style="width: 84%; height: 12px; background: #E8E1D3; box-shadow: 0 9px 12px -9px rgba(23,32,51,0.45)"></div>
+      <a href="Product.dc.html#look-inside" style="margin-top: 18px; font-size: 14px; font-weight: 600">Look inside (12 pages)</a>
+    </div>
+
+    <div style="flex: 1 1 420px; min-width: 0; padding: 36px 36px 30px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 40px">
+        <h2 id="qv-title" style="margin: 0; font-family: Literata, Georgia, serif; font-size: 32px; line-height: 1.1; font-weight: 700">Atomic Habits</h2>
+        <span style="font-size: 15px">by <a href="Author.dc.html" style="font-weight: 600">James Clear</a></span>
+        <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3A4356"><span aria-hidden="true" style="color: #C98A0B">★★★★★</span>4.8 from 126 reviews</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px">
+        <span style="font-size: 30px; font-weight: 700">Rs 1,095</span>
+        <span style="font-size: 16px; color: #5F6778; text-decoration: line-through">Rs 1,460</span>
+        <span style="padding: 2px 8px; border-radius: 4px; background: #FBE7E5; color: #A32019; font-size: 13px; font-weight: 700">−25%</span>
+      </div>
+      <div role="radiogroup" aria-label="Edition" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" role="radio" aria-checked="true" style="min-height: 44px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; color: #172033; background: #FFF4DC; border: 2px solid #172033; border-radius: 8px; cursor: pointer">Paperback · Rs 1,095</button>
+        <button type="button" role="radio" aria-checked="false" style="min-height: 44px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 1px solid #C5CBD6; border-radius: 8px; cursor: pointer">Hardcover · Rs 3,200</button>
+        <button type="button" role="radio" aria-checked="false" style="min-height: 44px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 1px solid #C5CBD6; border-radius: 8px; cursor: pointer">Urdu translation · Rs 850</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 15px">
+        <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #1E7B4F"></span><strong style="color: #1E7B4F; font-weight: 600">In stock.</strong> Ships within [1–2] working days.</span>
+        <span style="color: #3A4356">Delivery to Lahore Rs [fee]. Cash on delivery available.</span>
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 4px">
+        <a class="btn" href="MiniCart.dc.html" style="flex: 1; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #F2B33D; color: #172033; font-size: 16px; font-weight: 700">Add to cart</a>
+        <button type="button" aria-label="Save to wishlist" style="width: 52px; height: 52px; border-radius: 8px; border: 1.5px solid #172033; background: #FFFFFF; color: #172033; display: inline-flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg>
+        </button>
+      </div>
+      <a href="Product.dc.html" style="font-size: 15px; font-weight: 700">See full details, all 5 editions and reviews</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

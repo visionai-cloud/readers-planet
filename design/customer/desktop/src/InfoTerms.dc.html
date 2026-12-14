@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Terms and conditions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.in a{text-decoration:none}.in a:hover{text-decoration:underline}
+.in .side a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="in" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px">
+    <nav class="side" aria-label="Help and policies" style="flex: 1 1 230px; max-width: 260px; display: flex; flex-direction: column; gap: 18px">
+      <sc-for list="{{ nav }}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="padding: 0 12px 4px; font-size: 13px; font-weight: 700; color: #4A5468">{{ g.title }}</span>
+          <sc-for list="{{ g.links }}" as="l" hint-placeholder-count="4">
+            <a href="{{ l.href }}" aria-current="{{ l.current }}" style="{{ l.style }}">{{ l.label }}</a>
+          </sc-for>
+        </div>
+      </sc-for>
+    </nav>
+
+    <article style="flex: 999 1 640px; min-width: 0; max-width: 760px; display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">Terms and conditions</h1>
+        <span style="font-size: 14px; color: #4A5468">Last updated [date]</span>
+      </div>
+      <div role="note" style="padding: 14px 16px; border-radius: 10px; background: #FFF4DC; border: 1px solid #F0D49A; font-size: 15px">Placeholder wording for the design mockup. The final text comes from Readers Planet's legal adviser before launch.</div>
+
+      <nav aria-label="On this page" style="padding: 18px 20px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
+        <strong style="font-size: 15px">On this page</strong>
+        <ol style="margin: 10px 0 0; padding: 0 0 0 20px; columns: 2; column-gap: 32px; font-size: 15px">
+          <sc-for list="{{ sections }}" as="s" hint-placeholder-count="12"><li style="padding: 3px 0"><a href="#{{ s.id }}" style="text-decoration: underline">{{ s.title }}</a></li></sc-for>
+        </ol>
+      </nav>
+
+      <sc-for list="{{ sections }}" as="s" hint-placeholder-count="12">
+        <section id="{{ s.id }}" style="display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 22px; font-weight: 600">{{ s.n }}. {{ s.title }}</h2>
+          <p style="margin: 0; font-size: 16px; line-height: 1.7; color: #2C3548">{{ s.text }}</p>
+        </section>
+      </sc-for>
+
+      <aside style="margin-top: 8px; padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">
+        <span style="display: flex; flex-direction: column"><strong>Questions about these terms?</strong><span style="font-size: 15px; color: #3A4356">WhatsApp [number] or email [address], [days and hours].</span></span>
+        <a href="Contact.dc.html" style="height: 46px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #172033; font-weight: 600; box-sizing: border-box">Contact us</a>
+      </aside>
+    </article>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"text","default":"Terms and conditions"},"$preview":{"width":1440,"height":2750}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'Terms and conditions';
+    const L = (label, href) => ({ label, href, current: label === active ? 'page' : 'false',
+      style: 'min-height: 40px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; ' + (label === active ? 'background: #FFF4DC; font-weight: 700' : 'font-weight: 500') });
+    const sec = [
+      ['About these terms', 'These terms apply when you browse or buy from Readers Planet. By placing an order you agree to them. [Scope and effective date.]'],
+      ['Who we are', '[Registered business name], [registered address], [city], Pakistan. NTN [number]. Contact: [phone], [email].'],
+      ['Orders and confirmation', 'An order is confirmed when we accept it. For cash on delivery we call or WhatsApp you first. [How many attempts before an unconfirmed order is cancelled.]'],
+      ['Prices and payment', 'Prices are in Pakistani rupees and include [taxes, if any]. You can pay by cash on delivery, JazzCash, Easypaisa or bank transfer. [What happens if a price is shown in error.]'],
+      ['Delivery', 'We deliver across Pakistan through our courier partners. Charges and times are on the Delivery and charges page. [Failed delivery and re-delivery terms.]'],
+      ['Cancelling an order', 'You can cancel before your order ships. [How to cancel, and what happens to items on order or pre-order.]'],
+      ['Returns and refunds', 'Our refund policy explains which items can be returned or replaced, the time limit and how refunds are paid. [Link and summary.]'],
+      ['Imported and pre-order books', 'Delivery dates for books we import or pre-order are estimates. [What happens if a publisher delays or cancels.]'],
+      ['Print on demand', 'You confirm you have the right to print the files you upload. Printed books are made to order. [Reprint or refund terms for printing faults.]'],
+      ['Reviews and content', 'Reviews must be about the book and follow our guidelines. [Moderation and removal.]'],
+      ['Privacy', 'How we use your details is explained in our privacy policy, including what we share with couriers, payment providers and WhatsApp. [Link.]'],
+      ['Complaints and governing law', 'Contact us first and we reply within [N] working days. These terms are governed by the laws of Pakistan. [Courts of city.]']
+    ];
+    return {
+      nav: [
+        { title: 'Help', links: [L('Help and FAQ', 'Faq.dc.html'), L('Placing an order', 'Faq.dc.html'), L('Payment options', 'Faq.dc.html'), L('Delivery and charges', 'InfoDelivery.dc.html'), L('Track your order', 'TrackOrder.dc.html'), L('Cancelling an order', 'Faq.dc.html')] },
+        { title: 'Policies', links: [L('Terms and conditions', 'InfoTerms.dc.html'), L('Refund and returns policy', 'InfoTerms.dc.html'), L('Privacy policy', 'InfoTerms.dc.html')] },
+        { title: 'Offers and services', links: [L('Bank card offers', 'BankOffers.dc.html'), L('Request a book', 'RequestBook.dc.html'), L('Print on demand', 'PrintService.dc.html')] },
+        { title: 'About', links: [L('About us', '#about'), L('Our shop', '#shop'), L('Careers', '#careers'), L('Contact us', 'Contact.dc.html')] }
+      ],
+      sections: sec.map(([title, text], i) => ({ n: i + 1, id: 's' + (i + 1), title, text }))
+    };
+  }
+}
+</script>
+</body>
+</html>

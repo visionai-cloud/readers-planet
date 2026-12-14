@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Page not found</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.nf a{text-decoration:none}.nf a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="nf" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 900px; margin: 0 auto; padding: 64px 32px 88px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center">
+    <div aria-hidden="true" style="position: relative; width: 240px; height: 150px">
+      <span style="position: absolute; left: 30px; bottom: 14px; width: 54px; height: 120px; background: #1F3A5F; border-radius: 2px"></span>
+      <span style="position: absolute; left: 90px; bottom: 14px; width: 46px; height: 104px; background: #C8553D; border-radius: 2px"></span>
+      <span style="position: absolute; left: 150px; bottom: 14px; width: 50px; height: 112px; background: #E9C46A; border-radius: 2px; transform: rotate(14deg); transform-origin: bottom left"></span>
+      <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #E8E1D3; border-radius: 2px"></span>
+    </div>
+    <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">This page isn't on our shelves</h1>
+    <p style="margin: 0; font-size: 17px; color: #4A5468; max-width: 560px">The link may be old, or the book may have moved. Search for it, or start from a category.</p>
+    <form role="search" action="Search.dc.html" style="width: 100%; max-width: 560px; display: flex">
+      <label for="nfq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search books</label>
+      <input id="nfq" type="search" placeholder="Title, author or ISBN" style="flex: 1; min-width: 0; height: 52px; padding: 0 16px; font: inherit; border: 1.5px solid #C5CBD6; border-right: 0; border-radius: 8px 0 0 8px; box-sizing: border-box; background: #FFFFFF">
+      <button type="submit" style="height: 52px; padding: 0 22px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 0 8px 8px 0; cursor: pointer">Search</button>
+    </form>
+    <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px">
+      <sc-for list="{{ cats }}" as="c" hint-placeholder-count="6"><a href="Category.dc.html" style="min-height: 42px; padding: 0 16px; display: inline-flex; align-items: center; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; font-weight: 500">{{ c }}</a></sc-for>
+    </div>
+    <span style="font-size: 15px; color: #3A4356">Looking for something specific? <a href="https://wa.me/92XXXXXXXXXX" style="font-weight: 700; text-decoration: underline">Ask us on WhatsApp</a> or <a href="RequestBook.dc.html" style="font-weight: 700; text-decoration: underline">request a book</a>.</span>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic { renderVals() { return { cats: ['Bestsellers', 'New releases', 'Urdu books', 'Children', 'Exam and academic', 'All categories'] }; } }
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reviews · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="reviews">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Reviews</h1><p class="sub">Only verified buyers can review. Reply to low ratings; research shows shoppers read negative reviews first.</p></div>
+        <div class="row"><a class="btn" href="#guidelines">Review guidelines</a></div>
+      </div>
+      <nav class="tabs" aria-label="Review queues"><a href="#" aria-current="page">To moderate <span class="count">8</span></a><a href="#">Low ratings without a reply <span class="count">3</span></a><a href="#">Published <span class="count">2,416</span></a><a href="#">Rejected <span class="count">57</span></a></nav>
+      <div id="cards" style="display:flex;flex-direction:column;gap:12px"></div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const R = [
+  [1, 'Cover was creased', 'The book itself is great but my copy arrived with a bent cover.', 'Atomic Habits · Paperback', 'Karachi', 'RP-10377', true],
+  [5, 'Good translation', 'The Urdu translation reads naturally.', 'Atmi Aadatain · Urdu', 'Multan', 'RP-10402', false],
+  [2, 'Contains a phone number', 'Call me on 03XX for cheaper copies…', 'Peer-e-Kamil · Urdu', 'Lahore', 'RP-10388', false, 'Possible spam: contains a phone number']
+];
+document.getElementById('cards').innerHTML = R.map(([s, t, x, book, city, ord, low, flag]) =>
+  '<article class="card"><div class="bd" style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">' +
+  '<div style="flex:1 1 480px;display:flex;flex-direction:column;gap:6px"><span class="row"><span style="color:#C98A0B;letter-spacing:1px" aria-label="' + s + ' out of 5">' + '★★★★★'.slice(0, s) + '<span style="color:#C5CBD6">' + '★★★★★'.slice(0, 5 - s) + '</span></span><b>' + t + '</b>' + (flag ? RP.pill('bad', flag) : '') + '</span>' +
+  '<p style="margin:0">' + x + '</p><span class="muted" style="font-size:13px">' + book + ' · ' + city + ' · verified buyer, order ' + ord + ' · [date]</span>' +
+  (low ? '<div class="field" style="margin-top:6px"><label for="r' + ord + '">Public reply</label><textarea id="r' + ord + '" class="input" rows="2">Sorry about that. We have sent a replacement and now pack paperbacks with card corners.</textarea></div>' : '') + '</div>' +
+  '<div class="row" style="flex-direction:column;align-items:stretch;gap:8px;min-width:180px"><button class="btn primary" type="button">' + (low ? 'Publish with reply' : 'Publish') + '</button><button class="btn" type="button">Feature on product page</button><button class="btn danger" type="button">Reject</button></div>' +
+  '</div></article>').join('');
+</script>
+</body>
+</html>

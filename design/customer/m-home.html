@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+</head>
+<body class="no-buybar">
+<div id="hdr"></div>
+<main>
+  <nav aria-label="Popular categories" style="padding-top:14px">
+    <div class="chips noscroll" id="cats"></div>
+  </nav>
+
+  <section style="margin:16px var(--gutter) 0;padding:22px 20px;border-radius:14px;background:var(--ink);color:var(--paper);display:flex;flex-direction:column;gap:12px">
+    <h1 style="font-size:27px;line-height:1.12">Books delivered across Pakistan. Pay when they arrive.</h1>
+    <p style="font-size:15px;color:#D5DAE4">We confirm every order by phone or WhatsApp before it ships.</p>
+    <div class="row" style="gap:10px"><a class="btn primary" href="m-category.html">Browse bestsellers</a><a class="btn" href="#request" style="background:none;color:var(--paper);border-color:#8C96AB">Request a book</a></div>
+  </section>
+
+  <div id="shelves"></div>
+
+  <section style="margin:28px var(--gutter) 0;padding:18px;border-radius:14px;background:var(--marigold-soft);border:1px solid #F0D49A;display:flex;flex-direction:column;gap:8px">
+    <span class="tag warn" style="align-self:flex-start">Print on demand</span>
+    <h2 style="font-size:21px">Print your own book, from one copy</h2>
+    <p style="font-size:15px;color:var(--ink-2)">Choose pages, size and binding and see the price straight away.</p>
+    <a class="btn dark" href="m-print.html" style="align-self:flex-start;margin-top:4px">Work out a price</a>
+  </section>
+
+  <section style="margin-top:28px;padding:24px var(--gutter);background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px">
+    <div class="stack" style="gap:4px"><strong>Cash on delivery</strong><span class="hint">Pay when your books arrive.</span></div>
+    <div class="stack" style="gap:4px"><strong>Across Pakistan</strong><span class="hint">Free delivery over Rs [amount].</span></div>
+    <div class="stack" style="gap:4px"><strong>Returns</strong><span class="hint">[Returns policy summary from the client.]</span></div>
+    <div class="stack" style="gap:4px"><strong>WhatsApp help</strong><span class="hint">[number], [hours].</span></div>
+  </section>
+
+  <section class="section">
+    <div class="spread pad" style="padding-bottom:12px"><h2 style="font-size:20px">What readers say</h2><span class="hint">[Google rating, real count]</span></div>
+    <div class="chips noscroll" style="gap:12px;align-items:stretch">
+      <figure class="box" style="margin:0;width:280px;flex:none"><div style="color:#C98A0B" aria-label="5 out of 5">★★★★★</div><blockquote style="margin:6px 0">[Sample review] Ordered on Monday, the call came the same afternoon and the books arrived well packed.</blockquote><figcaption class="hint">[Name], Lahore</figcaption></figure>
+      <figure class="box" style="margin:0;width:280px;flex:none"><div style="color:#C98A0B" aria-label="5 out of 5">★★★★★</div><blockquote style="margin:6px 0">[Sample review] Found the Urdu translation and the original on the same page. Very handy.</blockquote><figcaption class="hint">[Name], Multan</figcaption></figure>
+    </div>
+  </section>
+</main>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header();
+const B = RP.B;
+document.getElementById('cats').innerHTML = ['Bestsellers', 'Urdu books', 'Fiction', 'Self-help', 'Exam and academic', 'Children', 'Islamic', 'Sale'].map((c, i) => '<a class="chip' + (i ? '' : ' on') + '" href="m-category.html">' + c + '</a>').join('');
+document.getElementById('shelves').innerHTML =
+  RP.shelf('New releases', [B.homefire, B.klara, B.money, B.sapiens, B.exitwest]) +
+  RP.shelf('Bestsellers', [B.atomic, B.peer, B.money, B.namal, B.deep]) +
+  RP.shelf('Coming soon', [B.alchemist, B.thinking, B.burnt]) +
+  RP.shelf('Urdu literature', [B.raja, B.udaas, B.aab, B.peer], 'اردو ادب');
+RP.footer(); RP.menu(); RP.fab(); RP.bindCommon();
+</script>
+</body>
+</html>

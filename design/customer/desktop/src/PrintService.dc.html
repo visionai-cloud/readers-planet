@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Print on demand</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.ps a{text-decoration:none}.ps a:hover{text-decoration:underline}
+.ps .btn:hover{filter:brightness(0.96);text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="ps" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" active="Print on demand" hint-size="100%,180px"></dc-import>
+
+  <section style="background: #172033; color: #FBFBF9">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 60px 32px; box-sizing: border-box; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 48px; align-items: center">
+      <div style="display: flex; flex-direction: column; gap: 18px; min-width: 0">
+        <span style="font-size: 14px; font-weight: 700; color: #F2C66B">Print on demand</span>
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 50px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance">Your book, printed from a PDF. One copy or a hundred.</h1>
+        <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #D5DAE4; max-width: 560px">Novels, poetry, theses, workbooks and Urdu books. Pick the size and binding, see the price instantly, upload your file, approve a digital proof, and we print and deliver across Pakistan.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <a class="btn" href="PrintCalculator.dc.html" style="height: 54px; padding: 0 26px; display: inline-flex; align-items: center; border-radius: 8px; background: #F2B33D; color: #172033; font-size: 17px; font-weight: 700">Get a price</a>
+          <a href="https://wa.me/92XXXXXXXXXX?text=Hi%2C%20I%20want%20to%20print%20a%20book%3A%20" style="height: 54px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #8C96AB; color: #FBFBF9; font-weight: 600; box-sizing: border-box">Talk to us on WhatsApp</a>
+        </div>
+        <span style="font-size: 14px; color: #C9D0DD">Minimum order: 1 copy · Typical turnaround: [5–7] working days</span>
+      </div>
+      <div aria-hidden="true" style="position: relative; height: 360px; min-width: 0">
+        <div style="position: absolute; left: 6%; bottom: 40px; width: 200px; height: 290px; transform: rotate(-6deg); background: #2E5E4E; border-radius: 3px 6px 6px 3px; box-shadow: inset 9px 0 0 rgba(0,0,0,0.2), 0 24px 40px -18px rgba(0,0,0,0.6); padding: 26px 22px; box-sizing: border-box; color: #EFE7D3; font-family: Literata, Georgia, serif; font-size: 26px; font-weight: 700; line-height: 1.1">Collected Poems</div>
+        <div style="position: absolute; left: 36%; bottom: 30px; width: 220px; height: 320px; z-index: 2; background: #F1E9DA; border-radius: 3px 6px 6px 3px; box-shadow: inset 9px 0 0 rgba(0,0,0,0.12), 0 26px 44px -18px rgba(0,0,0,0.65); padding: 28px 24px; box-sizing: border-box; color: #2B2B2B; display: flex; flex-direction: column; justify-content: space-between"><span style="font-family: Literata, Georgia, serif; font-size: 30px; font-weight: 700; line-height: 1.05">A Thesis on Water in the Indus Basin</span><span style="font-size: 13px">Hardcover, A4</span></div>
+        <div style="position: absolute; right: 2%; bottom: 46px; width: 180px; height: 260px; transform: rotate(7deg); background: #C8553D; border-radius: 3px 6px 6px 3px; box-shadow: inset 8px 0 0 rgba(0,0,0,0.2), 0 22px 36px -18px rgba(0,0,0,0.6); padding: 22px 18px; box-sizing: border-box; color: #FFF6E8; direction: rtl; text-align: right; font-family: 'Noto Nastaliq Urdu', serif; font-size: 26px; line-height: 1.9">میری کہانی</div>
+        <div style="position: absolute; left: 0; right: 0; bottom: 18px; height: 14px; background: #E8E1D3; border-radius: 2px"></div>
+      </div>
+    </div>
+  </section>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 56px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 64px">
+    <section style="display: flex; flex-direction: column; gap: 22px">
+      <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 32px; font-weight: 700">Choose how your book is made</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px">
+        <sc-for list="{{ options }}" as="o" hint-placeholder-count="4">
+          <div style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 10px">
+            <h3 style="margin: 0; font-size: 18px; font-weight: 700">{{ o.title }}</h3>
+            <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: #2C3548">
+              <sc-for list="{{ o.items }}" as="i" hint-placeholder-count="3"><li>{{ i }}</li></sc-for>
+            </ul>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 22px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+        <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 32px; font-weight: 700">See the samples</h2>
+        <span style="font-size: 15px; color: #4A5468">Real photos and short videos of books we've printed</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+        <div data-picture-slot style="grid-column: span 2; grid-row: span 2; aspect-ratio: 1 / 1; border-radius: 12px; background: #E3E8F1; display: flex; align-items: center; justify-content: center; color: #4A5468; font-size: 15px">Photo: stack of printed paperbacks</div>
+        <sc-for list="{{ videos }}" as="v" hint-placeholder-count="2">
+          <a href="#video" aria-label="Play video: {{ v.label }}" style="position: relative; aspect-ratio: 1 / 1; border-radius: 12px; background: #172033; color: #FBFBF9; display: flex; align-items: center; justify-content: center; overflow: hidden">
+            <span aria-hidden="true" style="width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,0.95); color: #172033; display: inline-flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg></span>
+            <span style="position: absolute; left: 12px; right: 12px; bottom: 10px; font-size: 13px; font-weight: 600">{{ v.label }}</span>
+          </a>
+        </sc-for>
+        <div data-picture-slot style="aspect-ratio: 1 / 1; border-radius: 12px; background: #E3E8F1; display: flex; align-items: center; justify-content: center; color: #4A5468; font-size: 14px">Photo: hardcover spine</div>
+        <div data-picture-slot style="aspect-ratio: 1 / 1; border-radius: 12px; background: #E3E8F1; display: flex; align-items: center; justify-content: center; color: #4A5468; font-size: 14px">Photo: paper types</div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 22px">
+      <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 32px; font-weight: 700">How it works</h2>
+      <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 16px">
+        <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+          <li style="padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 10px">
+            <span style="width: 36px; height: 36px; border-radius: 50%; background: #172033; color: #FBFBF9; display: inline-flex; align-items: center; justify-content: center; font-weight: 700">{{ s.n }}</span>
+            <strong style="font-size: 17px">{{ s.title }}</strong>
+            <span style="font-size: 15px; color: #3A4356">{{ s.text }}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 32px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+        <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 28px; font-weight: 700">Example prices</h2>
+        <div style="overflow-x: auto; border: 1px solid #E3E5EA; border-radius: 12px; background: #FFFFFF">
+          <table style="width: 100%; border-collapse: collapse; font-size: 15px">
+            <thead><tr style="background: #F7F8FA; text-align: left"><th scope="col" style="padding: 12px 14px; font-size: 13px">Book</th><th scope="col" style="padding: 12px 14px; font-size: 13px">1 copy</th><th scope="col" style="padding: 12px 14px; font-size: 13px">25 copies, each</th></tr></thead>
+            <tbody>
+              <sc-for list="{{ prices }}" as="p" hint-placeholder-count="4">
+                <tr style="border-top: 1px solid #E3E5EA"><td style="padding: 12px 14px">{{ p.book }}</td><td style="padding: 12px 14px; font-weight: 700">{{ p.one }}</td><td style="padding: 12px 14px; font-weight: 700">{{ p.many }}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <span style="font-size: 13px; color: #4A5468">Rates are set by Readers Planet and shown live in the calculator.</span>
+        <a class="btn" href="PrintCalculator.dc.html" style="align-self: flex-start; height: 50px; padding: 0 22px; display: inline-flex; align-items: center; border-radius: 8px; background: #F2B33D; color: #172033; font-weight: 700">Work out my price</a>
+      </div>
+      <div style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 700">Preparing your files</h2>
+        <ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: #2C3548">
+          <li>Interior and cover as separate PDF files</li>
+          <li>Page size matches your book size, plus 3 mm bleed on every edge if pictures run to the edge</li>
+          <li>Keep text 12 mm inside the trim</li>
+          <li>Images at 300 ppi, fonts embedded (Urdu Nastaliq fonts included)</li>
+          <li>We give you a cover template with the exact spine width for your page count</li>
+        </ul>
+        <span style="font-size: 14px; color: #4A5468">We check every file automatically and show you anything that needs fixing before you pay.</span>
+      </div>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+  <dc-import name="WhatsAppFab" label="Questions about printing?" context="printing a book" hint-size="1px,1px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      options: [
+        { title: 'Size', items: ['A5 (148 × 210 mm), most novels', '6 × 9 in (152 × 229 mm)', 'B5 (176 × 250 mm)', 'A4 (210 × 297 mm), theses and workbooks'] },
+        { title: 'Binding', items: ['Paperback, glued spine', 'Hardcover, case bound', 'Spiral, lies flat for workbooks'] },
+        { title: 'Inside pages', items: ['Black and white or full colour', '70 or 80 gsm white, or 80 gsm cream', 'Urdu, English or both'] },
+        { title: 'Cover', items: ['Matte or gloss finish', 'Your design, or start from our template', 'Optional ISBN help: [policy]'] }
+      ],
+      videos: [{ label: 'Paperback flip-through' }, { label: 'Hardcover unboxing' }],
+      steps: [
+        { n: 1, title: 'Get a price', text: 'Choose size, binding, paper and quantity. The price updates as you go.' },
+        { n: 2, title: 'Upload your PDF', text: 'We check page size, bleed, fonts and image quality straight away.' },
+        { n: 3, title: 'Approve the proof', text: 'See a digital proof with trim lines. Nothing prints until you approve it.' },
+        { n: 4, title: 'Printed and delivered', text: 'Track each stage, with WhatsApp updates. Delivery across Pakistan.' }
+      ],
+      prices: [
+        { book: '200 pages, A5, paperback, B&W', one: 'Rs [price]', many: 'Rs [price]' },
+        { book: '120 pages, A5, paperback, colour', one: 'Rs [price]', many: 'Rs [price]' },
+        { book: '300 pages, A4, hardcover, B&W', one: 'Rs [price]', many: 'Rs [price]' },
+        { book: '80 pages, A4, spiral, colour', one: 'Rs [price]', many: 'Rs [price]' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

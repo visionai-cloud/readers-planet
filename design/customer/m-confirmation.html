@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Order placed (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .tick { width: 64px; height: 64px; border-radius: 50%; background: #E3F1EA; color: var(--ok); display: inline-flex; align-items: center; justify-content: center; animation: pop .5s var(--spring) both; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  .tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .tl li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding-bottom: 16px; position: relative; }
+  .tl li::before { content: ''; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+  .tl li:last-child::before { display: none; }
+  .tl .d { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); }
+  .tl .d.ok { background: var(--ok); border-color: var(--ok); } .tl .d.now { border-color: var(--marigold); background: var(--marigold-soft); box-shadow: 0 0 0 4px var(--marigold-soft); }
+</style>
+</head>
+<body class="no-buybar">
+<div id="hdr"></div>
+<main>
+  <section class="pad stack" style="padding-top:28px;align-items:flex-start;gap:10px">
+    <span class="tick" id="tick"></span>
+    <h1 style="font-size:26px">Thank you, Hamza. Your order is placed.</h1>
+    <p>Order <b>RP-10532</b> · Cash on delivery · <b class="num">Rs [total]</b></p>
+  </section>
+
+  <section class="box" style="margin-top:20px;border-color:#BFE0CC;background:#F3FAF6">
+    <h2 style="font-family:var(--sans);font-size:17px;font-weight:800;letter-spacing:0">One step left: confirm on WhatsApp</h2>
+    <p style="font-size:15px;padding:6px 0 14px">We’ve sent a message to <b>0300 •••• 890</b>. Tap <b>Confirm</b> there, or here, so we can pack your books. If we can’t reach you in [24] hours the order is cancelled.</p>
+    <a class="btn wa block" href="https://wa.me/92XXXXXXXXXX?text=Confirm%20order%20RP-10532">Confirm on WhatsApp</a>
+    <p class="hint" style="padding-top:10px">Wrong number? <a href="#change">Change it</a></p>
+  </section>
+
+  <section class="section pad">
+    <h2 style="font-size:20px;padding-bottom:14px">What happens next</h2>
+    <ol class="tl">
+      <li><span class="d ok"></span><span><b>Order placed</b><br><span class="hint">Just now</span></span></li>
+      <li><span class="d now"></span><span><b>We confirm with you</b><br><span class="hint">By WhatsApp or a call from [number]</span></span></li>
+      <li><span class="d"></span><span><b>Packed and handed to the courier</b><br><span class="hint">You get the tracking number on WhatsApp</span></span></li>
+      <li><span class="d"></span><span><b>Delivered, you pay the rider</b><br><span class="hint">In-stock books in [1–2] days · 1 book on order follows</span></span></li>
+    </ol>
+  </section>
+
+  <section class="box" style="margin-top:8px">
+    <b>Save your details for next time?</b>
+    <p class="hint" style="padding:4px 0 12px">We’ll use 0300 •••• 890. No password, just a code on WhatsApp.</p>
+    <button class="btn block" type="button">Create my account</button>
+  </section>
+
+  <div class="pad stack" style="padding-top:20px"><a class="btn block" href="m-track.html">Track this order</a><a class="btn ghost block" href="m-home.html">Keep shopping</a></div>
+</main>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header({ cart: 0, search: false, strip: false });
+document.getElementById('tick').innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+RP.footer(); RP.menu(); RP.fab('about my order RP-10532'); RP.bindCommon();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · No results</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;family=Noto+Nastaliq+Urdu:wght@500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.nr a{text-decoration:none}.nr a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="nr" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" query="raja gid hardcover sang e meel" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 72px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 8px; max-width: 860px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 34px; line-height: 1.2; font-weight: 700">No exact matches for “raja gid hardcover sang e meel”</h1>
+      <p style="margin: 0; font-size: 17px; color: #4A5468">We couldn't find a hardcover from that publisher. Here are the closest matches from shorter searches.</p>
+    </div>
+
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+      <section style="display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 700">Results for <span style="font-family: Literata, Georgia, serif">“{{ g.query }}”</span> <span style="font-weight: 400; color: #4A5468; font-size: 16px">{{ g.count }}</span></h2>
+          <a href="Category.dc.html" style="font-weight: 600; font-size: 15px">See all {{ g.count }}</a>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 32px 24px; max-width: 1040px">
+          <sc-for list="{{ g.books }}" as="b" hint-placeholder-count="4"><dc-import name="BookCard" book="{{ b }}" hint-size="100%,500px"></dc-import></sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px">
+      <div style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700">Try a related category</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{ cats }}" as="c" hint-placeholder-count="4">
+            <a href="Category.dc.html" style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid #D3D8E1; border-radius: 999px; font-size: 14px; font-weight: 500">{{ c }}</a>
+          </sc-for>
+        </div>
+      </div>
+      <div style="padding: 24px; background: #FFF4DC; border: 1px solid #F0D49A; border-radius: 12px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 18px; font-weight: 700">Still can't find it?</h2>
+        <p style="margin: 0; font-size: 15px; color: #2C3548">Tell us the title and we'll try to source it, including hardcovers and out-of-print editions.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <a href="RequestBook.dc.html" style="height: 46px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-weight: 600">Request this book</a>
+          <a href="https://wa.me/92XXXXXXXXXX?text=Hi%2C%20I%27m%20looking%20for%3A%20raja%20gid%20hardcover%20sang%20e%20meel" style="height: 46px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #172033; font-weight: 600; box-sizing: border-box">Ask on WhatsApp</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      groups: [
+        { query: 'raja gidh', count: 2, books: [
+          { title: 'Raja Gidh', author: 'Bano Qudsia', urdu: 'راجہ گدھ', price: 1500, stock: 'in', bg: '#2E5E4E', fg: '#EFE7D3', edition: 'Paperback, Urdu, Sang-e-Meel', rating: 4.9, reviews: 88 },
+          { title: 'Raja Gidh', author: 'Bano Qudsia', urdu: 'راجہ گدھ', price: 2400, stock: 'order', bg: '#1F3A5F', fg: '#F4EBD9', edition: 'Hardcover, Urdu, [publisher]' }
+        ] },
+        { query: 'sang e meel hardcover', count: 41, books: [
+          { title: 'Aangan', author: 'Khadija Mastoor', urdu: 'آنگن', price: 1650, stock: 'in', bg: '#D4A373', fg: '#2A1E14', edition: 'Hardcover, Urdu' },
+          { title: 'Udaas Naslain', author: 'Abdullah Hussain', urdu: 'اداس نسلیں', price: 2200, stock: 'in', bg: '#264653', fg: '#E9F1F2', edition: 'Hardcover, Urdu' },
+          { title: 'Shahab Nama', author: 'Qudrat Ullah Shahab', urdu: 'شہاب نامہ', price: 2600, was: 2900, stock: 'in', bg: '#3D2C4E', fg: '#F1E4F3', edition: 'Hardcover, Urdu' },
+          { title: 'Basti', author: 'Intizar Husain', urdu: 'بستی', price: 1400, stock: 'order', bg: '#5B7553', fg: '#F3F1E7', edition: 'Hardcover, Urdu' }
+        ] }
+      ],
+      cats: ['Urdu novels', 'Sang-e-Meel Publications', 'Urdu classics', 'Bano Qudsia']
+    };
+  }
+}
+</script>
+</body>
+</html>
