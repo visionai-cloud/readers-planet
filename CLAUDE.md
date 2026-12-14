@@ -45,7 +45,13 @@ Vendored skills live in `.claude/skills/`; see `THIRD_PARTY.md` for sources and 
 2. **`frontend-design`**: visual direction and composition for each page, within that design system.
 3. **`shadcn`**: build with shadcn/ui components. Run the CLI pinned in `apps/web`, never `@latest`.
 4. **`composition-patterns`** and **`react-best-practices`**: component APIs and performance while coding.
-5. **`web-design-guidelines`**: audit every UI PR before asking for review. Fix or justify each finding.
+5. **`apple-design`**: interaction feel only. Use it for the cart drawer, mobile filter sheet,
+   cover-gallery swipe, press feedback, and add-to-cart/stock feedback.
+   - Use its spring, gesture and reduced-motion guidance.
+   - Its typography and translucent-material advice gives way to our design system and the performance budget:
+     no `backdrop-filter` blur on large or always-visible surfaces, because it's costly on low-end Android.
+   - Adding an animation library such as Motion needs a bundle-size check in the PR; prefer CSS for simple transitions.
+6. **`web-design-guidelines`**: audit every UI PR before asking for review. Fix or justify each finding.
 
 Design rules from the competitor research:
 - **UX benchmark: Readings** (readings.com.pk). Keep from it:

@@ -13,6 +13,7 @@ review the diff in a PR.
 | `react-best-practices` | Next.js/React performance rules | same repo, `skills/react-best-practices` | `18e8440f8e9eebe072fe1617bf19af957e942a97` | MIT (stated in upstream README) |
 | `composition-patterns` | Component API design for the UI kit | same repo, `skills/composition-patterns` | `18e8440f8e9eebe072fe1617bf19af957e942a97` | MIT (stated in upstream README) |
 | `shadcn` | Using shadcn/ui components and CLI correctly | [shadcn-ui/ui](https://github.com/shadcn-ui/ui/tree/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/skills/shadcn) `skills/shadcn` | `c666d3cf934de461faf5ebfb24717cf06ab3bbd5` | MIT (`LICENSE.md`) |
+| `apple-design` | Interaction feel: spring motion, drag/swipe/sheet gestures, interruptible transitions, reduced motion. By Emil Kowalski (design engineer, ex-Vercel/Linear), distilled from Apple's WWDC talks; not affiliated with Apple | [emilkowalski/skills](https://github.com/emilkowalski/skills/tree/8660acef2380863cd8a6f40febd208e4f396d0d2/skills/apple-design) `skills/apple-design` | `8660acef2380863cd8a6f40febd208e4f396d0d2` | MIT (`LICENSE`) |
 
 ## What was reviewed
 
@@ -22,6 +23,8 @@ review the diff in a PR.
   They make no network calls and start no subprocesses.
 - `web-design-guidelines` ships its rules at a pinned upstream SHA and says not to fetch them from the network.
 - The Vercel skills contain no executable scripts.
+- `apple-design` is a single SKILL.md with no scripts, commands or network calls. It mentions a sibling skill,
+  `../animation-performance/SKILL.md`, which is not vendored; that reference is left as is.
 
 ## Local modifications
 
