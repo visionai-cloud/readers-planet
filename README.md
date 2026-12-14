@@ -30,6 +30,7 @@ Workspaces:
 |---|---|
 | `packages/shared` | Pure helpers shared by web and API: money in paisa, Pakistani mobile numbers, ISBN, slugs |
 | `packages/db` | Prisma 7 schema, migrations, client (`createPrismaClient`) and sample seed |
+| `apps/api` | Fastify API. `pnpm --filter @rp/api dev` serves it on http://localhost:4000 (`GET /api/health`) |
 
 Schema changes: edit `packages/db/prisma/schema.prisma`, then `pnpm --filter @rp/db migrate --create-only --name <change>`,
 add any SQL rules and the RLS line for new tables to the migration, and cover them in `packages/db/test/`.
