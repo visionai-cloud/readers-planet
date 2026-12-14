@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customers · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="customers">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Customers</h1><p class="sub">18,402 customers · 9,120 with an account · 31 marked prepay-only after refusing cash-on-delivery parcels.</p></div>
+        <div class="row"><button class="btn" type="button">Export</button></div>
+      </div>
+      <div class="split">
+        <section class="card wide">
+          <div class="toolbar"><input class="input" style="width:280px" placeholder="Name, phone, email" aria-label="Search customers"><button class="chip" type="button">+ City</button><button class="chip on" type="button">Refused 1+ parcels ×</button><button class="chip" type="button">+ WhatsApp opted in</button><button class="chip" type="button">+ Print customers</button></div>
+          <div id="list"></div>
+        </section>
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>Usman T.</h2><span class="pill bad">2 refused</span></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+              <dl class="dl"><dt>Phone</dt><dd>0303 6667788</dd><dt>City</dt><dd>Peshawar</dd><dt>Customer since</dt><dd>[Mar 2026]</dd><dt>Orders</dt><dd>6 · 4 delivered · 2 refused</dd><dt>Spent</dt><dd>Rs 9,840</dd><dt>WhatsApp</dt><dd>Opted in for order updates</dd></dl>
+              <label class="check"><input type="checkbox" checked>Prepay only (no cash on delivery)</label>
+              <span class="muted" style="font-size:13px">Set automatically after 2 refusals. Customer sees JazzCash, Easypaisa and bank transfer at checkout.</span>
+              <div class="field"><label for="cn">Notes</label><textarea id="cn" class="input" rows="2">Refused 2 Nov: “ordered by mistake”. Refused 30 Nov: not home.</textarea></div>
+              <div class="row"><a class="btn wa" href="https://wa.me/923036667788">WhatsApp</a><a class="btn" href="orders.html">View orders</a></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+RP.table('#list', [
+  { label: 'Customer', html: (r) => '<b>' + r.n + '</b><br><span class="muted" style="font-size:12px">' + r.p + '</span>' },
+  { label: 'City', key: 'c' }, { label: 'Orders', cls: 'num', key: 'o' },
+  { label: 'Spent', cls: 'num', html: (r) => RP.money(r.s) },
+  { label: 'Refused', cls: 'num', html: (r) => r.r ? '<b style="color:#8E1B15">' + r.r + '</b>' : '0' },
+  { label: 'Status', html: (r) => r.r >= 2 ? RP.pill('bad', 'Prepay only') : r.r === 1 ? RP.pill('warn', 'Watch') : RP.pill('ok', 'Good') },
+  { label: 'Last order', key: 'l' }
+], [
+  { n: 'Usman T.', p: '0303 6667788', c: 'Peshawar', o: 6, s: 9840, r: 2, l: '15 Dec', _sel: true },
+  { n: 'Arslan K.', p: '0331 2229900', c: 'Sargodha', o: 3, s: 4150, r: 1, l: '16 Dec' },
+  { n: 'Kashif R.', p: '0322 1112233', c: 'Sialkot', o: 11, s: 38400, r: 1, l: '15 Dec' },
+  { n: 'Nadia P.', p: '0300 4441122', c: 'Karachi', o: 2, s: 2900, r: 2, l: '3 Dec' },
+  { n: 'Shahid L.', p: '0345 7776655', c: 'Lahore', o: 5, s: 7200, r: 1, l: '10 Dec' }
+]);
+</script>
+</body>
+</html>

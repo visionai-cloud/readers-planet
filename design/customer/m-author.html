@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Umera Ahmed (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .ser { display: flex; align-items: center; gap: 12px; padding: 12px var(--gutter); border-top: 1px solid var(--line); text-decoration: none; }
+  .ser .n { width: 28px; height: 28px; border-radius: 50%; background: var(--soft); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+</style>
+</head>
+<body class="no-buybar">
+<div id="hdr"></div>
+<main>
+  <section class="pad" style="padding-top:20px;display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:center">
+    <span aria-hidden="true" style="width:84px;height:84px;border-radius:50%;background:#C8553D;color:#FFF6E8;display:inline-flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:30px;font-weight:700">UA</span>
+    <div class="stack" style="gap:2px"><h1 style="font-size:26px">Umera Ahmed</h1><span class="urdu muted" lang="ur" style="font-size:18px;text-align:left">عمیرہ احمد</span><span class="hint">10 books · 18 editions</span></div>
+  </section>
+  <div class="pad stack" style="padding-top:14px;gap:10px">
+    <p class="clamp" style="-webkit-line-clamp:3">[Short author bio, from the publisher or a source the client approves. Not written by us.]</p>
+    <button class="btn block" type="button" id="follow">Tell me about new books</button>
+  </div>
+
+  <section class="section">
+    <h2>Series in order</h2>
+    <a class="ser" href="m-product.html"><span class="n">1</span><span style="flex:1"><b>Peer-e-Kamil</b> <span class="urdu" lang="ur" style="font-size:14px">پیرِ کامل</span><br><span class="hint">Urdu · also in English</span></span><b class="num">Rs 1,200</b></a>
+    <a class="ser" href="m-product.html" style="border-bottom:1px solid var(--line)"><span class="n">2</span><span style="flex:1"><b>Aab-e-Hayat</b> <span class="urdu" lang="ur" style="font-size:14px">آبِ حیات</span><br><span class="hint">Urdu</span></span><b class="num">Rs 1,800</b></a>
+  </section>
+
+  <section class="section">
+    <div class="spread pad" style="padding-bottom:10px"><h2 style="padding:0;font-size:20px;font-weight:600">All books</h2>
+      <label class="sr" for="as">Sort</label><select id="as" class="btn sm" style="appearance:auto;border-color:var(--line-strong)"><option>Most popular</option><option>Newest</option><option>A–Z</option></select></div>
+    <div class="chips noscroll" style="padding-bottom:16px"><button class="chip on" type="button">All 10</button><button class="chip" type="button">Urdu 10</button><button class="chip" type="button">English translations 2</button><button class="chip" type="button">In stock 7</button></div>
+    <div class="grid2" id="grid"></div>
+  </section>
+
+  <section class="section">
+    <h2>Readers also like</h2>
+    <div class="chips noscroll" style="gap:16px" id="sim"></div>
+  </section>
+</main>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header({ title: 'Author', back: 'm-product.html' });
+const B = RP.B, u = (t, ur, p, x) => Object.assign({ title: t, urdu: ur, author: 'Umera Ahmed', price: p, bg: '#2E5E4E', fg: '#EFE7D3' }, x || {});
+document.getElementById('grid').innerHTML = [B.peer, B.aab, u('Amar Bail', 'امربیل', 1500, { bg: '#3D2C4E', fg: '#F1E4F3' }), u('Zindagi Gulzar Hai', 'زندگی گلزار ہے', 950, { bg: '#264653', fg: '#E9F1F2' }), u('Alif', 'الف', 1350, { was: 1600, bg: '#8C2F39', fg: '#FBE9E7' }), u('Thora Sa Aasman', 'تھوڑا سا آسمان', 1250, { stock: 'out', bg: '#D4A373', fg: '#2A1E14' })].map((b) => RP.card(b)).join('');
+document.getElementById('sim').innerHTML = [['Nimra Ahmed', 'NA'], ['Farhat Ishtiaq', 'FI'], ['Bano Qudsia', 'BQ'], ['Ashfaq Ahmed', 'AA']].map(([n, i]) => '<a href="m-author.html" class="plain" style="flex:none;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:13px;font-weight:700"><span style="width:64px;height:64px;border-radius:50%;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-size:18px">' + i + '</span>' + n + '</a>').join('');
+document.getElementById('follow').addEventListener('click', (e) => { e.currentTarget.innerHTML = RP.ic.check + ' We’ll WhatsApp you'; e.currentTarget.classList.add('done'); });
+RP.footer(); RP.fab('I am looking for books by Umera Ahmed'); RP.bindCommon();
+</script>
+</body>
+</html>

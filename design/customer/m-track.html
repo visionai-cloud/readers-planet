@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Track order (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .tl { list-style: none; margin: 0; padding: 0; }
+  .tl li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding-bottom: 18px; position: relative; }
+  .tl li::before { content: ''; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: var(--line); }
+  .tl li.ok::before { background: var(--ok); }
+  .tl li:last-child::before { display: none; }
+  .tl .d { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); }
+  .tl .ok .d { background: var(--ok); border-color: var(--ok); }
+  .tl .now .d { border-color: var(--marigold); background: var(--marigold-soft); box-shadow: 0 0 0 4px var(--marigold-soft); }
+  .pk { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+</style>
+</head>
+<body class="no-buybar">
+<div id="hdr"></div>
+<main>
+  <form class="box stack" style="margin-top:14px;gap:12px">
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><div class="field" style="flex:1"><label for="on">Order number</label><input id="on" class="input" value="RP-10531"></div><div class="field" style="flex:1"><label for="op">Mobile number</label><input id="op" class="input" inputmode="numeric" value="0300 4567890"></div></div>
+    <button class="btn dark block" type="submit">Find my order</button>
+  </form>
+
+  <section class="pad stack" style="padding-top:22px;gap:6px">
+    <div class="spread"><h1 style="font-size:24px">Order RP-10531</h1><span class="tag ok">On its way</span></div>
+    <p class="hint">Placed [date] · Cash on delivery · Rs [total] to pay the rider</p>
+  </section>
+
+  <section class="pad stack" style="padding-top:16px;gap:14px">
+    <div class="pk">
+      <div class="spread" style="padding-bottom:12px"><b>Package 1 of 2 · 2 books</b><span class="hint">[Courier A]</span></div>
+      <ol class="tl">
+        <li class="ok"><span class="d"></span><span><b>Confirmed</b><br><span class="hint">[date, time] on WhatsApp</span></span></li>
+        <li class="ok"><span class="d"></span><span><b>Packed and handed over</b><br><span class="hint">[date, time]</span></span></li>
+        <li class="now"><span class="d"></span><span><b>Out for delivery in Lahore</b><br><span class="hint">Expected [today, by 7 pm]</span></span></li>
+        <li><span class="d"></span><span><b>Delivered</b></span></li>
+      </ol>
+      <div class="spread note" style="margin-top:4px"><span>Tracking no. <b class="num">[TRK-0000000]</b></span><a class="link" href="#courier" style="min-height:0">Courier site</a></div>
+    </div>
+    <div class="pk">
+      <div class="spread" style="padding-bottom:6px"><b>Package 2 of 2 · 1 book</b><span class="tag warn">On order</span></div>
+      <p style="font-size:15px">Thinking, Fast and Slow is on order from the publisher. We expect it in about [2–3] weeks and will ship it at no extra cost.</p>
+    </div>
+  </section>
+
+  <section class="section pad stack">
+    <a class="btn wa block" href="https://wa.me/92XXXXXXXXXX?text=About%20order%20RP-10531">Ask about this order on WhatsApp</a>
+    <a class="btn block" href="#cancel">Cancel the on-order book</a>
+    <p class="hint">Returns: [policy summary from the client]. <a href="#returns">Read the returns policy</a></p>
+  </section>
+</main>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>RP.header({ title: 'Track your order', back: 'm-home.html' }); RP.footer(); RP.bindCommon();</script>
+</body>
+</html>

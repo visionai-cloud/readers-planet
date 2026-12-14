@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Print on demand (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .q { padding: 22px var(--gutter) 0; display: flex; flex-direction: column; gap: 10px; }
+  .q > .label { font-size: 16px; font-weight: 800; }
+  .seg.c2 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .seg .opt { min-height: 64px; }
+  .seg .opt .s { font-size: 13px; color: var(--muted); }
+  .seg .opt.dis { opacity: .5; border-style: dashed; cursor: not-allowed; }
+  .stepper { display: flex; align-items: center; border: 1.5px solid var(--line-strong); border-radius: 10px; height: 52px; background: var(--surface); }
+  .stepper input { width: 100%; min-width: 0; height: 48px; border: 0; text-align: center; font-size: 20px; font-weight: 800; background: none; }
+  .stepper .icon-btn { font-size: 22px; flex: none; }
+  .total { transition: transform .3s var(--spring); display: inline-block; }
+  .total.tick { transform: scale(1.06); }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<main>
+  <section class="pad stack" style="padding-top:18px;gap:8px">
+    <span class="tag warn" style="align-self:flex-start">Print on demand</span>
+    <h1 style="font-size:26px;line-height:1.15">Print your book, from a single copy</h1>
+    <p class="muted" style="font-size:15px">Theses, family histories, out-of-print books you own the rights to, notes. See the price as you choose.</p>
+    <a href="#samples" class="link">Watch: how a printed copy looks (0:45)</a>
+  </section>
+
+  <div class="q"><span class="label" id="pl">Number of pages</span>
+    <div class="stepper" role="group" aria-labelledby="pl"><button class="icon-btn" type="button" id="pd" aria-label="2 fewer pages">−</button><input id="pages" inputmode="numeric" value="200" aria-labelledby="pl" aria-describedby="pn"><button class="icon-btn" type="button" id="pu" aria-label="2 more pages">+</button></div>
+    <span class="hint" id="pn"></span>
+    <div class="chips noscroll" style="padding:0" id="presets"></div>
+  </div>
+  <div class="q"><span class="label">Book size</span><div class="seg c2" id="size"></div></div>
+  <div class="q"><span class="label">Binding</span><div class="seg c2" id="binding"></div></div>
+  <div class="q"><span class="label">Inside pages</span><div class="seg" style="grid-auto-flow:row" id="interior"></div></div>
+  <div class="q"><span class="label">Paper</span><div class="seg c2" id="paper"></div><span class="hint" id="papern"></span></div>
+  <div class="q"><span class="label">Cover finish</span><div class="seg" id="finish"></div></div>
+  <div class="q"><span class="label" id="ql">Copies</span>
+    <div class="stepper" role="group" aria-labelledby="ql" style="width:180px"><button class="icon-btn" type="button" id="qd" aria-label="One fewer">−</button><input id="qty" inputmode="numeric" value="1" aria-labelledby="ql"><button class="icon-btn" type="button" id="qu" aria-label="One more">+</button></div>
+    <span class="hint">10+ copies save 10%, 50+ save 18%, 200+ save 25%.</span>
+  </div>
+
+  <section class="box stack" style="margin-top:24px;gap:8px" aria-live="polite">
+    <b>Your book</b>
+    <span id="summary" style="font-size:15px"></span>
+    <dl class="dl" id="lines" style="font-size:15px"></dl>
+    <div class="note warn" style="font-size:13px">Sample rates for this mockup. Delivery is added at checkout.</div>
+  </section>
+
+  <section class="section" id="samples">
+    <h2>Sample prints</h2>
+    <div class="chips noscroll" style="gap:10px">
+      <div style="flex:none;width:200px;aspect-ratio:16/10;border-radius:10px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:13px"><span style="font-size:28px" aria-hidden="true">▶</span>Paperback, A5 · video</div>
+      <div style="flex:none;width:200px;aspect-ratio:16/10;border-radius:10px;background:#3D2C4E;color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:13px"><span style="font-size:28px" aria-hidden="true">▶</span>Hardcover thesis · video</div>
+      <div style="flex:none;width:140px;aspect-ratio:3/4;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:flex-end;padding:8px;font-size:12px" class="muted">Inside page, B&amp;W 80 gsm</div>
+    </div>
+  </section>
+
+  <section class="section pad stack">
+    <h2 style="font-size:20px;font-weight:600">How it works</h2>
+    <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px"><li>Upload your PDF and cover, or send them on WhatsApp.</li><li>We check the files and send you a proof photo.</li><li>Pay, then we print in [n] working days.</li><li>Delivered anywhere in Pakistan.</li></ol>
+    <p class="hint">Payment before printing: [the client’s choice, full or deposit]. We only print books you have the right to print.</p>
+  </section>
+</main>
+<div class="buybar">
+  <div class="grow"><span class="hint" id="per"></span><br><b class="num total" id="total" style="font-size:20px"></b></div>
+  <a class="btn primary" href="#upload" style="min-width:150px">Upload files</a>
+</div>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header({ title: 'Print on demand', back: 'm-home.html' });
+// Same sample rate table as the admin Settings › Print rates page.
+const R = { perPage: { bw: { '70w': 1.6, '80w': 1.9, '80c': 2.1 }, std: { '70w': 6.0, '80w': 6.5 }, prem: { '80w': 11 } },
+  size: { A5: 1, '6x9': 1.08, B5: 1.25, A4: 1.7 }, bind: { paperback: 150, hardcover: 550, spiral: 180 }, finish: { matte: 30, gloss: 20 },
+  limits: { paperback: [24, 800], hardcover: [48, 800], spiral: [24, 300] } };
+const S = { pages: 200, size: 'A5', binding: 'paperback', interior: 'bw', paper: '80w', finish: 'matte', qty: 1 };
+const G = {
+  size: [['A5', 'A5', '148 × 210 mm, novels'], ['6x9', '6 × 9 in', '152 × 229 mm'], ['B5', 'B5', '176 × 250 mm'], ['A4', 'A4', '210 × 297 mm, theses']],
+  binding: [['paperback', 'Paperback', '24–800 pages'], ['hardcover', 'Hardcover', '48–800 pages'], ['spiral', 'Spiral', 'Lies flat, up to 300']],
+  interior: [['bw', 'Black and white', 'Text and line drawings'], ['std', 'Standard colour', 'Charts and diagrams'], ['prem', 'Premium colour', 'Photos and picture books']],
+  paper: [['70w', '70 gsm white', 'Lighter'], ['80w', '80 gsm white', 'Standard'], ['80c', '80 gsm cream', 'Easier on the eyes']],
+  finish: [['matte', 'Matte', 'No glare'], ['gloss', 'Gloss', 'Bright colours']]
+};
+const fix = (n) => { const [mn, mx] = R.limits[S.binding]; let p = Math.max(mn, Math.min(mx, Math.round(Number(n) || 0))); return p % 2 ? p + 1 : p; };
+const ok = (k, v) => k !== 'paper' || R.perPage[S.interior][v] != null;
+function render() {
+  if (!ok('paper', S.paper)) S.paper = '80w';
+  for (const k in G) document.getElementById(k).innerHTML = G[k].map(([v, l, s]) => '<label class="opt' + (ok(k, v) ? '' : ' dis') + '"><input type="radio" name="' + k + '" value="' + v + '"' + (S[k] === v ? ' checked' : '') + (ok(k, v) ? '' : ' disabled') + '><b>' + l + '</b><span class="s">' + s + '</span></label>').join('');
+  const [mn, mx] = R.limits[S.binding];
+  document.getElementById('pn').textContent = mn + '–' + mx + ' pages for ' + S.binding + '. Odd numbers round up to the next even page.';
+  document.getElementById('papern').textContent = S.interior === 'bw' ? '' : 'Cream paper is for black-and-white books only.';
+  document.getElementById('presets').innerHTML = [100, 200, 300, 500].map((n) => '<button type="button" class="chip' + (S.pages === n ? ' on' : '') + '" data-p="' + n + '">' + n + ' pages</button>').join('');
+  document.getElementById('pages').value = S.pages; document.getElementById('qty').value = S.qty;
+  const pp = R.perPage[S.interior][S.paper], perCopy = S.pages * pp * R.size[S.size] + R.bind[S.binding] + R.finish[S.finish];
+  const disc = S.qty >= 200 ? .25 : S.qty >= 50 ? .18 : S.qty >= 10 ? .10 : 0, gross = perCopy * S.qty, total = gross * (1 - disc);
+  document.getElementById('summary').textContent = S.pages + ' pages · ' + G.size.find((x) => x[0] === S.size)[1] + ' · ' + S.binding + ' · ' + G.interior.find((x) => x[0] === S.interior)[1].toLowerCase() + ' · ' + S.qty + (S.qty > 1 ? ' copies' : ' copy');
+  document.getElementById('lines').innerHTML = '<dt>Printing, per copy</dt><dd class="num">' + RP.rs(S.pages * pp * R.size[S.size]) + '</dd><dt>Binding and cover</dt><dd class="num">' + RP.rs(R.bind[S.binding] + R.finish[S.finish]) + '</dd>' +
+    (disc ? '<dt>Quantity discount</dt><dd class="num" style="color:var(--ok)">−' + RP.rs(gross * disc) + '</dd>' : '') + '<dt style="color:var(--ink);font-weight:800">Total</dt><dd class="num" style="font-weight:800">' + RP.rs(total) + '</dd>';
+  document.getElementById('per').textContent = RP.rs(perCopy * (1 - disc)) + ' per copy';
+  const fab = document.querySelector('.wa-fab');
+  if (fab) fab.href = 'https://wa.me/92XXXXXXXXXX?text=' + encodeURIComponent('Hi Readers Planet, I want to print a book: ' + document.getElementById('summary').textContent + '. The calculator shows ' + RP.rs(total) + '.');
+  const t = document.getElementById('total'); if (t.textContent !== RP.rs(total)) { t.textContent = RP.rs(total); t.classList.remove('tick'); void t.offsetWidth; t.classList.add('tick'); setTimeout(() => t.classList.remove('tick'), 300); }
+}
+document.addEventListener('change', (e) => {
+  const n = e.target.name; if (n && G[n]) { S[n] = e.target.value; if (n === 'binding') S.pages = fix(S.pages); render(); }
+  if (e.target.id === 'pages') { S.pages = fix(e.target.value); render(); }
+  if (e.target.id === 'qty') { S.qty = Math.max(1, Math.round(Number(e.target.value) || 1)); render(); }
+});
+document.addEventListener('click', (e) => {
+  const id = e.target.closest('button') && e.target.closest('button').id;
+  if (id === 'pd') S.pages = fix(S.pages - 2); else if (id === 'pu') S.pages = fix(S.pages + 2);
+  else if (id === 'qd') S.qty = Math.max(1, S.qty - 1); else if (id === 'qu') S.qty += 1;
+  else if (e.target.dataset.p) S.pages = fix(e.target.dataset.p); else return;
+  render();
+});
+RP.footer(); RP.fab(); render(); RP.bindCommon();
+</script>
+</body>
+</html>

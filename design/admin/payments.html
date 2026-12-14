@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment checks · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="payments">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Payment checks</h1><p class="sub">Bank transfers need a person to match the receipt. JazzCash and Easypaisa confirm automatically; anything that didn't match lands here.</p></div>
+        <div class="row"><button class="btn" type="button">Upload bank statement (CSV)</button></div>
+      </div>
+      <nav class="tabs" aria-label="Payment queues"><a href="#" aria-current="page">To verify <span class="count">5</span></a><a href="#">Wallet mismatches <span class="count">1</span></a><a href="#">COD to reconcile <span class="count">42</span></a><a href="#">Refunds to send <span class="count">2</span></a></nav>
+
+      <div class="split">
+        <section class="card wide"><div id="list"></div></section>
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>RP-10529 · Bilal A.</h2><span class="pill info">Proof uploaded</span></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+              <div style="aspect-ratio:3/4;border-radius:10px;background:#ECEEF2;display:flex;align-items:center;justify-content:center;color:#4A5468;font-size:13px;text-align:center;padding:16px">Customer's receipt image<br>(bank app screenshot)</div>
+              <dl class="dl">
+                <dt>Order total</dt><dd>Rs 6,120</dd>
+                <dt>Receipt says</dt><dd>Rs 6,120 · [Bank] · 16 Dec 09:44</dd>
+                <dt>Reference</dt><dd>[transaction ID]</dd>
+                <dt>Statement</dt><dd style="color:#14603A">Match found: Rs 6,120 credited 09:46</dd>
+              </dl>
+              <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+                <button class="btn primary" type="button">Mark as paid</button>
+                <button class="btn danger" type="button">Reject, ask again</button>
+              </div>
+              <div class="note warn">Reject sends the customer a WhatsApp asking for a clearer receipt. The order stays on hold.</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+RP.table('#list', [
+  { label: 'Order', html: (r) => '<b>' + r.id + '</b><br><span class="muted" style="font-size:12px">' + r.when + '</span>' },
+  { label: 'Customer', key: 'c' }, { label: 'Method', key: 'm' },
+  { label: 'Expected', cls: 'num', html: (r) => RP.money(r.exp) },
+  { label: 'Receipt / gateway', cls: 'num', html: (r) => r.got ? RP.money(r.got) : '<span class="muted">—</span>' },
+  { label: 'Statement match', html: (r) => RP.pill(r.mc, r.match) }
+], [
+  { id: 'RP-10529', when: '16 Dec 09:44', c: 'Bilal A.', m: 'Bank transfer', exp: 6120, got: 6120, match: 'Matched', mc: 'ok', _sel: true },
+  { id: 'RP-10513', when: '15 Dec 18:20', c: 'Hina S.', m: 'Bank transfer', exp: 2950, got: 2500, match: 'Short by Rs 450', mc: 'bad' },
+  { id: 'RP-10508', when: '15 Dec 15:02', c: 'Adeel M.', m: 'Bank transfer', exp: 4400, got: 4400, match: 'Not in statement yet', mc: 'warn' },
+  { id: 'RP-10504', when: '15 Dec 12:31', c: 'Kiran N.', m: 'JazzCash', exp: 1350, got: 0, match: 'Callback missing', mc: 'warn' },
+  { id: 'RP-10499', when: '14 Dec 20:47', c: 'Shoaib H.', m: 'Bank transfer', exp: 8890, got: 8890, match: 'Matched', mc: 'ok' }
+]);
+</script>
+</body>
+</html>

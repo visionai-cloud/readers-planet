@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orders · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="orders">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Orders</h1><p class="sub">Each saved view below is a work queue. Payment and delivery are tracked separately.</p></div>
+        <div class="row"><button class="btn" type="button">Export CSV</button><a class="btn primary" href="#create">Create order (phone or WhatsApp)</a></div>
+      </div>
+
+      <section class="card">
+        <nav class="tabs" aria-label="Saved views" style="padding:0 10px" id="views"></nav>
+        <div class="toolbar">
+          <label class="sr" for="oq">Search orders</label>
+          <input id="oq" class="input" style="width:280px" placeholder="Order no., name, phone, tracking no.">
+          <button class="chip on" type="button">Payment: COD ×</button>
+          <button class="chip" type="button">+ City</button>
+          <button class="chip" type="button">+ Courier</button>
+          <button class="chip" type="button">+ Date</button>
+          <button class="chip" type="button">+ Has on-order items</button>
+          <button class="chip" type="button">+ Channel</button>
+          <span style="margin-left:auto" class="muted">Sort</span>
+          <select class="input" style="width:auto" aria-label="Sort"><option>Oldest first</option><option>Newest first</option><option>Highest total</option></select>
+        </div>
+        <div style="padding:12px 14px 0">
+          <div class="bulk"><b>3 selected</b><span style="opacity:.8">Rs 9,870 COD to collect</span><span style="margin-left:auto" class="row"><button class="btn sm" type="button">Book with courier</button><button class="btn sm" type="button">Print airway bills</button><button class="btn sm" type="button">Print invoices</button><button class="btn sm" type="button">Mark packed</button></span></div>
+        </div>
+        <div id="tbl" style="margin-top:8px"></div>
+        <div class="pager"><span>Showing 1–12 of 18 in “Ready to book”</span><span class="row"><button class="btn sm" disabled>Previous</button><button class="btn sm">Next</button></span></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const views = [['All', '1,284'], ['Unconfirmed COD', 12], ['Awaiting payment', 5], ['Ready to book', 18, true], ['Booked, not picked up', 7], ['In transit', 64], ['Delivered', '1,102'], ['Failed delivery / RTO', 9], ['Cancelled', 31]];
+document.getElementById('views').innerHTML = views.map(([v, n, on]) => '<a href="#" ' + (on ? 'aria-current="page"' : '') + '>' + v + ' <span class="count">' + n + '</span></a>').join('');
+const rows = [
+  ['RP-10524', '16 Dec, 11:02', 'Ayesha Khan', '0300 1234567', 'Lahore', 2, 2295, 'COD', 'warn', 'To collect', 'info', 'Packed', '', 'Web', true],
+  ['RP-10522', '16 Dec, 10:41', 'Imran Shah', '0321 5550192', 'Rawalpindi', 1, 1350, 'COD', 'warn', 'To collect', 'info', 'Packed', '', 'WhatsApp', true],
+  ['RP-10519', '16 Dec, 09:58', 'Sadia Noor', '0333 7781234', 'Faisalabad', 4, 6225, 'COD', 'warn', 'To collect', 'info', 'Packed', '1 item on order', 'Web', true],
+  ['RP-10517', '16 Dec, 09:20', 'Hassan Ali', '0345 2223344', 'Karachi', 1, 3950, 'JazzCash', 'ok', 'Paid', 'neutral', 'Picking', '', 'Web'],
+  ['RP-10515', '15 Dec, 21:47', 'Zainab M.', '0301 9988776', 'Lahore', 3, 4180, 'COD', 'warn', 'To collect', 'neutral', 'Picking', '', 'Phone'],
+  ['RP-10512', '15 Dec, 19:05', 'Omar Farooq', '0312 4445566', 'Multan', 2, 2440, 'Bank transfer', 'ok', 'Paid', 'neutral', 'Picking', '', 'Web'],
+  ['RP-10509', '15 Dec, 17:33', 'Nida Javed', '0300 7654321', 'Islamabad', 1, 1095, 'Easypaisa', 'ok', 'Paid', 'neutral', 'Picking', '', 'Web'],
+  ['RP-10507', '15 Dec, 16:10', 'Kashif R.', '0322 1112233', 'Sialkot', 5, 8890, 'COD', 'warn', 'To collect', 'neutral', 'Picking', 'Over COD limit?', 'Web'],
+  ['RP-10503', '15 Dec, 13:42', 'Rabia S.', '0336 3332211', 'Gujranwala', 2, 2650, 'COD', 'warn', 'To collect', 'neutral', 'Picking', '', 'WhatsApp'],
+  ['RP-10501', '15 Dec, 12:15', 'Tariq M.', '0303 6667788', 'Peshawar', 1, 1800, 'COD', 'warn', 'To collect', 'neutral', 'Picking', '', 'Web'],
+  ['RP-10498', '15 Dec, 10:02', 'Hira B.', '0340 8889990', 'Lahore', 2, 3100, 'JazzCash', 'ok', 'Paid', 'neutral', 'Picking', 'Gift note', 'Web'],
+  ['RP-10495', '14 Dec, 22:30', 'Ali Raza', '0315 1234000', 'Hyderabad', 3, 4725, 'COD', 'warn', 'To collect', 'neutral', 'Picking', '', 'Web']
+].map((r) => ({ id: r[0], date: r[1], name: r[2], phone: r[3], city: r[4], items: r[5], total: r[6], pay: r[7], pc: r[8], ps: r[9], fc: r[10], fs: r[11], flag: r[12], ch: r[13], _sel: r[14] }));
+RP.table('#tbl', [
+  { label: 'Order', html: (r) => '<a href="order-detail.html"><b>' + r.id + '</b></a><br><span class="muted" style="font-size:12px">' + r.date + '</span>' },
+  { label: 'Customer', html: (r) => r.name + '<br><span class="muted" style="font-size:12px">' + r.phone + '</span>' },
+  { label: 'City', key: 'city' },
+  { label: 'Items', cls: 'num', key: 'items' },
+  { label: 'Total', cls: 'num', html: (r) => '<b>' + RP.money(r.total) + '</b>' },
+  { label: 'Payment', html: (r) => r.pay + '<br>' + RP.pill(r.pc, r.ps) },
+  { label: 'Delivery', html: (r) => RP.pill(r.fc, r.fs) },
+  { label: 'Flags', html: (r) => r.flag ? '<span class="tag">' + r.flag + '</span>' : '' },
+  { label: 'Channel', key: 'ch' }
+], rows, { select: true });
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WhatsApp button</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.rpw:hover{filter:brightness(1.08)}
+.rpw:focus-visible{outline:3px solid #F2B33D;outline-offset:3px}
+</style>
+</helmet>
+<a class="rpw" href="{{ href }}" style="position: fixed; right: 24px; bottom: 24px; z-index: 50; height: 54px; padding: 0 20px 0 16px; display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; background: #17804A; color: #FFFFFF; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; font-weight: 700; text-decoration: none; box-shadow: 0 10px 24px -8px rgba(23,32,51,0.45)">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1.2-3.6A7.5 7.5 0 1 1 8.6 18.5z"></path><path d="M9.2 9.3c.3 2 1.6 3.4 3.6 4.2l1-1.1 1.9.8-.4 1.6c-3.4.2-6.6-2.7-6.8-6.1l1.6-.5.8 1.9z" fill="currentColor" stroke="none"></path></svg>
+  {{ label }}
+</a>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"label":{"editor":"text","default":"Chat on WhatsApp"},"context":{"editor":"text","default":""},"$preview":{"width":280,"height":96}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ctx = this.props.context ?? '';
+    const text = ctx ? 'Hi Readers Planet, I have a question about: ' + ctx : 'Hi Readers Planet, I have a question.';
+    return { label: this.props.label ?? 'Chat on WhatsApp', href: 'https://wa.me/92XXXXXXXXXX?text=' + encodeURIComponent(text) };
+  }
+}
+</script>
+</body>
+</html>

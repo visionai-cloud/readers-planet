@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cart (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .item { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 16px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface); transition: opacity .25s, transform .35s var(--spring); }
+  .item.gone { opacity: 0; transform: translateX(-24px); }
+  .qty { display: inline-flex; align-items: center; border: 1.5px solid var(--line-strong); border-radius: 10px; height: 44px; }
+  .qty .icon-btn { min-width: 44px; height: 42px; font-size: 18px; }
+  .grp { padding: 14px var(--gutter) 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<main>
+  <div class="pad" style="padding-top:14px;padding-bottom:14px">
+    <div class="stack" style="gap:6px"><span style="font-size:15px">Add <b>Rs [x]</b> more for free delivery</span><div class="progress"><i style="width:70%"></i></div></div>
+  </div>
+
+  <div class="grp"><b>Ships in [1–2] days</b><span class="tag ok">2 in stock</span></div>
+  <div id="instock"></div>
+
+  <div class="grp" style="padding-top:22px"><b>On order, about [2–3] weeks</b><span class="tag warn">1 book</span></div>
+  <div id="onorder"></div>
+  <div class="pad" style="padding-top:12px">
+    <label class="opt"><input type="checkbox" checked><span class="grow"><b>Send the in-stock books first</b><br><span class="hint">No extra delivery fee. The rest follows when it arrives.</span></span></label>
+  </div>
+
+  <section class="section pad">
+    <details class="box" style="margin:0;padding:0">
+      <summary style="min-height:52px;padding:0 16px;display:flex;align-items:center;font-weight:700;cursor:pointer">Have a discount code?</summary>
+      <div class="row" style="padding:0 16px 16px;flex-wrap:nowrap"><label class="sr" for="code">Discount code</label><input id="code" class="input" placeholder="Code"><button class="btn" type="button">Apply</button></div>
+    </details>
+  </section>
+
+  <section class="section pad">
+    <dl class="dl" style="font-size:16px">
+      <dt>Subtotal (3 books)</dt><dd class="num">Rs 4,945</dd>
+      <dt>Delivery</dt><dd style="font-weight:500" class="muted">Worked out at checkout</dd>
+      <dt style="color:var(--ink);font-weight:800;font-size:18px">Total</dt><dd class="num" style="font-size:18px;font-weight:800">Rs 4,945</dd>
+    </dl>
+    <p class="hint" style="padding-top:8px">Pay by cash on delivery, JazzCash, Easypaisa or bank transfer.</p>
+  </section>
+
+  <div id="also"></div>
+</main>
+<div class="buybar">
+  <div class="grow"><span class="hint">Total</span><br><b class="num" style="font-size:18px">Rs 4,945</b></div>
+  <a class="btn primary" href="m-checkout.html" style="min-width:190px">Checkout</a>
+</div>
+<div id="ftr"></div>
+<script src="assets/store.js"></script>
+<script>
+RP.header({ title: 'Your cart (3)', back: 'm-product.html', cart: 3 });
+const B = RP.B;
+const item = (b, ed, st) => '<div class="item"><a href="m-product.html" aria-label="' + b.title + '">' + RP.cover(b) + '</a><div class="stack" style="gap:6px;min-width:0">' +
+  '<div class="spread" style="align-items:flex-start"><a href="m-product.html" class="plain" style="font-family:var(--serif);font-weight:600;font-size:16px;line-height:1.3">' + b.title + '</a><b class="num" style="flex:none">' + RP.rs(b.price) + '</b></div>' +
+  '<span class="hint" style="margin-top:-4px">' + b.author + ' · ' + ed + '</span>' +
+  '<span class="stock ' + st[0] + '">' + st[1] + '</span>' +
+  '<div class="spread"><div class="qty" role="group" aria-label="Quantity of ' + b.title + '"><button class="icon-btn" type="button" aria-label="Remove one">−</button><span class="num" style="width:22px;text-align:center;font-weight:800">1</span><button class="icon-btn" type="button" aria-label="Add one">+</button></div>' +
+  '<div class="row" style="gap:0"><button class="btn ghost sm" type="button">Save for later</button><button class="btn ghost sm" type="button" data-remove style="color:var(--bad)">Remove</button></div></div></div></div>';
+document.getElementById('instock').innerHTML = item(B.atomic, 'Paperback, English', ['', 'In stock']) + item(B.peer, 'Paperback, Urdu', ['', 'In stock']);
+document.getElementById('onorder').innerHTML = item(B.thinking, 'Paperback, English', ['order', 'On order, [2–3] weeks']);
+document.getElementById('also').innerHTML = RP.shelf('You might also like', [B.money, B.deep, B.aab, B.ikigai]);
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-remove]'); if (!r) return;
+  const it = r.closest('.item'); it.classList.add('gone');
+  setTimeout(() => { it.hidden = true; RP.toast('<span>Removed from your cart</span><a href="#undo" onclick="event.preventDefault();document.querySelectorAll(\'.item\').forEach(i=>{i.hidden=false;i.classList.remove(\'gone\')})">Undo</a>'); }, 250);
+});
+RP.footer(); RP.fab('I have a question about my cart'); RP.bindCommon();
+</script>
+</body>
+</html>

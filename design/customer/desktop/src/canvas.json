@@ -1,0 +1,80 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-14T14:30:00Z"},
+  "title": "Readers Planet Screens",
+  "launch": {"view": "canvas", "page": "customer"},
+  "pages": [
+    {"id": "customer", "name": "Customer · desktop"},
+    {"id": "components", "name": "Components"},
+    {"id": "mobile", "name": "Mobile"}
+  ],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 4400, "title": "Home", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "MegaMenu.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 980, "title": "Mega menu (open)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "AllCategories.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 2400, "title": "All categories", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Category.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 2900, "title": "Category with filters", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Search.dc.html": {"x": 6080, "y": 0, "w": 1440, "h": 1100, "title": "Search suggestions (typing)", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "NoResults.dc.html": {"x": 0, "y": 4820, "w": 1440, "h": 2300, "title": "Search: no results", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "QuickView.dc.html": {"x": 1520, "y": 4820, "w": 1440, "h": 1000, "title": "Quick view", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Product.dc.html": {"x": 3040, "y": 4820, "w": 1440, "h": 3900, "title": "Product: one work, all editions", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Author.dc.html": {"x": 4560, "y": 4820, "w": 1440, "h": 2650, "title": "Author", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "MiniCart.dc.html": {"x": 0, "y": 9140, "w": 1440, "h": 1000, "title": "Added to cart (mini-cart)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Cart.dc.html": {"x": 1520, "y": 9140, "w": 1440, "h": 1600, "title": "Cart", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Checkout.dc.html": {"x": 3040, "y": 9140, "w": 1440, "h": 1720, "title": "Checkout", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Confirmation.dc.html": {"x": 4560, "y": 9140, "w": 1440, "h": 1300, "title": "Order placed", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "TrackOrder.dc.html": {"x": 6080, "y": 9140, "w": 1440, "h": 1400, "title": "Track an order (guest)", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "SignIn.dc.html": {"x": 0, "y": 11280, "w": 1440, "h": 1100, "title": "Sign in (phone + code)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "AccountOrders.dc.html": {"x": 1520, "y": 11280, "w": 1440, "h": 1400, "title": "Account: orders", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "OrderDetail.dc.html": {"x": 3040, "y": 11280, "w": 1440, "h": 1500, "title": "Account: order detail", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Addresses.dc.html": {"x": 4560, "y": 11280, "w": 1440, "h": 1300, "title": "Account: addresses", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Wishlist.dc.html": {"x": 6080, "y": 11280, "w": 1440, "h": 1500, "title": "Account: wishlist and alerts", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "PrintService.dc.html": {"x": 0, "y": 13200, "w": 1440, "h": 3000, "title": "Print on demand: service", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "PrintCalculator.dc.html": {"x": 1520, "y": 13200, "w": 1440, "h": 1850, "title": "Print on demand: price calculator (works)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "PrintUpload.dc.html": {"x": 3040, "y": 13200, "w": 1440, "h": 1500, "title": "Print on demand: upload and checks", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "PrintStatus.dc.html": {"x": 4560, "y": 13200, "w": 1440, "h": 1500, "title": "Print on demand: job status", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "InfoTerms.dc.html": {"x": 0, "y": 16620, "w": 1440, "h": 2750, "title": "Info: Terms and conditions", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "InfoDelivery.dc.html": {"x": 1520, "y": 16620, "w": 1440, "h": 1900, "title": "Info: Delivery and charges", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "BankOffers.dc.html": {"x": 3040, "y": 16620, "w": 1440, "h": 1400, "title": "Bank card offers (needs card gateway)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Contact.dc.html": {"x": 4560, "y": 16620, "w": 1440, "h": 1500, "title": "Contact us", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "Faq.dc.html": {"x": 6080, "y": 16620, "w": 1440, "h": 2100, "title": "Help and FAQ", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "RequestBook.dc.html": {"x": 7600, "y": 16620, "w": 1440, "h": 1400, "title": "Request a book", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "NotFound.dc.html": {"x": 9120, "y": 16620, "w": 1440, "h": 1100, "title": "404 page not found", "expand": "fill", "is_interactive": true, "page": "customer"},
+
+    "SiteHeader.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 180, "title": "SiteHeader", "page": "components"},
+    "SiteFooter.dc.html": {"x": 0, "y": 300, "w": 1440, "h": 360, "title": "SiteFooter", "page": "components"},
+    "BookCard.dc.html": {"x": 0, "y": 780, "w": 220, "h": 500, "title": "BookCard", "page": "components"},
+    "WhatsAppFab.dc.html": {"x": 300, "y": 780, "w": 280, "h": 96, "title": "WhatsAppFab", "page": "components"},
+
+    "MobileHome.dc.html": {"x": 0, "y": 0, "w": 390, "h": 3240, "title": "Mobile · Home", "is_interactive": true, "page": "mobile"},
+    "MobileCategory.dc.html": {"x": 470, "y": 0, "w": 390, "h": 2540, "title": "Mobile · Category", "is_interactive": true, "page": "mobile"}
+  },
+  "order": [
+    "Main.dc.html", "MegaMenu.dc.html", "AllCategories.dc.html", "Category.dc.html", "Search.dc.html",
+    "NoResults.dc.html", "QuickView.dc.html", "Product.dc.html", "Author.dc.html",
+    "MiniCart.dc.html", "Cart.dc.html", "Checkout.dc.html", "Confirmation.dc.html", "TrackOrder.dc.html",
+    "SignIn.dc.html", "AccountOrders.dc.html", "OrderDetail.dc.html", "Addresses.dc.html", "Wishlist.dc.html",
+    "PrintService.dc.html", "PrintCalculator.dc.html", "PrintUpload.dc.html", "PrintStatus.dc.html",
+    "InfoTerms.dc.html", "InfoDelivery.dc.html", "BankOffers.dc.html", "Contact.dc.html", "Faq.dc.html", "RequestBook.dc.html", "NotFound.dc.html",
+    "SiteHeader.dc.html", "SiteFooter.dc.html", "BookCard.dc.html", "WhatsAppFab.dc.html",
+    "MobileHome.dc.html", "MobileCategory.dc.html"
+  ],
+  "notes": {
+    "rowBrowse": {"x": 0, "y": -300, "text": "1 · Browse and find", "kind": "title1", "maxW": 7520, "page": "customer"},
+    "rowBook": {"x": 0, "y": 4520, "text": "2 · Book, author, editions", "kind": "title1", "maxW": 6000, "page": "customer"},
+    "rowBuy": {"x": 0, "y": 8840, "text": "3 · Cart, checkout, tracking", "kind": "title1", "maxW": 7520, "page": "customer"},
+    "rowAccount": {"x": 0, "y": 10980, "text": "4 · Sign in and account", "kind": "title1", "maxW": 7520, "page": "customer"},
+    "rowPrint": {"x": 0, "y": 12900, "text": "5 · Print on demand", "kind": "title1", "maxW": 6000, "page": "customer"},
+    "rowInfo": {"x": 0, "y": 16320, "text": "6 · Help, legal and info pages", "kind": "title1", "maxW": 10560, "page": "customer"},
+    "aboutData": {"x": -720, "y": 0, "w": 600, "fill": "orange", "page": "customer", "text": "Sample data, not store facts\n\nBook titles and authors are real books. Prices, discounts, stock, review counts and dates are samples to show the layout. Anything in [brackets] (delivery fee, free-delivery threshold, returns window, phone and WhatsApp numbers, hours, legal wording) waits for the client's real policy.\n\nLegal and policy pages use placeholder wording written for this mockup, not copied from any competitor. The client or their lawyer supplies the final text.\n\nDirection: an orderly, catalogue-style bookshop on paper white. The covers carry the colour, the UI stays quiet. Ink navy for text, marigold only for the main actions. Literata for titles, Hanken Grotesk for the interface, Noto Nastaliq for Urdu.\n\nSources: research/findings.md and research/ux-best-practices.md in the repo."},
+    "openDecisions": {"x": -720, "y": 900, "w": 600, "fill": "pink", "page": "customer", "text": "Open decisions\n\n1. Bank card offers need card payments (Safepay or PayFast). The v1 plan has COD, JazzCash, Easypaisa and bank transfer only. Add a card gateway, or hide the Bank card offers links for launch?\n\n2. Quick view: research (Baymard) finds it often hurts on desktop. Kept because it was asked for; it shows only the essentials and links to the full page.\n\n3. Print on demand payment: deposit or full prepayment before printing? Custom prints can't be resold.\n\n4. Prices in the print calculator are sample rates. Real rates will live in the admin panel."},
+    "componentsTitle": {"x": 0, "y": -300, "text": "Shared components", "kind": "title1", "maxW": 1440, "page": "components"},
+    "componentsNote": {"x": 1560, "y": 0, "w": 520, "fill": "blue", "page": "components", "text": "Every customer page imports these. Change one here and it updates on every page.\n\nSiteHeader: utility bar, logo, search, account, wishlist, cart, and the category bar with the Browse categories trigger. Props: active, open, query, signedIn, cartCount.\nSiteFooter: shop, help, services, about and legal links, plus Follow us.\nBookCard: cover, wishlist heart, quick view on hover, title, author, edition, rating, price, stock state, labelled button. Prop: book.\nWhatsAppFab: floating chat button with a pre-filled message. Not used on checkout, cart or filter screens."},
+    "mobileTitle": {"x": 0, "y": -300, "text": "Mobile · 390 (after desktop is approved)", "kind": "title1", "maxW": 2270, "page": "mobile"}
+  },
+  "designSystems": []
+}

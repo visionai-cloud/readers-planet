@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Search (mobile) · Readers Planet</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/store.css">
+<style>
+  .sbar { position: sticky; top: 0; z-index: 10; background: var(--surface); padding: 8px var(--gutter) 10px 4px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+  .sbar input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; font-size: 16px; border: 2px solid var(--ink); border-radius: 10px; }
+  .sg { padding: 0 var(--gutter); }
+  .sg h2 { font-family: var(--sans); font-size: 13px; font-weight: 800; color: var(--muted); letter-spacing: .02em; padding: 16px 0 6px; }
+  .hit { min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+  .hit mark { background: none; font-weight: 800; color: inherit; }
+</style>
+</head>
+<body class="no-buybar">
+<div class="sbar" role="search">
+  <a class="icon-btn" href="m-home.html" aria-label="Back"></a>
+  <label class="sr" for="sq">Search books</label>
+  <input id="sq" type="search" value="atomic" autocomplete="off" aria-controls="sugg" aria-describedby="sqh">
+</div>
+<main id="sugg" aria-live="polite">
+  <p id="sqh" class="sr">Suggestions update as you type</p>
+  <div class="sg">
+    <h2>Searches</h2>
+    <a class="hit" href="m-category.html" style="min-height:48px"><span><mark>atomic</mark> habits</span></a>
+    <a class="hit" href="m-category.html" style="min-height:48px"><span><mark>atomic</mark> habits urdu</span></a>
+    <h2>Books</h2>
+    <div id="books"></div>
+    <h2>Authors</h2>
+    <a class="hit" href="m-author.html"><span class="avatar" style="width:44px;height:44px;border-radius:50%;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;font-weight:800">JC</span><span class="grow"><b>James Clear</b><br><span class="hint">3 books</span></span></a>
+    <a class="btn block" href="m-category.html" style="margin:16px 0">See all results for “atomic”</a>
+    <p class="hint">Search by title, author, ISBN or publisher. Urdu titles can be typed in Urdu or Roman Urdu.</p>
+  </div>
+</main>
+<script src="assets/store.js"></script>
+<script>
+document.querySelector('.sbar .icon-btn').innerHTML = RP.ic.back;
+const B = RP.B;
+const hit = (b, ed, price, stock) => '<a class="hit" href="m-product.html"><span style="width:40px;flex:none">' + RP.cover(b, 'sm') + '</span><span style="flex:1;min-width:0"><b><mark>' + b.title.slice(0, 6) + '</mark>' + b.title.slice(6) + '</b>' + (b.urdu ? ' <span class="urdu" lang="ur" style="font-size:14px">' + b.urdu + '</span>' : '') + '<br><span class="hint">' + b.author + ' · ' + ed + '</span></span><span style="text-align:right;flex:none"><b class="num">' + price + '</b><br><span class="stock ' + stock[0] + '">' + stock[1] + '</span></span></a>';
+document.getElementById('books').innerHTML =
+  hit(B.atomic, 'Paperback, English', 'Rs 1,095', ['', 'In stock']) +
+  hit(Object.assign({}, B.atomic, { title: 'Atomic Habits', urdu: 'ایٹمی عادتیں', bg: '#2E5E4E', fg: '#EFE7D3' }), 'Urdu translation', 'Rs 850', ['', 'In stock']) +
+  hit(B.atomic, 'Hardcover, English', 'Rs 3,200', ['order', 'On order']);
+RP.fab('I could not find a book'); RP.bindCommon();
+</script>
+</body>
+</html>

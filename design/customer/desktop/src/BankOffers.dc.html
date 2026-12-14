@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Bank card offers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.bo a{text-decoration:none}.bo a:hover{text-decoration:underline}
+a:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="bo" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1100px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">Bank card offers</h1>
+      <p style="margin: 0; color: #4A5468; max-width: 680px">Pay with an eligible debit or credit card and the discount comes off at checkout. Offers are run with the banks and change from time to time.</p>
+    </div>
+    <div role="note" style="padding: 14px 16px; border-radius: 10px; background: #FBE7E5; border: 1px solid #EBB9B4; font-size: 15px; color: #6E1712"><strong>Design note:</strong> card offers need card payments (a gateway such as Safepay or PayFast). The v1 plan launches with cash on delivery, JazzCash, Easypaisa and bank transfer, so this page is ready for when cards are added.</div>
+
+    <form style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 20px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
+      <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px">
+        <label for="bin" style="font-size: 15px; font-weight: 600">Check your card</label>
+        <input id="bin" inputmode="numeric" placeholder="First 6 digits of your card" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+        <span style="font-size: 13px; color: #4A5468">Only the first 6 digits. We never ask for the full card number here.</span>
+      </div>
+      <button type="submit" style="height: 48px; padding: 0 22px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer; margin-bottom: 22px">Check offers</button>
+    </form>
+
+    <div style="overflow-x: auto; border: 1px solid #E3E5EA; border-radius: 12px; background: #FFFFFF">
+      <table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15px">
+        <thead><tr style="background: #F7F8FA; text-align: left">
+          <th scope="col" style="padding: 12px 16px; font-size: 13px">Bank</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Card</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Discount</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Maximum off</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Days</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Until</th>
+        </tr></thead>
+        <tbody>
+          <sc-for list="{{ offers }}" as="o" hint-placeholder-count="5">
+            <tr style="border-top: 1px solid #E3E5EA"><th scope="row" style="padding: 14px 16px; text-align: left">{{ o.bank }}</th><td style="padding: 14px 16px">{{ o.card }}</td><td style="padding: 14px 16px; font-weight: 700; color: #A32019">{{ o.pct }}</td><td style="padding: 14px 16px">{{ o.cap }}</td><td style="padding: 14px 16px">{{ o.days }}</td><td style="padding: 14px 16px">{{ o.until }}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+    <ul style="margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: #3A4356">
+      <li>One offer per order. Not combined with discount codes. [Confirm rules with each bank.]</li>
+      <li>Refunds on discounted orders return the amount you actually paid.</li>
+    </ul>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const o = (bank, card, pct, cap, days, until) => ({ bank, card, pct, cap, days, until });
+    return { offers: [
+      o('[Bank A]', 'Debit and credit', '[15]%', 'Rs [1,000]', 'Every day', '[31 Mar]'),
+      o('[Bank B]', 'Credit, Platinum', '[20]%', 'Rs [1,500]', 'Fri–Sun', '[30 Jun]'),
+      o('[Bank C]', 'Debit', '[10]%', 'Rs [750]', 'Every day', '[31 Jan]'),
+      o('[Bank D]', 'Islamic debit', '[12]%', 'Rs [800]', 'Mon–Thu', '[28 Feb]'),
+      o('[Bank E]', 'Credit', '[25]%', 'Rs [2,000]', 'First week of the month', '[31 Dec]')
+    ] };
+  }
+}
+</script>
+</body>
+</html>

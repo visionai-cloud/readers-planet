@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print jobs · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+<style>
+  .board { display: grid; grid-template-columns: repeat(7, minmax(180px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .col { background: #ECEEF2; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 180px; }
+  @media (max-width: 860px) { .board { grid-template-columns: repeat(7, 80vw); scroll-snap-type: x mandatory; scroll-padding: 0 12px; } .col { scroll-snap-align: start; } }
+  .col h3 { margin: 0 2px 2px; font-size: 13px; font-weight: 800; display: flex; justify-content: space-between; }
+  .job { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; text-decoration: none; color: var(--ink); }
+  .job.attn { border: 2px solid #C0392B; }
+  .job.sel { box-shadow: 0 0 0 3px var(--marigold); }
+  .job b { font-size: 13px; }
+</style>
+</head>
+<body data-page="print">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Print jobs</h1><p class="sub">Every print-on-demand order, from file check to delivery. Red cards need someone today.</p></div>
+        <div class="row"><button class="btn" type="button">Production schedule</button><a class="btn" href="settings.html#print">Print rates</a></div>
+      </div>
+
+      <div class="board" id="board"></div>
+
+      <section class="card">
+        <div class="hd"><h2>PJ-2033 · Thesis, A4 hardcover, 5 copies</h2><span class="row"><span class="pill bad">Cover failed checks</span><span class="muted" style="font-size:13px">Customer: Dr. Faisal R. · paid in full by bank transfer</span></span></div>
+        <div class="bd grid g3">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="label">Automatic file checks</span>
+            <div class="note bad"><b>Cover:</b> spine is 9 mm, needs 18.4 mm for 360 pages on 80 gsm. Blocked.</div>
+            <div class="note info"><b>Interior:</b> 360 pages A4 + 3 mm bleed, fonts embedded, 300 ppi. Passed.</div>
+            <span class="muted" style="font-size:13px">Customer was messaged on WhatsApp at 10:14 with a fixed template.</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="label">Job details</span>
+            <dl class="dl" style="grid-template-columns:120px 1fr">
+              <dt>Book</dt><dd>A4, hardcover, 360 pp</dd><dt>Inside</dt><dd>B&amp;W, 80 gsm white</dd><dt>Cover</dt><dd>Matte</dd>
+              <dt>Copies</dt><dd>5</dd><dt>Price</dt><dd>Rs [total], paid</dd><dt>Due</dt><dd>[Fri 20 Dec]</dd>
+            </dl>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="label">Actions</span>
+            <button class="btn" type="button">Download files</button>
+            <button class="btn" type="button">Override check (needs manager)</button>
+            <a class="btn wa" href="https://wa.me/92XXXXXXXXXX">WhatsApp customer</a>
+            <div class="field"><label for="st">Move to stage</label><select id="st" class="input"><option>Waiting for new file</option><option>Proof sent</option><option>Printing</option></select></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const cols = [
+  ['File checks', [['PJ-2033', 'Thesis · A4 HC · 5', 'Cover spine wrong', true, true], ['PJ-2050', 'Poetry · A5 PB · 30', 'Checking…']]],
+  ['Proof sent', [['PJ-2047', 'Novel · A5 PB · 20', 'Sent 2 days ago', true], ['PJ-2049', 'Workbook · A4 spiral · 100', 'Sent today']]],
+  ['Approved, to schedule', [['PJ-2045', 'Memoir · 6×9 PB · 10', 'Approved 15 Dec']]],
+  ['Printing', [['PJ-2041', 'My Novel · A5 PB · 20', 'Due 17 Dec'], ['PJ-2039', 'Report · A4 PB · 50', 'Due 18 Dec']]],
+  ['Binding', [['PJ-2036', 'Collected Poems · A5 HC · 50', 'Due 17 Dec']]],
+  ['Quality check', [['PJ-2034', 'Kids book · B5 PB colour · 40', 'Photo sent to customer']]],
+  ['Ready to ship', [['PJ-2030', 'Thesis · A4 HC · 3', 'Book courier']]]
+];
+document.getElementById('board').innerHTML = cols.map(([t, jobs]) => '<section class="col" aria-label="' + t + '"><h3>' + t + '<span>' + jobs.length + '</span></h3>' + jobs.map(([id, what, note, attn, sel]) => '<a class="job' + (attn ? ' attn' : '') + (sel ? ' sel' : '') + '" href="#"><b>' + id + '</b><span>' + what + '</span><span class="muted">' + note + '</span></a>').join('') + '</section>').join('');
+</script>
+</body>
+</html>

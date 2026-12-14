@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Categories · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+<style>
+  .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+  .tree ul { padding-left: 22px; border-left: 1px dashed var(--line-strong); margin-left: 15px; }
+  .node { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; border-radius: 8px; }
+  .node:hover { background: #F7F8FA; }
+  .node.on { background: var(--marigold-soft); box-shadow: inset 3px 0 0 var(--marigold); }
+  .node .grip { color: #9AA3B5; cursor: grab; font-size: 14px; }
+  .node button.tog { width: 22px; height: 22px; border: 0; background: none; cursor: pointer; color: var(--ink); font-size: 12px; padding: 0; }
+  .node .name { font-weight: 600; }
+  .node .cnt { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .node .warnf { font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 2px 6px; }
+  .node .hidden { font-size: 11px; font-weight: 700; color: var(--neutral); background: var(--neutral-bg); border-radius: 6px; padding: 2px 6px; }
+</style>
+</head>
+<body data-page="categories">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Categories</h1><p class="sub">11 departments · 286 categories · up to 4 levels. Drag to reorder or move. A book can sit in several categories; one is its primary.</p></div>
+        <div class="row"><button class="btn" type="button">Export</button><button class="btn primary" type="button">Add department</button></div>
+      </div>
+
+      <div class="split">
+        <section class="card wide">
+          <div class="toolbar">
+            <label class="sr" for="cf">Find a category</label>
+            <input id="cf" class="input" style="width:260px" placeholder="Find a category">
+            <button class="chip" type="button">Expand all</button>
+            <button class="chip" type="button">Collapse all</button>
+            <button class="chip on" type="button">Show problems ×</button>
+            <span class="muted" style="margin-left:auto;font-size:13px">Problems: 9 categories with fewer than 10 books, 3 with more than 10 children</span>
+          </div>
+          <div class="bd"><ul class="tree" id="tree"></ul></div>
+        </section>
+
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>Self-help</h2><span class="muted" style="font-size:12px">Non-fiction › Self-help</span></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:12px">
+              <div class="field"><label for="n1">Name (English)</label><input id="n1" class="input" value="Self-help"></div>
+              <div class="field"><label for="n2">Name (Urdu, optional)</label><input id="n2" class="input urdu" dir="rtl" value="اپنی مدد آپ" style="height:44px"></div>
+              <div class="field"><label for="p">Parent</label><select id="p" class="input"><option>Non-fiction</option><option>(Top level)</option></select></div>
+              <div class="field"><label for="sl">Web address</label><input id="sl" class="input" value="/non-fiction/self-help"><span class="hint">Old address redirects automatically if you change it.</span></div>
+              <div class="field"><label for="ds">Intro text on the category page</label><textarea id="ds" class="input" rows="3">Practical books on habits, mindset, money and relationships.</textarea></div>
+              <label class="check"><input type="checkbox" checked>Show in the Browse categories menu</label>
+              <label class="check"><input type="checkbox" checked>Show subcategory tiles on its page</label>
+              <dl class="dl" style="grid-template-columns:1fr auto">
+                <dt>Books here (incl. children)</dt><dd class="num">412</dd>
+                <dt>Primary category for</dt><dd class="num">331</dd>
+                <dt>Children</dt><dd class="num">6</dd>
+              </dl>
+              <div class="row"><button class="btn primary" type="button">Save</button><button class="btn sm" type="button">Add child</button><button class="btn sm" type="button">Merge into…</button><button class="btn sm danger" type="button">Delete</button></div>
+              <div class="note warn">Deleting asks where to move its 412 books first. Nothing is lost.</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const T = [
+  ['Fiction', 1204, false, [['Literary fiction', 310, false, [['Contemporary', 140], ['Prize winners', 61], ['Translated fiction', 109]]], ['Pakistani and South Asian', 188, false, [['Pakistani writers', 120], ['Partition fiction', 34], ['Diaspora', 34]]], ['Genre fiction', 520, false, []], ['Classics', 186, false, []]]],
+  ['Urdu books', 1580, false, [['Novels', 640, false, []], ['Poetry', 410, false, []], ['Afsanay and prose', 300, false, []], ['Travel and memoir', 230, false, []]]],
+  ['Non-fiction', 1360, true, [
+    ['Self-help', 412, true, [['Habits and productivity', 86], ['Mindfulness', 54], ['Relationships', 61], ['Motivation', 73], ['Personal finance', 48], ['Communication', 39], ['Stoicism', 6, 'warn']], 'sel'],
+    ['Business and money', 290, false, []], ['Biography and memoir', 240, false, []], ['History', 260, false, []], ['Science and nature', 158, false, []]]],
+  ['Religion and Islamic', 980, false, []], ['Children', 870, false, []], ['Young adult', 220, false, []], ['Exam and academic', 1120, false, []], ['Comics and graphic novels', 140, false, []], ['Box sets and bundles', 64, false, []], ['Stationery and gifts', 310, false, []], ['Seasonal: Ramadan reads', 0, false, [], 'hidden']
+];
+function li(n) {
+  const [name, count, open, kids, flag] = n;
+  const hasKids = kids && kids.length;
+  const children = (kids || []).map((k) => Array.isArray(k[3]) || k.length > 3 ? li(k) : li([k[0], k[1], false, [], k[2]])).join('');
+  return '<li><div class="node' + (flag === 'sel' ? ' on' : '') + '"><span class="grip" aria-hidden="true">⋮⋮</span>' +
+    (hasKids ? '<button class="tog" type="button" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse ' : 'Expand ') + name + '">' + (open ? '▾' : '▸') + '</button>' : '<span style="width:22px"></span>') +
+    '<span class="name">' + name + '</span>' + (flag === 'warn' ? '<span class="warnf">Fewer than 10 books</span>' : '') + (flag === 'hidden' ? '<span class="hidden">Hidden</span>' : '') +
+    '<span class="cnt">' + count + ' books</span><button class="btn sm ghost" type="button">Add child</button></div>' + (hasKids && open ? '<ul>' + children + '</ul>' : '') + '</li>';
+}
+document.getElementById('tree').innerHTML = T.map(li).join('');
+</script>
+</body>
+</html>

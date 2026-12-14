@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Track your order</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.tr a{text-decoration:none}.tr a:hover{text-decoration:underline}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="tr" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1100px; margin: 0 auto; padding: 36px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 38px; line-height: 1.15; font-weight: 700">Track your order</h1>
+      <p style="margin: 0; color: #4A5468">No account needed. Use the order number from your SMS or WhatsApp message.</p>
+    </div>
+
+    <form style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
+      <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
+        <label for="ord" style="font-size: 15px; font-weight: 600">Order number</label>
+        <input id="ord" defaultValue="RP-[number]" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+      </div>
+      <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
+        <label for="tph" style="font-size: 15px; font-weight: 600">Mobile number used for the order</label>
+        <input id="tph" type="tel" inputmode="tel" defaultValue="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+      </div>
+      <button type="submit" style="height: 48px; padding: 0 24px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Track order</button>
+    </form>
+
+    <section aria-label="Order status" style="padding: 26px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 24px">
+      <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 700">Order RP-[number] <span style="font-weight: 500; font-size: 15px; color: #4A5468">placed [Mon 16 Dec]</span></h2>
+        <span style="font-size: 17px">Expected <strong>[Thu 19 Dec]</strong></span>
+      </div>
+
+      <ol style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0">
+        <sc-for list="{{ steps }}" as="s" hint-placeholder-count="6">
+          <li style="display: flex; flex-direction: column; gap: 8px; position: relative">
+            <span style="display: flex; align-items: center">
+              <span style="{{ s.dot }}">{{ s.mark }}</span>
+              <span aria-hidden="true" style="{{ s.line }}"></span>
+            </span>
+            <span style="font-size: 14px; font-weight: 700; padding-right: 8px">{{ s.title }}</span>
+            <span style="font-size: 13px; color: #4A5468; padding-right: 8px">{{ s.when }}</span>
+          </li>
+        </sc-for>
+      </ol>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 14px 40px; padding: 16px 18px; border-radius: 10px; background: #F0F2F6; font-size: 15px">
+        <span>Courier: <strong>[Courier name]</strong></span>
+        <span>Tracking number: <strong>[tracking no.]</strong></span>
+        <a href="#courier" style="font-weight: 700; text-decoration: underline">Open on the courier's site</a>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 24px; font-size: 15px">
+        <div style="display: flex; flex-direction: column; gap: 4px"><strong>Items</strong><span>Atomic Habits, paperback × 1</span><span>Peer-e-Kamil, paperback × 1</span></div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><strong>Delivering to</strong><span>A. Khan, [house and street], Model Town, Lahore</span></div>
+        <div style="display: flex; flex-direction: column; gap: 4px"><strong>Payment</strong><span>Cash on delivery: <strong>Rs [total]</strong> due to the rider</span></div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 18px; border-top: 1px solid #E3E5EA">
+        <a href="https://wa.me/92XXXXXXXXXX?text=Hi%2C%20about%20my%20order%20RP-%5Bnumber%5D%3A%20" style="height: 46px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-weight: 700">Ask about this order on WhatsApp</a>
+        <a href="SignIn.dc.html" style="font-weight: 600; text-decoration: underline">Sign in to see all your orders</a>
+      </div>
+    </section>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = [['Placed', '[Mon 16 Dec, 3:10 pm]', 'done'], ['Confirmed', 'By phone, [Mon 4:02 pm]', 'done'], ['Packed', '[Tue 17 Dec]', 'done'], ['Shipped', '[Tue 17 Dec, 6:40 pm]', 'now'], ['Out for delivery', 'Expected [Thu 19 Dec]', 'next'], ['Delivered', '', 'next']];
+    return {
+      steps: S.map(([title, when, st], i) => ({
+        title, when, mark: st === 'done' ? '✓' : String(i + 1),
+        dot: 'width: 32px; height: 32px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; box-sizing: border-box; ' + (st === 'done' ? 'background: #1E7B4F; color: #FFFFFF' : st === 'now' ? 'background: #F2B33D; color: #172033; box-shadow: 0 0 0 4px #FFF4DC' : 'background: #FFFFFF; color: #5F6778; border: 2px solid #C5CBD6'),
+        line: 'flex: 1; height: 3px; margin: 0 6px; background: ' + (i === S.length - 1 ? 'transparent' : (st === 'done' ? '#1E7B4F' : '#D3D8E1'))
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

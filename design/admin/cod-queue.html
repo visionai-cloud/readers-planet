@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COD confirmation · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="cod">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>COD confirmation</h1><p class="sub">Call or WhatsApp each customer before booking the courier. Orders cancel automatically after [2] failed attempts over [24] hours.</p></div>
+        <div class="row"><span class="pill warn">12 waiting</span><span class="pill bad">3 at second attempt</span><button class="btn" type="button">Send WhatsApp confirmation to all new</button></div>
+      </div>
+
+      <div class="split">
+        <section class="card wide" style="gap:0">
+          <div class="hd"><h2>Queue, oldest first</h2><span class="muted" style="font-size:13px">Today's confirmation rate 86%</span></div>
+          <div id="queue"></div>
+        </section>
+
+        <aside class="narrow">
+          <section class="card">
+            <div class="hd"><h2>RP-10531 · Hamza R.</h2><span class="pill warn">Attempt 1</span></div>
+            <div class="bd" style="display:flex;flex-direction:column;gap:14px">
+              <dl class="dl">
+                <dt>Phone</dt><dd>0300 4567890 <a class="btn sm" href="tel:+923004567890" style="margin-left:6px">Call</a></dd>
+                <dt>Address</dt><dd>House 12, Street 4, Johar Town, Lahore</dd>
+                <dt>Items</dt><dd>Atomic Habits (paperback), Peer-e-Kamil</dd>
+                <dt>To collect</dt><dd>Rs 2,295 + Rs [fee]</dd>
+                <dt>History</dt><dd>3 orders, all delivered · 0 refusals</dd>
+              </dl>
+              <div class="note info">WhatsApp sent 11:12 with a Confirm / Cancel button. No reply yet.</div>
+              <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">
+                <legend class="label" style="margin-bottom:6px">Outcome of this attempt</legend>
+                <div class="grid outcomes" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                  <button class="btn primary" type="button">Confirmed</button>
+                  <button class="btn" type="button">Confirmed, new address</button>
+                  <button class="btn" type="button">No answer</button>
+                  <button class="btn" type="button">Call back later</button>
+                  <button class="btn" type="button">Wrong number</button>
+                  <button class="btn danger" type="button">Customer cancelled</button>
+                </div>
+              </fieldset>
+              <div class="field"><label for="cn">Note for the team</label><textarea id="cn" class="input" rows="2" placeholder="e.g. deliver after 5 pm"></textarea></div>
+              <a class="btn wa" href="https://wa.me/923004567890?text=Assalam%20o%20Alaikum%2C%20Readers%20Planet%20here%20about%20order%20RP-10531">Open WhatsApp chat</a>
+            </div>
+          </section>
+          <section class="card">
+            <div class="hd"><h2>Rules</h2><a class="btn sm" href="settings.html">Edit</a></div>
+            <div class="bd" style="font-size:14px;display:flex;flex-direction:column;gap:6px">
+              <span>Auto WhatsApp confirmation: <b>on</b>, sent 5 min after the order</span>
+              <span>Retry after: <b>[3] hours</b> · Cancel after: <b>[2] failed attempts</b></span>
+              <span>Flag customers with <b>2+ refused deliveries</b> for prepayment</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+const q = [
+  ['RP-10531', 'Hamza R.', 'Lahore', 2295, '3 h 10 min', 'Attempt 1', 'warn', 'WhatsApp sent, no reply', 'Returning customer', true],
+  ['RP-10527', 'Usman T.', 'Peshawar', 1795, '5 h 42 min', 'Attempt 2', 'bad', 'No answer ×2', '1 refusal before'],
+  ['RP-10525', 'Saima Q.', 'Karachi', 4120, '2 h 55 min', 'Attempt 1', 'warn', 'Call back after 2 pm', ''],
+  ['RP-10523', 'Naveed I.', 'Quetta', 6480, '2 h 31 min', 'New', 'neutral', 'Not contacted', 'High value'],
+  ['RP-10521', 'Maham F.', 'Lahore', 1200, '2 h 05 min', 'New', 'neutral', 'WhatsApp sent', ''],
+  ['RP-10520', 'Arslan K.', 'Sargodha', 2650, '1 h 48 min', 'Attempt 2', 'bad', 'Wrong number?', 'New customer'],
+  ['RP-10518', 'Sobia R.', 'Islamabad', 3455, '1 h 20 min', 'New', 'neutral', 'WhatsApp sent', ''],
+  ['RP-10516', 'Faizan A.', 'Multan', 950, '58 min', 'New', 'neutral', 'WhatsApp sent', '']
+].map((r) => ({ id: r[0], name: r[1], city: r[2], total: r[3], wait: r[4], att: r[5], ac: r[6], last: r[7], flag: r[8], _sel: r[9] }));
+RP.table('#queue', [
+  { label: 'Order', html: (r) => '<b>' + r.id + '</b><br><span class="muted" style="font-size:12px">waiting ' + r.wait + '</span>' },
+  { label: 'Customer', html: (r) => r.name + '<br><span class="muted" style="font-size:12px">' + r.city + '</span>' },
+  { label: 'To collect', cls: 'num', html: (r) => RP.money(r.total) },
+  { label: 'Attempt', html: (r) => RP.pill(r.ac, r.att) },
+  { label: 'Last outcome', key: 'last' },
+  { label: 'Flags', html: (r) => r.flag ? '<span class="tag">' + r.flag + '</span>' : '' },
+  { label: '', html: () => '<button class="btn sm" type="button">Open</button>' }
+], q);
+</script>
+</body>
+</html>

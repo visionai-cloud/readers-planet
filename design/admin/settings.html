@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+<style>.cellin{width:84px;height:32px;padding:0 8px;font:inherit;font-size:13px;text-align:right;border:1px solid var(--line-strong);border-radius:6px} .perm td{text-align:center}</style>
+</head>
+<body data-page="settings">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Settings and staff</h1><p class="sub">Store details, payments, print-on-demand rates, messages and who can do what.</p></div>
+        <div class="row"><button class="btn primary" type="button">Save settings</button></div>
+      </div>
+      <nav class="tabs" aria-label="Settings sections"><a href="#store" aria-current="page">Store</a><a href="#payments">Payments</a><a href="#print">Print rates</a><a href="#messages">Messages</a><a href="#staff">Staff and roles</a></nav>
+
+      <section class="card" id="store">
+        <div class="hd"><h2>Store details</h2><span class="muted" style="font-size:13px">Shown in the footer, invoices and legal pages</span></div>
+        <div class="bd grid g3">
+          <div class="field"><label for="ln">Legal business name</label><input id="ln" class="input" value="[Legal name]"></div>
+          <div class="field"><label for="ntn">NTN</label><input id="ntn" class="input" value="[NTN]"></div>
+          <div class="field"><label for="em">Support email</label><input id="em" class="input" value="[support email]"></div>
+          <div class="field"><label for="ad">Address</label><input id="ad" class="input" value="[Shop address], Lahore"></div>
+          <div class="field"><label for="wa">WhatsApp number</label><input id="wa" class="input" value="[03xx-xxxxxxx]"></div>
+          <div class="field"><label for="hr">Support hours</label><input id="hr" class="input" value="[Mon–Sat, 10 am – 7 pm]"></div>
+        </div>
+      </section>
+
+      <section class="card" id="payments">
+        <div class="hd"><h2>Payments</h2></div>
+        <div id="pay"></div>
+      </section>
+
+      <section class="card" id="print">
+        <div class="hd"><h2>Print-on-demand rates</h2><span class="muted" style="font-size:13px">The customer price calculator uses these numbers</span></div>
+        <div class="bd grid g2">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="label">Price per page (Rs)</span>
+            <div id="pp"></div>
+            <span class="label" style="margin-top:6px">Binding, per copy (Rs)</span>
+            <div class="row"><label class="field">Paperback<input class="cellin" value="150"></label><label class="field">Hardcover<input class="cellin" value="550"></label><label class="field">Spiral<input class="cellin" value="180"></label><label class="field">Matte cover<input class="cellin" value="30"></label><label class="field">Gloss cover<input class="cellin" value="20"></label></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <span class="label">Size multiplier</span>
+            <div class="row"><label class="field">A5<input class="cellin" value="1.00"></label><label class="field">6 × 9 in<input class="cellin" value="1.08"></label><label class="field">B5<input class="cellin" value="1.25"></label><label class="field">A4<input class="cellin" value="1.70"></label></div>
+            <span class="label" style="margin-top:6px">Quantity discounts</span>
+            <div class="row"><label class="field">10–49<input class="cellin" value="10%"></label><label class="field">50–199<input class="cellin" value="18%"></label><label class="field">200+<input class="cellin" value="25%"></label></div>
+            <span class="label" style="margin-top:6px">Payment before printing</span>
+            <label class="check"><input type="radio" name="podpay" checked>Full payment before printing (recommended: custom prints can't be resold)</label>
+            <label class="check"><input type="radio" name="podpay">Deposit of <input class="cellin" value="50%" aria-label="Deposit percentage" style="flex:none;width:64px;margin:0 6px">, rest on delivery</label>
+            <div class="note warn">Sample rates for the mockup. Set real rates before launch.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="messages">
+        <div class="hd"><h2>WhatsApp and SMS messages</h2><span class="muted" style="font-size:13px">Templates must be approved by Meta before use</span></div>
+        <div id="msgs"></div>
+      </section>
+
+      <section class="card" id="staff">
+        <div class="hd"><h2>Staff and roles</h2><button class="btn sm primary" type="button">Invite staff</button></div>
+        <div id="people"></div>
+        <div class="bd" style="border-top:1px solid var(--line)"><span class="label">What each role can do</span><div id="perm" style="margin-top:8px"></div></div>
+        <div class="bd" style="border-top:1px solid var(--line);font-size:13px;color:var(--muted)">Every change to orders, prices and payments is recorded in the activity log with who did it and when.</div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+RP.table('#pay', [{ label: 'Method', html: (r) => '<b>' + r.m + '</b>' }, { label: 'Status', html: (r) => RP.pill(r.sc, r.s) }, { label: 'Details', key: 'd' }, { label: '', html: (r) => '<button class="btn sm" type="button">' + r.a + '</button>' }], [
+  { m: 'Cash on delivery', s: 'On', sc: 'ok', d: 'Limit Rs [limit] · confirmation call required', a: 'Edit' },
+  { m: 'JazzCash', s: 'Sandbox', sc: 'warn', d: 'Merchant ID [id] · switch to live after approval', a: 'Configure' },
+  { m: 'Easypaisa', s: 'Sandbox', sc: 'warn', d: 'Store ID [id]', a: 'Configure' },
+  { m: 'Bank transfer', s: 'On', sc: 'ok', d: '[Bank], [account title], IBAN [PK…] · receipt upload required', a: 'Edit' },
+  { m: 'Debit and credit cards', s: 'Not connected', sc: 'neutral', d: 'Needed for bank card offers (Safepay or PayFast)', a: 'Connect' }
+]);
+const ci = (v) => v === '' ? '<span class="muted">n/a</span>' : '<input class="cellin" value="' + v + '" aria-label="Rate">';
+RP.table('#pp', [{ label: 'Inside pages', key: 'i' }, { label: '70 gsm white', cls: 'num', html: (r) => ci(r.a) }, { label: '80 gsm white', cls: 'num', html: (r) => ci(r.b) }, { label: '80 gsm cream', cls: 'num', html: (r) => ci(r.c) }], [
+  { i: 'Black and white', a: '1.60', b: '1.90', c: '2.10' }, { i: 'Standard colour', a: '6.00', b: '6.50', c: '' }, { i: 'Premium colour', a: '', b: '11.00', c: '' }
+]);
+RP.table('#msgs', [{ label: 'Message', html: (r) => '<b>' + r.n + '</b><br><span class="muted" style="font-size:12px">' + r.x + '</span>' }, { label: 'Channel', key: 'c' }, { label: 'Status', html: (r) => RP.pill(r.sc, r.s) }, { label: '', html: () => '<button class="btn sm" type="button">Edit</button>' }], [
+  { n: 'Order received, please confirm', x: 'Sent 5 min after a COD order, with Confirm and Cancel buttons', c: 'WhatsApp', s: 'Approved', sc: 'ok' },
+  { n: 'Sign-in code', x: 'One-time code with copy button', c: 'WhatsApp, SMS fallback', s: 'Approved', sc: 'ok' },
+  { n: 'Order shipped', x: 'Courier name and tracking number', c: 'WhatsApp, SMS', s: 'Approved', sc: 'ok' },
+  { n: 'Back in stock', x: 'Book is available again, link to the page', c: 'WhatsApp', s: 'Pending review', sc: 'warn' },
+  { n: 'Print file needs fixing', x: 'What failed and a link to re-upload', c: 'WhatsApp', s: 'Draft', sc: 'neutral' }
+]);
+RP.table('#people', [{ label: 'Name', html: (r) => '<span class="row" style="flex-wrap:nowrap"><span class="avatar" style="background:#E3E8F1;color:#172033">' + r.i + '</span><b>' + r.n + '</b></span>' }, { label: 'Role', key: 'r' }, { label: 'Phone', key: 'p' }, { label: 'Last active', key: 'l' }], [
+  { i: 'SA', n: 'Sana A.', r: 'Store manager', p: '0300 …', l: 'Now' }, { i: 'BI', n: 'Bilal I.', r: 'Packing and dispatch', p: '0321 …', l: '20 min ago' },
+  { i: 'HM', n: 'Hira M.', r: 'Customer service', p: '0333 …', l: '1 h ago' }, { i: 'FK', n: 'Faraz K.', r: 'Print production', p: '0345 …', l: 'Yesterday' }
+]);
+const yes = '<span style="color:#14603A;font-weight:800">✓</span>', no = '<span class="muted">—</span>';
+document.getElementById('perm').innerHTML = '<div class="tablewrap"><table class="t perm keep"><thead><tr><th style="text-align:left">Can…</th><th>Owner</th><th>Store manager</th><th>Customer service</th><th>Packing</th><th>Print production</th></tr></thead><tbody>' +
+  [['Confirm COD orders', 1, 1, 1, 0, 0], ['Book couriers and print labels', 1, 1, 0, 1, 0], ['Mark payments as received', 1, 1, 0, 0, 0], ['Issue refunds', 1, 1, 0, 0, 0], ['Edit books, prices and stock', 1, 1, 0, 0, 0], ['Run print jobs', 1, 1, 0, 0, 1], ['Change settings and staff', 1, 0, 0, 0, 0]]
+    .map(([l, ...v]) => '<tr><td style="text-align:left">' + l + '</td>' + v.map((x) => '<td>' + (x ? yes : no) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+</script>
+</body>
+</html>

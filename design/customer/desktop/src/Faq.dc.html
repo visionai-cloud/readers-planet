@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Help and FAQ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.fq a{text-decoration:none}.fq a:hover{text-decoration:underline}
+.fq .topic:hover{border-color:#172033;text-decoration:none}
+.fq summary{cursor:pointer;list-style:none}.fq summary::-webkit-details-marker{display:none}
+.fq details[open] .chev{transform:rotate(180deg)}
+a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="fq" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <section style="background: #F0F2F6; border-bottom: 1px solid #E3E5EA">
+    <div style="max-width: 900px; margin: 0 auto; padding: 44px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center">
+      <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">How can we help?</h1>
+      <form role="search" style="width: 100%; max-width: 620px; display: flex">
+        <label for="hq" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search help</label>
+        <input id="hq" type="search" placeholder="e.g. change my address, cash on delivery limit" style="flex: 1; min-width: 0; height: 52px; padding: 0 16px; font: inherit; border: 1.5px solid #C5CBD6; border-right: 0; border-radius: 8px 0 0 8px; box-sizing: border-box; background: #FFFFFF">
+        <button type="submit" style="height: 52px; padding: 0 20px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 0 8px 8px 0; cursor: pointer">Search</button>
+      </form>
+    </div>
+  </section>
+
+  <main style="max-width: 1100px; margin: 0 auto; padding: 36px 32px 80px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px">
+    <nav aria-label="Help topics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px">
+      <sc-for list="{{ topics }}" as="t" hint-placeholder-count="6">
+        <a class="topic" href="#{{ t.id }}" style="padding: 16px; background: #FFFFFF; border: 1px solid #D3D8E1; border-radius: 12px; display: flex; flex-direction: column; gap: 2px"><strong>{{ t.title }}</strong><span style="font-size: 13px; color: #4A5468">{{ t.n }} questions</span></a>
+      </sc-for>
+    </nav>
+
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+      <section id="{{ g.id }}" style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 26px; font-weight: 600">{{ g.title }}</h2>
+        <div style="background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
+          <sc-for list="{{ g.items }}" as="q" hint-placeholder-count="3">
+            <details open="{{ q.open }}" style="{{ q.row }}">
+              <summary style="min-height: 56px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600">{{ q.q }}
+                <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; transition: transform 150ms ease-out"><path d="M6 9l6 6 6-6"></path></svg>
+              </summary>
+              <p style="margin: 0; padding: 0 20px 18px; font-size: 15px; line-height: 1.65; color: #2C3548">{{ q.a }}</p>
+            </details>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <aside style="padding: 24px; border-radius: 12px; background: #172033; color: #FBFBF9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">
+      <span style="display: flex; flex-direction: column"><strong style="font-size: 18px">Didn't find your answer?</strong><span style="color: #D5DAE4">A person replies on WhatsApp, [days and hours].</span></span>
+      <div style="display: flex; gap: 10px"><a href="https://wa.me/92XXXXXXXXXX" style="height: 48px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-weight: 700">Chat on WhatsApp</a><a href="Contact.dc.html" style="height: 48px; padding: 0 18px; display: inline-flex; align-items: center; border-radius: 8px; border: 1.5px solid #8C96AB; color: #FBFBF9; font-weight: 600; box-sizing: border-box">Other ways to contact us</a></div>
+    </aside>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const G = [
+      ['orders', 'Orders and cash on delivery', [
+        ['Why do you call me before shipping a cash-on-delivery order?', 'To check your address and items before the courier picks it up. It keeps fake orders down and your book arrives faster. If we can’t reach you after [N] tries, we cancel the order.'],
+        ['Can I change my address or add a book after ordering?', 'Yes, until your order ships. Message us on WhatsApp with your order number.'],
+        ['Is there a limit for cash on delivery?', 'Orders up to Rs [limit] can be paid in cash. Above that, pay by JazzCash, Easypaisa or bank transfer.']
+      ]],
+      ['delivery', 'Delivery', [
+        ['How long does delivery take?', 'Usually [1–2] working days in Lahore and [2–4] in other major cities. Imported books on order take [2–3] weeks.'],
+        ['How much is delivery?', 'It depends on your city and the weight of your order. You see the exact fee in your cart. Orders over Rs [amount] ship free.']
+      ]],
+      ['print', 'Print on demand', [
+        ['What files do I need?', 'An interior PDF and a cover PDF. The calculator gives you a cover template with the right spine width.'],
+        ['Can you print Urdu books?', 'Yes. Embed your Urdu fonts in the PDF, for example Nastaliq fonts, and we print it exactly as it appears.'],
+        ['Can I return printed books?', 'Printed books are made for you, so they can only be reprinted or refunded if there is a printing fault. [Policy.]']
+      ]]
+    ];
+    return {
+      topics: [{ id: 'orders', title: 'Orders and COD', n: 8 }, { id: 'payment', title: 'Payment', n: 6 }, { id: 'delivery', title: 'Delivery', n: 7 }, { id: 'returns', title: 'Returns and refunds', n: 5 }, { id: 'print', title: 'Print on demand', n: 9 }, { id: 'account', title: 'Account and sign-in', n: 4 }],
+      groups: G.map(([id, title, items]) => ({ id, title, items: items.map(([q, a], i) => ({ q, a, open: id === 'orders' && i === 0, row: i ? 'border-top: 1px solid #E3E5EA' : '' })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

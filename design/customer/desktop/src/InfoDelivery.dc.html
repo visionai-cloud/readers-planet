@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readers Planet · Delivery and charges</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Literata:opsz,wght@7..72,500;7..72,600;7..72,700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#172033}
+.in a{text-decoration:none}.in a:hover{text-decoration:underline}
+.in .side a:hover{background:#F0F2F6;text-decoration:none}
+a:focus-visible,select:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+</style>
+</helmet>
+<div class="in" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
+  <dc-import name="SiteHeader" hint-size="100%,180px"></dc-import>
+
+  <main style="max-width: 1280px; margin: 0 auto; padding: 32px 32px 80px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 48px">
+    <nav class="side" aria-label="Help and policies" style="flex: 1 1 230px; max-width: 260px; display: flex; flex-direction: column; gap: 18px">
+      <sc-for list="{{ nav }}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="padding: 0 12px 4px; font-size: 13px; font-weight: 700; color: #4A5468">{{ g.title }}</span>
+          <sc-for list="{{ g.links }}" as="l" hint-placeholder-count="4"><a href="{{ l.href }}" aria-current="{{ l.current }}" style="{{ l.style }}">{{ l.label }}</a></sc-for>
+        </div>
+      </sc-for>
+    </nav>
+
+    <article style="flex: 999 1 640px; min-width: 0; max-width: 820px; display: flex; flex-direction: column; gap: 26px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 40px; line-height: 1.15; font-weight: 700">Delivery and charges</h1>
+        <span style="font-size: 14px; color: #4A5468">Last updated [date] · Figures in [brackets] are set by Readers Planet before launch</span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px">
+        <div style="padding: 18px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px"><span style="font-size: 14px; color: #4A5468">Lahore</span><br><strong style="font-size: 22px">[1–2] working days</strong></div>
+        <div style="padding: 18px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px"><span style="font-size: 14px; color: #4A5468">Other major cities</span><br><strong style="font-size: 22px">[2–4] working days</strong></div>
+        <div style="padding: 18px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px"><span style="font-size: 14px; color: #4A5468">Smaller towns</span><br><strong style="font-size: 22px">[3–6] working days</strong></div>
+      </div>
+
+      <section style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+          <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 24px; font-weight: 600">What delivery costs</h2>
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600">Check your city
+            <select style="height: 42px; padding: 0 10px; font: inherit; font-weight: 400; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF; color: #172033"><option>Lahore</option><option>Karachi</option><option>Islamabad</option><option>Other city</option></select>
+          </label>
+        </div>
+        <div style="overflow-x: auto; border: 1px solid #E3E5EA; border-radius: 12px; background: #FFFFFF">
+          <table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px">
+            <thead><tr style="background: #F7F8FA; text-align: left">
+              <th scope="col" style="padding: 12px 16px; font-size: 13px">Zone</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Cities</th><th scope="col" style="padding: 12px 16px; font-size: 13px">First kg</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Each extra kg</th><th scope="col" style="padding: 12px 16px; font-size: 13px">Free over</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{ zones }}" as="z" hint-placeholder-count="3">
+                <tr style="border-top: 1px solid #E3E5EA"><th scope="row" style="padding: 12px 16px; text-align: left">{{ z.zone }}</th><td style="padding: 12px 16px">{{ z.cities }}</td><td style="padding: 12px 16px; font-weight: 700">Rs [fee]</td><td style="padding: 12px 16px">Rs [fee]</td><td style="padding: 12px 16px">Rs [amount]</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <span style="font-size: 14px; color: #4A5468">A paperback weighs about [300–500] g. The exact fee shows in your cart and at checkout.</span>
+      </section>
+
+      <sc-for list="{{ sections }}" as="s" hint-placeholder-count="5">
+        <section style="display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 22px; font-weight: 600">{{ s.title }}</h2>
+          <p style="margin: 0; font-size: 16px; line-height: 1.7; color: #2C3548">{{ s.text }}</p>
+        </section>
+      </sc-for>
+    </article>
+  </main>
+
+  <dc-import name="SiteFooter" hint-size="100%,360px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = 'Delivery and charges';
+    const L = (label, href) => ({ label, href, current: label === active ? 'page' : 'false',
+      style: 'min-height: 40px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; ' + (label === active ? 'background: #FFF4DC; font-weight: 700' : 'font-weight: 500') });
+    return {
+      nav: [
+        { title: 'Help', links: [L('Help and FAQ', 'Faq.dc.html'), L('Placing an order', 'Faq.dc.html'), L('Payment options', 'Faq.dc.html'), L('Delivery and charges', 'InfoDelivery.dc.html'), L('Track your order', 'TrackOrder.dc.html'), L('Cancelling an order', 'Faq.dc.html')] },
+        { title: 'Policies', links: [L('Terms and conditions', 'InfoTerms.dc.html'), L('Refund and returns policy', 'InfoTerms.dc.html'), L('Privacy policy', 'InfoTerms.dc.html')] },
+        { title: 'Offers and services', links: [L('Bank card offers', 'BankOffers.dc.html'), L('Request a book', 'RequestBook.dc.html'), L('Print on demand', 'PrintService.dc.html')] },
+        { title: 'About', links: [L('About us', '#about'), L('Our shop', '#shop'), L('Careers', '#careers'), L('Contact us', 'Contact.dc.html')] }
+      ],
+      zones: [{ zone: 'Lahore', cities: 'Lahore' }, { zone: 'Major cities', cities: 'Karachi, Islamabad, Rawalpindi, Faisalabad, Multan, Peshawar, …' }, { zone: 'Rest of Pakistan', cities: 'All other areas our couriers reach' }],
+      sections: [
+        { title: 'Cash on delivery', text: 'Cash on delivery is available wherever our couriers deliver, up to an order value of Rs [limit]. We call or WhatsApp you to confirm before we ship. [Number of attempts before an order is cancelled.]' },
+        { title: 'Books on order and pre-orders', text: 'Imported books ship when they arrive, usually [2–3] weeks. If your order mixes in-stock and on-order books, we send the in-stock books first at no extra charge. [Confirm this policy.]' },
+        { title: 'Packing', text: '[How books are packed: card corners, waterproof wrap.] Do not accept a parcel that is open or damaged, and contact us within [N] hours.' },
+        { title: 'If we miss you', text: '[Re-delivery attempts, return to sender, and any re-delivery fee.]' },
+        { title: 'Courier partners', text: '[Courier names.] You get the tracking number by SMS or WhatsApp when your order ships.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

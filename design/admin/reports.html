@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports · Readers Planet admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&family=Noto+Nastaliq+Urdu:wght@500&display=swap">
+<link rel="stylesheet" href="assets/admin.css">
+</head>
+<body data-page="reports">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="top" id="top"></header>
+    <main class="content">
+      <div class="ph">
+        <div><h1>Reports</h1><p class="sub">Last 30 days compared with the 30 days before. Sample data.</p></div>
+        <div class="row"><select class="input" style="width:auto" aria-label="Period"><option>Last 30 days</option><option>This month</option><option>Last quarter</option></select><button class="btn" type="button">Export</button></div>
+      </div>
+      <section class="grid g4" id="kpis"></section>
+      <div class="grid g2">
+        <section class="card">
+          <div class="hd"><h2>Cash-on-delivery orders: from placed to paid</h2></div>
+          <div class="bd" id="funnel" style="display:flex;flex-direction:column;gap:12px"></div>
+        </section>
+        <section class="card">
+          <div class="hd"><h2>How customers pay</h2></div>
+          <div class="bd" id="mix" style="display:flex;flex-direction:column;gap:12px"></div>
+        </section>
+        <section class="card">
+          <div class="hd"><h2>Returned to origin by city</h2><span class="muted" style="font-size:12px">cities with 50+ COD orders</span></div>
+          <div id="rtocity"></div>
+        </section>
+        <section class="card">
+          <div class="hd"><h2>Top books</h2></div>
+          <div id="topbooks"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="assets/admin.js"></script>
+<script>
+RP.shell();
+document.getElementById('kpis').innerHTML = [['Sales', RP.money(4120000), '+14%', 'up'], ['Orders', '1,072', '+9%', 'up'], ['Print-on-demand sales', RP.money(610000), '+31%', 'up'], ['Returned to origin', '7.4%', '−1.1 pts', 'up']].map(([a, b, c, d]) => '<div class="card kpi"><span class="k">' + a + '</span><span class="v">' + b + '</span><span class="d ' + d + '">' + c + '</span></div>').join('');
+const F = [['Placed', 820], ['Confirmed by phone or WhatsApp', 705], ['Shipped', 698], ['Delivered and paid', 646], ['Refused or returned', 52]];
+document.getElementById('funnel').innerHTML = F.map(([l, n], i) => '<div style="display:flex;flex-direction:column;gap:5px"><div class="spread" style="font-size:14px"><span>' + l + '</span><b class="num">' + n + ' <span class="muted" style="font-weight:500">(' + Math.round(n / 820 * 100) + '%)</span></b></div><div class="bar"><i style="width:' + (n / 820 * 100) + '%;background:' + (i === 4 ? '#C0392B' : '#172033') + '"></i></div></div>').join('');
+const M = [['Cash on delivery', 76, '#172033'], ['JazzCash', 11, '#F2B33D'], ['Bank transfer', 8, '#5B7553'], ['Easypaisa', 5, '#2457A6']];
+document.getElementById('mix').innerHTML = M.map(([l, v, c]) => '<div style="display:flex;flex-direction:column;gap:5px"><div class="spread" style="font-size:14px"><span>' + l + '</span><b class="num">' + v + '%</b></div><div class="bar"><i style="width:' + v + '%;background:' + c + '"></i></div></div>').join('');
+RP.table('#rtocity', [{ label: 'City', key: 'c' }, { label: 'COD orders', cls: 'num', key: 'o' }, { label: 'Returned', cls: 'num', html: (r) => '<b style="color:' + (r.r > 10 ? '#8E1B15' : 'inherit') + '">' + r.r + '%</b>' }], [
+  { c: 'Peshawar', o: 64, r: 14.1 }, { c: 'Quetta', o: 51, r: 11.8 }, { c: 'Karachi', o: 188, r: 8.5 }, { c: 'Multan', o: 72, r: 6.9 }, { c: 'Lahore', o: 304, r: 4.3 }
+]);
+RP.table('#topbooks', [{ label: 'Book', html: (r) => '<span class="row" style="flex-wrap:nowrap">' + RP.cover(r.bg) + '<b>' + r.t + '</b></span>' }, { label: 'Copies', cls: 'num', key: 'n' }, { label: 'Sales', cls: 'num', html: (r) => RP.money(r.s) }], [
+  { t: 'Atomic Habits', n: 142, s: 155490, bg: '#E9C46A' }, { t: 'Peer-e-Kamil', n: 118, s: 141600, bg: '#C8553D' }, { t: 'The Psychology of Money', n: 87, s: 117450, bg: '#3D2C4E' }, { t: 'Namal', n: 66, s: 158400, bg: '#8C2F39' }, { t: 'CSS Solved Papers (sample)', n: 61, s: 85400, bg: '#264653' }
+]);
+</script>
+</body>
+</html>
