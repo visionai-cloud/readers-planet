@@ -36,6 +36,22 @@ Read before working:
 - Planned stack (Phase 1 creates it): pnpm + Turborepo; `apps/web` Next.js (standalone);
   `apps/api` Fastify + Prisma; Supabase Postgres + Storage; pg-boss; Docker Compose + Caddy on one VPS behind Cloudflare.
 
+## Supabase
+
+- `.mcp.json` registers the Supabase MCP server for project `rotfbyymlhdbsdeqovxh`. Each person authenticates once:
+  run `claude` in a regular terminal (not the IDE extension), open `/mcp`, pick `supabase`, then Authenticate.
+- The MCP server can change the database, functions and branches. Use its read tools freely (`search_docs`,
+  `list_tables`, `get_advisors`, `get_logs`). Ask in chat before anything that writes: SQL that changes data or
+  schema, migrations, branch merges or resets, Edge Function deploys.
+- Prisma owns the schema (`packages/db`). Schema changes are Prisma migrations, reviewed in a PR. Don't use
+  `apply_migration`, DDL through `execute_sql`, or `supabase db pull`; this overrides the `supabase` skill.
+- Browsers never talk to Supabase's Data API; the API reaches Postgres through Prisma. Enable RLS on every table
+  in `public` with no `anon`/`authenticated` policies, so the Data API exposes nothing.
+- Storage: book covers in a public bucket; bank receipts and print files in private buckets, served through
+  short-lived signed URLs from the API. The service-role key stays on the server.
+- Skills: `supabase` for Supabase platform work (Auth, Storage, MCP, debugging, security checklist);
+  `supabase-postgres-best-practices` before writing schema, indexes or queries.
+
 ## UI/UX work
 
 Vendored skills live in `.claude/skills/`; see `THIRD_PARTY.md` for sources and local changes. Use them in this order:
