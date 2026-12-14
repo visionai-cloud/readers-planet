@@ -22,6 +22,7 @@ pnpm test        # unit and integration tests in every workspace
 pnpm lint
 pnpm typecheck
 pnpm format      # Prettier; CI runs format:check
+pnpm e2e         # Playwright against the production web build (first time: pnpm --filter @rp/web exec playwright install chromium)
 ```
 
 Workspaces:
@@ -31,6 +32,7 @@ Workspaces:
 | `packages/shared` | Pure helpers shared by web and API: money in paisa, Pakistani mobile numbers, ISBN, slugs |
 | `packages/db` | Prisma 7 schema, migrations, client (`createPrismaClient`) and sample seed |
 | `apps/api` | Fastify API. `pnpm --filter @rp/api dev` serves it on http://localhost:4000 (`GET /api/health`) |
+| `apps/web` | Next.js storefront and admin. `pnpm --filter @rp/web dev` serves it on http://localhost:3000 and forwards `/api` to the API |
 
 Schema changes: edit `packages/db/prisma/schema.prisma`, then `pnpm --filter @rp/db migrate --create-only --name <change>`,
 add any SQL rules and the RLS line for new tables to the migration, and cover them in `packages/db/test/`.
