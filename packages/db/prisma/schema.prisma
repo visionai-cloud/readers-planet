@@ -71,6 +71,9 @@ model Work {
   series       SeriesWork[]
 
   @@index([originalWorkId])
+  // Trigram indexes for search (migration 20261215120000_search_trigram); declared so Prisma keeps them. The
+  // migration creates them with extensions.gin_trgm_ops; Prisma reads the operator class back unqualified.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Work_title_trgm_idx")
 }
 
 model Edition {
@@ -110,6 +113,7 @@ model Edition {
 
   @@index([workId])
   @@index([publisherId])
+  @@index([titleAsPrinted(ops: raw("gin_trgm_ops"))], type: Gin, map: "Edition_titleAsPrinted_trgm_idx")
 }
 
 model Contributor {
@@ -126,6 +130,8 @@ model Contributor {
 
   works    WorkContributor[]
   editions EditionContributor[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Contributor_name_trgm_idx")
 }
 
 model WorkContributor {
@@ -162,6 +168,8 @@ model Publisher {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   editions Edition[]
+
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Publisher_name_trgm_idx")
 }
 
 model Series {

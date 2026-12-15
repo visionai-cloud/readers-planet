@@ -1,10 +1,12 @@
 import type { PrismaClient } from '@rp/db';
+import { searchTerm } from '@rp/shared';
 import { SLUG_PATTERN } from '@rp/shared/catalog';
 import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
+import { getContributor, suggestContributors } from '../catalog/contributors';
 import { getWork } from '../catalog/work';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
@@ -33,7 +35,7 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
 
     const result = await listWorks(db, q, current ? subtreeIds(visible, current.path) : visible.map((c) => c.id));
     // Past the last page is a missing page (404), so search engines never index empty category pages.
-    if (q.page > 1 && q.page > result.pageCount) return notFound(reply, `Page ${q.page} not found`);
+    if (q.page > 1 && q.page > (result.pageCount ?? 0)) return notFound(reply, `Page ${q.page} not found`);
     const category = current && {
       path: current.path,
       name: current.name,
@@ -55,6 +57,43 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       const work = await getWork(db, slug, visible);
       if (!work) return notFound(reply, `Book ${slug} not found`);
       return reply.header('cache-control', CACHE).send(work);
+    },
+  );
+
+  // Suggestions while typing: a few books (same matching and ranking as the full search) and matching authors.
+  app.get(
+    '/search/suggest',
+    { schema: { querystring: z.object({ q: z.string().trim().min(2).max(100) }) } },
+    async (request, reply) => {
+      const { q } = request.query as { q: string };
+      const { visible } = await categories.get();
+      const ids = visible.map((c) => c.id);
+      const search = searchTerm(q);
+      const [works, authors] = await Promise.all([
+        listWorks(db, { q, sort: 'relevance', page: 1, pageSize: 6, facets: false }, ids, { search, withTotal: false }),
+        suggestContributors(db, search, ids),
+      ]);
+      return reply.header('cache-control', CACHE).send({
+        // Everything a card has, except the edition count.
+        works: works.items.map(({ editionCount: _, ...work }) => work),
+        authors,
+      });
+    },
+  );
+
+  app.get(
+    '/contributors/:slug',
+    { schema: { params: z.object({ slug: z.string().regex(SLUG_PATTERN).max(200) }) } },
+    async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const { visible } = await categories.get();
+      const person = await getContributor(
+        db,
+        slug,
+        visible.map((c) => c.id),
+      );
+      if (!person) return notFound(reply, `Author ${slug} not found`);
+      return reply.header('cache-control', CACHE).send(person);
     },
   );
 };

@@ -23,14 +23,15 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 
 | Param | Example | Meaning |
 |---|---|---|
+| `q` | `atomic habits` | Search (2–100 characters): English or Urdu title, author name or spelling, publisher, ISBN (with or without hyphens). Tolerates typos |
 | `category` | `fiction/classics` | Category path; includes everything under it. Unknown or hidden → `404` |
-| `author` | `james-clear` | Contributor slug (authors and other roles on the work) |
+| `author` | `james-clear` | Author slug (AUTHOR role only; translators, editors and foreword writers don't count) |
 | `language` | `en,ur,pa-Arab` | Edition language codes (BCP 47) |
 | `format` | `PAPERBACK,HARDCOVER` | Edition formats |
 | `availability` | `in_stock,on_order` | `in_stock`, `on_order`, `preorder`, `out_of_stock` |
 | `publisher` | `sample-publisher-a` | Publisher slugs |
 | `priceMin`, `priceMax` | `50000` | Paisa, compared with the price the shopper pays (sale price if any) |
-| `sort` | `newest` | `newest` (default), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
+| `sort` | `newest` | `relevance` (default when searching; needs `q`), `newest` (default otherwise), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
 | `page`, `pageSize` | `2`, `24` | Page 1–500; 1–48 per page (default 24). Past the last page → `404` |
 | `facets` | `false` | Skip the filter counts (`facets: null`), for shelves that only need a few books |
 
@@ -45,6 +46,32 @@ Response: `{ items, total, page, pageSize, pageCount, facets, category? }`.
 
 Page numbers rather than cursors: category pages need stable `?page=N` URLs for shoppers and search engines, and
 categories hold at most a few thousand books, so the skipped rows stay cheap.
+
+Searching for an ISBN shows that exact edition on the card. How matching works:
+- Urdu is folded on both sides (`foldUrdu()` in `@rp/shared`, `app.urdu_fold()` in the database): vowel marks removed,
+  Arabic-keyboard letters mapped to Urdu, so پیر کامل, پیرِ کامل and پير كامل all match.
+- Substring matches and typos use trigram indexes (`pg_trgm`, in the `extensions` schema). Typos match at pg_trgm's
+  default word similarity of 0.6: about one typo per word ("atomc habits" matches, "atomc habbits" doesn't).
+- Each table is searched through its own index (titles, editions and ISBN, people and their other spellings,
+  publishers), then results are combined. Only active editions count, and searches with fewer than 2 letters left
+  after folding are rejected.
+- The card shows the edition that itself matched (ISBN, printed title, publisher) when there is one.
+- Ranking: exact ISBN, then exact or starts-with title (English or Urdu), then the closest title or name (any spelling);
+  ties go to the title closest as a whole.
+
+### `GET /api/v1/search/suggest?q=`
+
+Suggestions while typing (`q`: 2–100 characters): `{ works, authors }`. `works`: up to 6 books, ranked like the full
+search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching authors (AUTHOR role) with visible books,
+each `{ slug, name, nameUr, workCount }`, ranked by their closest name or spelling. Skips the count query, so it
+stays cheap per keystroke.
+
+### `GET /api/v1/contributors/:slug`
+
+An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, series }`. `series` lists every series their books
+belong to, each with all its visible books in reading order (`{ position, slug, title, titleUr }`). Their books:
+`GET /api/v1/works?author=<slug>`. Only the AUTHOR role counts: `404` when unknown, or when they have no visible book
+as author (translators, editors and foreword writers don't have author pages).
 
 ### `GET /api/v1/works/:slug`
 

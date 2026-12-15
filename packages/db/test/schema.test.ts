@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createPrismaClient, type PrismaClient } from '../src/index';
 import { resetTables } from './test-db';
@@ -146,5 +147,37 @@ describe('test helpers', () => {
     } finally {
       await notATestDb.$disconnect();
     }
+  });
+});
+
+describe('migrations and schema.prisma agree', () => {
+  it('leaves nothing for Prisma to change, so it never drops hand-written indexes on the next migration', () => {
+    const run = () =>
+      execFileSync(
+        'pnpm',
+        [
+          'exec',
+          'prisma',
+          'migrate',
+          'diff',
+          '--from-config-datasource',
+          '--to-schema',
+          'prisma/schema.prisma',
+          '--exit-code',
+        ],
+        {
+          cwd: new URL('..', import.meta.url),
+          env: { ...process.env, DIRECT_URL: inject('databaseUrl') },
+          stdio: 'pipe',
+        },
+      );
+    // --exit-code: 0 when there is no difference, 2 when there is one (execFileSync throws on non-zero).
+    expect(run).not.toThrow();
+  });
+
+  it('installs pg_trgm in the extensions schema, not public', async () => {
+    const rows = await db.$queryRaw<{ schema: string }[]>`
+      SELECT n.nspname AS schema FROM pg_extension x JOIN pg_namespace n ON n.oid = x.extnamespace WHERE x.extname = 'pg_trgm'`;
+    expect(rows).toEqual([{ schema: 'extensions' }]);
   });
 });

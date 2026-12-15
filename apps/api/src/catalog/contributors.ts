@@ -1,0 +1,70 @@
+import type { PrismaClient } from '@rp/db';
+import type { SearchTerm } from '@rp/shared';
+import { contributorMatch, contributorScore } from './search';
+import { visibleWork } from './visibility';
+
+/**
+ * An author's page: profile, number of visible books, and any series their books belong to, in reading order.
+ * Three queries: the person, their visible books, and the series.
+ * Their books come from GET /api/v1/works?author=<slug>. Only the AUTHOR role counts: null when they have no
+ * visible book as author (translators, editors, foreword writers… don't get an author page).
+ */
+export async function getContributor(db: PrismaClient, slug: string, visibleCategoryIds: string[]) {
+  const person = await db.contributor.findUnique({
+    where: { slug },
+    select: { id: true, slug: true, name: true, nameUr: true, bio: true, photoPath: true },
+  });
+  if (!person) return null;
+
+  const own = await db.$queryRaw<{ id: string }[]>`
+    SELECT DISTINCT w.id FROM "Work" w JOIN "WorkContributor" wc ON wc."workId" = w.id
+    WHERE wc."contributorId" = ${person.id}::uuid AND wc.role = 'AUTHOR' AND ${visibleWork('w', visibleCategoryIds)}`;
+  if (own.length === 0) return null;
+
+  // Every visible book in the series this author's books belong to, whoever wrote it, so the reading order is complete.
+  const entries = await db.$queryRaw<
+    { seriesSlug: string; seriesName: string; position: number; slug: string; title: string; titleUr: string | null }[]
+  >`
+    SELECT s.slug AS "seriesSlug", s.name AS "seriesName", sw.position, w.slug, w.title, w."titleUr"
+    FROM "SeriesWork" sw JOIN "Series" s ON s.id = sw."seriesId" JOIN "Work" w ON w.id = sw."workId"
+    WHERE sw."seriesId" IN (SELECT "seriesId" FROM "SeriesWork" WHERE "workId" = ANY(${own.map((r) => r.id)}::uuid[]))
+      AND ${visibleWork('w', visibleCategoryIds)}
+    ORDER BY s.name, s.slug, sw.position`;
+  const series = new Map<
+    string,
+    { slug: string; name: string; works: { position: number; slug: string; title: string; titleUr: string | null }[] }
+  >();
+  for (const e of entries) {
+    const entry = series.get(e.seriesSlug) ?? { slug: e.seriesSlug, name: e.seriesName, works: [] };
+    entry.works.push({ position: e.position, slug: e.slug, title: e.title, titleUr: e.titleUr });
+    series.set(e.seriesSlug, entry);
+  }
+
+  const { id: _, ...profile } = person;
+  return {
+    ...profile,
+    workCount: own.length,
+    series: [...series.values()].sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** Up to `limit` authors (AUTHOR role) whose name or spellings match, with their number of visible books. */
+export async function suggestContributors(db: PrismaClient, s: SearchTerm, visibleCategoryIds: string[], limit = 3) {
+  // Scored once per person (not per book); their visible books as author are counted in a separate lateral query.
+  return db.$queryRaw<{ slug: string; name: string; nameUr: string | null; workCount: number }[]>`
+    SELECT c.slug, c.name, c."nameUr", n."workCount"
+    FROM "Contributor" c
+    JOIN LATERAL (
+      SELECT count(DISTINCT w.id)::int AS "workCount"
+      FROM "WorkContributor" wc JOIN "Work" w ON w.id = wc."workId"
+      WHERE wc."contributorId" = c.id AND wc.role = 'AUTHOR' AND ${visibleWork('w', visibleCategoryIds)}
+    ) n ON n."workCount" > 0
+    WHERE ${contributorMatch(s)}
+    -- Exact or starts-with on any of their names first, then the closest name or spelling.
+    ORDER BY CASE
+      WHEN lower(c.name) LIKE ${s.startsWith} OR app.urdu_fold(c."nameUr") LIKE ${s.startsWith}
+        OR EXISTS (SELECT 1 FROM unnest(c.aliases) AS alias WHERE app.urdu_fold(alias) LIKE ${s.startsWith}) THEN 2
+      ELSE ${contributorScore(s)} END DESC,
+      n."workCount" DESC, c.name
+    LIMIT ${limit}`;
+}
