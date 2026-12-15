@@ -1,0 +1,182 @@
+import { Prisma, type PrismaClient } from '@rp/db';
+import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
+import type { ListQuery } from '@rp/shared/catalog-query';
+import { visibleWork } from './visibility';
+
+const { sql, empty } = Prisma;
+
+/**
+ * Shopper-visible availability in SQL, for filters and filter counts. Must match availabilityOf() in
+ * @rp/shared/catalog; test/catalog.test.ts checks every state against it.
+ */
+const AVAILABILITY = sql`(CASE
+  WHEN e."stockQty" > 0 THEN 'in_stock'
+  WHEN e."supply" = 'ON_ORDER' THEN 'on_order'
+  WHEN e."supply" = 'PREORDER' THEN 'preorder'
+  WHEN e."supply" = 'STOCKED' THEN 'out_of_stock'
+  ELSE 'unavailable' END)`;
+const PAY = sql`COALESCE(e."salePricePaisa", e."pricePaisa")`;
+const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "Publisher" p ON p.id = e."publisherId"`;
+
+/** Live editions of visible works, narrowed by everything that isn't a facet (category scope, author, price). */
+function base(q: ListQuery, scopeIds: string[]): Prisma.Sql {
+  return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
+    ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND ct.slug = ${q.author})` : empty}
+    ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
+    ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
+}
+
+/** Each facet filter as a boolean expression (TRUE when the shopper hasn't set it). */
+function facetFlags(q: ListQuery) {
+  return {
+    lang: q.language ? sql`e."languageCode" = ANY(${q.language}::text[])` : sql`TRUE`,
+    fmt: q.format ? sql`e."format"::text = ANY(${q.format}::text[])` : sql`TRUE`,
+    avail: q.availability ? sql`${AVAILABILITY} = ANY(${q.availability}::text[])` : sql`TRUE`,
+    pub: q.publisher ? sql`p.slug = ANY(${q.publisher}::text[])` : sql`TRUE`,
+  };
+}
+
+const ORDER: Record<ListQuery['sort'], Prisma.Sql> = {
+  newest: sql`w."createdAt" DESC`,
+  bestselling: sql`COALESCE(s.sold, 0) DESC, w."createdAt" DESC`,
+  price_asc: sql`m.pay ASC`,
+  price_desc: sql`m.pay DESC`,
+  title: sql`lower(w.title) ASC`,
+};
+
+/**
+ * Copies sold in the last 90 days, for the works being listed only. Only confirmed or completed orders that weren't
+ * refused at the door or refunded count: unconfirmed or refused COD orders cost nothing to place, so counting them
+ * would let anyone push a title up the bestsellers.
+ */
+const SOLD = sql`LEFT JOIN (
+  SELECT ed."workId", SUM(oi.quantity) AS sold
+  FROM "OrderItem" oi JOIN "Edition" ed ON ed.id = oi."editionId" JOIN "Order" o ON o.id = oi."orderId"
+  WHERE ed."workId" IN (SELECT "workId" FROM m)
+    AND o."placedAt" > now() - interval '90 days' AND o.status IN ('CONFIRMED', 'COMPLETED')
+    AND o."fulfilmentStatus" <> 'RETURNED_TO_ORIGIN' AND o."paymentStatus" <> 'REFUNDED'
+  GROUP BY ed."workId") s ON s."workId" = m."workId"`;
+
+type FacetRow = { facet: string; value: string | null; label: string | null; count: number };
+
+/**
+ * One page of works plus the total and filter counts, in two queries (each holds one pool connection) and two
+ * small lookups for the page's authors and editions.
+ */
+export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string[]) {
+  const f = facetFlags(q);
+  const where = sql`${base(q, scopeIds)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
+
+  // Each matching work once, shown with its best matching edition: one that can be bought first, then the default,
+  // then the cheapest. A default edition that is out of print never hides an in-stock one.
+  const pageRows = db.$queryRaw<{ workId: string; editionId: string }[]>`
+    WITH m AS (
+      SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay
+      ${FROM} WHERE ${where}
+      ORDER BY e."workId", (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
+    )
+    SELECT m."workId", m."editionId" FROM m JOIN "Work" w ON w.id = m."workId"
+    ${q.sort === 'bestselling' ? SOLD : empty}
+    ORDER BY ${ORDER[q.sort]}, w.id
+    LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
+
+  // Total and the four facets in one pass. Each facet counts works matching every filter except its own,
+  // so "Urdu (12)" stays visible after picking English.
+  const facetRows = !q.facets
+    ? db.$queryRaw<
+        FacetRow[]
+      >`SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT e."workId")::int AS count ${FROM} WHERE ${where}`
+    : db.$queryRaw<FacetRow[]>`
+    WITH x AS (
+      SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
+        p.slug AS pub, p.name AS pub_name,
+        ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub
+      ${FROM} WHERE ${base(q, scopeIds)}
+    )
+    SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT "workId")::int AS count
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub
+    UNION ALL SELECT 'language', lang, NULL, count(DISTINCT "workId")::int
+      FROM x WHERE f_fmt AND f_avail AND f_pub GROUP BY lang
+    UNION ALL SELECT 'format', fmt, NULL, count(DISTINCT "workId")::int
+      FROM x WHERE f_lang AND f_avail AND f_pub GROUP BY fmt
+    UNION ALL SELECT 'availability', avail, NULL, count(DISTINCT "workId")::int
+      FROM x WHERE f_lang AND f_fmt AND f_pub AND avail <> 'unavailable' GROUP BY avail
+    UNION ALL SELECT 'publisher', pub, pub_name, count(DISTINCT "workId")::int
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND pub IS NOT NULL GROUP BY pub, pub_name`;
+
+  const [rows, counts] = await Promise.all([pageRows, facetRows]);
+  const total = counts.find((r) => r.facet === 'total')?.count ?? 0;
+  const facet = (name: string) =>
+    counts
+      .filter((r) => r.facet === name && r.value != null)
+      .sort((a, b) => b.count - a.count || a.value!.localeCompare(b.value!))
+      .map((r) =>
+        name === 'publisher'
+          ? { value: r.value!, label: r.label!, count: r.count }
+          : { value: r.value!, count: r.count },
+      );
+
+  return {
+    items: await hydrate(db, rows),
+    total,
+    page: q.page,
+    pageSize: q.pageSize,
+    pageCount: Math.ceil(total / q.pageSize),
+    facets: q.facets
+      ? {
+          language: facet('language'),
+          format: facet('format'),
+          availability: facet('availability'),
+          publisher: facet('publisher'),
+        }
+      : null,
+  };
+}
+
+/** Loads authors and editions for a page of works in two queries (no query per work). */
+async function hydrate(db: PrismaClient, rows: { workId: string; editionId: string }[]) {
+  if (rows.length === 0) return [];
+  const [works, editions] = await Promise.all([
+    db.work.findMany({
+      where: { id: { in: rows.map((r) => r.workId) } },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        titleUr: true,
+        contributors: {
+          where: { role: 'AUTHOR' },
+          orderBy: { position: 'asc' },
+          select: { contributor: { select: { slug: true, name: true } } },
+        },
+        _count: { select: { editions: { where: { isActive: true } } } },
+      },
+    }),
+    db.edition.findMany({ where: { id: { in: rows.map((r) => r.editionId) } } }),
+  ]);
+  const workById = new Map(works.map((w) => [w.id, w]));
+  const editionById = new Map(editions.map((e) => [e.id, e]));
+  // A work or edition deleted between the two queries is skipped rather than failing the whole page.
+  return rows.flatMap(({ workId, editionId }) => {
+    const w = workById.get(workId);
+    const e = editionById.get(editionId);
+    if (!w || !e) return [];
+    return [
+      {
+        slug: w.slug,
+        title: w.title,
+        titleUr: w.titleUr,
+        authors: w.contributors.map((c) => c.contributor),
+        editionCount: w._count.editions,
+        edition: {
+          id: e.id,
+          format: e.format,
+          languageCode: e.languageCode,
+          coverPath: e.coverPath,
+          price: effectivePrice(e),
+          availability: availabilityOf(e),
+        },
+      },
+    ];
+  });
+}

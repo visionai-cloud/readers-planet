@@ -1,0 +1,69 @@
+// Request schemas for the catalog API. Server-side only (it imports zod); storefront components use catalog.ts.
+import { z } from 'zod';
+import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN } from './catalog';
+
+/**
+ * A list filter: accepts a comma-separated value (`en,ur`), repeated keys (`?language=en&language=ur`, which arrive
+ * as an array) or both; trims, drops blanks and duplicates, then checks each item.
+ */
+const list = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (v) =>
+      typeof v === 'string' || Array.isArray(v)
+        ? [
+            ...new Set(
+              [v]
+                .flat()
+                .flatMap((x) => (typeof x === 'string' ? x.split(',') : [x]))
+                .map((x) => (typeof x === 'string' ? x.trim() : x))
+                .filter((x) => x !== ''),
+            ),
+          ]
+        : v,
+    z.array(item).min(1).max(20),
+  );
+/** A blank query value, including whitespace only (`?priceMax=%20`). */
+const isBlank = (v: unknown) => typeof v === 'string' && v.trim() === '';
+/** BCP 47 language tag as stored on editions: `en`, `ur`, `pa-Arab`, `en-GB`. */
+const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const paisa = z.coerce.number().int().min(0).max(100_000_000);
+
+/**
+ * Query string of GET /api/v1/works. Page numbers (not cursors) so category pages have stable, crawlable
+ * `?page=N` URLs; depth is capped because categories hold at most a few thousand works.
+ */
+export const listQuerySchema = z.preprocess(
+  // An empty value (`?priceMax=`, as a filter form with blank boxes sends) means "not set", not 0.
+  (input) =>
+    input && typeof input === 'object'
+      ? Object.fromEntries(
+          Object.entries(input).filter(([, v]) => !isBlank(v) && !(Array.isArray(v) && v.every(isBlank))),
+        )
+      : input,
+  z
+    .object({
+      category: z
+        .string()
+        .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
+        .max(300)
+        .optional(),
+      author: z.string().regex(SLUG_PATTERN).max(120).optional(),
+      language: list(z.string().regex(LANGUAGE)).optional(),
+      format: list(z.enum(BOOK_FORMATS)).optional(),
+      availability: list(z.enum(AVAILABILITY_FILTERS)).optional(),
+      publisher: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
+      priceMin: paisa.optional(),
+      priceMax: paisa.optional(),
+      sort: z.enum(LIST_SORTS).default('newest'),
+      page: z.coerce.number().int().min(1).max(500).default(1),
+      pageSize: z.coerce.number().int().min(1).max(48).default(24),
+      /** `facets=false` skips the filter counts (homepage shelves only need a few books). */
+      facets: z.stringbool().default(true),
+    })
+    .refine((q) => q.priceMin == null || q.priceMax == null || q.priceMin <= q.priceMax, {
+      message: 'priceMin must not be above priceMax',
+      path: ['priceMin'],
+    }),
+);
+
+export type ListQuery = z.infer<typeof listQuerySchema>;

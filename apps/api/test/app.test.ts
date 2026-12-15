@@ -1,10 +1,8 @@
 import { createPrismaClient } from '@rp/db';
 import { z } from 'zod';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { TEST_DATABASE_URL } from './test-env';
-
-const db = createPrismaClient(TEST_DATABASE_URL);
+const db = createPrismaClient(inject('databaseUrl'));
 // Port 1 on localhost refuses connections: stands in for a database that is down.
 const downDb = createPrismaClient('postgresql://rp:rp@127.0.0.1:1/none?connect_timeout=1');
 afterAll(() => Promise.all([db.$disconnect(), downDb.$disconnect()]));

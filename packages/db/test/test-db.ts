@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import type { PrismaClient } from '../src/index';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -21,9 +20,4 @@ declare module 'vitest' {
   }
 }
 
-/** Empties every table in the run's database, so each test starts clean. */
-export async function resetTables(db: PrismaClient): Promise<void> {
-  const tables = await db.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
-}
+export { resetTables } from '../src/testing';
