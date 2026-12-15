@@ -1,4 +1,4 @@
-import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { foldUrdu, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
@@ -21,7 +21,9 @@ type ListingSort = NonNullable<ListingFilter['sort']>;
 type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number];
 
 export interface Listing {
-  /** Unset means the API's default, newest first. */
+  /** Search text (the search page): 2–100 characters, as the API accepts. */
+  q?: string;
+  /** Unset means the API's default: most relevant first when searching, newest first otherwise. */
   sort?: ListingSort;
   language: string[];
   format: BookFormat[];
@@ -63,9 +65,14 @@ export function readListing(sp: SearchParams): Listing {
     publisher: values(sp.publisher, (v): v is string => v.length <= 120 && SLUG_PATTERN.test(v)),
     page: 1,
   };
+  const q = one(sp.q);
+  // The API's rule: 2–100 characters, and at least 2 left once Urdu vowel marks and tatweels are folded away.
+  if (q.length >= 2 && q.length <= 100 && foldUrdu(q).length >= 2) listing.q = q;
   const sort = one(sp.sort);
-  // Relevance needs a search; newest is the default, left out so each listing has one URL.
-  if (sort !== 'relevance' && sort !== 'newest' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
+  // The default sort (relevance when searching, newest otherwise) is left out, so each listing has one URL;
+  // relevance without a search means nothing.
+  const defaultSort = listing.q ? 'relevance' : 'newest';
+  if (sort !== defaultSort && sort !== 'relevance' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
   const page = one(sp.page);
   if (/^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE) listing.page = Number(page);
 
@@ -89,6 +96,7 @@ const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisa
  */
 export function listingParams(l: Listing): Record<string, string | undefined> {
   return {
+    q: l.q,
     sort: l.sort,
     language: l.language.join(','),
     format: l.format.join(','),
@@ -132,8 +140,9 @@ export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMa
   return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1 };
 }
 
-/** The listing with every filter cleared, keeping the sort. */
+/** The listing with every filter cleared, keeping the search and the sort. */
 export const withoutFilters = (l: Listing): Listing => ({
+  ...(l.q ? { q: l.q } : {}),
   sort: l.sort,
   language: [],
   format: [],

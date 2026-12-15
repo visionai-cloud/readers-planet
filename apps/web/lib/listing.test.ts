@@ -201,3 +201,31 @@ describe('listingMetadata before launch', () => {
     expect(meta.robots).toEqual({ index: false, follow: false });
   });
 });
+
+describe('search listings', () => {
+  it('reads the search text: trimmed, 2 to 100 characters, at least 2 left once Urdu marks are folded', () => {
+    expect(readListing({ q: '  atomic habits ' }).q).toBe('atomic habits');
+    expect(readListing({ q: 'پیر کامل' }).q).toBe('پیر کامل');
+    for (const q of ['a', ' ', 'x'.repeat(101), 'ًٌ']) expect(readListing({ q })).not.toHaveProperty('q');
+  });
+
+  it('defaults to relevance when searching, so only a different sort is kept', () => {
+    expect(readListing({ q: 'atomic', sort: 'relevance' })).not.toHaveProperty('sort');
+    expect(readListing({ q: 'atomic', sort: 'newest' }).sort).toBe('newest');
+    expect(readListing({ sort: 'relevance' })).not.toHaveProperty('sort');
+  });
+
+  it('keeps the search in every link, through filters and Clear all', () => {
+    const l = readListing({ q: 'atomic', language: 'ur', page: '2' });
+    expect(listingHref('/search', l)).toBe('/search?q=atomic&language=ur&page=2');
+    expect(listingHref('/search', withoutValue(l, 'language', 'ur'))).toBe('/search?q=atomic');
+    expect(listingQuery(l)).toMatchObject({ q: 'atomic', language: ['ur'] });
+    expect(
+      formHref('/search', [
+        ['q', 'atomic'],
+        ['sort', 'relevance'],
+        ['format', 'PAPERBACK'],
+      ]),
+    ).toBe('/search?q=atomic&format=PAPERBACK');
+  });
+});

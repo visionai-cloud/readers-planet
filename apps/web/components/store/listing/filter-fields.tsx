@@ -71,6 +71,7 @@ export function FilterFields({
 }) {
   return (
     <>
+      {listing.q && <input type="hidden" name="q" value={listing.q} />}
       {listing.sort && <input type="hidden" name="sort" value={listing.sort} />}
       <Facet
         title="Availability"

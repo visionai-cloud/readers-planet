@@ -101,8 +101,8 @@ test('desktop shows the top categories in the header', async ({ page, isMobile }
 
 test('search sends the words to the search page', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('searchbox', { name: 'Search books' }).fill('atomic habits');
-  await page.getByRole('searchbox', { name: 'Search books' }).press('Enter');
+  await page.getByRole('combobox', { name: 'Search books' }).fill('atomic habits');
+  await page.getByRole('combobox', { name: 'Search books' }).press('Enter');
   await expect(page).toHaveURL('/search?q=atomic+habits');
 });
 

@@ -135,3 +135,89 @@ export interface ListingCategory {
 export interface WorkListResponse extends WorkList {
   category?: ListingCategory;
 }
+
+export const CONTRIBUTOR_ROLES = ['AUTHOR', 'TRANSLATOR', 'EDITOR', 'ILLUSTRATOR', 'COMPILER', 'FOREWORD'] as const;
+export type ContributorRole = (typeof CONTRIBUTOR_ROLES)[number];
+export type WorkRelation = 'TRANSLATION' | 'ADAPTATION' | 'ABRIDGEMENT';
+
+export interface Credit {
+  slug: string;
+  name: string;
+  role: ContributorRole;
+}
+
+/** A linked book in a book page's "original" and "translations": what its card needs. */
+export interface LinkedWork {
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  originalLanguage: string | null;
+}
+
+/** GET /api/v1/works/:slug: one book with every live edition, in display order (buyable, default, cheapest). */
+export interface WorkDetail {
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  description: string | null;
+  originalLanguage: string | null;
+  contributors: Credit[];
+  editions: {
+    id: string;
+    isbn13: string | null;
+    titleAsPrinted: string;
+    titleAsPrintedUr: string | null;
+    languageCode: string;
+    format: BookFormat;
+    publisher: { slug: string; name: string } | null;
+    editionStatement: string | null;
+    /** YYYY-MM-DD. */
+    publishedOn: string | null;
+    pages: number | null;
+    widthMm: number | null;
+    heightMm: number | null;
+    weightGrams: number | null;
+    coverPath: string | null;
+    isDefault: boolean;
+    price: Price;
+    availability: Availability;
+    contributors: Credit[];
+  }[];
+  original: LinkedWork | null;
+  translations: (LinkedWork & {
+    relationType: WorkRelation | null;
+    editions: {
+      id: string;
+      format: BookFormat;
+      languageCode: string;
+      publisher: { slug: string; name: string } | null;
+      price: Price;
+      availability: Availability;
+    }[];
+  })[];
+  categories: { path: string; name: string; isPrimary: boolean }[];
+  /** The primary category's trail, root first. */
+  breadcrumb: { path: string; name: string }[];
+  series: { slug: string; name: string; position: number }[];
+}
+
+/** GET /api/v1/contributors/:slug: an author's page. Their books come from GET /api/v1/works?author=. */
+export interface ContributorProfile {
+  slug: string;
+  name: string;
+  nameUr: string | null;
+  bio: string | null;
+  photoPath: string | null;
+  workCount: number;
+  series: {
+    slug: string;
+    name: string;
+    works: { position: number; slug: string; title: string; titleUr: string | null }[];
+  }[];
+}
+
+/** GET /api/v1/search/suggest: a few books and authors while the shopper types. */
+export interface SearchSuggestions {
+  works: Omit<WorkCard, 'editionCount'>[];
+  authors: { slug: string; name: string; nameUr: string | null; workCount: number }[];
+}
