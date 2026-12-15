@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { LinkPending } from '@/components/store/link-pending';
 import { listingHref, pageItems, type Listing } from '@/lib/listing';
 import { cn } from '@/lib/utils';
 
-const BOX = 'inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 tabular-nums';
+const BOX = 'relative inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 tabular-nums';
 
 /** Page links under a listing: Previous, numbers with gaps, Next. Nothing when there is one page. */
 export function Pagination({
@@ -26,6 +27,7 @@ export function Pagination({
           className={cn(BOX, 'border-[1.5px] border-ink font-semibold hover:bg-soft')}
         >
           Previous
+          <LinkPending />
         </Link>
       ) : (
         <span aria-disabled className={cn(BOX, 'border border-line-strong text-ink-3')}>
@@ -47,6 +49,7 @@ export function Pagination({
                 className={cn(BOX, item === page ? 'bg-ink font-bold text-paper' : 'border border-input hover:bg-soft')}
               >
                 {item}
+                <LinkPending />
               </Link>
             </li>
           ),
@@ -59,6 +62,7 @@ export function Pagination({
           className={cn(BOX, 'border-[1.5px] border-ink font-semibold hover:bg-soft')}
         >
           Next
+          <LinkPending />
         </Link>
       ) : (
         <span aria-disabled className={cn(BOX, 'border border-line-strong text-ink-3')}>

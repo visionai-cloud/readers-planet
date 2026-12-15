@@ -12,6 +12,16 @@ export function formatPKR(paisa: number): string {
   return paisa < 0 ? '−' + text : text;
 }
 
+/**
+ * Paisa as a plain rupee amount (`1500`, `1095.50`), for URLs and form fields; the inverse of parseRupeesToPaisa.
+ * Integer arithmetic only.
+ */
+export function paisaToRupees(paisa: number): string {
+  if (!Number.isSafeInteger(paisa) || paisa < 0) throw new RangeError(`Amount must be whole paisa, got ${paisa}`);
+  const rest = paisa % 100;
+  return String((paisa - rest) / 100) + (rest ? '.' + String(rest).padStart(2, '0') : '');
+}
+
 const RUPEES = /^(?:rs\.?\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/i;
 
 /** Parses a rupee amount typed by a person (`1,095`, `Rs 1095.50`) into paisa. Returns null if it isn't one. */

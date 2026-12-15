@@ -30,6 +30,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     description: `${category.name} books at Readers Planet. Order online and pay cash on delivery in Pakistan.`,
     path: categoryHref(path),
     listing,
+    allowIndexing: process.env.ALLOW_INDEXING === 'true',
   });
 }
 

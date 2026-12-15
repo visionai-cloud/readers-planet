@@ -30,7 +30,7 @@ export function FilterSheet({
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className={buttonVariants({ variant: 'outline', className: 'flex-1' })}>
+      <SheetTrigger data-js-only className={buttonVariants({ variant: 'outline', className: 'flex-1' })}>
         Filter
         {activeCount > 0 && (
           <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-ink px-1.5 text-xs text-paper">
@@ -45,7 +45,7 @@ export function FilterSheet({
           <SheetTitle>Filter</SheetTitle>
         </div>
         <ListingForm
-          key={formKey}
+          stateKey={formKey}
           action={action}
           onApplied={() => setOpen(false)}
           className="flex min-h-0 flex-1 flex-col"

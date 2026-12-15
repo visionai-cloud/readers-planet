@@ -1,4 +1,4 @@
-import { listingHref, type Listing } from '@/lib/listing';
+import { listingHref, listingParams, type Listing } from '@/lib/listing';
 import { ListingForm } from './listing-form';
 
 const SORTS = [
@@ -9,25 +9,19 @@ const SORTS = [
   ['title', 'Title A–Z'],
 ] as const;
 
-const rupees = (paisa: number | undefined) => (paisa == null ? undefined : String(paisa / 100));
-
 /** The sort menu. It carries the current filters as hidden fields, and applies as soon as a sort is picked. */
 export function SortForm({ action, listing, id }: { action: string; listing: Listing; id: string }) {
-  const hidden: [string, string | undefined][] = [
-    ['language', listing.language.join(',')],
-    ['format', listing.format.join(',')],
-    ['availability', listing.availability.join(',')],
-    ['publisher', listing.publisher.join(',')],
-    ['priceMin', rupees(listing.priceMin)],
-    ['priceMax', rupees(listing.priceMax)],
-  ];
+  // Every filter rides along, from the same serialization as links; the select supplies the sort.
+  const { sort: _, ...hidden } = listingParams(listing);
   return (
     <ListingForm
-      key={listingHref(action, listing)}
+      stateKey={listingHref(action, listing)}
       action={action}
       className="flex flex-1 items-center gap-2.5 lg:flex-none"
     >
-      {hidden.map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
+      {Object.entries(hidden).map(([name, value]) =>
+        value ? <input key={name} type="hidden" name={name} value={value} /> : null,
+      )}
       <label htmlFor={id} className="text-[15px] max-lg:sr-only">
         Sort by
       </label>

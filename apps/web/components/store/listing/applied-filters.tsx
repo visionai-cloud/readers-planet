@@ -2,6 +2,7 @@ import { formatPKR } from '@rp/shared';
 import type { BookFormat, WorkList } from '@rp/shared/catalog';
 import { XIcon } from 'lucide-react';
 import Link from 'next/link';
+import { LinkPending } from '@/components/store/link-pending';
 import { formatLabel, languageName } from '@/lib/edition';
 import { listingHref, withoutFilters, withoutValue, type Listing } from '@/lib/listing';
 import { AVAILABILITY_LABELS } from '@/lib/stock';
@@ -60,10 +61,11 @@ export function AppliedFilters({
           <Link
             href={c.href}
             scroll={false}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-marigold bg-accent pr-2.5 pl-3.5 text-sm font-medium hover:bg-marigold"
+            className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full border border-marigold bg-accent pr-2.5 pl-3.5 text-sm font-medium hover:bg-marigold"
           >
             {c.label}
             <XIcon aria-hidden className="size-4" />
+            <LinkPending />
             <span className="sr-only">, remove this filter</span>
           </Link>
         </li>
@@ -72,9 +74,10 @@ export function AppliedFilters({
         <Link
           href={listingHref(basePath, withoutFilters(listing))}
           scroll={false}
-          className="inline-flex min-h-10 items-center px-2 text-sm font-semibold underline underline-offset-2"
+          className="relative inline-flex min-h-10 items-center px-2 text-sm font-semibold underline underline-offset-2"
         >
           Clear all
+          <LinkPending />
         </Link>
       </li>
     </ul>

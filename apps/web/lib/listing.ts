@@ -1,4 +1,4 @@
-import { parseRupeesToPaisa } from '@rp/shared';
+import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
@@ -81,29 +81,48 @@ export function listingQuery(l: Listing, category?: string): WorksQuery {
   return { ...(category ? { category } : {}), ...l, pageSize: PAGE_SIZE, facets: true };
 }
 
-const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisa / 100);
+const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisaToRupees(paisa));
 
-/** The listing's URL: only what is set, prices in rupees, page 1 left out. */
-export function listingHref(base: string, l: Listing): string {
-  return (
-    base +
-    queryString({
-      sort: l.sort,
-      language: l.language,
-      format: l.format,
-      availability: l.availability,
-      publisher: l.publisher,
-      priceMin: rupees(l.priceMin),
-      priceMax: rupees(l.priceMax),
-      page: l.page > 1 ? l.page : undefined,
-    })
-  );
+/**
+ * The sort and filters as URL values (lists comma-separated, prices in rupees; blank or undefined when unset). The
+ * one serialization for links and for the forms' hidden fields, so a new filter can't be dropped by one of them.
+ */
+export function listingParams(l: Listing): Record<string, string | undefined> {
+  return {
+    sort: l.sort,
+    language: l.language.join(','),
+    format: l.format.join(','),
+    availability: l.availability.join(','),
+    publisher: l.publisher.join(','),
+    priceMin: rupees(l.priceMin),
+    priceMax: rupees(l.priceMax),
+  };
 }
 
-export const hasFilters = (l: Listing) =>
-  l.language.length + l.format.length + l.availability.length + l.publisher.length > 0 ||
-  l.priceMin != null ||
-  l.priceMax != null;
+/** The listing's URL: only what is set, page 1 left out. */
+export const listingHref = (base: string, l: Listing) =>
+  base + queryString({ ...listingParams(l), page: l.page > 1 ? l.page : undefined });
+
+/**
+ * The URL a submitted filter or sort form leads to: its fields read like a URL and written back like a link, so
+ * the same listing always has the same URL (order, default sort, prices). Forms carry no page: a change starts at 1.
+ */
+export function formHref(base: string, fields: Iterable<[string, string]>): string {
+  const params: SearchParams = {};
+  for (const [key, value] of fields) params[key] = [params[key] ?? []].flat().concat(value);
+  return listingHref(base, { ...readListing(params), page: 1 });
+}
+
+/** How many filter values and price bounds are set (the Filter button's badge). */
+export const filterCount = (l: Listing) =>
+  l.language.length +
+  l.format.length +
+  l.availability.length +
+  l.publisher.length +
+  (l.priceMin != null ? 1 : 0) +
+  (l.priceMax != null ? 1 : 0);
+
+export const hasFilters = (l: Listing) => filterCount(l) > 0;
 
 type ListFilter = 'language' | 'format' | 'availability' | 'publisher';
 
@@ -144,10 +163,17 @@ export function pageItems(current: number, count: number): (number | 'gap')[] {
 /**
  * Metadata for a listing page. The canonical link is the page itself (with its page number); a filtered or re-sorted
  * copy points at the plain listing and stays out of search results, so search engines index each listing once.
+ * `allowIndexing` is the site-wide switch (ALLOW_INDEXING).
  */
 export function listingMetadata(
   origin: string,
-  { title, description, path, listing }: { title: string; description: string; path: string; listing: Listing },
+  {
+    title,
+    description,
+    path,
+    listing,
+    allowIndexing,
+  }: { title: string; description: string; path: string; listing: Listing; allowIndexing: boolean },
 ): Metadata {
   const variant = hasFilters(listing) || listing.sort != null;
   const canonical = new URL(variant ? path : listingHref(path, listing), origin);
@@ -155,6 +181,7 @@ export function listingMetadata(
     title,
     description,
     alternates: { canonical: canonical.toString() },
-    ...(variant ? { robots: { index: false, follow: true } } : {}),
+    // Before launch the whole site is noindex, nofollow (app/layout.tsx); a variant must not loosen that.
+    ...(variant ? { robots: { index: false, follow: allowIndexing } } : {}),
   };
 }

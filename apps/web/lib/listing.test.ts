@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { listingHref, listingMetadata, listingQuery, pageItems, readListing, withoutValue } from './listing';
+import {
+  filterCount,
+  formHref,
+  listingHref,
+  listingMetadata,
+  listingParams,
+  listingQuery,
+  pageItems,
+  readListing,
+  withoutValue,
+} from './listing';
 
 describe('readListing', () => {
   it('reads filters from comma lists and repeated keys, removing duplicates', () => {
@@ -117,6 +127,7 @@ describe('listingMetadata', () => {
       description: 'Fiction books.',
       path: '/categories/fiction',
       listing: readListing(sp),
+      allowIndexing: true,
     });
 
   it('points the canonical link at the page itself, keeping the page number', () => {
@@ -140,5 +151,53 @@ describe('listingMetadata', () => {
         robots: { index: false, follow: true },
       });
     }
+  });
+});
+
+describe('listingParams', () => {
+  it('writes the filters as URL values, prices in rupees without floats', () => {
+    expect(listingParams(readListing({ language: 'en,ur', priceMin: '1095.50', sort: 'title', page: '2' }))).toEqual({
+      sort: 'title',
+      language: 'en,ur',
+      format: '',
+      availability: '',
+      publisher: '',
+      priceMin: '1095.50',
+      priceMax: undefined,
+    });
+  });
+});
+
+describe('filterCount', () => {
+  it('counts each filter value and price bound (the Filter button badge)', () => {
+    expect(filterCount(readListing({}))).toBe(0);
+    expect(filterCount(readListing({ language: 'en,ur', format: 'PAPERBACK', priceMax: '500' }))).toBe(4);
+  });
+});
+
+describe('formHref', () => {
+  it('gives a submitted form the same URL as a link to that listing: normal order, no default sort, no page', () => {
+    const fields: [string, string][] = [
+      ['availability', 'in_stock'],
+      ['language', 'ur'],
+      ['language', 'en'],
+      ['sort', 'newest'],
+      ['priceMax', '1,500'],
+      ['priceMin', ''],
+    ];
+    expect(formHref('/books', fields)).toBe('/books?language=ur%2Cen&availability=in_stock&priceMax=1500');
+  });
+});
+
+describe('listingMetadata before launch', () => {
+  it('keeps nofollow on filtered copies while the site is not indexed, rather than inviting crawlers in', () => {
+    const meta = listingMetadata('http://localhost:3000', {
+      title: 'All books',
+      description: 'All books.',
+      path: '/books',
+      listing: readListing({ language: 'ur' }),
+      allowIndexing: false,
+    });
+    expect(meta.robots).toEqual({ index: false, follow: false });
   });
 });

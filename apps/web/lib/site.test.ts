@@ -23,6 +23,19 @@ describe('checkSiteConfig', () => {
   });
 });
 
+describe('checkSiteConfig at launch', () => {
+  it('refuses a local address once the site is open to search engines (a stack started with local defaults)', () => {
+    for (const SITE_URL of ['http://localhost:8080', 'http://127.0.0.1:3000']) {
+      expect(() => checkSiteConfig({ NODE_ENV: 'production', ALLOW_INDEXING: 'true', SITE_URL })).toThrow(/SITE_URL/);
+    }
+    expect(() =>
+      checkSiteConfig({ NODE_ENV: 'production', ALLOW_INDEXING: 'true', SITE_URL: 'https://readersplanet.pk' }),
+    ).not.toThrow();
+    // Local production builds (Compose, CI) are not indexed, so a local address is right there.
+    expect(() => checkSiteConfig({ NODE_ENV: 'production', SITE_URL: 'http://localhost:8080' })).not.toThrow();
+  });
+});
+
 describe('breadcrumbJsonLd', () => {
   it('lists the trail with absolute URLs, in order', () => {
     expect(

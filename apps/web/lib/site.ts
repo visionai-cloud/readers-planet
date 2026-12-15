@@ -16,6 +16,11 @@ export function checkSiteConfig(env: Env = process.env): void {
   if (!url || !['http:', 'https:'].includes(url.protocol) || url.pathname.replace(/\/+$/, '') !== '') {
     throw new Error(`SITE_URL must be the site's origin, like https://readersplanet.pk (got "${raw}")`);
   }
+  // Local addresses are right for local production builds (Compose, CI), which are never indexed; a site open to
+  // search engines with one would publish localhost links.
+  if (env.ALLOW_INDEXING === 'true' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw new Error(`SITE_URL is a local address (${raw}) but ALLOW_INDEXING is on: set the real domain`);
+  }
 }
 
 /** schema.org BreadcrumbList for a trail of pages, root first. */

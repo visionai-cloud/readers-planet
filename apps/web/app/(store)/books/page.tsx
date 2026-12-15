@@ -20,6 +20,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
       'Every book at Readers Planet, in English and Urdu. Order online and pay cash on delivery in Pakistan.',
     path: '/books',
     listing: readListing(await searchParams),
+    allowIndexing: process.env.ALLOW_INDEXING === 'true',
   });
 }
 

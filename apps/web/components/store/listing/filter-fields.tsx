@@ -1,3 +1,4 @@
+import { paisaToRupees } from '@rp/shared';
 import type { FacetValue, WorkList } from '@rp/shared/catalog';
 import { formatLabel, languageName } from '@/lib/edition';
 import type { Listing } from '@/lib/listing';
@@ -50,7 +51,10 @@ function Facet({ title, name, options }: { title: string; name: string; options:
   );
 }
 
-const rupees = (paisa: number | undefined) => (paisa == null ? undefined : String(paisa / 100));
+const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisaToRupees(paisa));
+
+/** Rupees, optionally with thousands commas or paisa; the browser stops the form and says so otherwise. */
+const PRICE_PATTERN = '[0-9][0-9,]*(\\.[0-9]{1,2})?';
 
 /**
  * The filters of a listing, for the desktop sidebar and the phone sheet. `idPrefix` keeps ids unique when both are on
@@ -94,6 +98,8 @@ export function FilterFields({
             id={`${idPrefix}-price-min`}
             name="priceMin"
             inputMode="numeric"
+            pattern={PRICE_PATTERN}
+            title="Rupees, like 1500"
             autoComplete="off"
             placeholder="From"
             defaultValue={rupees(listing.priceMin)}
@@ -109,6 +115,8 @@ export function FilterFields({
             id={`${idPrefix}-price-max`}
             name="priceMax"
             inputMode="numeric"
+            pattern={PRICE_PATTERN}
+            title="Rupees, like 1500"
             autoComplete="off"
             placeholder="To"
             defaultValue={rupees(listing.priceMax)}
