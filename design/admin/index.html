@@ -77,8 +77,8 @@ document.getElementById('kpis').innerHTML = k.map(([a, b, c, d]) => '<div class=
 const cod = [31, 28, 35, 40, 33, 22, 18, 36, 39, 41, 37, 30, 25, 38], paid = [6, 5, 8, 9, 7, 4, 3, 8, 10, 11, 9, 7, 6, 10];
 const max = 55, W = 700, H = 220, pad = 28, bw = (W - pad * 2) / 14 * 0.62, step = (W - pad * 2) / 14;
 let s = '';
-[0, 20, 40].forEach((v) => { const y = H - pad - (v / max) * (H - pad * 2); s += '<line x1="' + pad + '" x2="' + (W - 6) + '" y1="' + y + '" y2="' + y + '" stroke="#E3E5EA"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#6B7385">' + v + '</text>'; });
-cod.forEach((c, i) => { const x = pad + i * step + (step - bw) / 2; const h1 = c / max * (H - pad * 2), h2 = paid[i] / max * (H - pad * 2); const y1 = H - pad - h1; s += '<rect x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + h1 + '" fill="#172033" rx="2"/><rect x="' + x + '" y="' + (y1 - h2) + '" width="' + bw + '" height="' + h2 + '" fill="#F2B33D" rx="2"/>'; if (i % 2 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#6B7385">' + (3 + i) + ' Dec</text>'; });
+[0, 20, 40].forEach((v) => { const y = H - pad - (v / max) * (H - pad * 2); s += '<line x1="' + pad + '" x2="' + (W - 6) + '" y1="' + y + '" y2="' + y + '" stroke="#E3E5EA"/><text x="' + (pad - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#6B7280">' + v + '</text>'; });
+cod.forEach((c, i) => { const x = pad + i * step + (step - bw) / 2; const h1 = c / max * (H - pad * 2), h2 = paid[i] / max * (H - pad * 2); const y1 = H - pad - h1; s += '<rect x="' + x + '" y="' + y1 + '" width="' + bw + '" height="' + h1 + '" fill="#172033" rx="2"/><rect x="' + x + '" y="' + (y1 - h2) + '" width="' + bw + '" height="' + h2 + '" fill="#F2B33D" rx="2"/>'; if (i % 2 === 0) s += '<text x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#6B7280">' + (3 + i) + ' Dec</text>'; });
 document.getElementById('chart').innerHTML = s;
 RP.table('#recent', [
   { label: 'Order', html: (r) => '<a href="order-detail.html"><b>' + r.id + '</b></a>' },

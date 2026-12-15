@@ -1,0 +1,8 @@
+/* Shared by every desktop mockup page (see design/tools/build_desktop.py). Pages only add overrides for specific
+   elements. Values: design-system/readers-planet/MASTER.md. */
+:root { --focus: #A47020; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* A field joined to a marigold button: ring the whole group, so no ring is drawn on marigold. */
+form[role="search"] { border-radius: 8px; }
+form[role="search"]:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+form[role="search"] :focus-visible { outline: none; }

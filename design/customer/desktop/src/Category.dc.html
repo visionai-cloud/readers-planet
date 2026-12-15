@@ -14,7 +14,6 @@ body{margin:0}
 a{color:#172033}
 .cg a{text-decoration:none}.cg a:hover{text-decoration:underline}
 .cg .tile:hover{border-color:#172033;text-decoration:none}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
 </style>
 </helmet>
 <div class="cg" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -67,7 +66,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg>
             </legend>
             <sc-if value="{{ f.search }}" hint-placeholder-val="{{ false }}">
-              <input type="search" aria-label="Search {{ f.title }}" placeholder="Search {{ f.lower }}" style="height: 38px; margin-bottom: 6px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+              <input type="search" aria-label="Search {{ f.title }}" placeholder="Search {{ f.lower }}" style="height: 38px; margin-bottom: 6px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
             </sc-if>
             <sc-for list="{{ f.options }}" as="o" hint-placeholder-count="4">
               <label style="min-height: 34px; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer">
@@ -86,15 +85,15 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
           <legend style="float: left; width: 100%; padding: 0 0 8px; font-size: 15px; font-weight: 700">Price (Rs)</legend>
           <div style="display: flex; align-items: center; gap: 8px">
             <label for="pmin" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Minimum price</label>
-            <input id="pmin" inputmode="numeric" placeholder="500" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+            <input id="pmin" inputmode="numeric" placeholder="500" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
             <span aria-hidden="true" style="color: #5F6778">to</span>
             <label for="pmax" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Maximum price</label>
-            <input id="pmax" inputmode="numeric" placeholder="5,000" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
+            <input id="pmax" inputmode="numeric" placeholder="5,000" style="width: 100%; min-width: 0; height: 42px; padding: 0 12px; font: inherit; font-size: 14px; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box; background: #FFFFFF">
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 6px">
-            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Under Rs 1,000</button>
-            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Rs 1,000–2,000</button>
-            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Over Rs 2,000</button>
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #7A8599; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Under Rs 1,000</button>
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #7A8599; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Rs 1,000–2,000</button>
+            <button type="button" style="min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; border: 1px solid #7A8599; border-radius: 999px; background: #FFFFFF; color: #172033; cursor: pointer">Over Rs 2,000</button>
           </div>
         </fieldset>
       </aside>
@@ -112,7 +111,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
             <button type="button" style="min-height: 36px; padding: 0 8px; font: inherit; font-size: 14px; font-weight: 600; color: #172033; background: none; border: 0; text-decoration: underline; cursor: pointer">Clear all</button>
           </div>
           <label style="display: flex; align-items: center; gap: 10px; font-size: 15px">Sort by
-            <select style="height: 44px; padding: 0 12px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px">
+            <select style="height: 44px; padding: 0 12px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #7A8599; border-radius: 8px">
               <option>Most relevant</option><option>Bestselling</option><option>Newest</option><option>Price: low to high</option><option>Price: high to low</option><option>Highest rated</option><option>Biggest discount</option>
             </select>
           </label>
@@ -125,12 +124,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{ou
         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px">
           <span style="font-size: 14px; color: #4A5468">Showing 1–12 of 96</span>
           <nav aria-label="Pages" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
-            <a href="#prev" aria-disabled="true" style="min-width: 44px; height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; color: #5F6778; box-sizing: border-box">Previous</a>
+            <a href="#prev" aria-disabled="true" style="min-width: 44px; height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #7A8599; border-radius: 8px; color: #5F6778; box-sizing: border-box">Previous</a>
             <a href="#p1" aria-current="page" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: #172033; color: #FBFBF9; font-weight: 700">1</a>
-            <a href="#p2" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">2</a>
-            <a href="#p3" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">3</a>
+            <a href="#p2" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #7A8599; border-radius: 8px; box-sizing: border-box">2</a>
+            <a href="#p3" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #7A8599; border-radius: 8px; box-sizing: border-box">3</a>
             <span aria-hidden="true" style="color: #5F6778">…</span>
-            <a href="#p8" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #D3D8E1; border-radius: 8px; box-sizing: border-box">8</a>
+            <a href="#p8" style="min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #7A8599; border-radius: 8px; box-sizing: border-box">8</a>
             <a href="#next" style="min-width: 44px; height: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #172033; border-radius: 8px; font-weight: 600; box-sizing: border-box">Next</a>
           </nav>
         </div>

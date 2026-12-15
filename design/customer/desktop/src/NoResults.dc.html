@@ -13,7 +13,6 @@
 body{margin:0}
 a{color:#172033}
 .nr a{text-decoration:none}.nr a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
 </style>
 </helmet>
 <div class="nr" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -42,7 +41,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2p
         <h2 style="margin: 0; font-size: 18px; font-weight: 700">Try a related category</h2>
         <div style="display: flex; flex-wrap: wrap; gap: 8px">
           <sc-for list="{{ cats }}" as="c" hint-placeholder-count="4">
-            <a href="Category.dc.html" style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid #D3D8E1; border-radius: 999px; font-size: 14px; font-weight: 500">{{ c }}</a>
+            <a href="Category.dc.html" style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid #7A8599; border-radius: 999px; font-size: 14px; font-weight: 500">{{ c }}</a>
           </sc-for>
         </div>
       </div>

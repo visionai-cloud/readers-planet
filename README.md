@@ -7,6 +7,7 @@ prices in PKR.
 - Branching, commits and review rules: [CONTRIBUTING.md](CONTRIBUTING.md)
 
 - Design screens (open in a browser): [design/index.html](design/index.html)
+- Design system (colours, type, spacing, accessibility): [design-system/readers-planet/MASTER.md](design-system/readers-planet/MASTER.md)
 
 ## Development
 

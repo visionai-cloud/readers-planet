@@ -13,7 +13,6 @@
 body{margin:0}
 a{color:#172033}
 .au a{text-decoration:none}.au a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
 </style>
 </helmet>
 <div class="au" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -65,13 +64,13 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #F2B
       <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
         <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 28px; font-weight: 600">All books by Umera Ahmed</h2>
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
-          <div role="radiogroup" aria-label="Language" style="display: flex; border: 1.5px solid #C5CBD6; border-radius: 8px; overflow: hidden">
+          <div role="radiogroup" aria-label="Language" style="display: flex; border: 1.5px solid #7A8599; border-radius: 8px; overflow: hidden">
             <button type="button" role="radio" aria-checked="true" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 700; color: #FBFBF9; background: #172033; border: 0; cursor: pointer">All (14)</button>
-            <button type="button" role="radio" aria-checked="false" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 0; border-left: 1px solid #C5CBD6; cursor: pointer">Urdu (11)</button>
-            <button type="button" role="radio" aria-checked="false" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 0; border-left: 1px solid #C5CBD6; cursor: pointer">English translations (3)</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 0; border-left: 1px solid #7A8599; cursor: pointer">Urdu (11)</button>
+            <button type="button" role="radio" aria-checked="false" style="height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: #172033; background: #FFFFFF; border: 0; border-left: 1px solid #7A8599; cursor: pointer">English translations (3)</button>
           </div>
           <label style="display: flex; align-items: center; gap: 8px; font-size: 14px">Sort
-            <select style="height: 42px; padding: 0 10px; font: inherit; font-size: 14px; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF; color: #172033"><option>Most popular</option><option>Newest first</option><option>Title A–Z</option><option>Price</option></select>
+            <select style="height: 42px; padding: 0 10px; font: inherit; font-size: 14px; border: 1.5px solid #7A8599; border-radius: 8px; background: #FFFFFF; color: #172033"><option>Most popular</option><option>Newest first</option><option>Title A–Z</option><option>Price</option></select>
           </label>
         </div>
       </div>
@@ -84,7 +83,7 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #F2B
       <h2 style="margin: 0; font-family: Literata, Georgia, serif; font-size: 24px; font-weight: 600">Readers of Umera Ahmed also read</h2>
       <div style="display: flex; flex-wrap: wrap; gap: 10px">
         <sc-for list="{{ similar }}" as="s" hint-placeholder-count="5">
-          <a href="Author.dc.html" style="min-height: 52px; padding: 0 18px 0 8px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid #D3D8E1; border-radius: 999px; background: #FFFFFF">
+          <a href="Author.dc.html" style="min-height: 52px; padding: 0 18px 0 8px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid #7A8599; border-radius: 999px; background: #FFFFFF">
             <span aria-hidden="true" style="width: 38px; height: 38px; border-radius: 50%; background: #E3E8F1; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">{{ s.ini }}</span>
             <span style="font-weight: 600; font-size: 15px">{{ s.name }}</span>
           </a>

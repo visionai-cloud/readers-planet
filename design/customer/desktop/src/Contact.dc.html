@@ -13,7 +13,6 @@
 body{margin:0}
 a{color:#172033}
 .co a{text-decoration:none}.co a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
 </style>
 </helmet>
 <div class="co" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -35,12 +34,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px; align-items: start">
       <form style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 14px">
         <h2 style="margin: 0; font-size: 20px; font-weight: 700">Send us a message</h2>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cn" style="font-size: 15px; font-weight: 600">Name</label><input id="cn" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cp" style="font-size: 15px; font-weight: 600">Mobile number</label><input id="cp" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cn" style="font-size: 15px; font-weight: 600">Name</label><input id="cn" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cp" style="font-size: 15px; font-weight: 600">Mobile number</label><input id="cp" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
         <div style="display: flex; flex-direction: column; gap: 6px"><label for="ct" style="font-size: 15px; font-weight: 600">What is it about?</label>
-          <select id="ct" style="height: 48px; padding: 0 12px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; background: #FFFFFF; color: #172033"><option>An order</option><option>Finding a book</option><option>Print on demand</option><option>Return or replacement</option><option>Bulk or school order</option><option>Something else</option></select></div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="co" style="font-size: 15px; font-weight: 600">Order number <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="co" placeholder="RP-" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cm" style="font-size: 15px; font-weight: 600">Message</label><textarea id="cm" rows="4" style="padding: 12px 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; resize: vertical"></textarea></div>
+          <select id="ct" style="height: 48px; padding: 0 12px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; background: #FFFFFF; color: #172033"><option>An order</option><option>Finding a book</option><option>Print on demand</option><option>Return or replacement</option><option>Bulk or school order</option><option>Something else</option></select></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="co" style="font-size: 15px; font-weight: 600">Order number <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="co" placeholder="RP-" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="cm" style="font-size: 15px; font-weight: 600">Message</label><textarea id="cm" rows="4" style="padding: 12px 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; resize: vertical"></textarea></div>
         <button type="submit" style="align-self: flex-start; height: 50px; padding: 0 24px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Send message</button>
       </form>
       <div style="display: flex; flex-direction: column; gap: 16px">

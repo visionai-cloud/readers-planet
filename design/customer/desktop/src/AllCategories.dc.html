@@ -13,7 +13,6 @@
 body{margin:0}
 a{color:#172033}
 .ac a{text-decoration:none}.ac a:hover{text-decoration:underline}
-a:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
 </style>
 </helmet>
 <div style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -29,14 +28,14 @@ a:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px
         </div>
         <div style="display: flex; flex-direction: column; gap: 6px; width: 380px; max-width: 100%">
           <label for="catfind" style="font-size: 14px; font-weight: 600">Find a category</label>
-          <input id="catfind" type="search" placeholder="e.g. Partition, MDCAT, poetry" style="height: 46px; padding: 0 14px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+          <input id="catfind" type="search" placeholder="e.g. Partition, MDCAT, poetry" style="height: 46px; padding: 0 14px; font: inherit; font-size: 15px; color: #172033; background: #FFFFFF; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box">
         </div>
       </div>
     </div>
 
     <nav aria-label="Jump to department" style="display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 0; border-top: 1px solid #E3E5EA; border-bottom: 1px solid #E3E5EA">
       <sc-for list="{{ depts }}" as="d" hint-placeholder-count="11">
-        <a href="#{{ d.id }}" style="min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: #FFFFFF; border: 1px solid #D3D8E1; font-size: 14px; font-weight: 500">{{ d.name }}</a>
+        <a href="#{{ d.id }}" style="min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: #FFFFFF; border: 1px solid #7A8599; font-size: 14px; font-weight: 500">{{ d.name }}</a>
       </sc-for>
     </nav>
 

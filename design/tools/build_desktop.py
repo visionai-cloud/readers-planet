@@ -23,6 +23,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} (desktop) · Readers Planet</title>
+<link rel="stylesheet" href="assets/desktop-base.css">
 </head>
 <body>
 <div{wrap}><div id="app"></div></div>

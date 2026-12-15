@@ -1,7 +1,8 @@
 # Readers Planet
 
 Online bookstore for Pakistan: cash on delivery first, then JazzCash, Easypaisa and bank transfer. Prices in PKR.
-Status: **design phase**. No application code yet. Phase 1 (foundation) starts after the design is approved.
+Status: **Phase 1 (foundation) done**, except the VPS, Cloudflare and deploy pipeline, which wait for the server.
+**Phase 2 (catalog)** is next. Designs: `design/index.html`. Design system: `design-system/readers-planet/MASTER.md`.
 
 Read before working:
 - `docs/ARCHITECTURE.md`: stack, data model, flows, phases. Agreed decisions; change them only through a PR.
@@ -56,8 +57,9 @@ Read before working:
 
 Vendored skills live in `.claude/skills/`; see `THIRD_PARTY.md` for sources and local changes. Use them in this order:
 
-1. **`ui-ux-pro-max`**: research and record the design system once, before building any pages:
-   palette, type pairing, spacing, tokens (`--design-system --tokens css`, plus `--stack nextjs` / `--stack shadcn`).
+1. **`ui-ux-pro-max`**: the design system is recorded in `design-system/readers-planet/MASTER.md` (palette with
+   contrast ratios, type, spacing, motion, Urdu rules, shadcn mapping). Follow it; change it through a PR. Use the
+   skill's `--domain` and `--stack nextjs` / `--stack shadcn` searches for specific questions.
 2. **`frontend-design`**: visual direction and composition for each page, within that design system.
 3. **`shadcn`**: build with shadcn/ui components. Run the CLI pinned in `apps/web`, never `@latest`.
 4. **`composition-patterns`** and **`react-best-practices`**: component APIs and performance while coding.

@@ -16,7 +16,7 @@ body{margin:0}
 .rpc .rpc-qv{opacity:0;transition:opacity 120ms ease-out}
 .rpc .rpc-cover:hover .rpc-qv,.rpc .rpc-qv:focus-visible{opacity:1}
 .rpc .rpc-cta:hover{background:#172033;color:#FBFBF9}
-.rpc a:focus-visible,.rpc button:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+.rpc button[aria-label^="Save"]:focus-visible{outline-offset:0}
 .rpc-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media (prefers-reduced-motion: reduce){.rpc .rpc-qv{transition:none}}
 </style>
@@ -72,7 +72,7 @@ class Component extends DCLogic {
     const states = {
       in: ['In stock', '#1E7B4F', 'Add to cart', 'MiniCart.dc.html'],
       pre: ['Pre-order, expected [date]', '#2457A6', 'Pre-order', 'MiniCart.dc.html'],
-      order: ['On order, ships in [2–3] weeks', '#B26A00', 'Order now', 'MiniCart.dc.html'],
+      order: ['On order, ships in [2–3] weeks', '#9A5C00', 'Order now', 'MiniCart.dc.html'],
       out: ['Out of stock', '#6B7280', 'Notify me', 'Wishlist.dc.html']
     };
     const st = states[d.stock || 'in'];
