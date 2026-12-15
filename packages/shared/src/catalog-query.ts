@@ -54,7 +54,10 @@ export const listQuerySchema = z.preprocess(
       publisher: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
       priceMin: paisa.optional(),
       priceMax: paisa.optional(),
-      sort: z.enum(LIST_SORTS).default('newest'),
+      /** Search text: title (English or Urdu), author, publisher or ISBN. */
+      q: z.string().trim().min(2).max(100).optional(),
+      /** Defaults to relevance when searching, newest otherwise. */
+      sort: z.enum(LIST_SORTS).optional(),
       page: z.coerce.number().int().min(1).max(500).default(1),
       pageSize: z.coerce.number().int().min(1).max(48).default(24),
       /** `facets=false` skips the filter counts (homepage shelves only need a few books). */
@@ -63,7 +66,12 @@ export const listQuerySchema = z.preprocess(
     .refine((q) => q.priceMin == null || q.priceMax == null || q.priceMin <= q.priceMax, {
       message: 'priceMin must not be above priceMax',
       path: ['priceMin'],
-    }),
+    })
+    .refine((q) => q.sort !== 'relevance' || q.q != null, {
+      message: 'sort=relevance needs a search (q)',
+      path: ['sort'],
+    })
+    .transform((q) => ({ ...q, sort: q.sort ?? (q.q ? ('relevance' as const) : ('newest' as const)) })),
 );
 
 export type ListQuery = z.infer<typeof listQuerySchema>;

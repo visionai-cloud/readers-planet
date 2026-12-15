@@ -33,7 +33,9 @@ export async function loadCatalogFixtures(db: PrismaClient) {
 
   const person = (slug: string, name: string) => db.contributor.create({ data: { slug, name } });
   const clear = await person('james-clear', 'James Clear');
-  const umera = await person('umera-ahmed', 'Umera Ahmed');
+  const umera = await db.contributor.create({
+    data: { slug: 'umera-ahmed', name: 'Umera Ahmed', nameUr: 'عمیرہ احمد', aliases: ['Umaira Ahmad'] },
+  });
   const translator = await person('translator-x', 'Translator X');
 
   let day = 0;
@@ -61,6 +63,7 @@ export async function loadCatalogFixtures(db: PrismaClient) {
     isDefault: true,
   });
   const e2 = await edition(atomic.id, {
+    isbn13: '9780735211292',
     titleAsPrinted: 'Atomic Habits',
     publisherId: pb.id,
     pricePaisa: 89_500,

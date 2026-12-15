@@ -23,6 +23,7 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 
 | Param | Example | Meaning |
 |---|---|---|
+| `q` | `atomic habits` | Search (2–100 characters): English or Urdu title, author name or spelling, publisher, ISBN (with or without hyphens). Tolerates typos |
 | `category` | `fiction/classics` | Category path; includes everything under it. Unknown or hidden → `404` |
 | `author` | `james-clear` | Contributor slug (authors and other roles on the work) |
 | `language` | `en,ur,pa-Arab` | Edition language codes (BCP 47) |
@@ -30,7 +31,7 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 | `availability` | `in_stock,on_order` | `in_stock`, `on_order`, `preorder`, `out_of_stock` |
 | `publisher` | `sample-publisher-a` | Publisher slugs |
 | `priceMin`, `priceMax` | `50000` | Paisa, compared with the price the shopper pays (sale price if any) |
-| `sort` | `newest` | `newest` (default), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
+| `sort` | `newest` | `relevance` (default when searching; needs `q`), `newest` (default otherwise), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
 | `page`, `pageSize` | `2`, `24` | Page 1–500; 1–48 per page (default 24). Past the last page → `404` |
 | `facets` | `false` | Skip the filter counts (`facets: null`), for shelves that only need a few books |
 
@@ -45,6 +46,23 @@ Response: `{ items, total, page, pageSize, pageCount, facets, category? }`.
 
 Page numbers rather than cursors: category pages need stable `?page=N` URLs for shoppers and search engines, and
 categories hold at most a few thousand books, so the skipped rows stay cheap.
+
+Searching for an ISBN shows that exact edition on the card. Substring matches use trigram indexes (`pg_trgm`, in the
+`extensions` schema); typos match by trigram word similarity (0.5 or closer). Ranking: exact ISBN, then exact or
+starts-with title, then closest title or contributor name; ties go to the title closest as a whole.
+
+### `GET /api/v1/search/suggest?q=`
+
+Suggestions while typing (`q`: 2–100 characters): `{ works, authors }`. `works`: up to 6 books, ranked like the full
+search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching people with visible books,
+each `{ slug, name, nameUr, workCount }`.
+
+### `GET /api/v1/contributors/:slug`
+
+An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, series }`. `series` lists every series their books
+belong to, each with all its visible books in reading order (`{ position, slug, title, titleUr }`). Their books:
+`GET /api/v1/works?author=<slug>`. `404` when unknown, or when they have no visible book (people credited only on an
+edition, such as translators, don't have pages yet).
 
 ### `GET /api/v1/works/:slug`
 

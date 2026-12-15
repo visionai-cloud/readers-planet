@@ -121,6 +121,17 @@ describe('listQuerySchema', () => {
     expect(listQuerySchema.parse({ language: 'pa-Arab,en-GB' }).language).toEqual(['pa-Arab', 'en-GB']);
   });
 
+  it('searches with q, sorting by relevance unless another sort is asked for', () => {
+    expect(listQuerySchema.parse({ q: '  atomic ' })).toMatchObject({ q: 'atomic', sort: 'relevance' });
+    expect(listQuerySchema.parse({ q: 'atomic', sort: 'price_asc' }).sort).toBe('price_asc');
+    expect(listQuerySchema.parse({}).sort).toBe('newest');
+  });
+
+  it('rejects one-letter searches and relevance without a search', () => {
+    expect(listQuerySchema.safeParse({ q: 'a' }).success).toBe(false);
+    expect(listQuerySchema.safeParse({ sort: 'relevance' }).success).toBe(false);
+  });
+
   it('rejects bad values', () => {
     for (const bad of [
       { sort: 'random' },

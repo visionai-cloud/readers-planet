@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
+import { searchTerm, type SearchTerm } from '@rp/shared';
+import { searchMatch, searchScore } from './search';
 import { visibleWork } from './visibility';
 
 const { sql, empty } = Prisma;
@@ -18,9 +20,10 @@ const AVAILABILITY = sql`(CASE
 const PAY = sql`COALESCE(e."salePricePaisa", e."pricePaisa")`;
 const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "Publisher" p ON p.id = e."publisherId"`;
 
-/** Live editions of visible works, narrowed by everything that isn't a facet (category scope, author, price). */
-function base(q: ListQuery, scopeIds: string[]): Prisma.Sql {
+/** Live editions of visible works, narrowed by everything that isn't a facet (category scope, search, author, price). */
+function base(q: ListQuery, scopeIds: string[], search?: SearchTerm): Prisma.Sql {
   return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
+    ${search ? sql`AND ${searchMatch(search)}` : empty}
     ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND ct.slug = ${q.author})` : empty}
     ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
     ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
@@ -37,6 +40,7 @@ function facetFlags(q: ListQuery) {
 }
 
 const ORDER: Record<ListQuery['sort'], Prisma.Sql> = {
+  relevance: sql`m.score DESC, w."createdAt" DESC`,
   newest: sql`w."createdAt" DESC`,
   bestselling: sql`COALESCE(s.sold, 0) DESC, w."createdAt" DESC`,
   price_asc: sql`m.pay ASC`,
@@ -64,16 +68,19 @@ type FacetRow = { facet: string; value: string | null; label: string | null; cou
  * small lookups for the page's authors and editions.
  */
 export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string[]) {
+  const search = q.q ? searchTerm(q.q) : undefined;
   const f = facetFlags(q);
-  const where = sql`${base(q, scopeIds)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
+  const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
 
-  // Each matching work once, shown with its best matching edition: one that can be bought first, then the default,
-  // then the cheapest. A default edition that is out of print never hides an in-stock one.
+  // Each matching work once, shown with its best matching edition: the one whose ISBN was searched for, else one that
+  // can be bought, then the default, then the cheapest. A default edition out of print never hides an in-stock one.
   const pageRows = db.$queryRaw<{ workId: string; editionId: string }[]>`
     WITH m AS (
-      SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay
+      SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay,
+        ${search ? searchScore(search) : sql`0`} AS score
       ${FROM} WHERE ${where}
-      ORDER BY e."workId", (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
+      ORDER BY e."workId", ${search?.isbn ? sql`(e."isbn13" = ${search.isbn}) DESC,` : empty}
+        (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
     )
     SELECT m."workId", m."editionId" FROM m JOIN "Work" w ON w.id = m."workId"
     ${q.sort === 'bestselling' ? SOLD : empty}
@@ -91,7 +98,7 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
         p.slug AS pub, p.name AS pub_name,
         ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub
-      ${FROM} WHERE ${base(q, scopeIds)}
+      ${FROM} WHERE ${base(q, scopeIds, search)}
     )
     SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT "workId")::int AS count
       FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub

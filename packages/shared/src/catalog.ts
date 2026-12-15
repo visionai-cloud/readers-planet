@@ -63,7 +63,7 @@ export function effectivePrice(e: { pricePaisa: number; salePricePaisa: number |
   return { pricePaisa: e.salePricePaisa, wasPaisa: e.pricePaisa, ...(percentOff >= 1 ? { percentOff } : {}) };
 }
 
-export const LIST_SORTS = ['newest', 'bestselling', 'price_asc', 'price_desc', 'title'] as const;
+export const LIST_SORTS = ['relevance', 'newest', 'bestselling', 'price_asc', 'price_desc', 'title'] as const;
 export type ListSort = (typeof LIST_SORTS)[number];
 /** Statuses a shopper can filter by (unavailable editions are listed but not offered as a filter). */
 export const AVAILABILITY_FILTERS = ['in_stock', 'on_order', 'preorder', 'out_of_stock'] as const;

@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { searchTerm } from './search';
+
+describe('searchTerm', () => {
+  it('trims, collapses spaces and lowercases for matching', () => {
+    expect(searchTerm('  Atomic   Habits ')).toEqual({
+      text: 'atomic habits',
+      contains: '%atomic habits%',
+      startsWith: 'atomic habits%',
+    });
+  });
+
+  it('spots an ISBN typed with hyphens or spaces, or as ISBN-10', () => {
+    expect(searchTerm('978-0-7352-1129-2').isbn).toBe('9780735211292');
+    expect(searchTerm('0-306-40615-2').isbn).toBe('9780306406157');
+    expect(searchTerm('atomic').isbn).toBeUndefined();
+  });
+
+  it('escapes LIKE wildcards so % and _ are searched literally', () => {
+    expect(searchTerm('100% love_story').contains).toBe('%100\\% love\\_story%');
+    expect(searchTerm('a\\b').contains).toBe('%a\\\\b%');
+  });
+
+  it('keeps Urdu text as typed (only Latin letters change case)', () => {
+    expect(searchTerm(' پیرِ کامل ').text).toBe('پیرِ کامل');
+  });
+
+  it('caps the length at 100 characters', () => {
+    expect(searchTerm('x'.repeat(150)).text).toHaveLength(100);
+  });
+});
