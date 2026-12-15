@@ -1,4 +1,5 @@
 import { createPrismaClient } from '@rp/db';
+import { foldUrdu } from '@rp/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import { buildApp } from '../src/app';
@@ -22,6 +23,32 @@ const get = async (url: string) => {
 };
 const slugs = (body: { items: { slug: string }[] }) => body.items.map((i) => i.slug);
 
+/** A temporary visible book (in Fiction › Classics) by a new author; removeBook() undoes it. */
+async function addBook(slug: string, title: string, authorSlug: string, authorName: string) {
+  const work = await db.work.create({ data: { slug, title, originalLanguage: 'en' } });
+  const edition = await db.edition.create({
+    data: {
+      workId: work.id,
+      titleAsPrinted: title,
+      languageCode: 'en',
+      format: 'PAPERBACK',
+      pricePaisa: 100_000,
+      stockQty: 1,
+      isDefault: true,
+    },
+  });
+  const person = await db.contributor.create({ data: { slug: authorSlug, name: authorName } });
+  await db.workContributor.create({ data: { workId: work.id, contributorId: person.id, role: 'AUTHOR' } });
+  const category = await db.category.findUniqueOrThrow({ where: { path: 'fiction/classics' } });
+  await db.workCategory.create({ data: { workId: work.id, categoryId: category.id, isPrimary: true } });
+  return { workId: work.id, editionId: edition.id, contributorId: person.id };
+}
+async function removeBook(workId: string, editionId: string, contributorId: string) {
+  await db.edition.delete({ where: { id: editionId } });
+  await db.work.delete({ where: { id: workId } });
+  await db.contributor.delete({ where: { id: contributorId } });
+}
+
 describe('GET /api/v1/works?q= (search)', () => {
   it('finds books by title, best match first', async () => {
     const { status, body } = await get('/api/v1/works?q=atomic%20habits');
@@ -30,8 +57,9 @@ describe('GET /api/v1/works?q= (search)', () => {
     expect(slugs(body)).toContain('atomic-habits-urdu');
   });
 
-  it('tolerates typos', async () => {
-    expect(slugs((await get('/api/v1/works?q=atomc%20habbits')).body)).toContain('atomic-habits');
+  it('tolerates a typo per word (word similarity 0.6 or closer, the pg_trgm default the indexes support)', async () => {
+    expect(slugs((await get('/api/v1/works?q=atomc%20habits')).body)).toContain('atomic-habits');
+    expect(slugs((await get('/api/v1/works?q=habbits')).body)).toContain('atomic-habits');
   });
 
   it('finds books by author name, Urdu name or another spelling of it', async () => {
@@ -41,6 +69,69 @@ describe('GET /api/v1/works?q= (search)', () => {
     ]);
     expect(slugs((await get(`/api/v1/works?q=${encodeURIComponent('Umaira Ahmad')}`)).body)).toEqual(['peer-e-kamil']);
     expect(slugs((await get(`/api/v1/works?q=${encodeURIComponent('عمیرہ')}`)).body)).toEqual(['peer-e-kamil']);
+  });
+
+  it('finds Urdu titles typed without vowel marks or on an Arabic keyboard', async () => {
+    // Stored as پیرِ کامل (with zer).
+    for (const typed of ['پیر کامل', 'پير كامل', 'پیرِ کامل']) {
+      expect(slugs((await get(`/api/v1/works?q=${encodeURIComponent(typed)}`)).body), typed).toEqual(['peer-e-kamil']);
+    }
+  });
+
+  it("ranks a book found by its author's other spelling above books that only fuzzily match", async () => {
+    const { workId, editionId, contributorId } = await addBook('ali-stories', 'Ali Stories', 'umair-ali', 'Umair Ali');
+    try {
+      const found = slugs((await get('/api/v1/works?q=umaira')).body);
+      expect(found).toContain('ali-stories');
+      expect(found[0]).toBe('peer-e-kamil');
+      const authors = (await get('/api/v1/search/suggest?q=umaira')).body.authors.map((a: { slug: string }) => a.slug);
+      expect(authors).toContain('umair-ali');
+      expect(authors[0]).toBe('umera-ahmed');
+    } finally {
+      await removeBook(workId, editionId, contributorId);
+    }
+  });
+
+  it('shows the edition whose ISBN was searched even when another edition matches too', async () => {
+    const work = await db.work.create({
+      data: { slug: 'collector', title: '9780306406157 Collector Notes', originalLanguage: 'en' },
+    });
+    const plain = await db.edition.create({
+      data: {
+        workId: work.id,
+        titleAsPrinted: 'x',
+        languageCode: 'en',
+        format: 'PAPERBACK',
+        pricePaisa: 100_000,
+        stockQty: 5,
+        isDefault: true,
+      },
+    });
+    const isbn = await db.edition.create({
+      data: {
+        workId: work.id,
+        titleAsPrinted: 'x',
+        languageCode: 'en',
+        format: 'HARDCOVER',
+        pricePaisa: 200_000,
+        isbn13: '9780306406157',
+      },
+    });
+    await db.workCategory.create({
+      data: {
+        workId: work.id,
+        categoryId: (await db.category.findUniqueOrThrow({ where: { path: 'fiction/classics' } })).id,
+        isPrimary: true,
+      },
+    });
+    try {
+      // Typed without hyphens, the ISBN also matches the title text, so both editions match the search.
+      const { body } = await get('/api/v1/works?q=9780306406157');
+      expect(body.items[0].edition.id).toBe(isbn.id);
+    } finally {
+      await db.edition.deleteMany({ where: { id: { in: [plain.id, isbn.id] } } });
+      await db.work.delete({ where: { id: work.id } });
+    }
   });
 
   it('finds books by Urdu title and by publisher', async () => {
@@ -81,6 +172,26 @@ describe('GET /api/v1/works?q= (search)', () => {
   it('never returns hidden books', async () => {
     expect(slugs((await get('/api/v1/works?q=hidden')).body)).toEqual([]);
     expect(slugs((await get('/api/v1/works?q=inactive')).body)).toEqual([]);
+  });
+});
+
+describe('Urdu folding', () => {
+  it('folds the same in the database (app.urdu_fold) as in the app (foldUrdu)', async () => {
+    const samples = [
+      'پیرِ کامِل',
+      'پير كامل',
+      'مُحَمَّد',
+      'اللّٰہ',
+      'کــتاب',
+      'ي ى ك ه أ إ ۂ ۓ',
+      '  Atomic   HABITS ',
+      'عمیرہ احمد',
+      'ۖۗ آخر',
+    ];
+    for (const text of samples) {
+      const [row] = await db.$queryRaw<{ folded: string }[]>`SELECT app.urdu_fold(${text}::text) AS folded`;
+      expect(row!.folded, text).toBe(foldUrdu(text));
+    }
   });
 });
 

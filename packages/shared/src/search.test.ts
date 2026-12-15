@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchTerm } from './search';
+import { foldUrdu, searchTerm } from './search';
 
 describe('searchTerm', () => {
   it('trims, collapses spaces and lowercases for matching', () => {
@@ -21,11 +21,30 @@ describe('searchTerm', () => {
     expect(searchTerm('a\\b').contains).toBe('%a\\\\b%');
   });
 
-  it('keeps Urdu text as typed (only Latin letters change case)', () => {
-    expect(searchTerm(' پیرِ کامل ').text).toBe('پیرِ کامل');
+  it('folds Urdu so it matches however it was typed: no vowel marks, Urdu letters for Arabic-keyboard ones', () => {
+    expect(searchTerm(' پیرِ کامل ').text).toBe('پیر کامل');
+    expect(searchTerm('پير كامل').text).toBe('پیر کامل');
   });
 
   it('caps the length at 100 characters', () => {
     expect(searchTerm('x'.repeat(150)).text).toHaveLength(100);
+  });
+});
+
+describe('foldUrdu', () => {
+  it('removes vowel marks (zer, zabar, pesh, tashdeed…), superscript alef and tatweel', () => {
+    expect(foldUrdu('پیرِ کامِل')).toBe('پیر کامل');
+    expect(foldUrdu('مُحَمَّد')).toBe('محمد');
+    expect(foldUrdu('اللّٰہ')).toBe('اللہ');
+    expect(foldUrdu('کــتاب')).toBe('کتاب');
+  });
+
+  it('maps Arabic-keyboard letters to the Urdu ones', () => {
+    expect(foldUrdu('ي ى ك ه أ إ')).toBe('ی ی ک ہ ا ا');
+    expect(foldUrdu('ۂ ۓ')).toBe('ہ ے');
+  });
+
+  it('collapses spaces and lowercases Latin text, leaving it otherwise alone', () => {
+    expect(foldUrdu('  Atomic   HABITS ')).toBe('atomic habits');
   });
 });

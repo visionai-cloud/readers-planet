@@ -47,15 +47,22 @@ Response: `{ items, total, page, pageSize, pageCount, facets, category? }`.
 Page numbers rather than cursors: category pages need stable `?page=N` URLs for shoppers and search engines, and
 categories hold at most a few thousand books, so the skipped rows stay cheap.
 
-Searching for an ISBN shows that exact edition on the card. Substring matches use trigram indexes (`pg_trgm`, in the
-`extensions` schema); typos match by trigram word similarity (0.5 or closer). Ranking: exact ISBN, then exact or
-starts-with title, then closest title or contributor name; ties go to the title closest as a whole.
+Searching for an ISBN shows that exact edition on the card. How matching works:
+- Urdu is folded on both sides (`foldUrdu()` in `@rp/shared`, `app.urdu_fold()` in the database): vowel marks removed,
+  Arabic-keyboard letters mapped to Urdu, so پیر کامل, پیرِ کامل and پير كامل all match.
+- Substring matches and typos use trigram indexes (`pg_trgm`, in the `extensions` schema). Typos match at pg_trgm's
+  default word similarity of 0.6: about one typo per word ("atomc habits" matches, "atomc habbits" doesn't).
+- Each table is searched through its own index (titles, editions and ISBN, people and their other spellings,
+  publishers), then results are combined.
+- Ranking: exact ISBN, then exact or starts-with title (English or Urdu), then the closest title or name (any spelling);
+  ties go to the title closest as a whole.
 
 ### `GET /api/v1/search/suggest?q=`
 
 Suggestions while typing (`q`: 2–100 characters): `{ works, authors }`. `works`: up to 6 books, ranked like the full
 search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching people with visible books,
-each `{ slug, name, nameUr, workCount }`.
+each `{ slug, name, nameUr, workCount }`, ranked by their closest name or spelling. Skips the count query, so it
+stays cheap per keystroke.
 
 ### `GET /api/v1/contributors/:slug`
 

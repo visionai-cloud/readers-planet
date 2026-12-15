@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
-import { searchMatch, searchScore } from './search';
+import { searchHits, searchScore } from './search';
 import { visibleWork } from './visibility';
 
 const { sql, empty } = Prisma;
@@ -23,7 +23,7 @@ const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "
 /** Live editions of visible works, narrowed by everything that isn't a facet (category scope, search, author, price). */
 function base(q: ListQuery, scopeIds: string[], search?: SearchTerm): Prisma.Sql {
   return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
-    ${search ? sql`AND ${searchMatch(search)}` : empty}
+    ${search ? sql`AND w.id IN ${searchHits(search)}` : empty}
     ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND ct.slug = ${q.author})` : empty}
     ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
     ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
@@ -39,8 +39,7 @@ function facetFlags(q: ListQuery) {
   };
 }
 
-const ORDER: Record<ListQuery['sort'], Prisma.Sql> = {
-  relevance: sql`m.score DESC, w."createdAt" DESC`,
+const ORDER: Record<Exclude<ListQuery['sort'], 'relevance'>, Prisma.Sql> = {
   newest: sql`w."createdAt" DESC`,
   bestselling: sql`COALESCE(s.sold, 0) DESC, w."createdAt" DESC`,
   price_asc: sql`m.pay ASC`,
@@ -65,35 +64,48 @@ type FacetRow = { facet: string; value: string | null; label: string | null; cou
 
 /**
  * One page of works plus the total and filter counts, in two queries (each holds one pool connection) and two
- * small lookups for the page's authors and editions.
+ * small lookups for the page's authors and editions. `withTotal: false` skips the second query (search suggestions
+ * only need the first few books).
  */
-export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string[]) {
-  const search = q.q ? searchTerm(q.q) : undefined;
+export async function listWorks(
+  db: PrismaClient,
+  q: ListQuery,
+  scopeIds: string[],
+  { search = q.q ? searchTerm(q.q) : undefined, withTotal = true }: { search?: SearchTerm; withTotal?: boolean } = {},
+) {
   const f = facetFlags(q);
   const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
+  // IS TRUE, not "= isbn": an edition without an ISBN gives NULL, which would sort first under DESC.
+  const isbnHit = search?.isbn ? sql`(e."isbn13" = ${search.isbn}) IS TRUE` : sql`FALSE`;
+  // Relevance is per work, so it is computed after DISTINCT ON has picked one edition per work.
+  const order =
+    q.sort === 'relevance' && search
+      ? sql`${searchScore(search, sql`m."isbnHit"`)} DESC, w."createdAt" DESC`
+      : ORDER[q.sort === 'relevance' ? 'newest' : q.sort];
 
   // Each matching work once, shown with its best matching edition: the one whose ISBN was searched for, else one that
   // can be bought, then the default, then the cheapest. A default edition out of print never hides an in-stock one.
   const pageRows = db.$queryRaw<{ workId: string; editionId: string }[]>`
     WITH m AS (
-      SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay,
-        ${search ? searchScore(search) : sql`0`} AS score
+      SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay, ${isbnHit} AS "isbnHit"
       ${FROM} WHERE ${where}
-      ORDER BY e."workId", ${search?.isbn ? sql`(e."isbn13" = ${search.isbn}) DESC,` : empty}
+      ORDER BY e."workId", ${search?.isbn ? sql`${isbnHit} DESC,` : empty}
         (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
     )
     SELECT m."workId", m."editionId" FROM m JOIN "Work" w ON w.id = m."workId"
     ${q.sort === 'bestselling' ? SOLD : empty}
-    ORDER BY ${ORDER[q.sort]}, w.id
+    ORDER BY ${order}, w.id
     LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
 
   // Total and the four facets in one pass. Each facet counts works matching every filter except its own,
   // so "Urdu (12)" stays visible after picking English.
-  const facetRows = !q.facets
-    ? db.$queryRaw<
-        FacetRow[]
-      >`SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT e."workId")::int AS count ${FROM} WHERE ${where}`
-    : db.$queryRaw<FacetRow[]>`
+  const facetRows = !withTotal
+    ? Promise.resolve([] as FacetRow[])
+    : !q.facets
+      ? db.$queryRaw<
+          FacetRow[]
+        >`SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT e."workId")::int AS count ${FROM} WHERE ${where}`
+      : db.$queryRaw<FacetRow[]>`
     WITH x AS (
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
         p.slug AS pub, p.name AS pub_name,
@@ -112,7 +124,7 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
       FROM x WHERE f_lang AND f_fmt AND f_avail AND pub IS NOT NULL GROUP BY pub, pub_name`;
 
   const [rows, counts] = await Promise.all([pageRows, facetRows]);
-  const total = counts.find((r) => r.facet === 'total')?.count ?? 0;
+  const total = withTotal ? (counts.find((r) => r.facet === 'total')?.count ?? 0) : null;
   const facet = (name: string) =>
     counts
       .filter((r) => r.facet === name && r.value != null)
@@ -128,15 +140,16 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
     total,
     page: q.page,
     pageSize: q.pageSize,
-    pageCount: Math.ceil(total / q.pageSize),
-    facets: q.facets
-      ? {
-          language: facet('language'),
-          format: facet('format'),
-          availability: facet('availability'),
-          publisher: facet('publisher'),
-        }
-      : null,
+    pageCount: total == null ? null : Math.ceil(total / q.pageSize),
+    facets:
+      q.facets && withTotal
+        ? {
+            language: facet('language'),
+            format: facet('format'),
+            availability: facet('availability'),
+            publisher: facet('publisher'),
+          }
+        : null,
   };
 }
 

@@ -35,7 +35,7 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
 
     const result = await listWorks(db, q, current ? subtreeIds(visible, current.path) : visible.map((c) => c.id));
     // Past the last page is a missing page (404), so search engines never index empty category pages.
-    if (q.page > 1 && q.page > result.pageCount) return notFound(reply, `Page ${q.page} not found`);
+    if (q.page > 1 && q.page > (result.pageCount ?? 0)) return notFound(reply, `Page ${q.page} not found`);
     const category = current && {
       path: current.path,
       name: current.name,
@@ -68,18 +68,14 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       const { q } = request.query as { q: string };
       const { visible } = await categories.get();
       const ids = visible.map((c) => c.id);
+      const search = searchTerm(q);
       const [works, authors] = await Promise.all([
-        listWorks(db, { q, sort: 'relevance', page: 1, pageSize: 6, facets: false }, ids),
-        suggestContributors(db, searchTerm(q), ids),
+        listWorks(db, { q, sort: 'relevance', page: 1, pageSize: 6, facets: false }, ids, { search, withTotal: false }),
+        suggestContributors(db, search, ids),
       ]);
       return reply.header('cache-control', CACHE).send({
-        works: works.items.map(({ slug, title, titleUr, authors: a, edition }) => ({
-          slug,
-          title,
-          titleUr,
-          authors: a,
-          edition,
-        })),
+        // Everything a card has, except the edition count.
+        works: works.items.map(({ editionCount: _, ...work }) => work),
         authors,
       });
     },
