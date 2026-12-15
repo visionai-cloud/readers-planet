@@ -2,7 +2,7 @@
 :root {
   --paper: #FBFBF9; --surface: #FFFFFF; --soft: #F0F2F6; --shelf: #E8E1D3;
   --ink: #172033; --ink-2: #3A4356; --muted: #4A5468; --faint: #6B7280;
-  --line: #E3E5EA; --line-strong: #C5CBD6; --input-border: #7A8599; --ring: #A47020;
+  --line: #E3E5EA; --line-strong: #C5CBD6; --input-border: #7A8599; --ring: #A47020; --on-dark-border: #8C96AB;
   --marigold: #F2B33D; --marigold-soft: #FFF4DC; --marigold-ink: #8A5A00;
   --ok: #1E7B4F; --warn: #9A5C00; --bad: #A32019; --gone: #6B7280; --wa: #17804A;
   --serif: Literata, Georgia, serif;

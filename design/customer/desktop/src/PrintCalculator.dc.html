@@ -97,7 +97,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #A470
         </dl>
         <a class="btn" href="PrintUpload.dc.html" style="height: 54px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #F2B33D; color: #172033; font-size: 17px; font-weight: 700">Upload your files</a>
         <div style="display: flex; gap: 10px">
-          <button type="button" style="flex: 1; height: 46px; font: inherit; font-size: 14px; font-weight: 600; color: #FBFBF9; background: transparent; border: 1.5px solid #7A8599; border-radius: 8px; cursor: pointer">Save quote</button>
+          <button type="button" style="flex: 1; height: 46px; font: inherit; font-size: 14px; font-weight: 600; color: #FBFBF9; background: transparent; border: 1.5px solid #8C96AB; border-radius: 8px; cursor: pointer">Save quote</button>
           <a href="{{ waHref }}" style="flex: 1; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #17804A; color: #FFFFFF; font-size: 14px; font-weight: 700">Send on WhatsApp</a>
         </div>
         <span style="font-size: 12px; color: #AEB6C6">Sample rates for this mockup. Real rates are set in the admin panel.</span>
@@ -140,7 +140,7 @@ class Component extends DCLogic {
     const spineMm = ((pages / (paper === '80c' ? 400 : 444)) + 0.06) * 25.4;
     const optStyle = (on, dis) => 'min-height: 64px; padding: 10px 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; font: inherit; text-align: left; border-radius: 10px; cursor: ' + (dis ? 'not-allowed' : 'pointer') + '; ' +
       (dis ? 'background: #F7F8FA; color: #8A92A3; border: 1px dashed #D3D8E1' : on ? 'background: #FFF4DC; color: #172033; border: 2px solid #172033' : 'background: #FFFFFF; color: #172033; border: 1px solid #7A8599');
-    const chip = (on) => 'min-height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (on ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #D3D8E1');
+    const chip = (on) => 'min-height: 40px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (on ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #7A8599');
     const opt = (key, value, label, sub, disabled) => ({ label, sub, checked: s[key] === value ? 'true' : 'false', disabled: !!disabled,
       style: optStyle(s[key] === value, disabled), pick: disabled ? () => {} : () => this.setState(key === 'binding' ? { binding: value, pages: fixPages(s.pages, value) } : { [key]: value }) });
     const sizeLabel = { A5: 'A5', '6x9': '6 × 9 in', B5: 'B5', A4: 'A4' }[s.size];

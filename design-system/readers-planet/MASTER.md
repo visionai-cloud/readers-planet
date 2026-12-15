@@ -24,10 +24,10 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 |---|---|---|---|
 | `paper` | `#FBFBF9` | Page background | ink on paper 15.70:1 |
 | `surface` | `#FFFFFF` | Cards, inputs, sheets | |
-| `soft` | `#F0F2F6` | Secondary panels, notes | muted on soft 6.79:1 |
-| `ink` | `#172033` | Text, dark buttons, focus ring on light surfaces | |
+| `soft` | `#F0F2F6` | Secondary panels, notes | ink-3 on soft 6.79:1 |
+| `ink` | `#172033` | Text, dark buttons, dark surfaces (header strip, footer, toasts) | |
 | `ink-2` | `#3A4356` | Secondary text | 9.57:1 on paper |
-| `muted` | `#4A5468` | Hints, captions | 7.35:1 on paper |
+| `ink-3` | `#4A5468` | Hints, captions | 7.35:1 on paper |
 | `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
@@ -39,11 +39,12 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
 | `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
-| `ring` | `#A47020` | Focus outline on every surface | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink |
+| `on-dark-border` | `#8C96AB` | Borders of ghost buttons on `ink` surfaces | 5.47:1 on ink |
+| `focus` | `#A47020` | Focus outline on every surface | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink |
 
 Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
 `#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
-(now the deep-amber `ring` outline below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
+(now the deep-amber `focus` outline below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
 
 Rules: never put raw hex in components, only tokens. Colour is never the only signal: stock states always have text
 ("In stock", "On order, about 3 weeks"), and errors say what's wrong next to the field.
@@ -75,7 +76,7 @@ Rules: never put raw hex in components, only tokens. Colour is never the only si
 - `prefers-reduced-motion: reduce` turns transitions and animations off.
 - Cart and filter sheets on mobile; the product page's sticky buy bar appears only after the main Add to cart
   button scrolls away. No entry popups.
-- Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid ring; outline-offset: 2px`.
+- Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid focus; outline-offset: 2px`.
   The deep amber is at least 3:1 against every light and dark surface we use. Use `outline`, never `box-shadow`, for
   focus: components use box-shadow for elevation, and it would silently replace a shadow-based ring.
   Inside clipped rows (for example search suggestions) use an inset outline (`outline-offset: -3px`). Controls that
@@ -99,11 +100,17 @@ When shadcn/ui is added (`apps/web`, pinned CLI), its variables map to these tok
 | `--card`, `--popover` / `--card-foreground` | `surface` / `ink` |
 | `--primary` / `--primary-foreground` | `marigold` / `ink` |
 | `--secondary` / `--secondary-foreground` | `soft` / `ink` |
-| `--muted` / `--muted-foreground` | `soft` / `muted` |
+| `--muted` / `--muted-foreground` | `soft` / `ink-3` |
 | `--accent` / `--accent-foreground` | `marigold-soft` / `ink` |
 | `--destructive` | `bad` |
-| `--border` / `--input` / `--ring` | `line` / `input-border` / `ring` |
+| `--border` / `--input` / `--ring` | `line` / `input-border` / `focus` |
 | `--radius` | 10 px |
+
+Our token names deliberately avoid shadcn's (`muted`, `ring`, `border`, `input`, `background`…): shadcn writes
+`--color-<name>: var(--<name>)` for those, and its `muted` is a background colour while ours was a text colour.
+When adding a shadcn component, also remove its `outline-none` and `focus-visible:ring-*` classes: shadcn draws focus
+as a semi-transparent box-shadow, which fails 3:1 and is the box-shadow pattern ruled out above. The global
+`:focus-visible` outline then applies.
 
 ## Pre-delivery checklist (every UI PR)
 

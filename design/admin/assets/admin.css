@@ -118,7 +118,7 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .toolbar .input { width: auto; }
 .chip { min-height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px dashed var(--input-border); font-size: 13px; font-weight: 600; background: var(--surface); color: var(--ink); cursor: pointer; }
-.chip.on { border-style: solid; background: var(--marigold-soft); border-color: #F0D49A; }
+.chip.on { border-style: solid; background: var(--marigold-soft); border-color: var(--ink); }
 .tablewrap { overflow-x: auto; }
 table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.t th { text-align: left; font-size: 12px; font-weight: 800; color: var(--muted); padding: 10px 12px; background: #FAFBFC; border-bottom: 1px solid var(--line); white-space: nowrap; }

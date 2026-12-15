@@ -13,8 +13,8 @@ const UI = 3; // WCAG 1.4.11, input edges, icons, focus rings
 const pairs: [string, string, string, number][] = [
   ['ink on paper', 'ink', 'paper', TEXT],
   ['ink-2 on paper', 'ink-2', 'paper', TEXT],
-  ['muted on paper', 'muted', 'paper', TEXT],
-  ['muted on soft', 'muted', 'soft', TEXT],
+  ['ink-3 on paper', 'ink-3', 'paper', TEXT],
+  ['ink-3 on soft', 'ink-3', 'soft', TEXT],
   ['faint (old price) on surface', 'faint', 'surface', TEXT],
   ['ink on marigold (primary button)', 'ink', 'marigold', TEXT],
   ['surface on ink (dark button)', 'surface', 'ink', TEXT],
@@ -25,12 +25,13 @@ const pairs: [string, string, string, number][] = [
   ['bad on surface', 'bad', 'surface', TEXT],
   ['marigold-ink on marigold-soft', 'marigold-ink', 'marigold-soft', TEXT],
   ['input-border on surface', 'input-border', 'surface', UI],
+  ['on-dark-border (ghost buttons) on ink', 'on-dark-border', 'ink', UI],
   // Focus ring: one mid-tone outline that must stand out on every light and dark surface.
-  ['ring on paper', 'ring', 'paper', UI],
-  ['ring on surface', 'ring', 'surface', UI],
-  ['ring on soft', 'ring', 'soft', UI],
-  ['ring on marigold-soft (selected options)', 'ring', 'marigold-soft', UI],
-  ['ring on ink (dark areas)', 'ring', 'ink', UI],
+  ['focus on paper', 'focus', 'paper', UI],
+  ['focus on surface', 'focus', 'surface', UI],
+  ['focus on soft', 'focus', 'soft', UI],
+  ['focus on marigold-soft (selected options)', 'focus', 'marigold-soft', UI],
+  ['focus on ink (dark areas)', 'focus', 'ink', UI],
 ];
 
 describe('design tokens meet WCAG contrast', () => {

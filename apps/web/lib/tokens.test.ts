@@ -26,4 +26,19 @@ describe('readColorToken', () => {
       expect(() => readColorToken(`--color-ink: ${value};`, 'ink'), value).toThrow(TypeError);
     }
   });
+
+  it('reads the last declaration in a block even without a trailing semicolon', () => {
+    expect(
+      readColorToken('@theme { --color-focus: #a47020 }\n@layer base { a { outline: 3px solid red; } }', 'focus'),
+    ).toBe('#a47020');
+  });
+
+  it('matches whole token names only', () => {
+    expect(readColorToken('--x-color-ink: #ffffff; --color-ink: #172033;', 'ink')).toBe('#172033');
+    expect(readColorToken('--color-ink-2: #3a4356; --color-ink: #172033;', 'ink')).toBe('#172033');
+  });
+
+  it('treats regex characters in the name literally', () => {
+    expect(() => readColorToken('--color-axb: #000000;', 'a.b')).toThrow(/exactly once/);
+  });
 });

@@ -1,13 +1,14 @@
 @import 'tailwindcss';
 
-/* Design tokens: design-system/readers-planet/MASTER.md. Contrast pairs are checked by lib/design-tokens.test.ts. */
+/* Design tokens: design-system/readers-planet/MASTER.md. Contrast pairs are checked by lib/design-tokens.test.ts.
+   Names avoid shadcn/ui's (muted, ring, border, input…), which map onto these when shadcn is added. */
 @theme {
   --color-paper: #fbfbf9;
   --color-surface: #ffffff;
   --color-soft: #f0f2f6;
   --color-ink: #172033;
   --color-ink-2: #3a4356;
-  --color-muted: #4a5468;
+  --color-ink-3: #4a5468;
   --color-faint: #6b7280;
   --color-line: #e3e5ea;
   --color-line-strong: #c5cbd6;
@@ -19,7 +20,8 @@
   --color-warn: #9a5c00;
   --color-bad: #a32019;
   --color-whatsapp: #17804a;
-  --color-ring: #a47020;
+  --color-focus: #a47020;
+  --color-on-dark-border: #8c96ab;
 
   --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
@@ -36,7 +38,7 @@
   /* One outline for every surface: the deep amber is at least 3:1 on both light and dark backgrounds, and it uses
      outline (not box-shadow), so component shadows can't hide it. */
   :focus-visible {
-    outline: 3px solid var(--color-ring);
+    outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {

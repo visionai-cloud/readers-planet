@@ -85,7 +85,7 @@ class Component extends DCLogic {
       nav: navItems.map(([label, href], i) => ({ label, href, current: i === 0 ? 'page' : 'false',
         style: 'min-height: 44px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; font-size: 15px; ' + (i === 0 ? 'background: #FFF4DC; font-weight: 700' : 'font-weight: 500') })),
       tabs: ['All (4)', 'In progress (2)', 'Delivered (1)', 'Cancelled and returns (1)'].map((label, i) => ({ label, sel: i === 0 ? 'true' : 'false',
-        style: 'min-height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (i === 0 ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #D3D8E1') })),
+        style: 'min-height: 40px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; ' + (i === 0 ? 'background: #172033; color: #FBFBF9; border: 0' : 'background: #FFFFFF; color: #172033; border: 1px solid #7A8599') })),
       orders: [
         { id: 'RP-[10521]', date: '[Sat 21 Dec]', total: 'Rs [total]', pay: 'Cash on delivery', status: 'Waiting for your confirmation', pill: pill('#FFF4DC', '#7A4B00'),
           covers: [cov('#3D2C4E')], items: 'The Psychology of Money', note: 'We tried to call you. Confirm so we can ship today.',

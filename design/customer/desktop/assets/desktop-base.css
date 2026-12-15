@@ -1,0 +1,3 @@
+/* Shared by every desktop mockup page (see design/tools/build_desktop.py). Pages may refine focus for specific
+   elements; this rule covers everything else. Values: design-system/readers-planet/MASTER.md. */
+:focus-visible { outline: 3px solid #A47020; outline-offset: 2px; }

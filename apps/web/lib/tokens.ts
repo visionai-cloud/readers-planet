@@ -7,7 +7,10 @@ import { parseHex } from './contrast';
  */
 export function readColorToken(css: string, name: string): string {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  const values = [...code.matchAll(new RegExp(`--color-${name}\\s*:\\s*([^;]+);`, 'g'))].map((m) => m[1]!.trim());
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Whole names only (not --x-color-ink), and a value ends at ; or at the closing brace of its block.
+  const pattern = new RegExp(`(?<![\\w-])--color-${escaped}\\s*:\\s*([^;}]+)`, 'g');
+  const values = [...code.matchAll(pattern)].map((m) => m[1]!.trim());
   if (values.length !== 1) throw new Error(`--color-${name} must be declared exactly once, found ${values.length}`);
   parseHex(values[0]!);
   return values[0]!;
