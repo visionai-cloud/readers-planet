@@ -1,5 +1,8 @@
-# Local development stack. Phase 1 grows this into Caddy + web + api + worker + Postgres.
-# Host port 56432 avoids clashing with a Postgres installed on the machine. Dev-only credentials; staging and production use Supabase.
+# Local stack, the same shape as production: Caddy → web + api, plus Postgres.
+#   docker compose up -d postgres          database only (for `pnpm dev` and tests)
+#   docker compose up --build              everything; open http://localhost:8080
+# Host port 56432 avoids clashing with a Postgres installed on the machine. Dev-only credentials;
+# staging and production use Supabase.
 services:
   postgres:
     image: postgres:17.12-alpine
@@ -17,6 +20,42 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Applies pending migrations, then exits. The API waits for it.
+  migrate:
+    build: { context: ., dockerfile: infra/Dockerfile, target: migrate }
+    environment:
+      DIRECT_URL: postgresql://rp:rp@postgres:5432/readers_planet
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+
+  api:
+    build: { context: ., dockerfile: infra/Dockerfile, target: api }
+    environment:
+      DATABASE_URL: postgresql://rp:rp@postgres:5432/readers_planet
+      APP_VERSION: local
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: infra/Dockerfile, target: web }
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - '8080:80'
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
 
 volumes:
   pgdata:

@@ -1,0 +1,17 @@
+# Keep images small and secrets out of the build context.
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/test-results
+**/playwright-report
+**/src/generated
+.git
+.env
+.env.*
+!.env.example
+design
+research
+docs
+.claude

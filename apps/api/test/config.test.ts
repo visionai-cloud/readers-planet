@@ -11,11 +11,18 @@ describe('loadConfig', () => {
       PORT: 4000,
       LOG_LEVEL: 'info',
       DATABASE_URL,
+      DB_POOL_MAX: 10,
     });
   });
 
   it('reads the port as a number', () => {
     expect(loadConfig({ DATABASE_URL, PORT: '8080' }).PORT).toBe(8080);
+  });
+
+  it('caps the database pool between 1 and 50 connections (the Supabase instance allows 60 in total)', () => {
+    expect(loadConfig({ DATABASE_URL, DB_POOL_MAX: '5' }).DB_POOL_MAX).toBe(5);
+    expect(() => loadConfig({ DATABASE_URL, DB_POOL_MAX: '0' })).toThrow(/DB_POOL_MAX/);
+    expect(() => loadConfig({ DATABASE_URL, DB_POOL_MAX: '80' })).toThrow(/DB_POOL_MAX/);
   });
 
   it('rejects a missing or non-Postgres database URL', () => {

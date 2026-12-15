@@ -1,0 +1,26 @@
+# Local stack: http://localhost:8080. The production Caddyfile (domain, Cloudflare origin certificate,
+# HSTS) comes with the VPS setup.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Same domain for the site and the API, so cookies stay first-party (docs/ARCHITECTURE.md §3).
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

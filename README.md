@@ -25,6 +25,13 @@ pnpm format      # Prettier; CI runs format:check
 pnpm e2e         # Playwright against the production web build (first time: pnpm --filter @rp/web exec playwright install chromium)
 ```
 
+Full local stack, the same shape as production (Caddy → web + api, migrations, Postgres):
+
+```sh
+docker compose up --build          # http://localhost:8080 (site) and http://localhost:8080/api/health
+docker compose down                # stop; add -v to also delete the local database
+```
+
 Workspaces:
 
 | Path | What |
