@@ -6,8 +6,8 @@ import { visibleWork } from './visibility';
 /**
  * An author's page: profile, number of visible books, and any series their books belong to, in reading order.
  * Three queries: the person, their visible books, and the series.
- * Their books come from GET /api/v1/works?author=<slug>. Null when they have no visible book (people credited only
- * on an edition, such as a translator, don't get a page yet).
+ * Their books come from GET /api/v1/works?author=<slug>. Only the AUTHOR role counts: null when they have no
+ * visible book as author (translators, editors, foreword writers… don't get an author page).
  */
 export async function getContributor(db: PrismaClient, slug: string, visibleCategoryIds: string[]) {
   const person = await db.contributor.findUnique({
@@ -18,7 +18,7 @@ export async function getContributor(db: PrismaClient, slug: string, visibleCate
 
   const own = await db.$queryRaw<{ id: string }[]>`
     SELECT DISTINCT w.id FROM "Work" w JOIN "WorkContributor" wc ON wc."workId" = w.id
-    WHERE wc."contributorId" = ${person.id}::uuid AND ${visibleWork('w', visibleCategoryIds)}`;
+    WHERE wc."contributorId" = ${person.id}::uuid AND wc.role = 'AUTHOR' AND ${visibleWork('w', visibleCategoryIds)}`;
   if (own.length === 0) return null;
 
   // Every visible book in the series this author's books belong to, whoever wrote it, so the reading order is complete.
@@ -48,20 +48,23 @@ export async function getContributor(db: PrismaClient, slug: string, visibleCate
   };
 }
 
-/** Up to `limit` authors whose name or spellings match, with their number of visible books; closest first. */
+/** Up to `limit` authors (AUTHOR role) whose name or spellings match, with their number of visible books. */
 export async function suggestContributors(db: PrismaClient, s: SearchTerm, visibleCategoryIds: string[], limit = 3) {
+  // Scored once per person (not per book); their visible books as author are counted in a separate lateral query.
   return db.$queryRaw<{ slug: string; name: string; nameUr: string | null; workCount: number }[]>`
-    SELECT c.slug, c.name, c."nameUr", count(DISTINCT w.id)::int AS "workCount"
+    SELECT c.slug, c.name, c."nameUr", n."workCount"
     FROM "Contributor" c
-    JOIN "WorkContributor" wc ON wc."contributorId" = c.id
-    JOIN "Work" w ON w.id = wc."workId"
-    WHERE ${contributorMatch(s)} AND ${visibleWork('w', visibleCategoryIds)}
-    GROUP BY c.id
+    JOIN LATERAL (
+      SELECT count(DISTINCT w.id)::int AS "workCount"
+      FROM "WorkContributor" wc JOIN "Work" w ON w.id = wc."workId"
+      WHERE wc."contributorId" = c.id AND wc.role = 'AUTHOR' AND ${visibleWork('w', visibleCategoryIds)}
+    ) n ON n."workCount" > 0
+    WHERE ${contributorMatch(s)}
     -- Exact or starts-with on any of their names first, then the closest name or spelling.
-    ORDER BY max(CASE
+    ORDER BY CASE
       WHEN lower(c.name) LIKE ${s.startsWith} OR app.urdu_fold(c."nameUr") LIKE ${s.startsWith}
         OR EXISTS (SELECT 1 FROM unnest(c.aliases) AS alias WHERE app.urdu_fold(alias) LIKE ${s.startsWith}) THEN 2
-      ELSE ${contributorScore(s)} END) DESC,
-      "workCount" DESC, c.name
+      ELSE ${contributorScore(s)} END DESC,
+      n."workCount" DESC, c.name
     LIMIT ${limit}`;
 }

@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
-import { searchHits, searchScore } from './search';
+import { editionMatch, searchHits, searchScore } from './search';
 import { visibleWork } from './visibility';
 
 const { sql, empty } = Prisma;
@@ -24,7 +24,7 @@ const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "
 function base(q: ListQuery, scopeIds: string[], search?: SearchTerm): Prisma.Sql {
   return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
     ${search ? sql`AND w.id IN ${searchHits(search)}` : empty}
-    ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND ct.slug = ${q.author})` : empty}
+    ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND wcn.role = 'AUTHOR' AND ct.slug = ${q.author})` : empty}
     ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
     ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
 }
@@ -83,13 +83,14 @@ export async function listWorks(
       ? sql`${searchScore(search, sql`m."isbnHit"`)} DESC, w."createdAt" DESC`
       : ORDER[q.sort === 'relevance' ? 'newest' : q.sort];
 
-  // Each matching work once, shown with its best matching edition: the one whose ISBN was searched for, else one that
-  // can be bought, then the default, then the cheapest. A default edition out of print never hides an in-stock one.
+  // Each matching work once, shown with its best matching edition: when searching, the edition that itself matched
+  // (ISBN, printed title, publisher); then one that can be bought, the default, the cheapest. A default edition out
+  // of print never hides an in-stock one.
   const pageRows = db.$queryRaw<{ workId: string; editionId: string }[]>`
     WITH m AS (
       SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay, ${isbnHit} AS "isbnHit"
       ${FROM} WHERE ${where}
-      ORDER BY e."workId", ${search?.isbn ? sql`${isbnHit} DESC,` : empty}
+      ORDER BY e."workId", ${search ? sql`${editionMatch(search)} DESC,` : empty}
         (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
     )
     SELECT m."workId", m."editionId" FROM m JOIN "Work" w ON w.id = m."workId"

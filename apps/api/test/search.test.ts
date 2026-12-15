@@ -134,6 +134,34 @@ describe('GET /api/v1/works?q= (search)', () => {
     }
   });
 
+  it('ignores deactivated editions: their ISBN, printed title or publisher never find the book', async () => {
+    const atomic = await db.work.findUniqueOrThrow({ where: { slug: 'atomic-habits' } });
+    const hidden = await db.edition.create({
+      data: {
+        workId: atomic.id,
+        titleAsPrinted: 'Zebra Special Printing',
+        languageCode: 'en',
+        format: 'HARDCOVER',
+        pricePaisa: 500_000,
+        isbn13: '9780306406157',
+        isActive: false,
+      },
+    });
+    try {
+      expect((await get('/api/v1/works?q=9780306406157')).body.items).toEqual([]);
+      expect((await get('/api/v1/works?q=zebra%20special')).body.items).toEqual([]);
+    } finally {
+      await db.edition.delete({ where: { id: hidden.id } });
+    }
+  });
+
+  it("shows the matching publisher's edition when searching by publisher", async () => {
+    // Atomic Habits: Publisher A's paperback is in stock and the default; Publisher B's (e2) is out of stock.
+    const { body } = await get('/api/v1/works?q=publisher%20b');
+    expect(slugs(body)).toEqual(['atomic-habits']);
+    expect(body.items[0].edition.id).toBe(fx.editions.e2.id);
+  });
+
   it('finds books by Urdu title and by publisher', async () => {
     expect(slugs((await get(`/api/v1/works?q=${encodeURIComponent('پیرِ کامل')}`)).body)).toEqual(['peer-e-kamil']);
     expect(slugs((await get('/api/v1/works?q=urdu%20publisher')).body).sort()).toEqual([
@@ -187,6 +215,10 @@ describe('Urdu folding', () => {
       '  Atomic   HABITS ',
       'عمیرہ احمد',
       'ۖۗ آخر',
+      '\tپیر کامل\n',
+      '\u00A0پیر\u00A0\u00A0کامل ',
+      'ک\u06CC\u0654ی',
+      'ک\u0626ی',
     ];
     for (const text of samples) {
       const [row] = await db.$queryRaw<{ folded: string }[]>`SELECT app.urdu_fold(${text}::text) AS folded`;
@@ -226,6 +258,22 @@ describe('GET /api/v1/search/suggest', () => {
 });
 
 describe('GET /api/v1/contributors/:slug', () => {
+  it('treats only the AUTHOR role as an author: foreword writers get no page, suggestion or author filter', async () => {
+    const atomic = await db.work.findUniqueOrThrow({ where: { slug: 'atomic-habits' } });
+    const writer = await db.contributor.create({ data: { slug: 'foreword-writer', name: 'Foreword Writer' } });
+    await db.workContributor.create({ data: { workId: atomic.id, contributorId: writer.id, role: 'FOREWORD' } });
+    try {
+      expect((await get('/api/v1/contributors/foreword-writer')).status).toBe(404);
+      expect((await get('/api/v1/search/suggest?q=foreword%20writer')).body.authors).toEqual([]);
+      expect((await get('/api/v1/works?author=foreword-writer')).body.total).toBe(0);
+      // Searching their name still finds the book they contributed to.
+      expect(slugs((await get('/api/v1/works?q=foreword%20writer')).body)).toEqual(['atomic-habits']);
+    } finally {
+      await db.workContributor.deleteMany({ where: { contributorId: writer.id } });
+      await db.contributor.delete({ where: { id: writer.id } });
+    }
+  });
+
   it("returns the author's profile, number of visible books and series in reading order", async () => {
     const { status, body, headers } = await get('/api/v1/contributors/james-clear');
     expect(status).toBe(200);

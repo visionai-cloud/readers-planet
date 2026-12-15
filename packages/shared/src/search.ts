@@ -23,23 +23,33 @@ const URDU_LETTERS: Record<string, string> = {
   '\u0625': '\u0627',
   '\u06D3': '\u06D2',
 };
+// Whitespace is this explicit set on both sides (JS \s and Postgres \s disagree on characters like no-break space).
+const SPACE = '[\\t\\n\\v\\f\\r \\u00A0]';
+const EDGE_SPACE = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
+const SPACES = new RegExp(`${SPACE}+`, 'g');
+/** Built from the map's keys, so the map and the pattern can't drift apart. */
+const ARABIC_LETTERS = new RegExp(`[${Object.keys(URDU_LETTERS).join('')}]`, 'g');
 // Tatweel, vowel marks and other combining marks (U+064B–U+065F), superscript alef, Quranic annotation marks.
 // eslint-disable-next-line no-misleading-character-class -- deliberately matches lone combining marks to delete them
 const URDU_MARKS = /[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
 /**
- * Folds text so Urdu matches however it was typed: no vowel marks, Urdu letters for Arabic-keyboard ones, single
- * spaces, Latin letters lowercased. The database function app.urdu_fold() does exactly the same; a test keeps them
+ * Folds text so Urdu matches however it was typed: no vowel marks, Urdu letters for Arabic-keyboard ones, one form
+ * of yeh with hamza, single spaces, Latin letters lowercased. The database function app.urdu_fold() does exactly the same; a test keeps them
  * in step.
  */
 export function foldUrdu(raw: string): string {
-  return raw
-    .normalize('NFC')
-    .replace(/[\u064A\u0649\u0643\u0647\u06C2\u0623\u0625\u06D3]/g, (c) => URDU_LETTERS[c]!)
-    .replace(URDU_MARKS, '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
+  return (
+    raw
+      .normalize('NFC')
+      .replace(ARABIC_LETTERS, (c) => URDU_LETTERS[c] ?? c)
+      // Yeh followed by a separate hamza (no single-letter form) is the same letter as ئ: keep it as ئ.
+      .replace(/\u06CC\u0654/g, '\u0626')
+      .replace(URDU_MARKS, '')
+      .replace(EDGE_SPACE, '')
+      .replace(SPACES, ' ')
+      .toLowerCase()
+  );
 }
 
 /** What a search box sends, prepared for matching. Pure, so the storefront can use it too. */

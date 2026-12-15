@@ -129,6 +129,9 @@ describe('listQuerySchema', () => {
 
   it('rejects one-letter searches and relevance without a search', () => {
     expect(listQuerySchema.safeParse({ q: 'a' }).success).toBe(false);
+    // Two tatweels, or two vowel marks: two characters typed, nothing left after folding.
+    expect(listQuerySchema.safeParse({ q: 'ــ' }).success).toBe(false);
+    expect(listQuerySchema.safeParse({ q: '\u064B\u064C' }).success).toBe(false);
     expect(listQuerySchema.safeParse({ sort: 'relevance' }).success).toBe(false);
   });
 

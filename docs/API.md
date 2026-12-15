@@ -25,7 +25,7 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 |---|---|---|
 | `q` | `atomic habits` | Search (2–100 characters): English or Urdu title, author name or spelling, publisher, ISBN (with or without hyphens). Tolerates typos |
 | `category` | `fiction/classics` | Category path; includes everything under it. Unknown or hidden → `404` |
-| `author` | `james-clear` | Contributor slug (authors and other roles on the work) |
+| `author` | `james-clear` | Author slug (AUTHOR role only; translators, editors and foreword writers don't count) |
 | `language` | `en,ur,pa-Arab` | Edition language codes (BCP 47) |
 | `format` | `PAPERBACK,HARDCOVER` | Edition formats |
 | `availability` | `in_stock,on_order` | `in_stock`, `on_order`, `preorder`, `out_of_stock` |
@@ -53,14 +53,16 @@ Searching for an ISBN shows that exact edition on the card. How matching works:
 - Substring matches and typos use trigram indexes (`pg_trgm`, in the `extensions` schema). Typos match at pg_trgm's
   default word similarity of 0.6: about one typo per word ("atomc habits" matches, "atomc habbits" doesn't).
 - Each table is searched through its own index (titles, editions and ISBN, people and their other spellings,
-  publishers), then results are combined.
+  publishers), then results are combined. Only active editions count, and searches with fewer than 2 letters left
+  after folding are rejected.
+- The card shows the edition that itself matched (ISBN, printed title, publisher) when there is one.
 - Ranking: exact ISBN, then exact or starts-with title (English or Urdu), then the closest title or name (any spelling);
   ties go to the title closest as a whole.
 
 ### `GET /api/v1/search/suggest?q=`
 
 Suggestions while typing (`q`: 2–100 characters): `{ works, authors }`. `works`: up to 6 books, ranked like the full
-search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching people with visible books,
+search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching authors (AUTHOR role) with visible books,
 each `{ slug, name, nameUr, workCount }`, ranked by their closest name or spelling. Skips the count query, so it
 stays cheap per keystroke.
 
@@ -68,8 +70,8 @@ stays cheap per keystroke.
 
 An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, series }`. `series` lists every series their books
 belong to, each with all its visible books in reading order (`{ position, slug, title, titleUr }`). Their books:
-`GET /api/v1/works?author=<slug>`. `404` when unknown, or when they have no visible book (people credited only on an
-edition, such as translators, don't have pages yet).
+`GET /api/v1/works?author=<slug>`. Only the AUTHOR role counts: `404` when unknown, or when they have no visible book
+as author (translators, editors and foreword writers don't have author pages).
 
 ### `GET /api/v1/works/:slug`
 

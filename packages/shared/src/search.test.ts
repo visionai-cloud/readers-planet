@@ -47,4 +47,14 @@ describe('foldUrdu', () => {
   it('collapses spaces and lowercases Latin text, leaving it otherwise alone', () => {
     expect(foldUrdu('  Atomic   HABITS ')).toBe('atomic habits');
   });
+
+  it('trims every kind of whitespace at the ends, like the database function', () => {
+    expect(foldUrdu('\tپیر کامل\n')).toBe('پیر کامل');
+    expect(foldUrdu('\u00A0پیر\u00A0\u00A0کامل ')).toBe('پیر کامل');
+  });
+
+  it('folds yeh with hamza the same whether typed as one letter or as yeh plus hamza', () => {
+    expect(foldUrdu('ک\u06CC\u0654ی')).toBe(foldUrdu('ک\u0626ی'));
+    expect(foldUrdu('ک\u0626ی')).toBe('ک\u0626ی');
+  });
 });

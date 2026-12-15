@@ -31,7 +31,8 @@ export function contributorScore(s: SearchTerm): Prisma.Sql {
 
 /**
  * Ids of works matching the search. Each branch reads one table, so each can use its trigram (or ISBN) index:
- * work titles in English or Urdu, printed titles and ISBN, contributors, publishers.
+ * work titles in English or Urdu, printed titles and ISBN, contributors, publishers. Edition-level matches count only
+ * active editions, so a deactivated edition's ISBN, printed title or publisher never finds the book.
  */
 export function searchHits(s: SearchTerm): Prisma.Sql {
   return sql`(
@@ -40,15 +41,24 @@ export function searchHits(s: SearchTerm): Prisma.Sql {
       OR ${near(s, sql`sw.title`)} OR ${near(s, fold(sql`sw."titleUr"`))}
     UNION
     SELECT se."workId" FROM "Edition" se
-    WHERE se."titleAsPrinted" ILIKE ${s.contains} OR ${fold(sql`se."titleAsPrintedUr"`)} ILIKE ${s.contains}
-      ${s.isbn ? sql`OR se."isbn13" = ${s.isbn}` : empty}
+    WHERE se."isActive" AND (se."titleAsPrinted" ILIKE ${s.contains} OR ${fold(sql`se."titleAsPrintedUr"`)} ILIKE ${s.contains}
+      ${s.isbn ? sql`OR se."isbn13" = ${s.isbn}` : empty})
     UNION
     -- People and publishers are found by their own indexes first, then their books through the foreign-key indexes.
     SELECT sc."workId" FROM "WorkContributor" sc
     WHERE sc."contributorId" IN (SELECT c.id FROM "Contributor" c WHERE ${contributorMatch(s)})
     UNION
     SELECT sp."workId" FROM "Edition" sp
-    WHERE sp."publisherId" IN (SELECT p.id FROM "Publisher" p WHERE p.name ILIKE ${s.contains}))`;
+    WHERE sp."isActive" AND sp."publisherId" IN (SELECT p.id FROM "Publisher" p WHERE p.name ILIKE ${s.contains}))`;
+}
+
+/**
+ * Whether edition `e` (publisher `p`) is itself what matched: its ISBN, printed title or publisher. The card then
+ * shows that edition rather than another one of the same book.
+ */
+export function editionMatch(s: SearchTerm): Prisma.Sql {
+  return sql`(${s.isbn ? sql`e."isbn13" = ${s.isbn} OR` : empty} e."titleAsPrinted" ILIKE ${s.contains}
+    OR ${fold(sql`e."titleAsPrintedUr"`)} ILIKE ${s.contains} OR p.name ILIKE ${s.contains}) IS TRUE`;
 }
 
 /**
