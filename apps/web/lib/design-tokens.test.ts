@@ -25,6 +25,8 @@ const pairs: [string, string, string, number][] = [
   ['bad on surface', 'bad', 'surface', TEXT],
   ['marigold-ink on marigold-soft', 'marigold-ink', 'marigold-soft', TEXT],
   ['input-border on surface', 'input-border', 'surface', UI],
+  ['input-border on paper', 'input-border', 'paper', UI],
+  ['input-border on soft', 'input-border', 'soft', UI],
   ['on-dark-border (ghost buttons) on ink', 'on-dark-border', 'ink', UI],
   // Focus ring: one mid-tone outline that must stand out on every light and dark surface.
   ['focus on paper', 'focus', 'paper', UI],

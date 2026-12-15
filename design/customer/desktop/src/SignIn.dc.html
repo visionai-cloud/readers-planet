@@ -14,7 +14,7 @@ body{margin:0}
 a{color:#172033}
 .si a{text-decoration:none}.si a:hover{text-decoration:underline}
 .si .btn:hover{filter:brightness(0.96)}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #A47020;outline-offset:2px}
+
 </style>
 </helmet>
 <div class="si" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -33,7 +33,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #A470
         <div style="display: flex; flex-direction: column; gap: 6px">
           <label for="sphone" style="font-size: 15px; font-weight: 600">Mobile number</label>
           <div style="display: flex">
-            <span style="height: 50px; padding: 0 12px; display: inline-flex; align-items: center; font-weight: 600; background: #F0F2F6; border: 1.5px solid #C5CBD6; border-right: 0; border-radius: 8px 0 0 8px; box-sizing: border-box">+92</span>
+            <span style="height: 50px; padding: 0 12px; display: inline-flex; align-items: center; font-weight: 600; background: #F0F2F6; border: 1.5px solid #7A8599; border-right: 0; border-radius: 8px 0 0 8px; box-sizing: border-box">+92</span>
             <input id="sphone" type="tel" inputmode="tel" autocomplete="tel-national" defaultValue="300 1234567" style="flex: 1; min-width: 0; height: 50px; padding: 0 14px; font: inherit; font-size: 17px; color: #172033; background: #FFFFFF; border: 1.5px solid #7A8599; border-radius: 0 8px 8px 0; box-sizing: border-box">
           </div>
           <span style="font-size: 13px; color: #4A5468">We send a 6-digit code to this number. We never share it.</span>
@@ -90,7 +90,7 @@ class Component extends DCLogic {
     const v = ['4', '8', '2', '', '', ''];
     return {
       digits: v.map((x, i) => ({ n: i + 1, v: x,
-        style: 'width: 100%; height: 56px; text-align: center; font: inherit; font-size: 24px; font-weight: 700; color: #172033; background: #FFFFFF; border-radius: 8px; box-sizing: border-box; ' + (i === 3 ? 'border: 2px solid #172033; box-shadow: 0 0 0 3px #FFF4DC' : 'border: 1.5px solid #C5CBD6') }))
+        style: 'width: 100%; height: 56px; text-align: center; font: inherit; font-size: 24px; font-weight: 700; color: #172033; background: #FFFFFF; border-radius: 8px; box-sizing: border-box; ' + (i === 3 ? 'border: 2px solid #172033; box-shadow: 0 0 0 3px #FFF4DC' : 'border: 1.5px solid #7A8599') }))
     };
   }
 }

@@ -31,7 +31,7 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
-| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones; chevrons | 3.72:1 on white (WCAG 1.4.11) |
+| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 3.72:1 on white, 3.61:1 on paper, 3.32:1 on soft (WCAG 1.4.11) |
 | `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.75:1 |
 | `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
 | `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
@@ -40,11 +40,13 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
 | `on-dark-border` | `#8C96AB` | Borders of ghost buttons on `ink` surfaces | 5.47:1 on ink |
-| `focus` | `#A47020` | Focus outline on every surface | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink |
+| `focus` | `#A47020` | Focus outline on every surface except marigold fills | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink; only 2.30:1 on marigold |
 
 Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
 `#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
-(now the deep-amber `focus` outline below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
+(now the deep-amber `focus` outline below); chevrons `#8C96AB` were 2.97:1 (now `ink-3`).
+
+Chevrons and other small icons use `ink-3` (7.35:1), not `input-border`, so retuning control borders never changes them.
 
 Rules: never put raw hex in components, only tokens. Colour is never the only signal: stock states always have text
 ("In stock", "On order, about 3 weeks"), and errors say what's wrong next to the field.
@@ -77,7 +79,9 @@ Rules: never put raw hex in components, only tokens. Colour is never the only si
 - Cart and filter sheets on mobile; the product page's sticky buy bar appears only after the main Add to cart
   button scrolls away. No entry popups.
 - Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid focus; outline-offset: 2px`.
-  The deep amber is at least 3:1 against every light and dark surface we use. Use `outline`, never `box-shadow`, for
+  The deep amber is at least 3:1 against every light and dark surface we use, but only 2.30:1 against marigold, so
+  never place a focusable element flush on a marigold fill: the 2 px offset must land on paper, white, soft or ink.
+  Where a field is joined to a marigold button (the search bar), the side touching the button is the one accepted gap. Use `outline`, never `box-shadow`, for
   focus: components use box-shadow for elevation, and it would silently replace a shadow-based ring.
   Inside clipped rows (for example search suggestions) use an inset outline (`outline-offset: -3px`). Controls that
   float on images or cover art (the wishlist button) use `outline-offset: 0`, so the ring sits against the control
