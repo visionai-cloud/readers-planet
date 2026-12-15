@@ -11,7 +11,16 @@ const FORMATS: Record<BookFormat, string | null> = {
 
 const languages = new Intl.DisplayNames('en', { type: 'language' });
 
+/** "Urdu" for `ur`. The stored code is not validated, and Intl throws on a malformed tag: show the code instead. */
+function languageName(code: string): string {
+  try {
+    return languages.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /** "Paperback, English": the edition line on book cards. */
 export function editionLabel(format: BookFormat, languageCode: string): string {
-  return [FORMATS[format], languages.of(languageCode) ?? languageCode].filter(Boolean).join(', ');
+  return [FORMATS[format], languageName(languageCode)].filter(Boolean).join(', ');
 }

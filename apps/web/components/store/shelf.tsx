@@ -34,7 +34,7 @@ export function Shelf({ id, title, titleUr, href, books }: ShelfProps) {
           href={href}
           className="inline-flex min-h-11 shrink-0 items-center font-bold hover:underline lg:text-[15px]"
         >
-          View all<span className="sr-only"> {title.toLowerCase()}</span>
+          View all<span className="sr-only"> {title}</span>
         </Link>
       </div>
       <ul className="flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:grid lg:grid-cols-6 lg:gap-x-6 lg:gap-y-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">

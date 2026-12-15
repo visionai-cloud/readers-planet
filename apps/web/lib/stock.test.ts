@@ -14,6 +14,8 @@ describe('stockStatus', () => {
     expect(onOrder(5)).toBe('On order, about 5 days');
     expect(onOrder(1)).toBe('On order, about 1 day');
     expect(onOrder()).toBe('On order');
+    // The catalog allows 0; "about 0 days" would be nonsense.
+    expect(onOrder(0)).toBe('On order');
     expect(stockStatus({ state: 'on_order', canBuy: true }).tone).toBe('warn');
   });
 

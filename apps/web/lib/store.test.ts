@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { storeConfig, whatsappHref } from './store';
+import { describe, expect, it, vi } from 'vitest';
+import { checkStoreConfig, storeConfig, whatsappHref } from './store';
 
 describe('storeConfig', () => {
   it('has no WhatsApp number until one is configured', () => {
@@ -11,8 +11,19 @@ describe('storeConfig', () => {
     expect(storeConfig({ WHATSAPP_NUMBER: '0300 1234567' }).whatsapp).toBe('+923001234567');
   });
 
-  it('fails loudly on a number that is not a Pakistani mobile, rather than hiding the button', () => {
-    expect(() => storeConfig({ WHATSAPP_NUMBER: '042 1234567' })).toThrow(/WHATSAPP_NUMBER/);
+  it('never fails a page over a bad number: it logs and leaves WhatsApp off', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(storeConfig({ WHATSAPP_NUMBER: '042 1234567' }).whatsapp).toBeNull();
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/WHATSAPP_NUMBER/));
+    log.mockRestore();
+  });
+});
+
+describe('checkStoreConfig', () => {
+  it('stops the server at startup on a bad number, so a typo fails the deploy rather than going unnoticed', () => {
+    expect(() => checkStoreConfig({ WHATSAPP_NUMBER: '042 1234567' })).toThrow(/WHATSAPP_NUMBER/);
+    expect(() => checkStoreConfig({ WHATSAPP_NUMBER: '0300 1234567' })).not.toThrow();
+    expect(() => checkStoreConfig({})).not.toThrow();
   });
 });
 

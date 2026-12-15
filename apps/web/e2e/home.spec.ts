@@ -64,7 +64,10 @@ test('the Urdu shelf shows Urdu titles in Urdu script', async ({ page }) => {
   const shelf = page.getByRole('region', { name: 'Urdu books' });
   await expect(shelf.getByRole('link', { name: 'Peer-e-Kamil' })).toBeVisible();
   await expect(shelf.locator('[lang="ur"]').first()).toBeAttached();
-  await expect(shelf.getByRole('link', { name: 'View all urdu books' })).toHaveAttribute('href', '/books?language=ur');
+  await expect(shelf.getByRole('link', { name: 'View all Urdu books', exact: true })).toHaveAttribute(
+    'href',
+    '/books?language=ur',
+  );
 });
 
 test('the category menu opens a category, then lists its subcategories', async ({ page, isMobile }) => {
@@ -76,7 +79,7 @@ test('the category menu opens a category, then lists its subcategories', async (
 
   const back = menu.getByRole('button', { name: 'All categories' });
   await expect(back).toBeFocused();
-  await expect(menu.getByRole('link', { name: /^All fiction/ })).toHaveAttribute('href', '/categories/fiction');
+  await expect(menu.getByRole('link', { name: /^All Fiction/ })).toHaveAttribute('href', '/categories/fiction');
   await expect(menu.getByRole('link', { name: /^Pakistani writing in English/ })).toHaveAttribute(
     'href',
     '/categories/fiction/pakistani-writing-in-english',
@@ -86,6 +89,28 @@ test('the category menu opens a category, then lists its subcategories', async (
   await expect(menu.getByRole('button', { name: /^Fiction/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+});
+
+test('choosing a subcategory closes the menu, and it reopens at the top level', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones get the menu button');
+  await page.goto('/');
+  // Cancel link navigations (the category pages arrive in the next PR), so the menu keeps its state as it does after
+  // a client-side navigation; the menu's own click handler still runs.
+  await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault(), { capture: true }));
+  const menu = page.getByRole('dialog', { name: 'Browse' });
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await menu.getByRole('button', { name: /^Fiction/ }).click();
+  await menu.getByRole('link', { name: /^Pakistani writing in English/ }).click();
+  await expect(menu).toBeHidden();
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  // The subcategory panel is inert again: the menu starts from the list of categories.
+  const back = menu.getByRole('button', { name: 'All categories', includeHidden: true });
+  await expect(back.locator('xpath=ancestor::*[@inert]')).toHaveCount(1);
+  await expect(
+    menu.locator('xpath=.//button[starts-with(normalize-space(), "Fiction")]/ancestor::*[@inert]'),
+  ).toHaveCount(0);
 });
 
 test('desktop shows the top categories in the header', async ({ page, isMobile }) => {

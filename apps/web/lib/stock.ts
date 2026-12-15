@@ -17,7 +17,7 @@ export function stockStatus(a: Availability): { label: string; tone: StockTone }
     case 'in_stock':
       return { label: 'In stock', tone: 'ok' };
     case 'on_order': {
-      if (a.etaDays == null) return { label: 'On order', tone: 'warn' };
+      if (!a.etaDays) return { label: 'On order', tone: 'warn' };
       const wait = a.etaDays < 7 ? plural(a.etaDays, 'day') : plural(Math.ceil(a.etaDays / 7), 'week');
       return { label: `On order, about ${wait}`, tone: 'warn' };
     }

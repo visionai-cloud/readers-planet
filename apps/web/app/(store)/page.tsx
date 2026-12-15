@@ -2,12 +2,11 @@ import { formatPakistaniMobile } from '@rp/shared';
 import type { WorkCard } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Shelf } from '@/components/store/shelf';
 import { buttonVariants } from '@/components/ui/button';
-import { getNavCategories, getWorks, type WorksQuery } from '@/lib/api';
+import { getNavCategories, getWorks, optional, type WorksQuery } from '@/lib/api';
 import { booksHref, categoryHref } from '@/lib/routes';
 import { storeConfig } from '@/lib/store';
 
@@ -18,18 +17,41 @@ export const metadata: Metadata = {
 };
 
 const SHELF_SIZE = 12;
-const shelf = (q: WorksQuery) => getWorks({ pageSize: SHELF_SIZE, facets: false, ...q }).then((r) => r.items);
+
+/** The homepage shelves: what each one loads, and the listing its "View all" opens. */
+const SHELVES: { id: string; title: string; titleUr?: string; query: WorksQuery; href: string }[] = [
+  { id: 'shelf-new', title: 'New releases', query: { sort: 'newest' }, href: booksHref({ sort: 'newest' }) },
+  { id: 'shelf-best', title: 'Bestsellers', query: { sort: 'bestselling' }, href: booksHref({ sort: 'bestselling' }) },
+  {
+    id: 'shelf-soon',
+    title: 'Coming soon',
+    query: { sort: 'newest', availability: ['preorder'] },
+    href: booksHref({ availability: ['preorder'] }),
+  },
+  {
+    id: 'shelf-urdu',
+    title: 'Urdu books',
+    titleUr: 'اردو کتب',
+    query: { sort: 'newest', language: ['ur'] },
+    href: booksHref({ language: ['ur'] }),
+  },
+];
 
 export default async function HomePage() {
-  // Layouts and pages render in parallel, so the page opts out of build-time rendering itself (see the layout).
-  await connection();
-  const [categories, newest, bestselling, comingSoon, urdu] = await Promise.all([
+  // Each shelf on its own: one failing query hides that shelf, not the page.
+  const [categories, ...loaded] = await Promise.all([
     getNavCategories(),
-    shelf({ sort: 'newest' }),
-    shelf({ sort: 'bestselling' }),
-    shelf({ sort: 'newest', availability: ['preorder'] }),
-    shelf({ sort: 'newest', language: ['ur'] }),
+    ...SHELVES.map(({ title, query }) =>
+      optional(
+        getWorks({ pageSize: SHELF_SIZE, facets: false, ...query }).then((r) => r.items),
+        `the ${title} shelf`,
+      ),
+    ),
   ]);
+  // Every shelf failing means the catalog is down: show the error page, with Try again, not an empty store.
+  if (loaded.every((books) => books === null)) throw new Error('The catalog API is unavailable');
+  const shelves = SHELVES.map((s, i) => ({ ...s, books: loaded[i] ?? [] }));
+  const newest = shelves[0]!.books;
   const { whatsapp } = storeConfig();
 
   return (
@@ -53,16 +75,9 @@ export default async function HomePage() {
 
       <Hero covers={newest.slice(0, 3)} />
 
-      <Shelf id="shelf-new" title="New releases" href={booksHref({ sort: 'newest' })} books={newest} />
-      <Shelf id="shelf-best" title="Bestsellers" href={booksHref({ sort: 'bestselling' })} books={bestselling} />
-      <Shelf id="shelf-soon" title="Coming soon" href={booksHref({ availability: ['preorder'] })} books={comingSoon} />
-      <Shelf
-        id="shelf-urdu"
-        title="Urdu books"
-        titleUr="اردو کتب"
-        href={booksHref({ language: ['ur'] })}
-        books={urdu}
-      />
+      {shelves.map(({ id, title, titleUr, href, books }) => (
+        <Shelf key={id} id={id} title={title} titleUr={titleUr} href={href} books={books} />
+      ))}
 
       <section aria-label="Buying from Readers Planet" className="mt-10 border-y border-line bg-soft lg:mt-20">
         <ul className="mx-auto grid max-w-[1280px] grid-cols-2 gap-x-4 gap-y-[18px] px-4 py-6 lg:grid-cols-3 lg:gap-x-10 lg:px-8 lg:py-10">

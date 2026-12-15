@@ -1,4 +1,3 @@
-import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/store/site-footer';
 import { SiteHeader, StoreStrip } from '@/components/store/site-header';
@@ -7,9 +6,6 @@ import { getNavCategories } from '@/lib/api';
 import { storeConfig } from '@/lib/store';
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
-  // Render at request time, never during `next build`: the build (CI, Docker) has no API to call. API answers are
-  // still cached for a minute (lib/api.ts), so rendering a page doesn't mean calling the API.
-  await connection();
   const categories = await getNavCategories();
   const { whatsapp } = storeConfig();
 

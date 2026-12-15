@@ -20,6 +20,7 @@ interface BookCoverProps {
  */
 export function BookCover({ slug, title, titleUr, author, coverPath, sizes, className }: BookCoverProps) {
   const shape = 'relative aspect-[2/3] w-full overflow-hidden rounded-[2px_4px_4px_2px]';
+  // Baked in at build time (next.config.ts), so it always matches the image allow-list.
   const src = coverUrl(coverPath, process.env.COVERS_BASE_URL);
   if (src) {
     return (

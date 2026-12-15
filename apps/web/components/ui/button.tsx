@@ -4,7 +4,7 @@ import { cn } from 'cn';
 
 // Restyled from shadcn's base-nova button to design-system/readers-planet/MASTER.md: 48 px primary targets (44 px
 // small), press feedback by scale, and no focus-ring classes, so the global amber :focus-visible outline applies.
-const buttonVariants = cva(
+const variants = cva(
   'group/button inline-flex shrink-0 touch-manipulation items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-transparent font-bold whitespace-nowrap no-underline transition-[transform,background-color,color] duration-160 ease-spring select-none active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
@@ -30,13 +30,25 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * Button classes, for links styled as buttons too. A className wins over the classes it conflicts with (cva alone
+ * only appends it, leaving the stylesheet order to decide).
+ */
+const buttonVariants = ({ className, ...props }: VariantProps<typeof variants> & { className?: string } = {}) =>
+  cn(variants(props), className);
+
 function Button({
   className,
   variant = 'default',
   size = 'default',
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+}: ButtonPrimitive.Props & VariantProps<typeof variants>) {
+  // Base UI also accepts a className computed from the button's state.
+  const classes =
+    typeof className === 'function'
+      ? (state: ButtonPrimitive.State) => buttonVariants({ variant, size, className: className(state) })
+      : buttonVariants({ variant, size, className });
+  return <ButtonPrimitive data-slot="button" className={classes} {...props} />;
 }
 
 export { Button, buttonVariants };

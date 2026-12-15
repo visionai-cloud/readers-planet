@@ -26,8 +26,8 @@ export function fallbackCover(slug: string): (typeof COVER_PALETTE)[number] {
 }
 
 /**
- * Public URL of a stored cover. `base` is the covers bucket's public URL (COVERS_BASE_URL); without it, or without a
- * stored cover, the book gets a fallback cover.
+ * Public URL of a stored cover. `base` is the covers bucket's public URL (COVERS_BASE_URL, set at build time); without
+ * it, or without a stored cover, the book gets a fallback cover.
  */
 export function coverUrl(path: string | null, base: string | undefined): string | null {
   if (!path || !base) return null;

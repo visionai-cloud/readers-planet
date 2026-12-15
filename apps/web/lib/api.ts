@@ -1,7 +1,10 @@
 import type { CategoryNode, WorkList } from '@rp/shared/catalog';
+import { unstable_rethrow } from 'next/navigation';
+import { connection } from 'next/server';
 import { cache } from 'react';
 import { apiUrl } from './api-url';
 import { browsableCategories } from './categories';
+import { queryString, type ListingFilter } from './routes';
 
 /** A non-2xx answer from the API, with its error code (docs/API.md: `{ error: { code, message } }`). */
 export class ApiError extends Error {
@@ -19,13 +22,20 @@ export class ApiError extends Error {
 const CATALOG_TTL = 60;
 
 /**
- * GET from the API, from a server component. The answer is kept in Next's data cache for `revalidate` seconds under
- * the `catalog` tag (catalog edits will revalidate it), so pages rendered per request don't each call the API.
+ * GET from the API, from a server component. Any page that calls it renders at request time, never during
+ * `next build` (CI and Docker builds have no API). The answer is kept in Next's data cache for `revalidate` seconds
+ * under the `catalog` tag (catalog edits will revalidate it), so pages rendered per request don't each call the API.
+ * `dynamic = 'force-dynamic'` would also skip the build, but it turns that cache off.
  */
 export async function apiGet<T>(
   path: string,
-  { revalidate = CATALOG_TTL, fetchImpl = fetch }: { revalidate?: number; fetchImpl?: typeof fetch } = {},
+  {
+    revalidate = CATALOG_TTL,
+    fetchImpl = fetch,
+    requestTime = connection,
+  }: { revalidate?: number; fetchImpl?: typeof fetch; requestTime?: () => Promise<void> } = {},
 ): Promise<T> {
+  await requestTime();
   const res = await fetchImpl(apiUrl(path, { server: true }), {
     headers: { accept: 'application/json' },
     next: { revalidate, tags: ['catalog'] },
@@ -40,39 +50,33 @@ export async function apiGet<T>(
 }
 
 /** Query of GET /api/v1/works (docs/API.md), as the storefront uses it. */
-export interface WorksQuery {
-  sort?: 'newest' | 'bestselling' | 'price_asc' | 'price_desc' | 'title';
-  language?: string[];
-  availability?: string[];
+export interface WorksQuery extends ListingFilter {
   category?: string;
   page?: number;
   pageSize?: number;
   facets?: boolean;
 }
 
-export function worksPath(q: WorksQuery): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(q)) {
-    if (value == null) continue;
-    const text = Array.isArray(value) ? value.join(',') : String(value);
-    if (text) params.set(key, text);
-  }
-  const query = params.toString();
-  return query ? `v1/works?${query}` : 'v1/works';
-}
+export const worksPath = (q: WorksQuery) => `v1/works${queryString(q)}`;
 
 export const getCategories = () => apiGet<{ categories: CategoryNode[] }>('v1/categories').then((r) => r.categories);
 export const getWorks = (q: WorksQuery) => apiGet<WorkList>(worksPath(q));
 
 /**
- * Categories for the header, menu and footer. Navigation is secondary, so when the API fails this logs and returns
- * none rather than failing the page. Memoized per request: the layout and the page share one call.
+ * For optional parts of a page: an API failure is logged and gives null, so the rest of the page still renders.
+ * Next's own control-flow errors (connection() during `next build`, notFound()…) are rethrown, never swallowed.
  */
-export const getNavCategories = cache(() =>
-  getCategories()
-    .then(browsableCategories)
-    .catch((error: unknown) => {
-      console.error('Could not load categories for navigation', error);
-      return [] as CategoryNode[];
-    }),
+export async function optional<T>(promise: Promise<T>, what: string): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error(`Could not load ${what}`, error);
+    return null;
+  }
+}
+
+/** Categories for the header, menu and footer; none when the API fails. Memoized per request (layout and page). */
+export const getNavCategories = cache(
+  async () => (await optional(getCategories().then(browsableCategories), 'categories for navigation')) ?? [],
 );

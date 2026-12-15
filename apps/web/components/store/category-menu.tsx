@@ -62,7 +62,11 @@ export function CategoryMenu({ categories, variant }: { categories: CategoryNode
     setAtSub(false);
     requestAnimationFrame(() => current && rowRefs.current.get(current.path)?.focus({ preventScroll: true }));
   };
-  const close = () => setOpen(false);
+  // Closing from a link doesn't go through onOpenChange (it only reports the sheet's own close actions), so reset here.
+  const close = () => {
+    setOpen(false);
+    setAtSub(false);
+  };
 
   return (
     <Sheet
@@ -148,7 +152,7 @@ export function CategoryMenu({ categories, variant }: { categories: CategoryNode
                 <ul className="border-y border-line">
                   <li>
                     <Link href={categoryHref(current.path)} onClick={close} className={ROW}>
-                      <span className="min-w-0 flex-1 font-bold">All {current.name.toLowerCase()}</span>
+                      <span className="min-w-0 flex-1 font-bold">All {current.name}</span>
                       <Count n={current.workCount} />
                       <Chevron />
                     </Link>
