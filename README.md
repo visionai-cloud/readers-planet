@@ -5,6 +5,7 @@ prices in PKR.
 
 - Architecture and delivery plan: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Branching, commits and review rules: [CONTRIBUTING.md](CONTRIBUTING.md)
+- API reference: [docs/API.md](docs/API.md)
 
 - Design screens (open in a browser): [design/index.html](design/index.html)
 - Design system (colours, type, spacing, accessibility): [design-system/readers-planet/MASTER.md](design-system/readers-planet/MASTER.md)

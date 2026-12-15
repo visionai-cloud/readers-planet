@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { availabilityOf, effectivePrice, listQuerySchema } from './catalog';
+
+describe('availabilityOf', () => {
+  it('is in stock whenever there is stock, whatever the supply', () => {
+    expect(availabilityOf({ stockQty: 3, supply: 'ON_ORDER', etaDays: 21, releaseDate: null })).toEqual({
+      state: 'in_stock',
+      canBuy: true,
+    });
+  });
+
+  it('is on order with the expected wait when out of stock but orderable', () => {
+    expect(availabilityOf({ stockQty: 0, supply: 'ON_ORDER', etaDays: 21, releaseDate: null })).toEqual({
+      state: 'on_order',
+      canBuy: true,
+      etaDays: 21,
+    });
+  });
+
+  it('is a pre-order with the release date', () => {
+    expect(
+      availabilityOf({ stockQty: 0, supply: 'PREORDER', etaDays: null, releaseDate: new Date('2027-01-20T00:00:00Z') }),
+    ).toEqual({
+      state: 'preorder',
+      canBuy: true,
+      releaseDate: '2027-01-20',
+    });
+  });
+
+  it('is out of stock (notify me) for stocked titles with none left', () => {
+    expect(availabilityOf({ stockQty: 0, supply: 'STOCKED', etaDays: null, releaseDate: null })).toEqual({
+      state: 'out_of_stock',
+      canBuy: false,
+    });
+  });
+
+  it('is unavailable when out of print', () => {
+    expect(availabilityOf({ stockQty: 0, supply: 'OUT_OF_PRINT', etaDays: null, releaseDate: null })).toEqual({
+      state: 'unavailable',
+      canBuy: false,
+    });
+  });
+});
+
+describe('effectivePrice', () => {
+  it('uses the sale price and reports what it was and the percentage off', () => {
+    expect(effectivePrice({ pricePaisa: 146_000, salePricePaisa: 109_500 })).toEqual({
+      pricePaisa: 109_500,
+      wasPaisa: 146_000,
+      percentOff: 25,
+    });
+  });
+
+  it('uses the normal price when there is no sale', () => {
+    expect(effectivePrice({ pricePaisa: 120_000, salePricePaisa: null })).toEqual({ pricePaisa: 120_000 });
+  });
+
+  it("doesn't show a 0% discount", () => {
+    expect(effectivePrice({ pricePaisa: 100_000, salePricePaisa: 99_900 })).toEqual({
+      pricePaisa: 99_900,
+      wasPaisa: 100_000,
+    });
+  });
+});
+
+describe('listQuerySchema', () => {
+  it('applies defaults', () => {
+    expect(listQuerySchema.parse({})).toEqual({ sort: 'newest', page: 1, pageSize: 24 });
+  });
+
+  it('reads comma-separated filters and numbers from a query string', () => {
+    expect(
+      listQuerySchema.parse({
+        category: 'fiction/classics',
+        language: 'en,ur',
+        format: 'PAPERBACK',
+        availability: 'in_stock,on_order',
+        publisher: 'a,b',
+        priceMin: '50000',
+        page: '2',
+        pageSize: '48',
+        sort: 'price_asc',
+      }),
+    ).toEqual({
+      category: 'fiction/classics',
+      language: ['en', 'ur'],
+      format: ['PAPERBACK'],
+      availability: ['in_stock', 'on_order'],
+      publisher: ['a', 'b'],
+      priceMin: 50_000,
+      sort: 'price_asc',
+      page: 2,
+      pageSize: 48,
+    });
+  });
+
+  it('rejects bad values', () => {
+    for (const bad of [
+      { sort: 'random' },
+      { pageSize: '100' },
+      { page: '0' },
+      { page: '501' },
+      { category: '../etc' },
+      { language: 'english' },
+      { format: 'SCROLL' },
+      { priceMin: '-1' },
+      { priceMin: '500', priceMax: '100' },
+    ]) {
+      expect(listQuerySchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
+});
