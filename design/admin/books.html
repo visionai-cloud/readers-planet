@@ -9,7 +9,7 @@
 <style>
   tr.edition td:nth-child(2) { padding-left: 46px; }
   tr.work td { background: #FAFBFC; }
-  .cellin { width: 76px; height: 30px; padding: 0 6px; font: inherit; font-size: 13px; text-align: right; border: 1px solid var(--line-strong); border-radius: 6px; }
+  .cellin { width: 76px; height: 30px; padding: 0 6px; font: inherit; font-size: 13px; text-align: right; border: 1px solid var(--input-border); border-radius: 6px; }
 </style>
 </head>
 <body data-page="books">
@@ -43,7 +43,7 @@
       <section class="card" id="import">
         <div class="hd"><h2>Import</h2><span class="muted" style="font-size:13px">Matches by ISBN. New ISBNs become editions of an existing work when the title and author match.</span></div>
         <div class="bd grid g3">
-          <label for="csv" style="padding:22px;border:2px dashed var(--line-strong);border-radius:12px;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;cursor:pointer"><b>Drop a CSV or Excel file</b><span class="muted" style="font-size:13px">Columns: ISBN, title, author, language, format, publisher, price, stock. <a href="#tpl">Download template</a></span><input id="csv" type="file" class="sr"></label>
+          <label for="csv" style="padding:22px;border:2px dashed var(--input-border);border-radius:12px;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;cursor:pointer"><b>Drop a CSV or Excel file</b><span class="muted" style="font-size:13px">Columns: ISBN, title, author, language, format, publisher, price, stock. <a href="#tpl">Download template</a></span><input id="csv" type="file" class="sr"></label>
           <div class="field"><label for="isbns">Or paste ISBNs, one per line</label><textarea id="isbns" class="input" rows="5" placeholder="9780735211292&#10;…"></textarea><span class="hint">We fill title, author, cover and pages from [book data source]; you set price and stock.</span></div>
           <div style="display:flex;flex-direction:column;gap:8px">
             <span class="label">Last import · 12 Dec</span>

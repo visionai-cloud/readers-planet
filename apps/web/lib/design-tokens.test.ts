@@ -4,11 +4,20 @@ import { contrastRatio } from './contrast';
 
 // The pairs from design-system/readers-planet/MASTER.md, checked against the real tokens in globals.css.
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-const token = (name: string) => {
-  const m = css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{3,6})`));
-  if (!m?.[1]) throw new Error(`Token --color-${name} not found in globals.css`);
-  return m[1];
-};
+
+/**
+ * The value of --color-<name>. It must be declared exactly once (an override elsewhere would escape this test)
+ * and be plain #rgb or #rrggbb: an alpha channel or a function such as hsl() would make the ratio meaningless.
+ */
+function token(name: string): string {
+  const values = [...css.matchAll(new RegExp(`--color-${name}\\s*:\\s*([^;]+);`, 'g'))].map((m) => m[1]!.trim());
+  if (values.length !== 1)
+    throw new Error(`--color-${name} must be declared exactly once in globals.css, found ${values.length}`);
+  const value = values[0]!;
+  if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value))
+    throw new Error(`--color-${name} must be #rgb or #rrggbb, got ${value}`);
+  return value;
+}
 
 const TEXT = 4.5; // WCAG 1.4.3, normal text
 const UI = 3; // WCAG 1.4.11, input edges, icons, focus rings
@@ -28,12 +37,20 @@ const pairs: [string, string, string, number][] = [
   ['bad on surface', 'bad', 'surface', TEXT],
   ['marigold-ink on marigold-soft', 'marigold-ink', 'marigold-soft', TEXT],
   ['input-border on surface', 'input-border', 'surface', UI],
+  // Focus ring: the dark outline carries contrast on light surfaces, the marigold halo on dark ones.
   ['ring on paper', 'ring', 'paper', UI],
-  ['ring-on-dark on ink', 'ring-on-dark', 'ink', UI],
+  ['ring on surface', 'ring', 'surface', UI],
+  ['ring-halo on ink', 'ring-halo', 'ink', UI],
 ];
 
 describe('design tokens meet WCAG contrast', () => {
   it.each(pairs)('%s', (_name, fg, bg, min) => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(min);
+  });
+});
+
+describe('token parsing guards', () => {
+  it('rejects tokens that are missing, duplicated or not plain hex', () => {
+    expect(() => token('does-not-exist')).toThrow(/exactly once/);
   });
 });

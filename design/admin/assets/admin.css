@@ -5,7 +5,7 @@
   --surface: #FFFFFF;
   --ink: #172033;
   --muted: #4A5468;
-  --faint: #6B7385;
+  --faint: #6B7280;
   --line: #E3E5EA;
   --line-strong: #C5CBD6; --input-border: #7A8599;
   --marigold: #F2B33D;
@@ -26,8 +26,7 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
 a { color: var(--ink); }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.side :focus-visible, .bulk :focus-visible, .on-dark :focus-visible { outline-color: var(--marigold); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--marigold); }
 .num, td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; }
 .urdu { font-family: var(--urdu); line-height: 1.8; direction: rtl; }
 .muted { color: var(--muted); }

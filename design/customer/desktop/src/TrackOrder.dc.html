@@ -13,7 +13,7 @@
 body{margin:0}
 a{color:#172033}
 .tr a{text-decoration:none}.tr a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #172033;outline-offset:3px;box-shadow:0 0 0 3px #F2B33D}
 </style>
 </helmet>
 <div class="tr" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -28,11 +28,11 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #F2B3
     <form style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px">
       <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
         <label for="ord" style="font-size: 15px; font-weight: 600">Order number</label>
-        <input id="ord" defaultValue="RP-[number]" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+        <input id="ord" defaultValue="RP-[number]" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box">
       </div>
       <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
         <label for="tph" style="font-size: 15px; font-weight: 600">Mobile number used for the order</label>
-        <input id="tph" type="tel" inputmode="tel" defaultValue="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box">
+        <input id="tph" type="tel" inputmode="tel" defaultValue="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; color: #172033; background: #FFFFFF; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box">
       </div>
       <button type="submit" style="height: 48px; padding: 0 24px; font: inherit; font-weight: 700; color: #172033; background: #F2B33D; border: 0; border-radius: 8px; cursor: pointer">Track order</button>
     </form>

@@ -14,7 +14,7 @@ body{margin:0}
 a{color:#172033}
 .ad a{text-decoration:none}.ad a:hover{text-decoration:underline}
 .ad .nav a:hover{background:#F0F2F6;text-decoration:none}
-a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #F2B33D;outline-offset:2px}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #172033;outline-offset:3px;box-shadow:0 0 0 3px #F2B33D}
 </style>
 </helmet>
 <div class="ad" style="background: #FBFBF9; color: #172033; font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5">
@@ -48,8 +48,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
       <form style="padding: 24px; background: #FFFFFF; border: 1px solid #E3E5EA; border-radius: 12px; display: flex; flex-direction: column; gap: 16px">
         <h2 style="margin: 0; font-size: 20px; font-weight: 700">Add an address</h2>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px">
-          <div style="display: flex; flex-direction: column; gap: 6px"><label for="an" style="font-size: 15px; font-weight: 600">Full name <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="an" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
-          <div style="display: flex; flex-direction: column; gap: 6px"><label for="ap" style="font-size: 15px; font-weight: 600">Mobile number <span style="font-weight: 400; color: #4A5468">(required, for the rider)</span></label><input id="ap" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="an" style="font-size: 15px; font-weight: 600">Full name <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="an" autocomplete="name" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="ap" style="font-size: 15px; font-weight: 600">Mobile number <span style="font-weight: 400; color: #4A5468">(required, for the rider)</span></label><input id="ap" type="tel" inputmode="tel" placeholder="03XX XXXXXXX" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
           <div style="display: flex; flex-direction: column; gap: 6px; position: relative">
             <label for="ac" style="font-size: 15px; font-weight: 600">City <span style="font-weight: 400; color: #4A5468">(required)</span></label>
             <input id="ac" role="combobox" aria-expanded="true" aria-controls="cities" defaultValue="Rawal" style="height: 48px; padding: 0 14px; font: inherit; border: 2px solid #172033; border-radius: 8px; box-sizing: border-box">
@@ -58,10 +58,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
               <li role="option" aria-selected="false" style="padding: 10px 14px"><strong>Rawal</strong>akot</li>
             </ul>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 6px"><label for="aa" style="font-size: 15px; font-weight: 600">Area or town <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="aa" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><label for="aa" style="font-size: 15px; font-weight: 600">Area or town <span style="font-weight: 400; color: #4A5468">(required)</span></label><input id="aa" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="ah" style="font-size: 15px; font-weight: 600">House, street and block <span style="font-weight: 400; color: #4A5468">(required)</span></label><textarea id="ah" rows="2" style="padding: 12px 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; resize: vertical"></textarea></div>
-        <div style="display: flex; flex-direction: column; gap: 6px"><label for="al" style="font-size: 15px; font-weight: 600">Nearest landmark <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="al" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #C5CBD6; border-radius: 8px; box-sizing: border-box"></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="ah" style="font-size: 15px; font-weight: 600">House, street and block <span style="font-weight: 400; color: #4A5468">(required)</span></label><textarea id="ah" rows="2" style="padding: 12px 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; resize: vertical"></textarea></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><label for="al" style="font-size: 15px; font-weight: 600">Nearest landmark <span style="font-weight: 400; color: #4A5468">(optional)</span></label><input id="al" style="height: 48px; padding: 0 14px; font: inherit; border: 1.5px solid #7A8599; border-radius: 8px; box-sizing: border-box"></div>
         <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
           <legend style="float: left; margin-right: 6px; font-size: 15px; font-weight: 600">Label</legend>
           <label style="min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #D3D8E1; border-radius: 999px; cursor: pointer"><input type="radio" name="lab" style="margin: 0; accent-color: #172033">Home</label>

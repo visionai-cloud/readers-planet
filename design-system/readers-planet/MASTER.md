@@ -2,7 +2,9 @@
 
 The single source of truth for colour, type, spacing, motion and accessibility on the storefront and admin.
 Built from the approved mockups (`design/`), checked with the `ui-ux-pro-max` skill on 15 Dec 2026.
-Code uses the tokens in `apps/web/app/globals.css` (the only copy; `apps/web/lib/design-tokens.test.ts` checks them).
+Code uses the tokens in `apps/web/app/globals.css`, the only copy code may use; `apps/web/lib/design-tokens.test.ts`
+checks every pair below against it. The mockups in `design/` keep their own copies of these values for reference;
+they were brought in line on 15 Dec 2026 but aren't tested, so when they differ, `globals.css` wins.
 Page-specific rules, when needed, go in `pages/<page>.md` and override this file.
 
 ## Direction
@@ -20,29 +22,29 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 
 | Token | Hex | Use | Contrast |
 |---|---|---|---|
-| `paper` | `#FBFBF9` | Page background | ink on paper 15.7:1 |
+| `paper` | `#FBFBF9` | Page background | ink on paper 15.70:1 |
 | `surface` | `#FFFFFF` | Cards, inputs, sheets | |
-| `soft` | `#F0F2F6` | Secondary panels, notes | muted on soft 6.8:1 |
+| `soft` | `#F0F2F6` | Secondary panels, notes | muted on soft 6.79:1 |
 | `ink` | `#172033` | Text, dark buttons, focus ring on light surfaces | |
-| `ink-2` | `#3A4356` | Secondary text | 9.6:1 on paper |
-| `muted` | `#4A5468` | Hints, captions | 7.4:1 on paper |
-| `faint` | `#6B7280` | Struck-through old price only | 4.8:1 on white |
+| `ink-2` | `#3A4356` | Secondary text | 9.57:1 on paper |
+| `muted` | `#4A5468` | Hints, captions | 7.35:1 on paper |
+| `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
-| `input-border` | `#7A8599` | Borders of inputs, selects, checkboxes, steppers | 3.7:1 on white (WCAG 1.4.11) |
-| `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.8:1 |
+| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, drop zones; chevrons | 3.72:1 on white (WCAG 1.4.11) |
+| `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.75:1 |
 | `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
-| `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.3:1 |
-| `ok` | `#1E7B4F` | In stock, success | 5.3:1 on white |
-| `warn` | `#9A5C00` | On order, warnings | 5.4:1 white, 4.8:1 on soft |
-| `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.6:1 on white |
-| `whatsapp` | `#17804A` | WhatsApp button (white text) | 5.0:1 |
-| `ring` | `#172033` | Focus ring on light surfaces | 15.7:1 on paper |
-| `ring-on-dark` | `#F2B33D` | Focus ring on ink surfaces (header strip, footer) | 8.8:1 on ink |
+| `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
+| `ok` | `#1E7B4F` | In stock, success | 5.25:1 on white |
+| `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
+| `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
+| `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
+| `ring` | `#172033` | Focus ring outline (shows on light surfaces) | 15.70:1 on paper, 16.27:1 on white |
+| `ring-halo` | `#F2B33D` | Focus ring halo (shows on dark surfaces) | 8.75:1 on ink |
 
 Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
 `#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
-(now `ring` ink on light surfaces); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
+(now the ink-outline-plus-marigold-halo ring below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
 
 Rules: never put raw hex in components, only tokens. Colour is never the only signal: stock states always have text
 ("In stock", "On order, about 3 weeks"), and errors say what's wrong next to the field.
@@ -74,7 +76,9 @@ Rules: never put raw hex in components, only tokens. Colour is never the only si
 - `prefers-reduced-motion: reduce` turns transitions and animations off.
 - Cart and filter sheets on mobile; the product page's sticky buy bar appears only after the main Add to cart
   button scrolls away. No entry popups.
-- Focus is always visible: 3 px `ring`, 2 px offset (`ring-on-dark` on ink surfaces).
+- Focus is always visible, on any surface, with no opt-in class: a 3 px `ring` outline at a 3 px offset plus a
+  3 px `ring-halo` box-shadow (`outline: 3px solid ring; outline-offset: 3px; box-shadow: 0 0 0 3px ring-halo`).
+  Inside clipped rows (for example search suggestions) use an inset 3 px `ring` outline instead.
 
 ## Urdu and right-to-left
 
@@ -96,7 +100,7 @@ When shadcn/ui is added (`apps/web`, pinned CLI), its variables map to these tok
 | `--muted` / `--muted-foreground` | `soft` / `muted` |
 | `--accent` / `--accent-foreground` | `marigold-soft` / `ink` |
 | `--destructive` | `bad` |
-| `--border` / `--input` / `--ring` | `line` / `input-border` / `ring` |
+| `--border` / `--input` / `--ring` | `line` / `input-border` / `ring` (plus the `ring-halo` shadow) |
 | `--radius` | 10 px |
 
 ## Pre-delivery checklist (every UI PR)
