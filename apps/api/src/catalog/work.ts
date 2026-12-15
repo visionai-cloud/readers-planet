@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import { breadcrumbOf, type VisibleCategory } from './categories';
+import { visibleWork } from './visibility';
 
 type EditionRow = {
   id: string;
@@ -32,28 +33,26 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
       },
       categories: { include: { category: true } },
       series: { include: { series: true } },
-      originalWork: {
-        include: {
-          editions: { where: { isActive: true }, select: { id: true } },
-          categories: { select: { categoryId: true } },
-        },
-      },
+      originalWork: true,
       derivedWorks: {
         where: { isActive: true },
         orderBy: [{ title: 'asc' }, { id: 'asc' }],
-        include: {
-          editions: { where: { isActive: true }, include: { publisher: true } },
-          categories: { select: { categoryId: true } },
-        },
+        include: { editions: { where: { isActive: true }, include: { publisher: true } } },
       },
     },
   });
-  // The same rule as the listing: an active work, with a live edition, in at least one visible category.
-  // Hiding a category must hide its books at their own URLs too.
+  if (!w) return null;
+  // The book and its linked original/translations must pass the same visibility rule as listings (visibility.ts):
+  // hiding a category hides its books at their own URLs too.
   const visibleIds = new Set(visible.map((c) => c.id));
-  const isVisible = (x: { editions: unknown[]; categories: { categoryId: string }[] }) =>
-    x.editions.length > 0 && x.categories.some((c) => visibleIds.has(c.categoryId));
-  if (!w || !isVisible(w)) return null;
+  const candidates = [w.id, ...(w.originalWorkId ? [w.originalWorkId] : []), ...w.derivedWorks.map((d) => d.id)];
+  const shown = new Set(
+    (
+      await db.$queryRaw<{ id: string }[]>`
+        SELECT w.id FROM "Work" w WHERE w.id = ANY(${candidates}::uuid[]) AND ${visibleWork('w', [...visibleIds])}`
+    ).map((r) => r.id),
+  );
+  if (!shown.has(w.id)) return null;
 
   // Ordered by path so the fallback breadcrumb (when the primary category is hidden) is the same on every request.
   const cats = w.categories
@@ -62,7 +61,7 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
   const primary = cats.find((c) => c.isPrimary) ?? cats[0];
   const breadcrumb = primary ? breadcrumbOf(visible, primary.category.path) : [];
   const publisher = (p: { slug: string; name: string } | null) => (p ? { slug: p.slug, name: p.name } : null);
-  const original = w.originalWork?.isActive && isVisible(w.originalWork) ? w.originalWork : null;
+  const original = w.originalWork && shown.has(w.originalWork.id) ? w.originalWork : null;
 
   return {
     slug: w.slug,
@@ -99,21 +98,23 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
           originalLanguage: original.originalLanguage,
         }
       : null,
-    translations: w.derivedWorks.filter(isVisible).map((d) => ({
-      slug: d.slug,
-      title: d.title,
-      titleUr: d.titleUr,
-      originalLanguage: d.originalLanguage,
-      relationType: d.relationType,
-      editions: [...d.editions].sort(byDisplayOrder).map((e) => ({
-        id: e.id,
-        format: e.format,
-        languageCode: e.languageCode,
-        publisher: publisher(e.publisher),
-        price: effectivePrice(e),
-        availability: availabilityOf(e),
+    translations: w.derivedWorks
+      .filter((d) => shown.has(d.id))
+      .map((d) => ({
+        slug: d.slug,
+        title: d.title,
+        titleUr: d.titleUr,
+        originalLanguage: d.originalLanguage,
+        relationType: d.relationType,
+        editions: [...d.editions].sort(byDisplayOrder).map((e) => ({
+          id: e.id,
+          format: e.format,
+          languageCode: e.languageCode,
+          publisher: publisher(e.publisher),
+          price: effectivePrice(e),
+          availability: availabilityOf(e),
+        })),
       })),
-    })),
     categories: cats.map((c) => ({ path: c.category.path, name: c.category.name, isPrimary: c.isPrimary })),
     breadcrumb,
     series: w.series.map((s) => ({ slug: s.series.slug, name: s.series.name, position: s.position })),

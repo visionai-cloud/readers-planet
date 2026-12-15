@@ -164,6 +164,14 @@ describe('GET /api/v1/works', () => {
     expect(slugs((await get('/api/v1/works?category=fiction&sort=bestselling')).body)[0]).toBe('peer-e-kamil');
   });
 
+  it('returns 404 past the last page, so search engines never index empty pages', async () => {
+    expect((await get('/api/v1/works?category=fiction&page=2')).status).toBe(404);
+    // An empty first page is a real answer ("no books match"), not a missing page.
+    const none = await get('/api/v1/works?category=fiction&priceMax=1');
+    expect(none.status).toBe(200);
+    expect(none.body).toMatchObject({ items: [], total: 0, pageCount: 0 });
+  });
+
   it('pages through results', async () => {
     const { body } = await get('/api/v1/works?category=fiction&pageSize=2&page=2');
     expect(slugs(body)).toEqual(['atomic-habits']);

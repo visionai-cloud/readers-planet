@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { availabilityOf, effectivePrice, listQuerySchema } from './catalog';
+import { readFileSync } from 'node:fs';
+import { availabilityOf, effectivePrice } from './catalog';
+import { listQuerySchema } from './catalog-query';
 
 describe('availabilityOf', () => {
   it('is in stock whenever there is stock, whatever the supply', () => {
@@ -112,9 +114,12 @@ describe('listQuerySchema', () => {
 });
 
 describe('package entry points', () => {
-  it("keeps zod-based schemas out of the main entry, so the storefront bundle doesn't carry zod for formatPKR()", async () => {
+  it('keeps zod out of everything the storefront imports (main entry and catalog.ts)', async () => {
     const main = await import('./index');
-    expect(Object.keys(main)).not.toContain('listQuerySchema');
     expect(Object.keys(main)).toContain('formatPKR');
+    expect(Object.keys(main)).not.toContain('listQuerySchema');
+    for (const file of ['./index.ts', './catalog.ts', './money.ts', './phone.ts', './isbn.ts', './slug.ts']) {
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8'), file).not.toMatch(/from 'zod'/);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@rp/db';
+import { visibleWork } from './visibility';
 
 export interface VisibleCategory {
   id: string;
@@ -24,7 +25,7 @@ export async function visibleCategories(db: PrismaClient): Promise<VisibleCatego
 
 /**
  * Works per category, counting each work once per category even when it is listed in several subcategories.
- * Only active works with at least one active edition count (the same rule as the listing).
+ * Only works passing the shared visibility rule count (visibility.ts), so counts match listings.
  */
 export async function workCounts(db: PrismaClient, visible: VisibleCategory[]): Promise<Map<string, number>> {
   if (visible.length === 0) return new Map();
@@ -35,9 +36,8 @@ export async function workCounts(db: PrismaClient, visible: VisibleCategory[]): 
     JOIN "Category" d ON d.id = ANY(${ids}::uuid[])
       AND (d.path = a.path OR left(d.path, length(a.path) + 1) = a.path || '/')
     JOIN "WorkCategory" wc ON wc."categoryId" = d.id
-    JOIN "Work" w ON w.id = wc."workId" AND w."isActive"
-    WHERE a.id = ANY(${ids}::uuid[])
-      AND EXISTS (SELECT 1 FROM "Edition" e WHERE e."workId" = w.id AND e."isActive")
+    JOIN "Work" w ON w.id = wc."workId"
+    WHERE a.id = ANY(${ids}::uuid[]) AND ${visibleWork('w', ids)}
     GROUP BY a.id`;
   return new Map(rows.map((r) => [r.id, r.n]));
 }

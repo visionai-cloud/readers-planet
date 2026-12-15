@@ -135,3 +135,16 @@ describe('coupon rules', () => {
     await expect(db.coupon.create({ data: { code: 'lower', kind: 'FREE_DELIVERY' } })).rejects.toThrow();
   });
 });
+
+describe('test helpers', () => {
+  it('resetTables refuses to wipe a database that is not a test database', async () => {
+    const other = new URL(inject('databaseUrl'));
+    other.pathname = '/postgres';
+    const notATestDb = createPrismaClient(other.toString());
+    try {
+      await expect(resetTables(notATestDb)).rejects.toThrow(/test database/);
+    } finally {
+      await notATestDb.$disconnect();
+    }
+  });
+});

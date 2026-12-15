@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@rp/db';
-import { listQuerySchema, SLUG_PATTERN, type ListQuery } from '@rp/shared/catalog';
+import { SLUG_PATTERN } from '@rp/shared/catalog';
+import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
@@ -31,6 +32,8 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
     if (q.category && !current) return notFound(reply, `Category ${q.category} not found`);
 
     const result = await listWorks(db, q, current ? subtreeIds(visible, current.path) : visible.map((c) => c.id));
+    // Past the last page is a missing page (404), so search engines never index empty category pages.
+    if (q.page > 1 && q.page > result.pageCount) return notFound(reply, `Page ${q.page} not found`);
     const category = current && {
       path: current.path,
       name: current.name,

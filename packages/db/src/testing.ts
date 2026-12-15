@@ -32,9 +32,18 @@ export async function createTestDatabase(adminUrl: string): Promise<{ url: strin
   return { url: runUrl.toString(), drop };
 }
 
-/** Empties every table in a test database (keeps the migration history), so each test starts clean. */
+/**
+ * Empties every table in a test database (keeps the migration history), so each test starts clean.
+ * Refuses unless the connected database is a test one (`…_test` or `…_test_<run>`), so a script that reuses it
+ * against DATABASE_URL can't wipe real data.
+ */
 export async function resetTables(db: PrismaClient): Promise<void> {
+  const [row] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+  if (!row || !/_test(_[a-z0-9]+)?$/.test(row.name)) {
+    throw new Error(`resetTables only runs on a test database, not ${row?.name ?? 'unknown'}`);
+  }
   const tables = await db.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  if (tables.length === 0) return;
   await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
 }
