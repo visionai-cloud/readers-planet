@@ -28,7 +28,11 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       // A sample number, so the WhatsApp links render and can be checked.
-      env: { API_INTERNAL_URL: 'http://localhost:4000', WHATSAPP_NUMBER: '0300 1234567' },
+      env: {
+        API_INTERNAL_URL: 'http://localhost:4000',
+        SITE_URL: 'http://localhost:3000',
+        WHATSAPP_NUMBER: '0300 1234567',
+      },
     },
   ],
 });

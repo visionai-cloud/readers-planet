@@ -1,26 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-/**
- * Pages linked from the home page that the next PRs of Phase 2 add (listings, categories, books, authors, search).
- * Until then Next's link prefetching gets a 404 for them. Remove each pattern when its page lands.
- */
-const PENDING_ROUTES = [/^\/books(\/|$)/, /^\/categories\//, /^\/authors\//, /^\/search$/];
-
-/** Collects page errors and failed requests, except prefetches of the pending routes above. */
-function watchForErrors(page: Page) {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('response', (r) => {
-    if (r.status() < 400) return;
-    const path = new URL(r.url()).pathname;
-    if (!PENDING_ROUTES.some((p) => p.test(path))) errors.push(`${r.status()} ${r.url()}`);
-  });
-  page.on('console', (m) => {
-    // Failed requests are reported (and filtered) above.
-    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text());
-  });
-  return errors;
-}
+import { expect, test } from '@playwright/test';
+import { watchForErrors } from './errors';
 
 test('home page shows the shelves from the catalog, without errors, out of search engines', async ({ page }) => {
   const errors = watchForErrors(page);
@@ -94,14 +73,13 @@ test('the category menu opens a category, then lists its subcategories', async (
 test('choosing a subcategory closes the menu, and it reopens at the top level', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Phones get the menu button');
   await page.goto('/');
-  // Cancel link navigations (the category pages arrive in the next PR), so the menu keeps its state as it does after
-  // a client-side navigation; the menu's own click handler still runs.
-  await page.evaluate(() => document.addEventListener('click', (e) => e.preventDefault(), { capture: true }));
   const menu = page.getByRole('dialog', { name: 'Browse' });
 
   await page.getByRole('button', { name: 'Menu' }).click();
   await menu.getByRole('button', { name: /^Fiction/ }).click();
   await menu.getByRole('link', { name: /^Pakistani writing in English/ }).click();
+  // A client-side navigation: the header, and the menu's state, stay mounted.
+  await expect(page).toHaveURL('/categories/fiction/pakistani-writing-in-english');
   await expect(menu).toBeHidden();
 
   await page.getByRole('button', { name: 'Menu' }).click();

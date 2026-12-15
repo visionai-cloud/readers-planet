@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPKR, parseRupeesToPaisa } from './money';
+import { formatPKR, paisaToRupees, parseRupeesToPaisa } from './money';
 
 describe('formatPKR', () => {
   it('shows whole rupees with thousands separators', () => {
@@ -46,5 +46,23 @@ describe('parseRupeesToPaisa', () => {
     for (const bad of ['', 'abc', '1.234', '-5', '1,0,95', '12e3', 'Rs', '1 095']) {
       expect(parseRupeesToPaisa(bad), bad).toBeNull();
     }
+  });
+});
+
+describe('paisaToRupees', () => {
+  it('writes paisa as a plain rupee amount for URLs and form fields, using integers only', () => {
+    expect(paisaToRupees(150_000)).toBe('1500');
+    expect(paisaToRupees(109_550)).toBe('1095.50');
+    expect(paisaToRupees(5)).toBe('0.05');
+    expect(paisaToRupees(0)).toBe('0');
+  });
+
+  it('round-trips with parseRupeesToPaisa', () => {
+    for (const paisa of [0, 5, 100, 109_550, 100_000_000]) expect(parseRupeesToPaisa(paisaToRupees(paisa))).toBe(paisa);
+  });
+
+  it('rejects amounts that are not whole, non-negative paisa', () => {
+    expect(() => paisaToRupees(1.5)).toThrow(RangeError);
+    expect(() => paisaToRupees(-100)).toThrow(RangeError);
   });
 });

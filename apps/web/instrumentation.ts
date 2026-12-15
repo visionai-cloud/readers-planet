@@ -1,8 +1,9 @@
 // Runs once when the Next.js server starts, before it takes requests.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  const { checkStoreConfig } = await import('./lib/store');
+  const [{ checkStoreConfig }, { checkSiteConfig }] = await Promise.all([import('./lib/store'), import('./lib/site')]);
   try {
+    checkSiteConfig();
     checkStoreConfig();
   } catch (error) {
     // Next only logs a failing register() and then answers every request with a 500. Exit instead, so a bad setting

@@ -1,5 +1,5 @@
-import type { CategoryNode, WorkList } from '@rp/shared/catalog';
-import { unstable_rethrow } from 'next/navigation';
+import type { CategoryNode, WorkListResponse } from '@rp/shared/catalog';
+import { notFound, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import { apiUrl } from './api-url';
@@ -52,6 +52,10 @@ export async function apiGet<T>(
 /** Query of GET /api/v1/works (docs/API.md), as the storefront uses it. */
 export interface WorksQuery extends ListingFilter {
   category?: string;
+  publisher?: string[];
+  /** Paisa. */
+  priceMin?: number;
+  priceMax?: number;
   page?: number;
   pageSize?: number;
   facets?: boolean;
@@ -59,8 +63,20 @@ export interface WorksQuery extends ListingFilter {
 
 export const worksPath = (q: WorksQuery) => `v1/works${queryString(q)}`;
 
+/** The API's 404 (an unknown or hidden category, a page past the end) as the site's 404 page. */
+export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
+  try {
+    return await promise;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
+  }
+}
+
 export const getCategories = () => apiGet<{ categories: CategoryNode[] }>('v1/categories').then((r) => r.categories);
-export const getWorks = (q: WorksQuery) => apiGet<WorkList>(worksPath(q));
+// Memoized per request by path, so a page and its generateMetadata share one call.
+const getWorksAt = cache((path: string) => apiGet<WorkListResponse>(path));
+export const getWorks = (q: WorksQuery) => getWorksAt(worksPath(q));
 
 /**
  * For optional parts of a page: an API failure is logged and gives null, so the rest of the page still renders.

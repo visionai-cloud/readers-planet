@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, optional, worksPath } from './api';
+import { ApiError, apiGet, optional, orNotFound, worksPath } from './api';
 
 const requestTime = async () => {};
 const json = (status: number, body: unknown) =>
@@ -74,5 +74,20 @@ describe('optional', () => {
       }
     })();
     await expect(optional(Promise.reject(signal), 'x')).rejects.toBe(signal);
+  });
+});
+
+describe('orNotFound', () => {
+  it("shows Next's 404 page when the API says not found (unknown category, page past the end)", async () => {
+    const error = await orNotFound(Promise.reject(new ApiError(404, 'NOT_FOUND', 'Category x not found'))).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ digest: expect.stringContaining('404') });
+  });
+
+  it('passes other errors and values through', async () => {
+    const failure = new ApiError(500, 'INTERNAL', 'boom');
+    await expect(orNotFound(Promise.reject(failure))).rejects.toBe(failure);
+    await expect(orNotFound(Promise.resolve(1))).resolves.toBe(1);
   });
 });

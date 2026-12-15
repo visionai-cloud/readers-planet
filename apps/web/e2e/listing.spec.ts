@@ -1,0 +1,178 @@
+import { devices, expect, test, type Page } from '@playwright/test';
+import { watchForErrors } from './errors';
+
+// Against the sample catalog: 6 visible books, 3 of them in Urdu, 1 in Fiction; the cheapest is Rs 850.
+
+const results = (page: Page) => page.getByRole('region', { name: 'Books' }).getByRole('article');
+
+test('All books lists the catalog with its breadcrumb, without errors', async ({ page }) => {
+  const errors = watchForErrors(page);
+  const res = await page.goto('/books');
+  expect(res?.status()).toBe(200);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All books');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(results(page)).toHaveCount(6);
+
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent()) ?? '{}');
+  expect(ld).toMatchObject({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { position: 1, name: 'Home', item: 'http://localhost:3000/' },
+      { position: 2, name: 'All books', item: 'http://localhost:3000/books' },
+    ],
+  });
+  expect(errors).toEqual([]);
+});
+
+test('a category page shows its trail, its subcategories and only its books', async ({ page, isMobile }) => {
+  await page.goto('/categories/fiction');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fiction');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Fiction');
+  await expect(results(page)).toHaveCount(1);
+  const subcategories = isMobile
+    ? page.getByRole('navigation', { name: 'Narrow by category' })
+    : page.getByRole('navigation', { name: 'Categories in this listing' });
+  await expect(subcategories.getByRole('link', { name: /Pakistani writing in English/ })).toHaveAttribute(
+    'href',
+    '/categories/fiction/pakistani-writing-in-english',
+  );
+});
+
+test('unknown categories, malformed paths and pages past the end are real 404s', async ({ page }) => {
+  for (const path of ['/categories/no-such-category', '/categories/Not_A_Path', '/books?page=9']) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We couldn’t find that page');
+  }
+});
+
+test('desktop: ticking a filter narrows the results at once, and its chip removes it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await sidebar.getByRole('checkbox', { name: /^Urdu \d/ }).check();
+
+  await expect(page).toHaveURL('/books?language=ur');
+  await expect(results(page)).toHaveCount(3);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('All books');
+
+  await page.getByRole('list', { name: 'Filters applied' }).getByRole('link', { name: /^Urdu/ }).last().click();
+  await expect(page).toHaveURL('/books');
+  await expect(results(page)).toHaveCount(6);
+  await expect(sidebar.getByRole('checkbox', { name: /^Urdu \d/ })).not.toBeChecked();
+});
+
+test('phone: the filter sheet updates its count as boxes are ticked, and its button shows the books', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'The filter sheet is for phones');
+  await page.goto('/books');
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filter' });
+  await sheet.getByRole('checkbox', { name: /^Urdu \d/ }).check();
+
+  await expect(page).toHaveURL('/books?language=ur');
+  await expect(sheet.getByRole('button', { name: 'Show 3 books' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Show 3 books' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(results(page)).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /^Filter 1 applied/ })).toBeVisible();
+});
+
+test('sorting by price puts the cheapest book first', async ({ page, isMobile }) => {
+  await page.goto('/books');
+  await page.locator(isMobile ? '#sort-phone' : '#sort-desktop').selectOption('price_asc');
+  await expect(page).toHaveURL('/books?sort=price_asc');
+  await expect(results(page).first()).toContainText('Rs 850');
+});
+
+test('filters work without JavaScript, as a plain form', async ({ browser, isMobile }) => {
+  test.skip(isMobile, 'Without JavaScript the phone sheet cannot open; the desktop sidebar is the fallback');
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/books');
+  const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await sidebar.getByRole('checkbox', { name: /^Urdu \d/ }).check();
+  await sidebar.getByLabel('Highest price in rupees').fill('1150');
+  await sidebar.getByRole('button', { name: 'Apply' }).click();
+
+  await expect(page).toHaveURL(/\/books\?.*language=ur/);
+  // Urdu books up to Rs 1,150: Rs 850 and Rs 1,100.
+  await expect(results(page)).toHaveCount(2);
+  await context.close();
+});
+
+test('filtered and re-sorted listings stay out of search results and point at the plain listing', async ({ page }) => {
+  await page.goto('/books?language=ur&sort=price_asc');
+  // Before launch (ALLOW_INDEXING unset) the whole site is nofollow too, and a variant must not loosen that.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'http://localhost:3000/books');
+});
+
+test('ticking a filter with the keyboard keeps focus on that box', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  const urdu = page.getByRole('complementary', { name: 'Filters' }).getByRole('checkbox', { name: /^Urdu \d/ });
+  await urdu.focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL('/books?language=ur');
+  await expect(results(page)).toHaveCount(3);
+  await expect(urdu).toBeFocused();
+  await expect(urdu).toBeChecked();
+});
+
+test('the results show they are updating while a filter loads', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  // Hold the next page's data back, as a slow network would.
+  let release = () => {};
+  await page.route(/\/books\?.*language=ur/, async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.continue();
+  });
+  await page
+    .getByRole('complementary', { name: 'Filters' })
+    .getByRole('checkbox', { name: /^Urdu \d/ })
+    .check();
+  const busy = page.locator('[aria-busy="true"]').filter({ has: page.getByRole('article').first() });
+  await expect(busy).toHaveCount(1);
+  release();
+  await expect(results(page)).toHaveCount(3);
+  await expect(busy).toHaveCount(0);
+});
+
+test('picking Newest gives the plain listing URL, not a second address for it', async ({ page, isMobile }) => {
+  await page.goto('/books?sort=price_asc');
+  await page.locator(isMobile ? '#sort-phone' : '#sort-desktop').selectOption('newest');
+  await expect(page).toHaveURL('/books');
+});
+
+test('a price that is not a number is stopped with a message, not silently ignored', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  const from = sidebar.getByLabel('Lowest price in rupees');
+  await from.fill('1 500');
+  await sidebar.getByRole('button', { name: 'Apply' }).click();
+  await expect(from).toHaveJSProperty('validity.patternMismatch', true);
+  await expect(page).toHaveURL('/books');
+});
+
+test('phones can filter without JavaScript', async ({ browser, isMobile }) => {
+  test.skip(!isMobile, 'Phones only: desktop has the sidebar');
+  const context = await browser.newContext({ ...devices['Pixel 7'], javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/books');
+  await expect(page.getByRole('button', { name: /^Filter/ })).toBeHidden();
+  const form = page
+    .locator('form')
+    .filter({ has: page.getByLabel('Highest price in rupees') })
+    .first();
+  await form.getByRole('checkbox', { name: /^Urdu \d/ }).check();
+  await form.getByRole('button', { name: 'Apply' }).click();
+  await expect(page).toHaveURL(/\/books\?.*language=ur/);
+  await expect(results(page)).toHaveCount(3);
+  await context.close();
+});

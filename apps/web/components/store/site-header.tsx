@@ -1,6 +1,7 @@
 import { formatPakistaniMobile } from '@rp/shared';
 import type { CategoryNode } from '@rp/shared/catalog';
 import Link from 'next/link';
+import { LinkPending } from '@/components/store/link-pending';
 import { categoryHref } from '@/lib/routes';
 import { WHATSAPP_GREETING, whatsappHref } from '@/lib/store';
 import { CategoryMenu } from './category-menu';
@@ -46,8 +47,9 @@ export function SiteHeader({ categories }: { categories: CategoryNode[] }) {
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-[26px] px-8 text-[15px] font-medium">
           <CategoryMenu categories={categories} variant="text" />
           {categories.map((c) => (
-            <Link key={c.path} href={categoryHref(c.path)} className="py-3 hover:underline">
+            <Link key={c.path} href={categoryHref(c.path)} className="relative py-3 hover:underline">
               {c.name}
+              <LinkPending />
             </Link>
           ))}
         </div>

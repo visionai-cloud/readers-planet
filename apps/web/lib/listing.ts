@@ -1,0 +1,187 @@
+import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
+import type { Metadata } from 'next';
+import type { WorksQuery } from './api';
+import { queryString, type ListingFilter } from './routes';
+
+// A listing page's state lives in its URL (`/categories/fiction?language=ur&page=2`), so every filtered page can be
+// linked, bookmarked and crawled. Values the API would reject are dropped rather than failing the page: an old link
+// or an edited URL still shows books.
+
+export const PAGE_SIZE = 24;
+/** The API serves pages 1–500. */
+const MAX_PAGE = 500;
+/** The API accepts up to 20 values per filter. */
+const MAX_VALUES = 20;
+const MAX_PRICE_PAISA = 100_000_000;
+/** BCP 47 tag as stored on editions, the same rule as the API's. */
+const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+type ListingSort = NonNullable<ListingFilter['sort']>;
+type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number];
+
+export interface Listing {
+  /** Unset means the API's default, newest first. */
+  sort?: ListingSort;
+  language: string[];
+  format: BookFormat[];
+  availability: AvailabilityFilter[];
+  publisher: string[];
+  /** Paisa; the URL shows rupees. */
+  priceMin?: number;
+  priceMax?: number;
+  page: number;
+}
+
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+/** Comma lists and repeated keys, trimmed, without blanks or duplicates, keeping only values `valid` accepts. */
+function values<T extends string>(raw: string | string[] | undefined, valid: (v: string) => v is T): T[] {
+  const all = [raw ?? []]
+    .flat()
+    .flatMap((v) => v.split(','))
+    .map((v) => v.trim());
+  return [...new Set(all.filter(valid))].slice(0, MAX_VALUES);
+}
+
+const one = (raw: string | string[] | undefined) => (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? '';
+const isOneOf =
+  <T extends string>(options: readonly T[]) =>
+  (v: string): v is T =>
+    (options as readonly string[]).includes(v);
+
+function price(raw: string | string[] | undefined): number | undefined {
+  const paisa = parseRupeesToPaisa(one(raw));
+  return paisa != null && paisa <= MAX_PRICE_PAISA ? paisa : undefined;
+}
+
+export function readListing(sp: SearchParams): Listing {
+  const listing: Listing = {
+    language: values(sp.language, (v): v is string => LANGUAGE.test(v)),
+    format: values(sp.format, isOneOf(BOOK_FORMATS)),
+    availability: values(sp.availability, isOneOf(AVAILABILITY_FILTERS)),
+    publisher: values(sp.publisher, (v): v is string => v.length <= 120 && SLUG_PATTERN.test(v)),
+    page: 1,
+  };
+  const sort = one(sp.sort);
+  // Relevance needs a search; newest is the default, left out so each listing has one URL.
+  if (sort !== 'relevance' && sort !== 'newest' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
+  const page = one(sp.page);
+  if (/^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE) listing.page = Number(page);
+
+  let [min, max] = [price(sp.priceMin), price(sp.priceMax)];
+  if (min != null && max != null && min > max) [min, max] = [max, min];
+  if (min != null) listing.priceMin = min;
+  if (max != null) listing.priceMax = max;
+  return listing;
+}
+
+/** The API query for one page of the listing, with filter counts. */
+export function listingQuery(l: Listing, category?: string): WorksQuery {
+  return { ...(category ? { category } : {}), ...l, pageSize: PAGE_SIZE, facets: true };
+}
+
+const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisaToRupees(paisa));
+
+/**
+ * The sort and filters as URL values (lists comma-separated, prices in rupees; blank or undefined when unset). The
+ * one serialization for links and for the forms' hidden fields, so a new filter can't be dropped by one of them.
+ */
+export function listingParams(l: Listing): Record<string, string | undefined> {
+  return {
+    sort: l.sort,
+    language: l.language.join(','),
+    format: l.format.join(','),
+    availability: l.availability.join(','),
+    publisher: l.publisher.join(','),
+    priceMin: rupees(l.priceMin),
+    priceMax: rupees(l.priceMax),
+  };
+}
+
+/** The listing's URL: only what is set, page 1 left out. */
+export const listingHref = (base: string, l: Listing) =>
+  base + queryString({ ...listingParams(l), page: l.page > 1 ? l.page : undefined });
+
+/**
+ * The URL a submitted filter or sort form leads to: its fields read like a URL and written back like a link, so
+ * the same listing always has the same URL (order, default sort, prices). Forms carry no page: a change starts at 1.
+ */
+export function formHref(base: string, fields: Iterable<[string, string]>): string {
+  const params: SearchParams = {};
+  for (const [key, value] of fields) params[key] = [params[key] ?? []].flat().concat(value);
+  return listingHref(base, { ...readListing(params), page: 1 });
+}
+
+/** How many filter values and price bounds are set (the Filter button's badge). */
+export const filterCount = (l: Listing) =>
+  l.language.length +
+  l.format.length +
+  l.availability.length +
+  l.publisher.length +
+  (l.priceMin != null ? 1 : 0) +
+  (l.priceMax != null ? 1 : 0);
+
+export const hasFilters = (l: Listing) => filterCount(l) > 0;
+
+type ListFilter = 'language' | 'format' | 'availability' | 'publisher';
+
+/** The listing without one filter value (or a price bound), back on page 1: the target of an applied-filter chip. */
+export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax', value?: string): Listing {
+  if (key === 'priceMin' || key === 'priceMax') return { ...l, [key]: undefined, page: 1 };
+  return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1 };
+}
+
+/** The listing with every filter cleared, keeping the sort. */
+export const withoutFilters = (l: Listing): Listing => ({
+  sort: l.sort,
+  language: [],
+  format: [],
+  availability: [],
+  publisher: [],
+  page: 1,
+});
+
+/**
+ * Page links: the first, the last, and the current page with its neighbours; `gap` stands for the pages skipped.
+ * A gap that would hide a single page shows that page instead, and up to seven pages are all listed.
+ */
+export function pageItems(current: number, count: number): (number | 'gap')[] {
+  if (count <= 7) return Array.from({ length: count }, (_, i) => i + 1);
+  const shown = new Set([1, count, current - 1, current, current + 1].filter((p) => p >= 1 && p <= count));
+  const pages = [...shown].sort((a, b) => a - b);
+  const items: (number | 'gap')[] = [];
+  for (const p of pages) {
+    const prev = items.at(-1);
+    if (typeof prev === 'number' && p - prev === 2) items.push(prev + 1);
+    else if (typeof prev === 'number' && p - prev > 2) items.push('gap');
+    items.push(p);
+  }
+  return items;
+}
+
+/**
+ * Metadata for a listing page. The canonical link is the page itself (with its page number); a filtered or re-sorted
+ * copy points at the plain listing and stays out of search results, so search engines index each listing once.
+ * `allowIndexing` is the site-wide switch (ALLOW_INDEXING).
+ */
+export function listingMetadata(
+  origin: string,
+  {
+    title,
+    description,
+    path,
+    listing,
+    allowIndexing,
+  }: { title: string; description: string; path: string; listing: Listing; allowIndexing: boolean },
+): Metadata {
+  const variant = hasFilters(listing) || listing.sort != null;
+  const canonical = new URL(variant ? path : listingHref(path, listing), origin);
+  return {
+    title,
+    description,
+    alternates: { canonical: canonical.toString() },
+    // Before launch the whole site is noindex, nofollow (app/layout.tsx); a variant must not loosen that.
+    ...(variant ? { robots: { index: false, follow: allowIndexing } } : {}),
+  };
+}

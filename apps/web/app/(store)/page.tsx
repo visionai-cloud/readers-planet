@@ -2,6 +2,7 @@ import { formatPakistaniMobile } from '@rp/shared';
 import type { WorkCard } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LinkPending } from '@/components/store/link-pending';
 import type { ReactNode } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Shelf } from '@/components/store/shelf';
@@ -63,9 +64,10 @@ export default async function HomePage() {
               <li key={c.path} className="shrink-0">
                 <Link
                   href={categoryHref(c.path)}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-input bg-surface px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-soft"
+                  className="relative inline-flex min-h-11 items-center gap-1.5 rounded-full border border-input bg-surface px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-soft"
                 >
                   {c.name}
+                  <LinkPending />
                 </Link>
               </li>
             ))}
