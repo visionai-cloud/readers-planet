@@ -110,3 +110,11 @@ describe('listQuerySchema', () => {
     }
   });
 });
+
+describe('package entry points', () => {
+  it("keeps zod-based schemas out of the main entry, so the storefront bundle doesn't carry zod for formatPKR()", async () => {
+    const main = await import('./index');
+    expect(Object.keys(main)).not.toContain('listQuerySchema');
+    expect(Object.keys(main)).toContain('formatPKR');
+  });
+});

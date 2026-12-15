@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice, type ListQuery } from '@rp/shared';
+import { availabilityOf, effectivePrice, type ListQuery } from '@rp/shared/catalog';
 
 const { sql, join, empty } = Prisma;
 
@@ -49,11 +49,12 @@ const ORDER: Record<ListQuery['sort'], Prisma.Sql> = {
   title: sql`lower(w.title) ASC`,
 };
 
-/** Copies sold per work in the last 90 days, from orders that weren't cancelled. */
+/** Copies sold per work in the last 90 days. Only confirmed or completed orders count: an unconfirmed COD order
+    costs nothing to place, so counting it would let anyone push a title up the bestsellers. */
 const SOLD = sql`LEFT JOIN (
   SELECT ed."workId", SUM(oi.quantity) AS sold
   FROM "OrderItem" oi JOIN "Edition" ed ON ed.id = oi."editionId" JOIN "Order" o ON o.id = oi."orderId"
-  WHERE o."placedAt" > now() - interval '90 days' AND o.status <> 'CANCELLED'
+  WHERE o."placedAt" > now() - interval '90 days' AND o.status IN ('CONFIRMED', 'COMPLETED')
   GROUP BY ed."workId") s ON s."workId" = m."workId"`;
 
 export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string[]) {

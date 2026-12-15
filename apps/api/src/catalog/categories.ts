@@ -75,3 +75,41 @@ export function buildTree(visible: VisibleCategory[], counts: Map<string, number
 /** Category ids to search for a listing: the category and everything under it. */
 export const subtreeIds = (visible: VisibleCategory[], path: string) =>
   visible.filter((c) => isWithin(c.path, path)).map((c) => c.id);
+
+/** The category and its ancestors, root first: the breadcrumb trail for a category or a book's primary category. */
+export const breadcrumbOf = (visible: VisibleCategory[], path: string) =>
+  visible.filter((c) => isWithin(path, c.path)).map((c) => ({ path: c.path, name: c.name }));
+
+export interface CategorySnapshot {
+  visible: VisibleCategory[];
+  counts: Map<string, number>;
+}
+
+/**
+ * Visible categories and their book counts, read at most once per `ttlMs` (default 60 s, matching the catalog's
+ * public max-age) instead of on every request. Requests that arrive together share one read. Call invalidate()
+ * after staff edit categories or the catalog, so the next request reads fresh data.
+ */
+export function categoryCache(db: PrismaClient, ttlMs = 60_000, now: () => number = Date.now) {
+  let entry: { at: number; value: Promise<CategorySnapshot> } | null = null;
+  return {
+    get(): Promise<CategorySnapshot> {
+      if (entry && now() - entry.at < ttlMs) return entry.value;
+      const value = (async () => {
+        const visible = await visibleCategories(db);
+        return { visible, counts: await workCounts(db, visible) };
+      })();
+      entry = { at: now(), value };
+      // A failed read must not stay cached.
+      value.catch(() => {
+        if (entry?.value === value) entry = null;
+      });
+      return value;
+    },
+    invalidate() {
+      entry = null;
+    },
+  };
+}
+
+export type CategoryCache = ReturnType<typeof categoryCache>;

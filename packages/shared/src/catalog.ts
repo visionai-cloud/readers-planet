@@ -1,3 +1,5 @@
+// Imported as '@rp/shared/catalog', not from the main entry, so code that only needs formatPKR() etc. doesn't
+// pull zod into the browser bundle.
 import { z } from 'zod';
 
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
@@ -66,7 +68,8 @@ export type ListSort = (typeof LIST_SORTS)[number];
 /** Statuses a shopper can filter by (unavailable editions are listed but not offered as a filter). */
 export const AVAILABILITY_FILTERS = ['in_stock', 'on_order', 'preorder', 'out_of_stock'] as const;
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** URL slugs: lowercase letters and digits in hyphen-separated groups (see slugify()). */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Comma-separated query value → array of distinct items, each checked by `item`. */
 const list = <T extends z.ZodType>(item: T) =>
   z.preprocess(
@@ -96,11 +99,11 @@ export const listQuerySchema = z
       .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
       .max(300)
       .optional(),
-    author: z.string().regex(SLUG).max(120).optional(),
+    author: z.string().regex(SLUG_PATTERN).max(120).optional(),
     language: list(z.string().regex(/^[a-z]{2,3}$/)).optional(),
     format: list(z.enum(BOOK_FORMATS)).optional(),
     availability: list(z.enum(AVAILABILITY_FILTERS)).optional(),
-    publisher: list(z.string().regex(SLUG).max(120)).optional(),
+    publisher: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
     priceMin: paisa.optional(),
     priceMax: paisa.optional(),
     sort: z.enum(LIST_SORTS).default('newest'),

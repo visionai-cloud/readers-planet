@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createPrismaClient } from './index';
+import { createPrismaClient, type PrismaClient } from './index';
 
 /**
  * Test support: creates a fresh database for one test run, applies every migration with `migrate deploy`,
@@ -30,4 +30,11 @@ export async function createTestDatabase(adminUrl: string): Promise<{ url: strin
     throw error;
   }
   return { url: runUrl.toString(), drop };
+}
+
+/** Empties every table in a test database (keeps the migration history), so each test starts clean. */
+export async function resetTables(db: PrismaClient): Promise<void> {
+  const tables = await db.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
 }

@@ -1,13 +1,12 @@
 import type { PrismaClient } from '@rp/db';
+import { resetTables } from '@rp/db/testing';
 
 /**
  * A small catalog with one example of each case the catalog API must handle. Dates set the "newest" order:
  * thriller (newest), peer-e-kamil, atomic-habits-urdu, atomic-habits (oldest).
  */
 export async function loadCatalogFixtures(db: PrismaClient) {
-  const tables = await db.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
-  await db.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} CASCADE`);
+  await resetTables(db);
 
   const cat = (slug: string, name: string, parent?: { id: string; path: string; depth: number }, extra: object = {}) =>
     db.category.create({
@@ -135,31 +134,38 @@ export async function loadCatalogFixtures(db: PrismaClient) {
   const series = await db.series.create({ data: { slug: 'habits', name: 'Habits' } });
   await db.seriesWork.create({ data: { seriesId: series.id, workId: atomic.id, position: 1 } });
 
-  // Five copies of Peer-e-Kamil sold, so it leads "bestselling".
-  const order = await db.order.create({
-    data: {
-      customerName: 'T',
-      phone: '+923001234567',
-      shipCity: 'Lahore',
-      shipArea: 'A',
-      shipLine1: 'B',
-      paymentMethod: 'COD',
-      subtotalPaisa: 600_000,
-      shippingPaisa: 0,
-      totalPaisa: 600_000,
-    },
-  });
-  await db.orderItem.create({
-    data: {
-      orderId: order.id,
-      editionId: e5.id,
-      title: 'Peer-e-Kamil',
-      formatLabel: 'Paperback',
-      unitPricePaisa: 120_000,
-      quantity: 5,
-      lineTotalPaisa: 600_000,
-    },
-  });
+  // Bestselling: five confirmed copies of Peer-e-Kamil. Fifty copies of The Thriller sit in an unconfirmed COD
+  // order, which must not count (anyone could place such orders to push a title up).
+  const sale = async (status: 'CONFIRMED' | 'PENDING_CONFIRMATION', editionId: string, quantity: number) => {
+    const total = 100_000 * quantity;
+    const order = await db.order.create({
+      data: {
+        customerName: 'T',
+        phone: '+923001234567',
+        shipCity: 'Lahore',
+        shipArea: 'A',
+        shipLine1: 'B',
+        paymentMethod: 'COD',
+        status,
+        subtotalPaisa: total,
+        shippingPaisa: 0,
+        totalPaisa: total,
+      },
+    });
+    await db.orderItem.create({
+      data: {
+        orderId: order.id,
+        editionId,
+        title: 'x',
+        formatLabel: 'Paperback',
+        unitPricePaisa: 100_000,
+        quantity,
+        lineTotalPaisa: total,
+      },
+    });
+  };
+  await sale('CONFIRMED', e5.id, 5);
+  await sale('PENDING_CONFIRMATION', e6.id, 50);
 
-  return { editions: { e1, e2, e3, e4, e5, e6 } };
+  return { editions: { e1, e2, e3, e4, e5, e6 }, categories: { hidden, classics, thrillers } };
 }

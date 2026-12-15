@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { loadCatalogFixtures } from './catalog-fixtures';
 
-// Public catalog routes: there is no sign-in yet (Phase 3), so every case here is the no-login case.
+// Public catalog routes. CLAUDE.md asks for no-login, customer and admin cases on every route; sign-in arrives in
+// Phase 3 (Better Auth), so only the no-login case can run today. The other two are marked below as todo.
 const db = createPrismaClient(inject('databaseUrl'));
 const app = buildApp({ db, logLevel: 'silent', version: 'test' });
 let fx: Awaited<ReturnType<typeof loadCatalogFixtures>>;
@@ -20,6 +21,11 @@ const get = async (url: string) => {
   return { status: res.statusCode, body: res.json(), headers: res.headers };
 };
 const slugs = (body: { items: { slug: string }[] }) => body.items.map((i) => i.slug);
+
+describe('signed-in shoppers and staff (Phase 3)', () => {
+  it.todo('a signed-in customer gets the same public catalog responses');
+  it.todo('an admin gets the same public catalog responses (hidden items stay hidden here; staff use admin routes)');
+});
 
 describe('GET /api/v1/categories', () => {
   it('returns the active tree with counts of works that have a live edition, each work counted once', async () => {
@@ -229,8 +235,40 @@ describe('GET /api/v1/works/:slug', () => {
     expect(body.editions[0].contributors).toEqual([{ slug: 'translator-x', name: 'Translator X', role: 'TRANSLATOR' }]);
   });
 
-  it('returns 404 for unknown or inactive works', async () => {
+  it('returns 404 for unknown or inactive works, and for works only in hidden categories', async () => {
     expect((await get('/api/v1/works/no-such-book')).status).toBe(404);
     expect((await get('/api/v1/works/inactive-book')).status).toBe(404);
+    // Hiding a category must hide its books at their own URLs too, not just in listings.
+    expect((await get('/api/v1/works/hidden-only')).status).toBe(404);
+  });
+
+  it('falls back to the first visible category by path when the primary one is hidden, every time', async () => {
+    const w = await db.work.create({
+      data: { slug: 'fallback-crumbs', title: 'Fallback Crumbs', originalLanguage: 'en' },
+    });
+    try {
+      await db.edition.create({
+        data: {
+          workId: w.id,
+          titleAsPrinted: 'x',
+          languageCode: 'en',
+          format: 'PAPERBACK',
+          pricePaisa: 100_000,
+          stockQty: 1,
+          isDefault: true,
+        },
+      });
+      // Linked in reverse path order, so a result in insertion order would put thrillers first.
+      await db.workCategory.create({ data: { workId: w.id, categoryId: fx.categories.hidden.id, isPrimary: true } });
+      await db.workCategory.create({ data: { workId: w.id, categoryId: fx.categories.thrillers.id } });
+      await db.workCategory.create({ data: { workId: w.id, categoryId: fx.categories.classics.id } });
+      const { body } = await get('/api/v1/works/fallback-crumbs');
+      expect(body.breadcrumb.map((b: { path: string }) => b.path)).toEqual(['fiction', 'fiction/classics']);
+      expect(body.categories.map((c: { path: string }) => c.path)).toEqual(['fiction/classics', 'fiction/thrillers']);
+    } finally {
+      // Editions are protected from cascading deletes (orders keep them), so remove them first.
+      await db.edition.deleteMany({ where: { workId: w.id } });
+      await db.work.delete({ where: { id: w.id } });
+    }
   });
 });

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildTree, isWithin, subtreeIds, type VisibleCategory } from '../src/catalog/categories';
+import {
+  breadcrumbOf,
+  buildTree,
+  categoryCache,
+  isWithin,
+  subtreeIds,
+  type VisibleCategory,
+} from '../src/catalog/categories';
 
 const c = (id: string, path: string, parentId: string | null): VisibleCategory => ({
   id,
@@ -45,5 +52,55 @@ describe('buildTree and subtreeIds', () => {
   it('collects a category and all its descendants', () => {
     expect(subtreeIds(visible, 'fiction/classics')).toEqual(['2', '3']);
     expect(subtreeIds(visible, 'urdu')).toEqual(['4']);
+  });
+});
+
+describe('breadcrumbOf', () => {
+  it('lists the category and its ancestors, root first', () => {
+    const visible = [c('1', 'fiction', null), c('2', 'fiction/classics', '1'), c('3', 'urdu', null)];
+    expect(breadcrumbOf(visible, 'fiction/classics')).toEqual([
+      { path: 'fiction', name: 'fiction' },
+      { path: 'fiction/classics', name: 'fiction/classics' },
+    ]);
+  });
+});
+
+describe('categoryCache', () => {
+  // A fake client: counts how often the category table and the count query are read.
+  const fakeDb = () => {
+    const calls = { categories: 0, counts: 0 };
+    const db = {
+      category: {
+        findMany: async () => (
+          calls.categories++,
+          [{ id: '1', parentId: null, path: 'a', name: 'A', nameUr: null, sortOrder: 0, isActive: true }]
+        ),
+      },
+      $queryRaw: async () => (calls.counts++, [{ id: '1', n: 4 }]),
+    };
+    return { db: db as unknown as Parameters<typeof categoryCache>[0], calls };
+  };
+
+  it('reads categories and counts once per time-to-live, and again after invalidate()', async () => {
+    let now = 0;
+    const { db, calls } = fakeDb();
+    const cache = categoryCache(db, 60_000, () => now);
+    const first = await cache.get();
+    await cache.get();
+    expect(calls).toEqual({ categories: 1, counts: 1 });
+    expect(first.counts.get('1')).toBe(4);
+    now = 60_001;
+    await cache.get();
+    expect(calls).toEqual({ categories: 2, counts: 2 });
+    cache.invalidate();
+    await cache.get();
+    expect(calls).toEqual({ categories: 3, counts: 3 });
+  });
+
+  it('shares one read between requests that arrive together', async () => {
+    const { db, calls } = fakeDb();
+    const cache = categoryCache(db, 60_000, () => 0);
+    await Promise.all([cache.get(), cache.get(), cache.get()]);
+    expect(calls.categories).toBe(1);
   });
 });
