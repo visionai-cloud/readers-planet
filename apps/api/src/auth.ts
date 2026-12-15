@@ -1,0 +1,60 @@
+import type { PrismaClient } from '@rp/db';
+import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { twoFactor } from 'better-auth/plugins';
+
+export interface AuthSettings {
+  /** BETTER_AUTH_SECRET: signs and encrypts sessions and two-factor data. */
+  secret: string;
+  /** SITE_URL: the public origin. The API is served under it, so it is also the only trusted origin. */
+  siteUrl: string;
+  /** Secure cookies (HTTPS only). On in production. */
+  secureCookies: boolean;
+}
+
+/** Header the API sets to the client's address (Fastify's request.ip), replacing anything the client sent. */
+export const CLIENT_IP_HEADER = 'x-rp-client-ip';
+
+/**
+ * Better Auth, for staff: email and password, then a code from an authenticator app (TOTP). There is no public
+ * sign-up; staff accounts come from `pnpm --filter @rp/api create-staff` (staff.ts). Admin routes also require the
+ * app to be set up (routes/admin.ts): Better Auth has no "required" switch for two-factor.
+ */
+export function createAuth(db: PrismaClient, { secret, siteUrl, secureCookies }: AuthSettings) {
+  return betterAuth({
+    appName: 'Readers Planet',
+    baseURL: siteUrl,
+    basePath: '/api/auth',
+    secret,
+    trustedOrigins: [siteUrl],
+    database: prismaAdapter(db, { provider: 'postgresql' }),
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
+    // Our own User.role (CUSTOMER | ADMIN), read on every session and never settable through the API.
+    user: { additionalFields: { role: { type: 'string', required: false, input: false } } },
+    // A working day for staff, renewed while they work.
+    session: { expiresIn: 12 * 60 * 60, updateAge: 60 * 60 },
+    // In the database, so a restart or deploy doesn't reset the counts. Per client address (CLIENT_IP_HEADER).
+    rateLimit: {
+      enabled: true,
+      storage: 'database',
+      window: 60,
+      max: 100,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 5 },
+        '/two-factor/*': { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      cookiePrefix: 'rp',
+      useSecureCookies: secureCookies,
+      defaultCookieAttributes: { httpOnly: true, sameSite: 'lax' },
+      // Ids come from Prisma (uuid v7), like every other table.
+      database: { generateId: false },
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+    },
+    telemetry: { enabled: false },
+    plugins: [twoFactor({ issuer: 'Readers Planet' })],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

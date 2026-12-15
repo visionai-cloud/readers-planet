@@ -8,6 +8,37 @@ fields on `400 VALIDATION_FAILED`. Prices are integer paisa. Request and respons
 `GET /api/health`: `200 { status: "ok", version, checks: { database: "ok" } }`, or `503` when the database is down.
 Never cached.
 
+## Sign-in (`/api/auth/*`, Better Auth)
+
+Staff only for now; customer sign-in comes in Phase 3. There is no public sign-up: accounts are created with
+`pnpm --filter @rp/api create-staff --email … --name "…"` (the password is asked for, never passed as a flag).
+These endpoints answer in Better Auth's own error shape (`{ code, message }`), which its client expects, and are
+never cached.
+
+- `POST /api/auth/sign-in/email` `{ email, password }`: sets the session cookie, or, once the authenticator app is set
+  up, answers `{ twoFactorRedirect: true }` and waits for the code.
+- `POST /api/auth/two-factor/verify-totp` `{ code }`: the app's 6-digit code; then the session cookie is set.
+  `POST /api/auth/two-factor/verify-backup-code` `{ code }`: each backup code works once.
+- `POST /api/auth/two-factor/enable` `{ password }`: first sign-in only. Returns `{ totpURI, backupCodes }`; the app is
+  set up once a code from it is verified with `verify-totp`.
+- `POST /api/auth/sign-out`; `GET /api/auth/get-session`.
+
+Cookies are `rp.*`, httpOnly, `SameSite=Lax`, and Secure in production. Sessions last 12 hours, renewed hourly while in
+use. Sign-in and two-factor attempts are limited to 5 a minute per client address (Fastify's `request.ip`: set
+`TRUST_PROXY` to the proxies in front of the API), counted in the database.
+
+## Admin (`/api/v1/admin/*`, staff only, `cache-control: no-store`)
+
+Every admin route needs, in this order:
+- a session: otherwise `401 UNAUTHENTICATED`;
+- a staff account: otherwise `403 FORBIDDEN`;
+- the authenticator app set up: otherwise `403 TWO_FACTOR_REQUIRED` (the admin then shows the set-up step);
+- for anything but GET, an `Origin` of the site itself: otherwise `403 CROSS_SITE`.
+
+### `GET /api/v1/admin/me`
+
+The signed-in staff member: `{ id, email, name }`.
+
 ## Catalog (public, `cache-control: public, max-age=60`)
 
 ### `GET /api/v1/categories`

@@ -1,0 +1,39 @@
+import { fromNodeHeaders } from 'better-auth/node';
+import type { FastifyPluginAsync } from 'fastify';
+import { CLIENT_IP_HEADER, type Auth } from '../auth';
+
+/**
+ * Better Auth's endpoints under /api/auth: the Fastify request becomes a Fetch Request, and the answer is copied back.
+ * Errors keep Better Auth's own shape (`{ code, message }`), which its client expects.
+ */
+export const authRoutes: FastifyPluginAsync<{ auth: Auth; siteUrl: string }> = async (app, { auth, siteUrl }) => {
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/auth/*',
+    async handler(request, reply) {
+      const headers = fromNodeHeaders(request.headers);
+      // The client's address as Fastify sees it (trusting only the configured proxies): rate limits key on it, and a
+      // client can't choose its own by sending this header.
+      headers.set(CLIENT_IP_HEADER, request.ip);
+      // The body is re-encoded below, so the original length no longer applies.
+      headers.delete('content-length');
+      const response = await auth.handler(
+        new Request(new URL(request.url, siteUrl), {
+          method: request.method,
+          headers,
+          ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
+        }),
+      );
+
+      reply.status(response.status);
+      response.headers.forEach((value, key) => {
+        if (key !== 'set-cookie') reply.header(key, value);
+      });
+      // Every cookie separately: a sign-in can set the session and the two-factor cookie together.
+      const cookies = response.headers.getSetCookie();
+      if (cookies.length > 0) reply.header('set-cookie', cookies);
+      reply.header('cache-control', 'no-store');
+      return reply.send(response.body ? await response.text() : null);
+    },
+  });
+};

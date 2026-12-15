@@ -249,9 +249,94 @@ model User {
   requiresPrepayment Boolean  @default(false)
   createdAt          DateTime @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  // Better Auth (apps/api/src/auth.ts). Staff sign in with email, password and an authenticator-app code.
+  emailVerified      Boolean  @default(false)
+  image              String?
+  twoFactorEnabled   Boolean  @default(false)
 
-  addresses Address[]
-  orders    Order[]
+  addresses  Address[]
+  orders     Order[]
+  sessions   Session[]
+  accounts   Account[]
+  twoFactors TwoFactor[]
+}
+
+// Sign-in tables, in the shape Better Auth 1.7 expects (getAuthTables). Ids are uuids made by Prisma, like every other
+// table here (the auth config sets advanced.database.generateId: false).
+
+/// A signed-in browser. The cookie holds `token`; deleting the row signs that browser out.
+model Session {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  token     String   @unique
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// How a user signs in. Staff have one "credential" account holding the scrypt password hash (accountId = user id).
+model Account {
+  id                    String    @id @default(uuid(7)) @db.Uuid
+  userId                String    @db.Uuid
+  accountId             String
+  providerId            String
+  password              String?
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+/// Short-lived values Better Auth checks later (sign-in challenges, tokens).
+model Verification {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([identifier])
+}
+
+/// A user's authenticator app: the TOTP secret and backup codes, both encrypted by Better Auth.
+model TwoFactor {
+  id                      String    @id @default(uuid(7)) @db.Uuid
+  userId                  String    @db.Uuid
+  secret                  String
+  backupCodes             String
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([secret])
+  @@index([userId])
+}
+
+/// Sign-in rate limits, kept in the database so a restart or deploy doesn't reset them.
+model RateLimit {
+  id          String @id @default(uuid(7)) @db.Uuid
+  key         String @unique
+  count       Int
+  /// Milliseconds since 1970 (Better Auth stores Date.now()).
+  lastRequest BigInt
 }
 
 model Address {

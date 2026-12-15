@@ -12,6 +12,9 @@ describe('loadConfig', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL,
       DB_POOL_MAX: 10,
+      BETTER_AUTH_SECRET: expect.any(String),
+      SITE_URL: 'http://localhost:3000',
+      TRUST_PROXY: false,
     });
   });
 
@@ -40,5 +43,41 @@ describe('loadConfig', () => {
     expect(message).toMatch(/PORT/);
     expect(message).toMatch(/LOG_LEVEL/);
     expect(message).not.toContain('s3cret-password');
+  });
+
+  it('requires a real auth secret and the site address in production, and accepts them', () => {
+    const SECRET = 'x'.repeat(32);
+    expect(() => loadConfig({ DATABASE_URL, NODE_ENV: 'production', SITE_URL: 'https://readersplanet.pk' })).toThrow(
+      /BETTER_AUTH_SECRET/,
+    );
+    expect(() => loadConfig({ DATABASE_URL, NODE_ENV: 'production', BETTER_AUTH_SECRET: SECRET })).toThrow(/SITE_URL/);
+    expect(() =>
+      loadConfig({
+        DATABASE_URL,
+        NODE_ENV: 'production',
+        BETTER_AUTH_SECRET: 'short',
+        SITE_URL: 'https://readersplanet.pk',
+      }),
+    ).toThrow(/BETTER_AUTH_SECRET/);
+    expect(
+      loadConfig({
+        DATABASE_URL,
+        NODE_ENV: 'production',
+        BETTER_AUTH_SECRET: SECRET,
+        SITE_URL: 'https://readersplanet.pk/',
+      }),
+    ).toMatchObject({ BETTER_AUTH_SECRET: SECRET, SITE_URL: 'https://readersplanet.pk' });
+  });
+
+  it('gives development a local auth secret, never production', () => {
+    expect(loadConfig({ DATABASE_URL }).BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it('reads which proxies to trust for the client address: off, on, or a list of addresses and ranges', () => {
+    expect(loadConfig({ DATABASE_URL, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ DATABASE_URL, TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(loadConfig({ DATABASE_URL, TRUST_PROXY: 'loopback, uniquelocal' }).TRUST_PROXY).toBe(
+      'loopback, uniquelocal',
+    );
   });
 });
