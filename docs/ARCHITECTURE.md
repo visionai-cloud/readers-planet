@@ -28,6 +28,8 @@ Scope for v1:
 | Search | Postgres full-text search + `pg_trgm` | Good enough for the catalog size. Meilisearch only if needed later. |
 | Auth | Better Auth inside the API, with a cookie session | Same-domain cookies, Prisma adapter, admin role. |
 | Email | Resend | Order confirmation and shipped/tracking emails. |
+| Payments in v1 | Cash on delivery, JazzCash, Easypaisa, bank transfer. **No card gateway**; bank card offers stay hidden until there is a gateway (e.g. Safepay or PayFast) and offers agreed with banks. | Decided 15 Dec 2026. Faster launch, fewer integrations; card offers depend on bank deals the client doesn't have yet. |
+| Print on demand | **Paid in full before printing**, by JazzCash, Easypaisa or bank transfer. No cash on delivery for print orders. | Decided 15 Dec 2026. Custom prints can't be resold if a parcel is refused; full payment is the simplest to build and run. |
 
 ## 3. System overview
 

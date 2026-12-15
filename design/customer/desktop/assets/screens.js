@@ -126,7 +126,7 @@ window.DESKTOP_SCREENS = [
  },
  {
   "file": "BankOffers.html",
-  "title": "Bank card offers (needs card gateway)",
+  "title": "Bank card offers (not in v1) (needs card gateway)",
   "h": 1400
  },
  {

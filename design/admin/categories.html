@@ -12,6 +12,8 @@
   .node { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; border-radius: 8px; }
   .node:hover { background: #F7F8FA; }
   .node.on { background: var(--marigold-soft); box-shadow: inset 3px 0 0 var(--marigold); }
+  /* Phones: deep rows need the width; "Add child" stays available in the edit panel. */
+  @media (max-width: 860px) { .tree ul { padding-left: 12px; margin-left: 8px; } .node .btn.ghost { display: none; } }
   .node .grip { color: #9AA3B5; cursor: grab; font-size: 14px; }
   .node button.tog { width: 22px; height: 22px; border: 0; background: none; cursor: pointer; color: var(--ink); font-size: 12px; padding: 0; }
   .node .name { font-weight: 600; }

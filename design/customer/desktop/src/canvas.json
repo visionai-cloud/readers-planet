@@ -39,7 +39,7 @@
 
     "InfoTerms.dc.html": {"x": 0, "y": 16620, "w": 1440, "h": 2750, "title": "Info: Terms and conditions", "expand": "fill", "is_interactive": true, "page": "customer"},
     "InfoDelivery.dc.html": {"x": 1520, "y": 16620, "w": 1440, "h": 1900, "title": "Info: Delivery and charges", "expand": "fill", "is_interactive": true, "page": "customer"},
-    "BankOffers.dc.html": {"x": 3040, "y": 16620, "w": 1440, "h": 1400, "title": "Bank card offers (needs card gateway)", "expand": "fill", "is_interactive": true, "page": "customer"},
+    "BankOffers.dc.html": {"x": 3040, "y": 16620, "w": 1440, "h": 1400, "title": "Bank card offers (not in v1) (needs card gateway)", "expand": "fill", "is_interactive": true, "page": "customer"},
     "Contact.dc.html": {"x": 4560, "y": 16620, "w": 1440, "h": 1500, "title": "Contact us", "expand": "fill", "is_interactive": true, "page": "customer"},
     "Faq.dc.html": {"x": 6080, "y": 16620, "w": 1440, "h": 2100, "title": "Help and FAQ", "expand": "fill", "is_interactive": true, "page": "customer"},
     "RequestBook.dc.html": {"x": 7600, "y": 16620, "w": 1440, "h": 1400, "title": "Request a book", "expand": "fill", "is_interactive": true, "page": "customer"},

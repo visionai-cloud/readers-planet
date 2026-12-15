@@ -52,8 +52,7 @@
             <span class="label" style="margin-top:6px">Quantity discounts</span>
             <div class="row"><label class="field">10–49<input class="cellin" value="10%"></label><label class="field">50–199<input class="cellin" value="18%"></label><label class="field">200+<input class="cellin" value="25%"></label></div>
             <span class="label" style="margin-top:6px">Payment before printing</span>
-            <label class="check"><input type="radio" name="podpay" checked>Full payment before printing (recommended: custom prints can't be resold)</label>
-            <label class="check"><input type="radio" name="podpay">Deposit of <input class="cellin" value="50%" aria-label="Deposit percentage" style="flex:none;width:64px;margin:0 6px">, rest on delivery</label>
+            <p style="margin:0;font-size:14px"><b>Paid in full before printing</b>, by JazzCash, Easypaisa or bank transfer. Print orders can’t be cash on delivery, because custom prints can’t be resold.</p>
             <div class="note warn">Sample rates for the mockup. Set real rates before launch.</div>
           </div>
         </div>
@@ -81,7 +80,7 @@ RP.table('#pay', [{ label: 'Method', html: (r) => '<b>' + r.m + '</b>' }, { labe
   { m: 'JazzCash', s: 'Sandbox', sc: 'warn', d: 'Merchant ID [id] · switch to live after approval', a: 'Configure' },
   { m: 'Easypaisa', s: 'Sandbox', sc: 'warn', d: 'Store ID [id]', a: 'Configure' },
   { m: 'Bank transfer', s: 'On', sc: 'ok', d: '[Bank], [account title], IBAN [PK…] · receipt upload required', a: 'Edit' },
-  { m: 'Debit and credit cards', s: 'Not connected', sc: 'neutral', d: 'Needed for bank card offers (Safepay or PayFast)', a: 'Connect' }
+  { m: 'Debit and credit cards', s: 'Not in v1', sc: 'neutral', d: 'After launch: a card gateway (Safepay or PayFast) and bank card offers', a: 'Details' }
 ]);
 const ci = (v) => v === '' ? '<span class="muted">n/a</span>' : '<input class="cellin" value="' + v + '" aria-label="Rate">';
 RP.table('#pp', [{ label: 'Inside pages', key: 'i' }, { label: '70 gsm white', cls: 'num', html: (r) => ci(r.a) }, { label: '80 gsm white', cls: 'num', html: (r) => ci(r.b) }, { label: '80 gsm cream', cls: 'num', html: (r) => ci(r.c) }], [
