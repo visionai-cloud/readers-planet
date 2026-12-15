@@ -70,3 +70,53 @@ export const AVAILABILITY_FILTERS = ['in_stock', 'on_order', 'preorder', 'out_of
 
 /** URL slugs: lowercase letters and digits in hyphen-separated groups (see slugify()). */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// Response shapes of the public catalog API (docs/API.md). The API's own functions are typed with these, so the
+// storefront and the API can't drift apart without a type error.
+
+/** A node of GET /api/v1/categories. */
+export interface CategoryNode {
+  path: string;
+  name: string;
+  nameUr: string | null;
+  workCount: number;
+  children: CategoryNode[];
+}
+
+/** One card in a listing: a book shown with its best matching edition. */
+export interface WorkCard {
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  authors: { slug: string; name: string }[];
+  editionCount: number;
+  edition: {
+    id: string;
+    format: BookFormat;
+    languageCode: string;
+    coverPath: string | null;
+    price: Price;
+    availability: Availability;
+  };
+}
+
+export interface FacetValue {
+  value: string;
+  count: number;
+  label?: string;
+}
+
+/** GET /api/v1/works. `total` and `pageCount` are null only for internal callers that skip counting. */
+export interface WorkList {
+  items: WorkCard[];
+  total: number | null;
+  page: number;
+  pageSize: number;
+  pageCount: number | null;
+  facets: {
+    language: FacetValue[];
+    format: FacetValue[];
+    availability: FacetValue[];
+    publisher: FacetValue[];
+  } | null;
+}

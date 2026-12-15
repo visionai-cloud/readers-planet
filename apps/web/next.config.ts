@@ -1,6 +1,12 @@
 import type { NextConfig } from 'next';
 import { fileURLToPath } from 'node:url';
 
+// Book covers live in Supabase Storage's public bucket. next/image only resizes images from hosts listed at build
+// time, so the covers URL is a build setting: it is baked into the app (`env` below) as well as the allow-list, and
+// the two always agree. A runtime value is ignored; building without one gives every book a fallback cover.
+const coversBaseUrl = process.env.COVERS_BASE_URL ?? '';
+const covers = coversBaseUrl ? new URL(coversBaseUrl) : null;
+
 const config: NextConfig = {
   // Self-contained server for the Docker image (docs/ARCHITECTURE.md §2).
   output: 'standalone',
@@ -8,6 +14,19 @@ const config: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
   transpilePackages: ['@rp/shared'],
   poweredByHeader: false,
+  env: { COVERS_BASE_URL: coversBaseUrl },
+  images: {
+    remotePatterns: covers
+      ? [
+          {
+            protocol: covers.protocol === 'http:' ? 'http' : 'https',
+            hostname: covers.hostname,
+            port: covers.port,
+            pathname: covers.pathname.replace(/\/*$/, '/**'),
+          },
+        ]
+      : [],
+  },
   reactStrictMode: true,
   // In production Caddy sends /api to the API container. In development, Next forwards it.
   async rewrites() {

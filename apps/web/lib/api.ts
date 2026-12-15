@@ -1,0 +1,82 @@
+import type { CategoryNode, WorkList } from '@rp/shared/catalog';
+import { unstable_rethrow } from 'next/navigation';
+import { connection } from 'next/server';
+import { cache } from 'react';
+import { apiUrl } from './api-url';
+import { browsableCategories } from './categories';
+import { queryString, type ListingFilter } from './routes';
+
+/** A non-2xx answer from the API, with its error code (docs/API.md: `{ error: { code, message } }`). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+/** The API's own cache is 60 s (docs/API.md); caching longer here would only show staler data. */
+const CATALOG_TTL = 60;
+
+/**
+ * GET from the API, from a server component. Any page that calls it renders at request time, never during
+ * `next build` (CI and Docker builds have no API). The answer is kept in Next's data cache for `revalidate` seconds
+ * under the `catalog` tag (catalog edits will revalidate it), so pages rendered per request don't each call the API.
+ * `dynamic = 'force-dynamic'` would also skip the build, but it turns that cache off.
+ */
+export async function apiGet<T>(
+  path: string,
+  {
+    revalidate = CATALOG_TTL,
+    fetchImpl = fetch,
+    requestTime = connection,
+  }: { revalidate?: number; fetchImpl?: typeof fetch; requestTime?: () => Promise<void> } = {},
+): Promise<T> {
+  await requestTime();
+  const res = await fetchImpl(apiUrl(path, { server: true }), {
+    headers: { accept: 'application/json' },
+    next: { revalidate, tags: ['catalog'] },
+    // Internal network: anything slower than this is an outage, and the page should say so rather than hang.
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+    throw new ApiError(res.status, body?.error?.code ?? `HTTP_${res.status}`, body?.error?.message ?? res.statusText);
+  }
+  return (await res.json()) as T;
+}
+
+/** Query of GET /api/v1/works (docs/API.md), as the storefront uses it. */
+export interface WorksQuery extends ListingFilter {
+  category?: string;
+  page?: number;
+  pageSize?: number;
+  facets?: boolean;
+}
+
+export const worksPath = (q: WorksQuery) => `v1/works${queryString(q)}`;
+
+export const getCategories = () => apiGet<{ categories: CategoryNode[] }>('v1/categories').then((r) => r.categories);
+export const getWorks = (q: WorksQuery) => apiGet<WorkList>(worksPath(q));
+
+/**
+ * For optional parts of a page: an API failure is logged and gives null, so the rest of the page still renders.
+ * Next's own control-flow errors (connection() during `next build`, notFound()…) are rethrown, never swallowed.
+ */
+export async function optional<T>(promise: Promise<T>, what: string): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error(`Could not load ${what}`, error);
+    return null;
+  }
+}
+
+/** Categories for the header, menu and footer; none when the API fails. Memoized per request (layout and page). */
+export const getNavCategories = cache(
+  async () => (await optional(getCategories().then(browsableCategories), 'categories for navigation')) ?? [],
+);

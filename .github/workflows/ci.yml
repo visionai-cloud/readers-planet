@@ -51,6 +51,21 @@ jobs:
     name: End-to-end (Playwright)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      # The real API runs against this database, migrated and loaded with the sample catalog.
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: rp
+          POSTGRES_PASSWORD: rp
+          POSTGRES_DB: readers_planet_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rp -d readers_planet_e2e"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      E2E_DATABASE_URL: postgresql://rp:rp@localhost:5432/readers_planet_e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -60,7 +75,22 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rp/web exec playwright install --with-deps chromium
+      - name: Migrate and load the sample catalog
+        env:
+          DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
+          DIRECT_URL: ${{ env.E2E_DATABASE_URL }}
+        run: |
+          pnpm --filter @rp/db generate
+          pnpm --filter @rp/db migrate:deploy
+          pnpm --filter @rp/db seed
       - run: pnpm e2e
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: apps/web/test-results/
+          retention-days: 7
 
   images:
     name: Docker images build

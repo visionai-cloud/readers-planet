@@ -1,0 +1,78 @@
+import { notFound } from 'next/navigation';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError, apiGet, optional, worksPath } from './api';
+
+const requestTime = async () => {};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+describe('worksPath', () => {
+  it('sends only the parameters that are set, lists comma-separated', () => {
+    expect(worksPath({})).toBe('v1/works');
+    expect(worksPath({ sort: 'newest', pageSize: 12, facets: false })).toBe(
+      'v1/works?sort=newest&pageSize=12&facets=false',
+    );
+    expect(worksPath({ language: ['ur'], availability: ['preorder'], category: 'fiction/classics' })).toBe(
+      'v1/works?language=ur&availability=preorder&category=fiction%2Fclassics',
+    );
+  });
+});
+
+describe('apiGet', () => {
+  it('calls the API over the internal network, cached for the given time under the catalog tag', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { categories: [] }));
+    await expect(apiGet('v1/categories', { revalidate: 60, fetchImpl, requestTime })).resolves.toEqual({
+      categories: [],
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit & { next: unknown }];
+    expect(url).toBe('http://localhost:4000/api/v1/categories');
+    expect(init.next).toEqual({ revalidate: 60, tags: ['catalog'] });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('makes the page render at request time before calling the API (the build has no API)', async () => {
+    const calls: string[] = [];
+    const fetchImpl = async () => {
+      calls.push('fetch');
+      return json(200, {});
+    };
+    await apiGet('v1/categories', { fetchImpl, requestTime: async () => void calls.push('connection') });
+    expect(calls).toEqual(['connection', 'fetch']);
+  });
+
+  it("turns the API's error body into an ApiError", async () => {
+    const fetchImpl = async () => json(404, { error: { code: 'NOT_FOUND', message: 'Category x not found' } });
+    const error = await apiGet('v1/works?category=x', { fetchImpl, requestTime }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'Category x not found' });
+  });
+
+  it('still gives an ApiError when the error body is not JSON (a proxy error page)', async () => {
+    const fetchImpl = async () => new Response('<html>Bad gateway</html>', { status: 502, statusText: 'Bad Gateway' });
+    await expect(apiGet('v1/categories', { fetchImpl, requestTime })).rejects.toMatchObject({
+      status: 502,
+      code: 'HTTP_502',
+    });
+  });
+});
+
+describe('optional', () => {
+  it('logs an API failure and gives null, so the rest of the page still renders', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(optional(Promise.reject(new ApiError(500, 'INTERNAL', 'boom')), 'the shelf')).resolves.toBeNull();
+    expect(log).toHaveBeenCalledWith('Could not load the shelf', expect.any(ApiError));
+    log.mockRestore();
+  });
+
+  it("passes the value through, and rethrows Next's own control-flow errors instead of swallowing them", async () => {
+    await expect(optional(Promise.resolve([1]), 'x')).resolves.toEqual([1]);
+    const signal = (() => {
+      try {
+        notFound();
+      } catch (e) {
+        return e;
+      }
+    })();
+    await expect(optional(Promise.reject(signal), 'x')).rejects.toBe(signal);
+  });
+});

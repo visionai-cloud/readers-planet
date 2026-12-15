@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@rp/db';
+import type { CategoryNode } from '@rp/shared/catalog';
 import { visibleWork } from './visibility';
 
 export interface VisibleCategory {
@@ -42,13 +43,7 @@ export async function workCounts(db: PrismaClient, visible: VisibleCategory[]): 
   return new Map(rows.map((r) => [r.id, r.n]));
 }
 
-export interface CategoryNode {
-  path: string;
-  name: string;
-  nameUr: string | null;
-  workCount: number;
-  children: CategoryNode[];
-}
+export type { CategoryNode };
 
 export function buildTree(visible: VisibleCategory[], counts: Map<string, number>): CategoryNode[] {
   const nodes = new Map(

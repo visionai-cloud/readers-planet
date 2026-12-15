@@ -41,6 +41,9 @@ FROM deps AS web-build
 # Pages stay noindex unless the production build sets this to true.
 ARG ALLOW_INDEXING=false
 ENV ALLOW_INDEXING=${ALLOW_INDEXING}
+# The covers bucket's public URL, baked into the web build (next.config.ts); setting it at runtime has no effect.
+ARG COVERS_BASE_URL=
+ENV COVERS_BASE_URL=${COVERS_BASE_URL}
 RUN mkdir -p apps/web/public && pnpm turbo run build --filter=@rp/web
 
 FROM ${NODE_IMAGE} AS web
