@@ -19,8 +19,7 @@
   --color-warn: #9a5c00;
   --color-bad: #a32019;
   --color-whatsapp: #17804a;
-  --color-ring: #172033;
-  --color-ring-halo: #f2b33d;
+  --color-ring: #a47020;
 
   --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
@@ -34,11 +33,11 @@
   body {
     @apply bg-paper text-ink font-sans antialiased;
   }
-  /* One ring for every surface: the ink outline shows on light backgrounds, the marigold halo on dark ones. */
+  /* One outline for every surface: the deep amber is at least 3:1 on both light and dark backgrounds, and it uses
+     outline (not box-shadow), so component shadows can't hide it. */
   :focus-visible {
     outline: 3px solid var(--color-ring);
-    outline-offset: 3px;
-    box-shadow: 0 0 0 3px var(--color-ring-halo);
+    outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
     *,

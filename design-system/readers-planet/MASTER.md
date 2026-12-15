@@ -31,7 +31,7 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
-| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, drop zones; chevrons | 3.72:1 on white (WCAG 1.4.11) |
+| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones; chevrons | 3.72:1 on white (WCAG 1.4.11) |
 | `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.75:1 |
 | `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
 | `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
@@ -39,12 +39,11 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
 | `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
-| `ring` | `#172033` | Focus ring outline (shows on light surfaces) | 15.70:1 on paper, 16.27:1 on white |
-| `ring-halo` | `#F2B33D` | Focus ring halo (shows on dark surfaces) | 8.75:1 on ink |
+| `ring` | `#A47020` | Focus outline on every surface | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink |
 
 Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
 `#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
-(now the ink-outline-plus-marigold-halo ring below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
+(now the deep-amber `ring` outline below); chevrons `#8C96AB` were 2.97:1 (now `input-border`).
 
 Rules: never put raw hex in components, only tokens. Colour is never the only signal: stock states always have text
 ("In stock", "On order, about 3 weeks"), and errors say what's wrong next to the field.
@@ -76,9 +75,12 @@ Rules: never put raw hex in components, only tokens. Colour is never the only si
 - `prefers-reduced-motion: reduce` turns transitions and animations off.
 - Cart and filter sheets on mobile; the product page's sticky buy bar appears only after the main Add to cart
   button scrolls away. No entry popups.
-- Focus is always visible, on any surface, with no opt-in class: a 3 px `ring` outline at a 3 px offset plus a
-  3 px `ring-halo` box-shadow (`outline: 3px solid ring; outline-offset: 3px; box-shadow: 0 0 0 3px ring-halo`).
-  Inside clipped rows (for example search suggestions) use an inset 3 px `ring` outline instead.
+- Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid ring; outline-offset: 2px`.
+  The deep amber is at least 3:1 against every light and dark surface we use. Use `outline`, never `box-shadow`, for
+  focus: components use box-shadow for elevation, and it would silently replace a shadow-based ring.
+  Inside clipped rows (for example search suggestions) use an inset outline (`outline-offset: -3px`). Controls that
+  float on images or cover art (the wishlist button) use `outline-offset: 0`, so the ring sits against the control
+  itself, whatever the image behind it.
 
 ## Urdu and right-to-left
 
@@ -100,7 +102,7 @@ When shadcn/ui is added (`apps/web`, pinned CLI), its variables map to these tok
 | `--muted` / `--muted-foreground` | `soft` / `muted` |
 | `--accent` / `--accent-foreground` | `marigold-soft` / `ink` |
 | `--destructive` | `bad` |
-| `--border` / `--input` / `--ring` | `line` / `input-border` / `ring` (plus the `ring-halo` shadow) |
+| `--border` / `--input` / `--ring` | `line` / `input-border` / `ring` |
 | `--radius` | 10 px |
 
 ## Pre-delivery checklist (every UI PR)
