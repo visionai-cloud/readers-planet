@@ -70,3 +70,59 @@ test('search works without JavaScript, as a plain form', async ({ browser }) => 
   await expect(page.getByRole('region', { name: 'Books' }).getByRole('article').first()).toContainText('Atomic');
   await context.close();
 });
+
+test('a different search hides the old suggestions, so Enter cannot open one of them', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search books' });
+  await box.fill('atom');
+  await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible();
+  await box.fill('zz');
+  await box.press('ArrowDown');
+  await expect(box).toHaveAttribute('aria-expanded', 'false');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/search?q=zz');
+});
+
+test('suggestions arriving after the shopper has searched do not reopen over the results', async ({ page }) => {
+  await page.goto('/');
+  let release = () => {};
+  await page.route(/\/api\/v1\/search\/suggest/, async (route) => {
+    await new Promise<void>((resolve) => (release = resolve));
+    await route.continue().catch(() => {});
+  });
+  const box = page.getByRole('combobox', { name: 'Search books' });
+  await box.fill('atom');
+  await page.waitForTimeout(300); // past the debounce: the request is waiting on the network
+  await box.press('Enter');
+  await expect(page).toHaveURL('/search?q=atom');
+  release();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeHidden();
+});
+
+test('a search that is too short once spaces are trimmed is stopped with a message', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Search books' });
+  await box.fill(' a');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/');
+  await expect(box).toHaveJSProperty('validationMessage', 'Type at least 2 letters to search.');
+});
+
+test('?q= on a category page is ignored: same books, same canonical link, and filters do not carry it', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/categories/fiction?q=atomic');
+  await expect(results(page)).toHaveCount(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'http://localhost:3000/categories/fiction',
+  );
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page
+    .getByRole('complementary', { name: 'Filters' })
+    .getByRole('checkbox', { name: /^English \d/ })
+    .check();
+  await expect(page).toHaveURL('/categories/fiction?language=en');
+});

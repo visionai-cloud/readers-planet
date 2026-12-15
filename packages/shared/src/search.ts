@@ -59,3 +59,12 @@ export function searchTerm(raw: string): SearchTerm {
   const isbn = normalizeIsbn(text);
   return { text, contains: `%${escaped}%`, startsWith: `${escaped}%`, ...(isbn ? { isbn } : {}) };
 }
+
+/**
+ * The one rule for search text, shared by the API's schema and the storefront: 2–100 characters once trimmed, and at
+ * least 2 left after folding (two tatweels or two vowel marks fold to nothing, which would match every book).
+ */
+export function isSearchText(raw: string): boolean {
+  const q = raw.trim();
+  return q.length >= 2 && q.length <= 100 && foldUrdu(q).length >= 2;
+}

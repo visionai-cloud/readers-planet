@@ -204,19 +204,20 @@ describe('listingMetadata before launch', () => {
 
 describe('search listings', () => {
   it('reads the search text: trimmed, 2 to 100 characters, at least 2 left once Urdu marks are folded', () => {
-    expect(readListing({ q: '  atomic habits ' }).q).toBe('atomic habits');
-    expect(readListing({ q: 'پیر کامل' }).q).toBe('پیر کامل');
-    for (const q of ['a', ' ', 'x'.repeat(101), 'ًٌ']) expect(readListing({ q })).not.toHaveProperty('q');
+    expect(readListing({ q: '  atomic habits ' }, { search: true }).q).toBe('atomic habits');
+    expect(readListing({ q: 'پیر کامل' }, { search: true }).q).toBe('پیر کامل');
+    for (const q of ['a', ' ', 'x'.repeat(101), 'ًٌ'])
+      expect(readListing({ q }, { search: true })).not.toHaveProperty('q');
   });
 
   it('defaults to relevance when searching, so only a different sort is kept', () => {
-    expect(readListing({ q: 'atomic', sort: 'relevance' })).not.toHaveProperty('sort');
-    expect(readListing({ q: 'atomic', sort: 'newest' }).sort).toBe('newest');
-    expect(readListing({ sort: 'relevance' })).not.toHaveProperty('sort');
+    expect(readListing({ q: 'atomic', sort: 'relevance' }, { search: true })).not.toHaveProperty('sort');
+    expect(readListing({ q: 'atomic', sort: 'newest' }, { search: true }).sort).toBe('newest');
+    expect(readListing({ sort: 'relevance' }, { search: true })).not.toHaveProperty('sort');
   });
 
   it('keeps the search in every link, through filters and Clear all', () => {
-    const l = readListing({ q: 'atomic', language: 'ur', page: '2' });
+    const l = readListing({ q: 'atomic', language: 'ur', page: '2' }, { search: true });
     expect(listingHref('/search', l)).toBe('/search?q=atomic&language=ur&page=2');
     expect(listingHref('/search', withoutValue(l, 'language', 'ur'))).toBe('/search?q=atomic');
     expect(listingQuery(l)).toMatchObject({ q: 'atomic', language: ['ur'] });
@@ -227,5 +228,25 @@ describe('search listings', () => {
         ['format', 'PAPERBACK'],
       ]),
     ).toBe('/search?q=atomic&format=PAPERBACK');
+  });
+});
+
+describe('search text outside the search page', () => {
+  it('is ignored on category, all-books and author pages, so ?q= cannot make extra copies of them', () => {
+    expect(readListing({ q: 'atomic', language: 'ur' })).not.toHaveProperty('q');
+  });
+
+  it('keeps any listing with a search out of the index, should one slip through', () => {
+    const meta = listingMetadata('https://readersplanet.pk', {
+      title: 'All books',
+      description: 'All books.',
+      path: '/books',
+      listing: readListing({ q: 'atomic' }, { search: true }),
+      allowIndexing: true,
+    });
+    expect(meta).toMatchObject({
+      alternates: { canonical: 'https://readersplanet.pk/books' },
+      robots: { index: false },
+    });
   });
 });

@@ -51,12 +51,12 @@ test('the book page describes the book and its offer for search engines', async 
 test('a translation links back to the original, and the original to it', async ({ page }) => {
   await page.goto('/books/atomic-habits');
   await page
-    .getByRole('region', { name: 'In other languages' })
+    .getByRole('region', { name: 'Other versions' })
     .getByRole('link', { name: /Urdu translation/ })
     .click();
   await expect(page).toHaveURL('/books/atomic-habits-urdu');
   await expect(
-    page.getByRole('region', { name: 'In other languages' }).getByRole('link', { name: /Atomic Habits/ }),
+    page.getByRole('region', { name: 'Other versions' }).getByRole('link', { name: /Atomic Habits/ }),
   ).toHaveAttribute('href', '/books/atomic-habits');
 });
 

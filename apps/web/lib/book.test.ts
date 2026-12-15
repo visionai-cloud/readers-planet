@@ -1,6 +1,6 @@
 import type { WorkDetail } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { bookJsonLd, credits, editionDetails, pickEdition } from './book';
+import { bookJsonLd, credits, editionDetails, metaDescription, pickEdition, versionLabel } from './book';
 
 type Edition = WorkDetail['editions'][number];
 const edition = (over: Partial<Edition> = {}): Edition => ({
@@ -161,5 +161,54 @@ describe('bookJsonLd', () => {
     );
     for (const key of ['isbn', 'gtin13', 'publisher', 'bookFormat', 'numberOfPages'])
       expect(ld).not.toHaveProperty(key);
+  });
+});
+
+describe('versionLabel', () => {
+  const linked = (relationType: WorkDetail['translations'][number]['relationType'], languageCode = 'ur') => ({
+    slug: 'x',
+    title: 'X',
+    titleUr: null,
+    originalLanguage: 'en',
+    relationType,
+    editions: [
+      {
+        id: 'e',
+        format: 'PAPERBACK' as const,
+        languageCode,
+        publisher: null,
+        price: { pricePaisa: 85_000 },
+        availability: { state: 'in_stock' as const, canBuy: true },
+      },
+    ],
+  });
+
+  it('says what a linked book is: a translation into a language, an adaptation, an abridgement', () => {
+    expect(versionLabel(linked('TRANSLATION'))).toBe('Urdu translation');
+    expect(versionLabel(linked('ADAPTATION', 'en'))).toBe('Adaptation, English');
+    expect(versionLabel(linked('ABRIDGEMENT', 'en'))).toBe('Abridged edition, English');
+    expect(versionLabel(linked(null))).toBe('Urdu');
+  });
+});
+
+describe('metaDescription', () => {
+  const fallback = 'Atomic Habits by James Clear: Paperback, English, Rs 1,095.';
+
+  it('uses the description, on one line, when it is short', () => {
+    expect(metaDescription('Small habits,\n\n big   results.', fallback)).toBe('Small habits, big results.');
+  });
+
+  it('falls back to the generated line when the description is missing or blank', () => {
+    expect(metaDescription(null, fallback)).toBe(fallback);
+    expect(metaDescription('  \n ', fallback)).toBe(fallback);
+  });
+
+  it('cuts a long description at a word, with an ellipsis, never inside a character', () => {
+    const long = 'word '.repeat(60) + 'end';
+    const out = metaDescription(long, fallback);
+    expect(out.endsWith('word…')).toBe(true);
+    expect(Array.from(out).length).toBeLessThanOrEqual(155);
+    const urdu = 'کتاب '.repeat(60);
+    expect(metaDescription(urdu, fallback)).toMatch(/^(کتاب )+کتاب…$/u);
   });
 });

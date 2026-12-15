@@ -1,4 +1,4 @@
-import { foldUrdu, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { isSearchText, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
@@ -57,7 +57,8 @@ function price(raw: string | string[] | undefined): number | undefined {
   return paisa != null && paisa <= MAX_PRICE_PAISA ? paisa : undefined;
 }
 
-export function readListing(sp: SearchParams): Listing {
+/** `search`: read the search text too (the search page only; elsewhere `?q=` would make extra copies of a page). */
+export function readListing(sp: SearchParams, { search = false } = {}): Listing {
   const listing: Listing = {
     language: values(sp.language, (v): v is string => LANGUAGE.test(v)),
     format: values(sp.format, isOneOf(BOOK_FORMATS)),
@@ -66,8 +67,7 @@ export function readListing(sp: SearchParams): Listing {
     page: 1,
   };
   const q = one(sp.q);
-  // The API's rule: 2–100 characters, and at least 2 left once Urdu vowel marks and tatweels are folded away.
-  if (q.length >= 2 && q.length <= 100 && foldUrdu(q).length >= 2) listing.q = q;
+  if (search && isSearchText(q)) listing.q = q;
   const sort = one(sp.sort);
   // The default sort (relevance when searching, newest otherwise) is left out, so each listing has one URL;
   // relevance without a search means nothing.
@@ -118,7 +118,8 @@ export const listingHref = (base: string, l: Listing) =>
 export function formHref(base: string, fields: Iterable<[string, string]>): string {
   const params: SearchParams = {};
   for (const [key, value] of fields) params[key] = [params[key] ?? []].flat().concat(value);
-  return listingHref(base, { ...readListing(params), page: 1 });
+  // Only the search page's forms carry a search text, so it can always be read here.
+  return listingHref(base, { ...readListing(params, { search: true }), page: 1 });
 }
 
 /** How many filter values and price bounds are set (the Filter button's badge). */
@@ -184,7 +185,7 @@ export function listingMetadata(
     allowIndexing,
   }: { title: string; description: string; path: string; listing: Listing; allowIndexing: boolean },
 ): Metadata {
-  const variant = hasFilters(listing) || listing.sort != null;
+  const variant = hasFilters(listing) || listing.sort != null || listing.q != null;
   const canonical = new URL(variant ? path : listingHref(path, listing), origin);
   return {
     title,

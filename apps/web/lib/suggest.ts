@@ -1,12 +1,9 @@
-import { foldUrdu } from '@rp/shared';
+import { isSearchText } from '@rp/shared';
 import type { SearchSuggestions } from '@rp/shared/catalog';
 import { authorHref, bookHref, searchHref } from './routes';
 
-/** Whether to ask for suggestions: 2–100 characters with at least 2 left once Urdu marks are folded (the API's rule). */
-export function canSuggest(raw: string): boolean {
-  const q = raw.trim();
-  return q.length >= 2 && q.length <= 100 && foldUrdu(q).length >= 2;
-}
+/** Whether to ask for suggestions: the API's rule for search text. */
+export const canSuggest = isSearchText;
 
 /** The suggestions endpoint, on this site (Caddy, or Next in development, passes /api to the API). */
 export const suggestUrl = (raw: string) => `/api/v1/search/suggest?${new URLSearchParams({ q: raw.trim() })}`;

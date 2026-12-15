@@ -105,3 +105,32 @@ export function bookJsonLd(origin: string, work: WorkDetail, e: Edition, coverUr
     },
   };
 }
+
+const RELATION_LABELS = { ADAPTATION: 'Adaptation', ABRIDGEMENT: 'Abridged edition' } as const;
+
+/**
+ * What a linked book is, for the "Other versions" list: "Urdu translation", "Adaptation, English",
+ * "Abridged edition, English". The language is the linked book's first edition's.
+ */
+export function versionLabel(t: WorkDetail['translations'][number]): string {
+  const language = t.editions[0] ? languageName(t.editions[0].languageCode) : null;
+  if (t.relationType === 'ADAPTATION' || t.relationType === 'ABRIDGEMENT') {
+    return [RELATION_LABELS[t.relationType], language].filter(Boolean).join(', ');
+  }
+  if (t.relationType === 'TRANSLATION') return language ? `${language} translation` : 'Translation';
+  return language ?? 'Other version';
+}
+
+/**
+ * A meta description: the book's own description on one line, cut at a word to at most `max` characters with "…"
+ * (counted in code points, so an Urdu letter is never split), or `fallback` when there is none.
+ */
+export function metaDescription(text: string | null, fallback: string, max = 155): string {
+  const flat = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!flat) return fallback;
+  const chars = Array.from(flat);
+  if (chars.length <= max) return flat;
+  const cut = chars.slice(0, max - 1).join('');
+  const atWord = cut.slice(0, cut.lastIndexOf(' ')).trimEnd();
+  return (atWord.length > max / 2 ? atWord : cut).replace(/[\s.,;:!?،]+$/u, '') + '…';
+}

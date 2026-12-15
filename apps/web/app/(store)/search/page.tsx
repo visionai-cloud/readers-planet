@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getSuggestions, getWorks, optional, orNotFound } from '@/lib/api';
+import { getWorks, orNotFound } from '@/lib/api';
 import { listingQuery, readListing, type SearchParams } from '@/lib/listing';
-import { authorHref } from '@/lib/routes';
 
 type Props = { searchParams: Promise<SearchParams> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { q } = readListing(await searchParams);
+  const { q } = readListing(await searchParams, { search: true });
   return {
     title: q ? `Search: ${q}` : 'Search',
     // Search results are never indexed (endless near-duplicate pages); their links may be followed once launched.
@@ -17,7 +16,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 
 /** Search results: the listing view with the search kept in every link, most relevant first. */
 export default async function SearchPage({ searchParams }: Props) {
-  const listing = readListing(await searchParams);
+  const listing = readListing(await searchParams, { search: true });
   const trail = [
     { name: 'Home', path: '/' },
     { name: 'Search', path: '/search' },
@@ -35,11 +34,7 @@ export default async function SearchPage({ searchParams }: Props) {
     );
   }
 
-  const [data, suggestions] = await Promise.all([
-    orNotFound(getWorks(listingQuery(listing))),
-    // Matching authors are a shortcut, not the results: the page works without them.
-    optional(getSuggestions(listing.q), 'matching authors'),
-  ]);
+  const data = await orNotFound(getWorks(listingQuery(listing)));
 
   return (
     <ListingView
@@ -48,14 +43,7 @@ export default async function SearchPage({ searchParams }: Props) {
       trail={trail}
       listing={listing}
       data={data}
-      nav={{
-        items: (suggestions?.authors ?? []).map((a) => ({
-          name: a.name,
-          nameUr: a.nameUr,
-          href: authorHref(a.slug),
-          count: a.workCount,
-        })),
-      }}
+      nav={{ items: [] }}
       empty={{
         title: `No books match “${listing.q}”`,
         description: 'Check the spelling, or try the author’s name, the publisher or the ISBN.',

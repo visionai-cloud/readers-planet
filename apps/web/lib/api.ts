@@ -1,10 +1,4 @@
-import type {
-  CategoryNode,
-  ContributorProfile,
-  SearchSuggestions,
-  WorkDetail,
-  WorkListResponse,
-} from '@rp/shared/catalog';
+import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
 import { notFound, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
@@ -111,4 +105,3 @@ export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${en
 export const getContributor = cache((slug: string) =>
   apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),
 );
-export const getSuggestions = cache((q: string) => apiGet<SearchSuggestions>(`v1/search/suggest${queryString({ q })}`));

@@ -8,7 +8,7 @@ import { BookCover } from '@/components/store/book-cover';
 import { LinkPending } from '@/components/store/link-pending';
 import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { getWork, orNotFound } from '@/lib/api';
-import { bookJsonLd, credits, editionDetails, pickEdition } from '@/lib/book';
+import { bookJsonLd, credits, editionDetails, metaDescription, pickEdition, versionLabel } from '@/lib/book';
 import { coverUrl } from '@/lib/covers';
 import { editionLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
@@ -42,9 +42,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const cover = coverUrl(edition.coverPath, process.env.COVERS_BASE_URL);
   return {
     title: `${work.title}${by}`,
-    description:
-      work.description?.slice(0, 155) ??
+    description: metaDescription(
+      work.description,
       `${work.title}${by}: ${editionLabel(edition.format, edition.languageCode)}, ${formatPKR(edition.price.pricePaisa)}. Cash on delivery across Pakistan.`,
+    ),
     // One page per book: choosing another edition (?edition=) is the same page.
     alternates: { canonical: new URL(bookHref(work.slug), siteUrl()).toString() },
     ...(cover ? { openGraph: { images: [cover] } } : {}),
@@ -88,6 +89,8 @@ export default async function BookPage(props: Props) {
               author={authors[0]?.name}
               coverPath={edition.coverPath}
               sizes="(min-width: 1024px) 360px, 112px"
+              // The page's largest image on desktop: load it at once, ahead of the rest.
+              eager
             />
           </div>
 
@@ -209,9 +212,9 @@ export default async function BookPage(props: Props) {
             )}
 
             {(work.original || work.translations.length > 0) && (
-              <section aria-labelledby="languages">
-                <h2 id="languages" className="pb-2 font-serif text-xl font-semibold lg:text-2xl">
-                  In other languages
+              <section aria-labelledby="versions">
+                <h2 id="versions" className="pb-2 font-serif text-xl font-semibold lg:text-2xl">
+                  Other versions
                 </h2>
                 <ul className="flex flex-col gap-1">
                   {work.original && (
@@ -240,11 +243,10 @@ export default async function BookPage(props: Props) {
                             {t.titleUr}
                           </span>
                         )}
-                        {t.editions[0] && (
-                          <span className="text-ink-3">
-                            {languageName(t.editions[0].languageCode)}, {formatPKR(t.editions[0].price.pricePaisa)}
-                          </span>
-                        )}
+                        <span className="text-ink-3">
+                          {versionLabel(t)}
+                          {t.editions[0] && `, ${formatPKR(t.editions[0].price.pricePaisa)}`}
+                        </span>
                         <LinkPending />
                       </Link>
                     </li>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldUrdu, searchTerm } from './search';
+import { foldUrdu, isSearchText, searchTerm } from './search';
 
 describe('searchTerm', () => {
   it('trims, collapses spaces and lowercases for matching', () => {
@@ -56,5 +56,18 @@ describe('foldUrdu', () => {
   it('folds yeh with hamza the same whether typed as one letter or as yeh plus hamza', () => {
     expect(foldUrdu('ک\u06CC\u0654ی')).toBe(foldUrdu('ک\u0626ی'));
     expect(foldUrdu('ک\u0626ی')).toBe('ک\u0626ی');
+  });
+});
+
+describe('isSearchText', () => {
+  it('is the one rule for search text: 2 to 100 characters once trimmed, at least 2 left after folding Urdu', () => {
+    expect(isSearchText('at')).toBe(true);
+    expect(isSearchText('  atomic habits ')).toBe(true);
+    expect(isSearchText('پیر کامل')).toBe(true);
+    expect(isSearchText('a')).toBe(false);
+    expect(isSearchText(' a ')).toBe(false);
+    expect(isSearchText('ًٌ')).toBe(false);
+    expect(isSearchText('x'.repeat(100))).toBe(true);
+    expect(isSearchText('x'.repeat(101))).toBe(false);
   });
 });

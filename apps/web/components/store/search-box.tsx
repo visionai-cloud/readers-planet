@@ -5,6 +5,7 @@ import type { SearchSuggestions } from '@rp/shared/catalog';
 import { SearchIcon } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { isSearchText } from '@rp/shared';
 import { searchHref } from '@/lib/routes';
 import { canSuggest, suggestOptions, suggestUrl, type SuggestOption } from '@/lib/suggest';
 import { cn } from '@/lib/utils';
@@ -25,10 +26,12 @@ export function SearchBox({ className }: { className?: string }) {
   const params = useSearchParams();
   const current = pathname === '/search' ? (params.get('q') ?? '') : '';
   const [query, setQuery] = useState(current);
-  const [options, setOptions] = useState<SuggestOption[]>([]);
+  // Suggestions belong to the query they were fetched for; once the field changes they are stale and can't be chosen.
+  const [suggested, setSuggested] = useState<{ query: string; options: SuggestOption[] }>({ query: '', options: [] });
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const typed = useRef(false);
+  const pending = useRef<{ request: AbortController; timer: ReturnType<typeof setTimeout> } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const listId = useId();
@@ -68,21 +71,32 @@ export function SearchBox({ className }: { className?: string }) {
       try {
         const res = await fetch(suggestUrl(query), { signal: request.signal, headers: { accept: 'application/json' } });
         if (!res.ok) return;
-        setOptions(suggestOptions(query, (await res.json()) as SearchSuggestions));
+        const data = (await res.json()) as SearchSuggestions;
+        // The shopper may have searched or picked something meanwhile: a late answer must not reopen the list.
+        if (request.signal.aborted || !typed.current) return;
+        setSuggested({ query: query.trim(), options: suggestOptions(query, data) });
         setActive(-1);
         setOpen(true);
       } catch {
         // Cancelled, or offline: no suggestions.
       }
     }, 150);
+    pending.current = { request, timer };
     return () => {
       clearTimeout(timer);
       request.abort();
     };
   }, [query]);
 
+  const options = suggested.query === query.trim() ? suggested.options : [];
+  const shown = open && options.length > 0;
+
   const go = (href: string) => {
     typed.current = false;
+    if (pending.current) {
+      clearTimeout(pending.current.timer);
+      pending.current.request.abort();
+    }
     setOpen(false);
     router.push(href);
   };
@@ -97,10 +111,10 @@ export function SearchBox({ className }: { className?: string }) {
       e.preventDefault();
       setOpen(true);
       setActive((i) => (i <= 0 ? n - 1 : i - 1));
-    } else if (e.key === 'Enter' && open && active >= 0) {
+    } else if (e.key === 'Enter' && shown && active >= 0) {
       e.preventDefault();
       go(options[active]!.href);
-    } else if (e.key === 'Escape' && open) {
+    } else if (e.key === 'Escape' && shown) {
       e.preventDefault();
       setOpen(false);
       setActive(-1);
@@ -131,6 +145,12 @@ export function SearchBox({ className }: { className?: string }) {
       className={cn('relative flex', className)}
       onSubmit={(e) => {
         e.preventDefault();
+        // The browser's minLength counts spaces; the search rule doesn't. Say so here instead of on an empty page.
+        if (!isSearchText(query)) {
+          input.current?.setCustomValidity('Type at least 2 letters to search.');
+          input.current?.reportValidity();
+          return;
+        }
         go(searchHref(query.trim()));
       }}
     >
@@ -149,16 +169,18 @@ export function SearchBox({ className }: { className?: string }) {
           value={query}
           onChange={(e) => {
             typed.current = true;
+            e.target.setCustomValidity('');
+            setActive(-1);
             setQuery(e.target.value);
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setOpen(false)}
           onFocus={() => options.length > 0 && typed.current && canSuggest(query) && setOpen(true)}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={shown}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={open && active >= 0 ? options[active]?.id : undefined}
+          aria-activedescendant={shown && active >= 0 ? options[active]?.id : undefined}
           placeholder="Title, author, ISBN or publisher…"
           autoComplete="off"
           enterKeyHint="search"
@@ -174,13 +196,13 @@ export function SearchBox({ className }: { className?: string }) {
       </div>
 
       <p role="status" className="sr-only">
-        {open ? `${books.length + authors.length} suggestions` : ''}
+        {shown ? `${books.length + authors.length} suggestions` : ''}
       </p>
       <ul
         id={listId}
         role="listbox"
         aria-label="Suggestions"
-        hidden={!open}
+        hidden={!shown}
         // Keep focus in the field while choosing with the mouse.
         onMouseDown={(e) => e.preventDefault()}
         className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-[70dvh] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface py-1.5 shadow-lg"
