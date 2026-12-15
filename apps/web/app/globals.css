@@ -3,6 +3,8 @@
 /* Design tokens: design-system/readers-planet/MASTER.md. Contrast pairs are checked by lib/design-tokens.test.ts.
    Names avoid shadcn/ui's (muted, ring, border, input…), which map onto these when shadcn is added. */
 @theme {
+  /* Drop Tailwind's stock palette: only the tokens below (and their tested contrast pairs) exist as utilities. */
+  --color-*: initial;
   --color-paper: #fbfbf9;
   --color-surface: #ffffff;
   --color-soft: #f0f2f6;

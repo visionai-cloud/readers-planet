@@ -4,7 +4,8 @@ The single source of truth for colour, type, spacing, motion and accessibility o
 Built from the approved mockups (`design/`), checked with the `ui-ux-pro-max` skill on 15 Dec 2026.
 Code uses the tokens in `apps/web/app/globals.css`, the only copy code may use; `apps/web/lib/design-tokens.test.ts`
 checks every pair below against it. The mockups in `design/` keep their own copies of these values for reference;
-they were brought in line on 15 Dec 2026 but aren't tested, so when they differ, `globals.css` wins.
+they were brought in line on 15 Dec 2026 but hard-code values across many files and aren't tested. Never copy
+hex values from a mockup; when they differ, `globals.css` wins.
 Page-specific rules, when needed, go in `pages/<page>.md` and override this file.
 
 ## Direction
@@ -31,7 +32,7 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
-| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 3.72:1 on white, 3.61:1 on paper, 3.32:1 on soft (WCAG 1.4.11) |
+| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 3.72:1 on white, 3.59:1 on paper, 3.32:1 on soft (WCAG 1.4.11) |
 | `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.75:1 |
 | `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
 | `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
@@ -48,8 +49,9 @@ Fixed during the check (the mockups used these; code must not): amber text `#B26
 
 Chevrons and other small icons use `ink-3` (7.35:1), not `input-border`, so retuning control borders never changes them.
 
-Rules: never put raw hex in components, only tokens. Colour is never the only signal: stock states always have text
-("In stock", "On order, about 3 weeks"), and errors say what's wrong next to the field.
+Rules: never put raw hex in components, only tokens. `globals.css` resets Tailwind's stock palette (`--color-*: initial`),
+so utilities like `text-amber-600` don't exist; a test checks the reset. Colour is never the only signal: stock states always have text
+("In stock", "On order, about [N] weeks", with the real lead time from the catalog), and errors say what's wrong next to the field.
 
 ## Typography
 
@@ -81,7 +83,8 @@ Rules: never put raw hex in components, only tokens. Colour is never the only si
 - Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid focus; outline-offset: 2px`.
   The deep amber is at least 3:1 against every light and dark surface we use, but only 2.30:1 against marigold, so
   never place a focusable element flush on a marigold fill: the 2 px offset must land on paper, white, soft or ink.
-  Where a field is joined to a marigold button (the search bar), the side touching the button is the one accepted gap. Use `outline`, never `box-shadow`, for
+  Where a field is joined to a marigold button (the search bar), ring the whole group with `:focus-within` and drop
+  the field's own outline, so no part of the ring is drawn on marigold. Use `outline`, never `box-shadow`, for
   focus: components use box-shadow for elevation, and it would silently replace a shadow-based ring.
   Inside clipped rows (for example search suggestions) use an inset outline (`outline-offset: -3px`). Controls that
   float on images or cover art (the wishlist button) use `outline-offset: 0`, so the ring sits against the control

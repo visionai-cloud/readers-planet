@@ -41,3 +41,10 @@ describe('design tokens meet WCAG contrast', () => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(min);
   });
 });
+
+describe('colour utilities', () => {
+  it("resets Tailwind's stock palette, so only the tested tokens can be used (no text-amber-600, text-gray-400…)", () => {
+    const theme = css.slice(css.indexOf('@theme'));
+    expect(theme).toMatch(/@theme\s*\{\s*(\/\*[\s\S]*?\*\/\s*)?--color-\*\s*:\s*initial;/);
+  });
+});

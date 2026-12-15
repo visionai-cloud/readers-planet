@@ -92,7 +92,7 @@
           '<a class="icon-btn" href="m-home.html#menu" aria-label="Open menu" data-open="menu">' + ic.menu + '<span>Menu</span></a>' +
           '<a class="logo" href="m-home.html">' + ic.logo + '<span>Readers Planet</span></a>' +
           '<a class="icon-btn" href="m-signin.html" aria-label="Sign in">' + ic.user + '<span>Sign in</span></a>' + cart + '</div>' +
-          (opts.search === false ? '' : '<form class="search" role="search" action="m-search.html"><label class="sr" for="q">Search books</label><input id="q" name="q" type="search" placeholder="Title, author, ISBN or publisher" value="' + esc(opts.q || '') + '"><button type="submit" aria-label="Search">' + ic.search + '</button></form>') +
+          (opts.search === false ? '' : '<form class="search" role="search" action="m-search.html"><label class="sr" for="q">Search books</label><div class="sgroup"><input id="q" name="q" type="search" placeholder="Title, author, ISBN or publisher" value="' + esc(opts.q || '') + '"><button type="submit" aria-label="Search">' + ic.search + '</button></div></form>') +
           '</header>';
       }
       document.getElementById('hdr').outerHTML = h;
