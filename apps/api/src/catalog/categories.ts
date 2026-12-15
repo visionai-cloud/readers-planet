@@ -37,7 +37,7 @@ export async function workCounts(db: PrismaClient, visible: VisibleCategory[]): 
       AND (d.path = a.path OR left(d.path, length(a.path) + 1) = a.path || '/')
     JOIN "WorkCategory" wc ON wc."categoryId" = d.id
     JOIN "Work" w ON w.id = wc."workId"
-    WHERE a.id = ANY(${ids}::uuid[]) AND ${visibleWork('w', ids)}
+    WHERE a.id = ANY(${ids}::uuid[]) AND ${visibleWork('w', null)} -- the join to d already ensures a visible category
     GROUP BY a.id`;
   return new Map(rows.map((r) => [r.id, r.n]));
 }

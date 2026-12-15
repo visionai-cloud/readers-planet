@@ -117,6 +117,29 @@ describe('GET /api/v1/works', () => {
     expect(cheap.body.items[1].edition.id).toBe(fx.editions.e2.id);
   });
 
+  it('shows a buyable edition before a default one that cannot be bought, on cards and the book page', async () => {
+    // the-thriller's only (default) edition is out of print; add an in-stock paperback.
+    const w = await db.work.findUniqueOrThrow({ where: { slug: 'the-thriller' } });
+    const buyable = await db.edition.create({
+      data: {
+        workId: w.id,
+        titleAsPrinted: 'x',
+        languageCode: 'en',
+        format: 'PAPERBACK',
+        pricePaisa: 200_000,
+        stockQty: 2,
+      },
+    });
+    try {
+      const card = (await get('/api/v1/works?category=fiction/thrillers')).body.items[0];
+      expect(card.edition).toMatchObject({ id: buyable.id, availability: { state: 'in_stock', canBuy: true } });
+      const page = (await get('/api/v1/works/the-thriller')).body;
+      expect(page.editions.map((e: { id: string }) => e.id)).toEqual([buyable.id, fx.editions.e6.id]);
+    } finally {
+      await db.edition.delete({ where: { id: buyable.id } });
+    }
+  });
+
   it('filters by language, publisher and author', async () => {
     expect(slugs((await get('/api/v1/works?category=fiction&language=ur')).body)).toEqual(['peer-e-kamil']);
     expect(slugs((await get('/api/v1/works?publisher=pub-urdu')).body)).toEqual(['peer-e-kamil', 'atomic-habits-urdu']);
@@ -205,10 +228,11 @@ describe('GET /api/v1/works/:slug', () => {
       series: [{ slug: 'habits', name: 'Habits', position: 1 }],
       original: null,
     });
+    // Buyable first (in stock, then the orderable hardcover), then the cheaper paperback that is out of stock.
     expect(body.editions.map((e: { id: string }) => e.id)).toEqual([
       fx.editions.e1.id,
-      fx.editions.e2.id,
       fx.editions.e3.id,
+      fx.editions.e2.id,
     ]);
     expect(body.editions[0]).toMatchObject({
       isDefault: true,

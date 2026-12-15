@@ -45,14 +45,16 @@ const ORDER: Record<ListQuery['sort'], Prisma.Sql> = {
 };
 
 /**
- * Copies sold in the last 90 days, for the works being listed only. Only confirmed or completed orders count:
- * an unconfirmed COD order costs nothing to place, so counting it would let anyone push a title up the bestsellers.
+ * Copies sold in the last 90 days, for the works being listed only. Only confirmed or completed orders that weren't
+ * refused at the door or refunded count: unconfirmed or refused COD orders cost nothing to place, so counting them
+ * would let anyone push a title up the bestsellers.
  */
 const SOLD = sql`LEFT JOIN (
   SELECT ed."workId", SUM(oi.quantity) AS sold
   FROM "OrderItem" oi JOIN "Edition" ed ON ed.id = oi."editionId" JOIN "Order" o ON o.id = oi."orderId"
   WHERE ed."workId" IN (SELECT "workId" FROM m)
     AND o."placedAt" > now() - interval '90 days' AND o.status IN ('CONFIRMED', 'COMPLETED')
+    AND o."fulfilmentStatus" <> 'RETURNED_TO_ORIGIN' AND o."paymentStatus" <> 'REFUNDED'
   GROUP BY ed."workId") s ON s."workId" = m."workId"`;
 
 type FacetRow = { facet: string; value: string | null; label: string | null; count: number };
@@ -65,12 +67,13 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
   const f = facetFlags(q);
   const where = sql`${base(q, scopeIds)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
 
-  // Each matching work once, shown with its default edition if that matches, otherwise its cheapest match.
+  // Each matching work once, shown with its best matching edition: one that can be bought first, then the default,
+  // then the cheapest. A default edition that is out of print never hides an in-stock one.
   const pageRows = db.$queryRaw<{ workId: string; editionId: string }[]>`
     WITH m AS (
       SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId", ${PAY} AS pay
       ${FROM} WHERE ${where}
-      ORDER BY e."workId", e."isDefault" DESC, ${PAY} ASC, e.id
+      ORDER BY e."workId", (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id
     )
     SELECT m."workId", m."editionId" FROM m JOIN "Work" w ON w.id = m."workId"
     ${q.sort === 'bestselling' ? SOLD : empty}

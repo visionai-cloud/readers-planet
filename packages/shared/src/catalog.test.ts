@@ -57,6 +57,11 @@ describe('effectivePrice', () => {
     expect(effectivePrice({ pricePaisa: 120_000, salePricePaisa: null })).toEqual({ pricePaisa: 120_000 });
   });
 
+  it('rounds the percentage down, so a badge never overstates the discount', () => {
+    expect(effectivePrice({ pricePaisa: 100_000, salePricePaisa: 75_500 }).percentOff).toBe(24);
+    expect(effectivePrice({ pricePaisa: 1_000, salePricePaisa: 4 }).percentOff).toBe(99);
+  });
+
   it("doesn't show a 0% discount", () => {
     expect(effectivePrice({ pricePaisa: 100_000, salePricePaisa: 99_900 })).toEqual({
       pricePaisa: 99_900,
@@ -94,6 +99,23 @@ describe('listQuerySchema', () => {
       page: 2,
       pageSize: 48,
     });
+  });
+
+  it('treats empty values as not set (a filter form with blank price boxes)', () => {
+    expect(listQuerySchema.parse({ priceMin: '', priceMax: '', language: '', category: '' })).toEqual({
+      sort: 'newest',
+      page: 1,
+      pageSize: 24,
+    });
+  });
+
+  it('accepts repeated keys as well as comma lists, and removes duplicates', () => {
+    expect(listQuerySchema.parse({ language: ['en', 'ur,fr', 'en'] }).language).toEqual(['en', 'ur', 'fr']);
+    expect(listQuerySchema.parse({ publisher: Array(25).fill('a') }).publisher).toEqual(['a']);
+  });
+
+  it('accepts language codes with subtags, as stored on editions', () => {
+    expect(listQuerySchema.parse({ language: 'pa-Arab,en-GB' }).language).toEqual(['pa-Arab', 'en-GB']);
   });
 
   it('rejects bad values', () => {

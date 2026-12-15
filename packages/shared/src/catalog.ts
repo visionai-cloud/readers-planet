@@ -51,14 +51,15 @@ export interface Price {
   pricePaisa: number;
   /** The normal price, when on sale. */
   wasPaisa?: number;
-  /** Rounded percentage off, when it is at least 1%. */
+  /** Percentage off, rounded down, when it is at least 1%. */
   percentOff?: number;
 }
 
 /** One price line per edition: the sale price if there is one, with the old price and percentage off. */
 export function effectivePrice(e: { pricePaisa: number; salePricePaisa: number | null }): Price {
   if (e.salePricePaisa == null || e.salePricePaisa >= e.pricePaisa) return { pricePaisa: e.pricePaisa };
-  const percentOff = Math.round(((e.pricePaisa - e.salePricePaisa) / e.pricePaisa) * 100);
+  // Rounded down, so a badge never overstates the discount (24.5% shows as 24%).
+  const percentOff = Math.floor(((e.pricePaisa - e.salePricePaisa) / e.pricePaisa) * 100);
   return { pricePaisa: e.salePricePaisa, wasPaisa: e.pricePaisa, ...(percentOff >= 1 ? { percentOff } : {}) };
 }
 

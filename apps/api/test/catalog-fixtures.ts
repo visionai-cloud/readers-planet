@@ -136,7 +136,12 @@ export async function loadCatalogFixtures(db: PrismaClient) {
 
   // Bestselling: five confirmed copies of Peer-e-Kamil. Fifty copies of The Thriller sit in an unconfirmed COD
   // order, which must not count (anyone could place such orders to push a title up).
-  const sale = async (status: 'CONFIRMED' | 'PENDING_CONFIRMATION', editionId: string, quantity: number) => {
+  const sale = async (
+    status: 'CONFIRMED' | 'PENDING_CONFIRMATION',
+    editionId: string,
+    quantity: number,
+    fulfilmentStatus: 'UNFULFILLED' | 'RETURNED_TO_ORIGIN' = 'UNFULFILLED',
+  ) => {
     const total = 100_000 * quantity;
     const order = await db.order.create({
       data: {
@@ -147,6 +152,7 @@ export async function loadCatalogFixtures(db: PrismaClient) {
         shipLine1: 'B',
         paymentMethod: 'COD',
         status,
+        fulfilmentStatus,
         subtotalPaisa: total,
         shippingPaisa: 0,
         totalPaisa: total,
@@ -166,6 +172,8 @@ export async function loadCatalogFixtures(db: PrismaClient) {
   };
   await sale('CONFIRMED', e5.id, 5);
   await sale('PENDING_CONFIRMATION', e6.id, 50);
+  // Confirmed on the phone, then refused at the door: also must not count.
+  await sale('CONFIRMED', e6.id, 50, 'RETURNED_TO_ORIGIN');
 
   return { editions: { e1, e2, e3, e4, e5, e6 }, categories: { hidden, classics, thrillers } };
 }
