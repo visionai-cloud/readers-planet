@@ -81,7 +81,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #F2B33D;outline-offset:2p
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
 class Component extends DCLogic {
   renderVals() {
-    const S = [['Quote saved', '[9 Dec]', 'done'], ['Files checked', '[9 Dec], 1 warning accepted', 'done'], ['Proof approved', '[10 Dec, 11:20 am]', 'done'], ['Payment received', '[50]% deposit by JazzCash, [10 Dec]', 'done'], ['Printing', 'Started [Thu 12 Dec]', 'now'], ['Binding', 'Next', 'next'], ['Quality check', 'We photograph a copy and send it to you on WhatsApp', 'next'], ['Shipped', 'Expected [Tue 17 Dec]', 'next']];
+    const S = [['Quote saved', '[9 Dec]', 'done'], ['Files checked', '[9 Dec], 1 warning accepted', 'done'], ['Proof approved', '[10 Dec, 11:20 am]', 'done'], ['Payment received', 'Paid in full by JazzCash, [10 Dec]', 'done'], ['Printing', 'Started [Thu 12 Dec]', 'now'], ['Binding', 'Next', 'next'], ['Quality check', 'We photograph a copy and send it to you on WhatsApp', 'next'], ['Shipped', 'Expected [Tue 17 Dec]', 'next']];
     return {
       stages: S.map(([title, when, st], i) => ({ title, when, mark: st === 'done' ? '✓' : String(i + 1), line: i < S.length - 1,
         dot: 'width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; box-sizing: border-box; ' + (st === 'done' ? 'background: #1E7B4F; color: #FFFFFF' : st === 'now' ? 'background: #F2B33D; color: #172033; box-shadow: 0 0 0 4px #FFF4DC' : 'background: #FFFFFF; color: #5F6778; border: 2px solid #C5CBD6') }))

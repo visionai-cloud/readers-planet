@@ -75,7 +75,7 @@ Design rules from the competitor research:
   - homepage "shelves" (New Releases, Bestsellers, Coming Soon / Pre-order, Urdu, …), each with View All
   - two-tap category menus on mobile
   - stock states: In stock, Pre-order with expected date, Available in N weeks on order, Out of stock with notify-me
-  - Request a Book, Bank Card Discounts, and a full help footer
+  - Request a Book and a full help footer. Bank Card Discounts wait for a card gateway: not in v1 (docs/ARCHITECTURE.md §2)
   - fix its weak spots: unlabelled cart icon, too many price lines, slow mobile pages, client-only rendering
 - **Trust and delivery messaging: OBO** (onlinebooksoutlet.com). Show real review counts, COD nationwide,
   the free-delivery threshold and WhatsApp support near the decision points.

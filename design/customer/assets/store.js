@@ -87,7 +87,7 @@
         h = '<header class="hdr"><div class="back-bar"><a class="icon-btn" href="' + (opts.back || 'm-home.html') + '" aria-label="Back">' + ic.back + '</a><h1>' + opts.title + '</h1>' +
           (opts.noCart ? '' : '<a class="icon-btn" href="m-search.html" aria-label="Search">' + ic.search + '</a>' + cart) + '</div></header>';
       } else {
-        h = (opts.strip === false ? '' : '<div class="strip"><span>Cash on delivery across Pakistan</span><a href="#bank-offers">Bank offers</a></div>') +
+        h = (opts.strip === false ? '' : '<div class="strip"><span>Cash on delivery across Pakistan</span><a href="m-track.html">Track order</a></div>') +
           '<header class="hdr"><div class="bar">' +
           '<a class="icon-btn" href="m-home.html#menu" aria-label="Open menu" data-open="menu">' + ic.menu + '<span>Menu</span></a>' +
           '<a class="logo" href="m-home.html">' + ic.logo + '<span>Readers Planet</span></a>' +
@@ -99,7 +99,7 @@
     },
 
     footer() {
-      const links = ['About us', 'Contact us', 'Delivery and charges', 'Payment methods', 'Track your order', 'Returns and refunds', 'Cancel an order', 'Request a book', 'Bank card offers', 'Print on demand', 'FAQ', 'Privacy policy', 'Terms and conditions', 'Careers'];
+      const links = ['About us', 'Contact us', 'Delivery and charges', 'Payment methods', 'Track your order', 'Returns and refunds', 'Cancel an order', 'Request a book', 'Print on demand', 'FAQ', 'Privacy policy', 'Terms and conditions', 'Careers'];
       document.getElementById('ftr').outerHTML = '<footer class="ftr"><span style="font-family:var(--serif);font-size:20px;font-weight:700">Readers Planet</span>' +
         '<nav class="links" aria-label="Help and policies">' + links.map((l) => '<a href="#' + l.toLowerCase().replace(/[^a-z]+/g, '-') + '">' + l + '</a>').join('') + '</nav>' +
         '<div style="padding-top:16px;border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:6px"><small>WhatsApp [03xx-xxxxxxx] · [Mon–Sat, 10 am – 7 pm]</small><small>Pay by cash on delivery, JazzCash, Easypaisa or bank transfer</small><small>© 2027 Readers Planet · [Legal name] · NTN [NTN]</small></div></footer>';
