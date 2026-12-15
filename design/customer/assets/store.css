@@ -2,9 +2,9 @@
 :root {
   --paper: #FBFBF9; --surface: #FFFFFF; --soft: #F0F2F6; --shelf: #E8E1D3;
   --ink: #172033; --ink-2: #3A4356; --muted: #4A5468; --faint: #6B7280;
-  --line: #E3E5EA; --line-strong: #C5CBD6;
+  --line: #E3E5EA; --line-strong: #C5CBD6; --input-border: #7A8599;
   --marigold: #F2B33D; --marigold-soft: #FFF4DC; --marigold-ink: #8A5A00;
-  --ok: #1E7B4F; --warn: #B26A00; --bad: #A32019; --gone: #6B7280; --wa: #17804A;
+  --ok: #1E7B4F; --warn: #9A5C00; --bad: #A32019; --gone: #6B7280; --wa: #17804A;
   --serif: Literata, Georgia, serif;
   --sans: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --urdu: 'Noto Nastaliq Urdu', serif;
@@ -18,7 +18,8 @@ a { color: var(--ink); }
 h1, h2, h3 { font-family: var(--serif); margin: 0; letter-spacing: -0.01em; }
 p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.strip :focus-visible, .ftr :focus-visible, .on-dark :focus-visible { outline-color: var(--marigold); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .urdu { font-family: var(--urdu); direction: rtl; line-height: 1.9; }
 .muted { color: var(--muted); }
@@ -43,7 +44,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .icon-btn.bump .count { animation: bump .45s var(--spring); }
 @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .search { padding: 0 var(--gutter) 12px; display: flex; }
-.search input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; font-size: 16px; background: var(--surface); border: 1.5px solid var(--line-strong); border-right: 0; border-radius: 8px 0 0 8px; }
+.search input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; font-size: 16px; background: var(--surface); border: 1.5px solid var(--input-border); border-right: 0; border-radius: 8px 0 0 8px; }
 .search button { width: 54px; height: 48px; display: inline-flex; align-items: center; justify-content: center; background: var(--marigold); border: 0; border-radius: 0 8px 8px 0; cursor: pointer; }
 .back-bar { display: flex; align-items: center; gap: 4px; padding: 4px; }
 .back-bar h1 { font-family: var(--sans); font-size: 17px; font-weight: 700; flex: 1; letter-spacing: 0; }
@@ -108,10 +109,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .field label, .label { font-size: 14px; font-weight: 700; }
 .hint { font-size: 13px; color: var(--muted); }
 .err { font-size: 13px; color: var(--bad); font-weight: 600; }
-.input { width: 100%; height: 50px; padding: 0 14px; font-size: 16px; background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: 10px; }
+.input { width: 100%; height: 50px; padding: 0 14px; font-size: 16px; background: var(--surface); border: 1.5px solid var(--input-border); border-radius: 10px; }
 .input.bad { border-color: var(--bad); }
 textarea.input { height: auto; padding: 12px 14px; }
-.opt { min-height: 56px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--surface); cursor: pointer; }
+.opt { min-height: 56px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--input-border); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .opt:has(input:checked) { border: 2px solid var(--ink); background: var(--marigold-soft); }
 .opt input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; margin: 0; }
 .opt .grow { flex: 1; min-width: 0; }
