@@ -14,7 +14,12 @@ export async function createTestDatabase(adminUrl: string): Promise<{ url: strin
   runUrl.pathname = '/' + name;
 
   const db = createPrismaClient(admin.toString());
-  await db.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
+  try {
+    await db.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
+  } catch (error) {
+    await db.$disconnect();
+    throw error;
+  }
   const drop = async () => {
     await db.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
     await db.$disconnect();
@@ -26,7 +31,8 @@ export async function createTestDatabase(adminUrl: string): Promise<{ url: strin
       stdio: 'pipe',
     });
   } catch (error) {
-    await drop();
+    // Report the migration failure, not a cleanup failure that might follow it.
+    await drop().catch(() => db.$disconnect().catch(() => {}));
     throw error;
   }
   return { url: runUrl.toString(), drop };

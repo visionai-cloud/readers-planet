@@ -22,6 +22,8 @@ const list = <T extends z.ZodType>(item: T) =>
         : v,
     z.array(item).min(1).max(20),
   );
+/** A blank query value, including whitespace only (`?priceMax=%20`). */
+const isBlank = (v: unknown) => typeof v === 'string' && v.trim() === '';
 /** BCP 47 language tag as stored on editions: `en`, `ur`, `pa-Arab`, `en-GB`. */
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const paisa = z.coerce.number().int().min(0).max(100_000_000);
@@ -35,7 +37,7 @@ export const listQuerySchema = z.preprocess(
   (input) =>
     input && typeof input === 'object'
       ? Object.fromEntries(
-          Object.entries(input).filter(([, v]) => v !== '' && !(Array.isArray(v) && v.every((x) => x === ''))),
+          Object.entries(input).filter(([, v]) => !isBlank(v) && !(Array.isArray(v) && v.every(isBlank))),
         )
       : input,
   z
@@ -55,6 +57,8 @@ export const listQuerySchema = z.preprocess(
       sort: z.enum(LIST_SORTS).default('newest'),
       page: z.coerce.number().int().min(1).max(500).default(1),
       pageSize: z.coerce.number().int().min(1).max(48).default(24),
+      /** `facets=false` skips the filter counts (homepage shelves only need a few books). */
+      facets: z.stringbool().default(true),
     })
     .refine((q) => q.priceMin == null || q.priceMax == null || q.priceMin <= q.priceMax, {
       message: 'priceMin must not be above priceMax',

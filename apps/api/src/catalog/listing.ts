@@ -20,7 +20,7 @@ const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "
 
 /** Live editions of visible works, narrowed by everything that isn't a facet (category scope, author, price). */
 function base(q: ListQuery, scopeIds: string[]): Prisma.Sql {
-  return sql`e."isActive" AND ${visibleWork('w', scopeIds)}
+  return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
     ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND ct.slug = ${q.author})` : empty}
     ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
     ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
@@ -82,7 +82,11 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
 
   // Total and the four facets in one pass. Each facet counts works matching every filter except its own,
   // so "Urdu (12)" stays visible after picking English.
-  const facetRows = db.$queryRaw<FacetRow[]>`
+  const facetRows = !q.facets
+    ? db.$queryRaw<
+        FacetRow[]
+      >`SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT e."workId")::int AS count ${FROM} WHERE ${where}`
+    : db.$queryRaw<FacetRow[]>`
     WITH x AS (
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
         p.slug AS pub, p.name AS pub_name,
@@ -118,12 +122,14 @@ export async function listWorks(db: PrismaClient, q: ListQuery, scopeIds: string
     page: q.page,
     pageSize: q.pageSize,
     pageCount: Math.ceil(total / q.pageSize),
-    facets: {
-      language: facet('language'),
-      format: facet('format'),
-      availability: facet('availability'),
-      publisher: facet('publisher'),
-    },
+    facets: q.facets
+      ? {
+          language: facet('language'),
+          format: facet('format'),
+          availability: facet('availability'),
+          publisher: facet('publisher'),
+        }
+      : null,
   };
 }
 

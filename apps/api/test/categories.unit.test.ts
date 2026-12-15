@@ -103,4 +103,21 @@ describe('categoryCache', () => {
     await Promise.all([cache.get(), cache.get(), cache.get()]);
     expect(calls.categories).toBe(1);
   });
+
+  it('does not keep a failed read: the next request tries again', async () => {
+    let fail = true;
+    const db = {
+      category: {
+        findMany: async () => {
+          if (fail) throw new Error('db down');
+          return [];
+        },
+      },
+      $queryRaw: async () => [],
+    } as unknown as Parameters<typeof categoryCache>[0];
+    const cache = categoryCache(db, 60_000, () => 0);
+    await expect(cache.get()).rejects.toThrow('db down');
+    fail = false;
+    await expect(cache.get()).resolves.toEqual({ visible: [], counts: new Map() });
+  });
 });

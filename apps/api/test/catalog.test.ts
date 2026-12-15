@@ -195,6 +195,13 @@ describe('GET /api/v1/works', () => {
     expect(none.body).toMatchObject({ items: [], total: 0, pageCount: 0 });
   });
 
+  it('can skip filter counts for shelves that only need a few books', async () => {
+    const { body } = await get('/api/v1/works?sort=newest&pageSize=2&facets=false');
+    expect(body.items).toHaveLength(2);
+    expect(body.facets).toBeNull();
+    expect(body.total).toBe(4);
+  });
+
   it('pages through results', async () => {
     const { body } = await get('/api/v1/works?category=fiction&pageSize=2&page=2');
     expect(slugs(body)).toEqual(['atomic-habits']);

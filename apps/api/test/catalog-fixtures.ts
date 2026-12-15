@@ -141,6 +141,7 @@ export async function loadCatalogFixtures(db: PrismaClient) {
     editionId: string,
     quantity: number,
     fulfilmentStatus: 'UNFULFILLED' | 'RETURNED_TO_ORIGIN' = 'UNFULFILLED',
+    extra: { paymentStatus?: 'REFUNDED'; placedAt?: Date } = {},
   ) => {
     const total = 100_000 * quantity;
     const order = await db.order.create({
@@ -153,6 +154,7 @@ export async function loadCatalogFixtures(db: PrismaClient) {
         paymentMethod: 'COD',
         status,
         fulfilmentStatus,
+        ...extra,
         subtotalPaisa: total,
         shippingPaisa: 0,
         totalPaisa: total,
@@ -174,6 +176,9 @@ export async function loadCatalogFixtures(db: PrismaClient) {
   await sale('PENDING_CONFIRMATION', e6.id, 50);
   // Confirmed on the phone, then refused at the door: also must not count.
   await sale('CONFIRMED', e6.id, 50, 'RETURNED_TO_ORIGIN');
+  // Refunded, and older than 90 days: neither counts.
+  await sale('CONFIRMED', e6.id, 50, 'UNFULFILLED', { paymentStatus: 'REFUNDED' });
+  await sale('CONFIRMED', e6.id, 50, 'UNFULFILLED', { placedAt: new Date(Date.now() - 100 * 86_400_000) });
 
   return { editions: { e1, e2, e3, e4, e5, e6 }, categories: { hidden, classics, thrillers } };
 }

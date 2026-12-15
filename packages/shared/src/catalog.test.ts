@@ -72,7 +72,8 @@ describe('effectivePrice', () => {
 
 describe('listQuerySchema', () => {
   it('applies defaults', () => {
-    expect(listQuerySchema.parse({})).toEqual({ sort: 'newest', page: 1, pageSize: 24 });
+    expect(listQuerySchema.parse({})).toEqual({ sort: 'newest', page: 1, pageSize: 24, facets: true });
+    expect(listQuerySchema.parse({ facets: 'false' }).facets).toBe(false);
   });
 
   it('reads comma-separated filters and numbers from a query string', () => {
@@ -98,14 +99,16 @@ describe('listQuerySchema', () => {
       sort: 'price_asc',
       page: 2,
       pageSize: 48,
+      facets: true,
     });
   });
 
   it('treats empty values as not set (a filter form with blank price boxes)', () => {
-    expect(listQuerySchema.parse({ priceMin: '', priceMax: '', language: '', category: '' })).toEqual({
+    expect(listQuerySchema.parse({ priceMin: '', priceMax: ' ', language: '', category: '' })).toEqual({
       sort: 'newest',
       page: 1,
       pageSize: 24,
+      facets: true,
     });
   });
 
