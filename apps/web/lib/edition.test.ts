@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editionLabel } from './edition';
+import { editionLabel, formatLabel } from './edition';
 
 describe('editionLabel', () => {
   it('names the format and the language', () => {
@@ -17,6 +17,11 @@ describe('editionLabel', () => {
   it('shows a malformed stored language code as it is, rather than failing the page', () => {
     expect(editionLabel('PAPERBACK', 'en_US')).toBe('Paperback, en_US');
     expect(editionLabel('PAPERBACK', '')).toBe('Paperback');
+  });
+
+  it('names formats for filters, including the unspecified one', () => {
+    expect(formatLabel('BOX_SET')).toBe('Box set');
+    expect(formatLabel('OTHER')).toBe('Other');
   });
 
   it('leaves out an unspecified format', () => {

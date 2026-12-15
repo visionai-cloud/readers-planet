@@ -43,6 +43,8 @@ services:
     build: { context: ., dockerfile: infra/Dockerfile, target: web }
     environment:
       API_INTERNAL_URL: http://api:4000
+      # The address Caddy serves the stack on locally; production sets the real domain.
+      SITE_URL: http://localhost:8080
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped

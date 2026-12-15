@@ -1,6 +1,14 @@
-import type { Availability } from '@rp/shared/catalog';
+import type { AVAILABILITY_FILTERS, Availability } from '@rp/shared/catalog';
 
 export type StockTone = 'ok' | 'warn' | 'pre' | 'out';
+
+/** Names of the availability filters. */
+export const AVAILABILITY_LABELS: Record<(typeof AVAILABILITY_FILTERS)[number], string> = {
+  in_stock: 'In stock',
+  on_order: 'On order',
+  preorder: 'Pre-order',
+  out_of_stock: 'Out of stock',
+};
 
 // Release dates are calendar dates (YYYY-MM-DD); format them in UTC so no time zone moves them a day.
 const releaseDate = new Intl.DateTimeFormat('en-GB', {

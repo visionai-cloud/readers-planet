@@ -120,3 +120,18 @@ export interface WorkList {
     publisher: FacetValue[];
   } | null;
 }
+
+/** The category a listing is filtered by (GET /api/v1/works?category=…): its trail from the root, and its children. */
+export interface ListingCategory {
+  path: string;
+  name: string;
+  nameUr: string | null;
+  /** Root first, ending with this category. */
+  breadcrumb: { path: string; name: string }[];
+  children: Omit<CategoryNode, 'children'>[];
+}
+
+/** The full GET /api/v1/works response. */
+export interface WorkListResponse extends WorkList {
+  category?: ListingCategory;
+}
