@@ -1,5 +1,6 @@
 import type { WorkListResponse } from '@rp/shared/catalog';
 import { ChevronLeftIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { BookCard } from '@/components/store/book-card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -33,13 +34,33 @@ interface ListingViewProps {
   listing: Listing;
   data: WorkListResponse;
   nav: ListingNav;
+  /** Shown under the title: an author's bio and series. */
+  intro?: ReactNode;
+  /** What an empty listing says when no filter is set (filters have their own message). */
+  empty?: { title: string; description: string; action: { label: string; href: string } };
 }
+
+const DEFAULT_EMPTY = {
+  title: 'No books here yet',
+  description: 'Browse all books instead.',
+  action: { label: 'All books', href: '/books' },
+};
 
 /**
  * A page of books with filters: breadcrumb and title, narrower categories, filters (a sheet on phones, a sidebar on
  * desktop), sort, results and page links. Everything is in the URL and rendered on the server.
  */
-export function ListingView({ basePath, title, titleUr, trail, listing, data, nav }: ListingViewProps) {
+export function ListingView({
+  basePath,
+  title,
+  titleUr,
+  trail,
+  listing,
+  data,
+  nav,
+  intro,
+  empty = DEFAULT_EMPTY,
+}: ListingViewProps) {
   const total = data.total ?? 0;
   const formKey = listingHref(basePath, listing);
   const clearHref = listingHref(basePath, withoutFilters(listing));
@@ -62,6 +83,8 @@ export function ListingView({ basePath, title, titleUr, trail, listing, data, na
             {books(total)}
           </p>
         </div>
+
+        {intro}
 
         {nav.items.length > 0 && (
           <nav aria-label="Narrow by category" className="-mx-4 mt-3 lg:hidden">
@@ -177,18 +200,18 @@ export function ListingView({ basePath, title, titleUr, trail, listing, data, na
                 <Empty className="border border-line bg-surface py-12">
                   <EmptyHeader>
                     <EmptyTitle className="text-lg font-bold">
-                      {hasFilters(listing) ? 'No books match these filters' : 'No books here yet'}
+                      {hasFilters(listing) ? 'No books match these filters' : empty.title}
                     </EmptyTitle>
                     <EmptyDescription>
-                      {hasFilters(listing) ? 'Remove a filter to see more books.' : 'Browse all books instead.'}
+                      {hasFilters(listing) ? 'Remove a filter to see more books.' : empty.description}
                     </EmptyDescription>
                   </EmptyHeader>
                   <EmptyContent>
                     <Link
-                      href={hasFilters(listing) ? clearHref : '/books'}
+                      href={hasFilters(listing) ? clearHref : empty.action.href}
                       className={buttonVariants({ variant: 'outline' })}
                     >
-                      {hasFilters(listing) ? 'Clear filters' : 'All books'}
+                      {hasFilters(listing) ? 'Clear filters' : empty.action.label}
                     </Link>
                   </EmptyContent>
                 </Empty>

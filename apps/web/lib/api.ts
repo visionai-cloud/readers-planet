@@ -1,4 +1,4 @@
-import type { CategoryNode, WorkListResponse } from '@rp/shared/catalog';
+import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
 import { notFound, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
@@ -51,7 +51,10 @@ export async function apiGet<T>(
 
 /** Query of GET /api/v1/works (docs/API.md), as the storefront uses it. */
 export interface WorksQuery extends ListingFilter {
+  q?: string;
   category?: string;
+  /** An author's slug (AUTHOR role only). */
+  author?: string;
   publisher?: string[];
   /** Paisa. */
   priceMin?: number;
@@ -95,4 +98,10 @@ export async function optional<T>(promise: Promise<T>, what: string): Promise<T 
 /** Categories for the header, menu and footer; none when the API fails. Memoized per request (layout and page). */
 export const getNavCategories = cache(
   async () => (await optional(getCategories().then(browsableCategories), 'categories for navigation')) ?? [],
+);
+
+// Memoized per request, so a page and its generateMetadata share one call.
+export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${encodeURIComponent(slug)}`));
+export const getContributor = cache((slug: string) =>
+  apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),
 );

@@ -6,7 +6,7 @@ import { categoryHref } from '@/lib/routes';
 import { WHATSAPP_GREETING, whatsappHref } from '@/lib/store';
 import { CategoryMenu } from './category-menu';
 import { Logo } from './logo';
-import { SearchForm } from './search-form';
+import { SearchBox } from './search-box';
 
 /** The ink strip above the header: how to pay, and how to reach us when a number is configured. */
 export function StoreStrip({ whatsapp }: { whatsapp: string | null }) {
@@ -41,7 +41,7 @@ export function SiteHeader({ categories }: { categories: CategoryNode[] }) {
           <CategoryMenu categories={categories} variant="icon" />
         </div>
         <Logo className="flex-1 lg:flex-none" />
-        <SearchForm className="w-full basis-full px-3 pt-1.5 pb-3 lg:max-w-[680px] lg:flex-1 lg:basis-auto lg:p-0" />
+        <SearchBox className="w-full basis-full px-3 pt-1.5 pb-3 lg:max-w-[680px] lg:flex-1 lg:basis-auto lg:p-0" />
       </div>
       <nav aria-label="Categories" className="hidden border-t border-line lg:block">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-[26px] px-8 text-[15px] font-medium">

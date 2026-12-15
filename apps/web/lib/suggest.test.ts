@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { canSuggest, suggestOptions, suggestUrl } from './suggest';
+
+describe('canSuggest', () => {
+  it('asks only once there are 2 letters, as the API requires (Urdu marks do not count)', () => {
+    expect(canSuggest('a')).toBe(false);
+    expect(canSuggest(' at ')).toBe(true);
+    expect(canSuggest('ًٌ')).toBe(false);
+    expect(canSuggest('x'.repeat(101))).toBe(false);
+  });
+});
+
+describe('suggestUrl', () => {
+  it('calls the API on this site, trimmed and encoded', () => {
+    expect(suggestUrl(' پیر ')).toBe('/api/v1/search/suggest?q=' + encodeURIComponent('پیر'));
+  });
+});
+
+describe('suggestOptions', () => {
+  it('lists books, then authors, then a way to see all results, each with a unique id and its page', () => {
+    const options = suggestOptions('atomic', {
+      works: [
+        {
+          slug: 'atomic-habits',
+          title: 'Atomic Habits',
+          titleUr: null,
+          authors: [{ slug: 'james-clear', name: 'James Clear' }],
+          edition: {
+            id: 'e1',
+            format: 'PAPERBACK',
+            languageCode: 'en',
+            coverPath: null,
+            price: { pricePaisa: 109_500 },
+            availability: { state: 'in_stock', canBuy: true },
+          },
+        },
+      ],
+      authors: [{ slug: 'james-clear', name: 'James Clear', nameUr: null, workCount: 2 }],
+    });
+    expect(options.map(({ id, kind, href }) => ({ id, kind, href }))).toEqual([
+      { id: 'suggest-book-atomic-habits', kind: 'book', href: '/books/atomic-habits' },
+      { id: 'suggest-author-james-clear', kind: 'author', href: '/authors/james-clear' },
+      { id: 'suggest-all', kind: 'all', href: '/search?q=atomic' },
+    ]);
+  });
+
+  it('still offers the full search when nothing matched', () => {
+    expect(suggestOptions('zzz', { works: [], authors: [] })).toEqual([
+      { id: 'suggest-all', kind: 'all', href: '/search?q=zzz', query: 'zzz' },
+    ]);
+  });
+});

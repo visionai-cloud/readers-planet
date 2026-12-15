@@ -1,4 +1,4 @@
-import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { isSearchText, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
@@ -21,7 +21,9 @@ type ListingSort = NonNullable<ListingFilter['sort']>;
 type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number];
 
 export interface Listing {
-  /** Unset means the API's default, newest first. */
+  /** Search text (the search page): 2–100 characters, as the API accepts. */
+  q?: string;
+  /** Unset means the API's default: most relevant first when searching, newest first otherwise. */
   sort?: ListingSort;
   language: string[];
   format: BookFormat[];
@@ -55,7 +57,8 @@ function price(raw: string | string[] | undefined): number | undefined {
   return paisa != null && paisa <= MAX_PRICE_PAISA ? paisa : undefined;
 }
 
-export function readListing(sp: SearchParams): Listing {
+/** `search`: read the search text too (the search page only; elsewhere `?q=` would make extra copies of a page). */
+export function readListing(sp: SearchParams, { search = false } = {}): Listing {
   const listing: Listing = {
     language: values(sp.language, (v): v is string => LANGUAGE.test(v)),
     format: values(sp.format, isOneOf(BOOK_FORMATS)),
@@ -63,9 +66,13 @@ export function readListing(sp: SearchParams): Listing {
     publisher: values(sp.publisher, (v): v is string => v.length <= 120 && SLUG_PATTERN.test(v)),
     page: 1,
   };
+  const q = one(sp.q);
+  if (search && isSearchText(q)) listing.q = q;
   const sort = one(sp.sort);
-  // Relevance needs a search; newest is the default, left out so each listing has one URL.
-  if (sort !== 'relevance' && sort !== 'newest' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
+  // The default sort (relevance when searching, newest otherwise) is left out, so each listing has one URL;
+  // relevance without a search means nothing.
+  const defaultSort = listing.q ? 'relevance' : 'newest';
+  if (sort !== defaultSort && sort !== 'relevance' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
   const page = one(sp.page);
   if (/^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE) listing.page = Number(page);
 
@@ -89,6 +96,7 @@ const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisa
  */
 export function listingParams(l: Listing): Record<string, string | undefined> {
   return {
+    q: l.q,
     sort: l.sort,
     language: l.language.join(','),
     format: l.format.join(','),
@@ -110,7 +118,8 @@ export const listingHref = (base: string, l: Listing) =>
 export function formHref(base: string, fields: Iterable<[string, string]>): string {
   const params: SearchParams = {};
   for (const [key, value] of fields) params[key] = [params[key] ?? []].flat().concat(value);
-  return listingHref(base, { ...readListing(params), page: 1 });
+  // Only the search page's forms carry a search text, so it can always be read here.
+  return listingHref(base, { ...readListing(params, { search: true }), page: 1 });
 }
 
 /** How many filter values and price bounds are set (the Filter button's badge). */
@@ -132,8 +141,9 @@ export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMa
   return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1 };
 }
 
-/** The listing with every filter cleared, keeping the sort. */
+/** The listing with every filter cleared, keeping the search and the sort. */
 export const withoutFilters = (l: Listing): Listing => ({
+  ...(l.q ? { q: l.q } : {}),
   sort: l.sort,
   language: [],
   format: [],
@@ -175,7 +185,7 @@ export function listingMetadata(
     allowIndexing,
   }: { title: string; description: string; path: string; listing: Listing; allowIndexing: boolean },
 ): Metadata {
-  const variant = hasFilters(listing) || listing.sort != null;
+  const variant = hasFilters(listing) || listing.sort != null || listing.q != null;
   const canonical = new URL(variant ? path : listingHref(path, listing), origin);
   return {
     title,

@@ -1,7 +1,7 @@
 // Request schemas for the catalog API. Server-side only (it imports zod); storefront components use catalog.ts.
 import { z } from 'zod';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN } from './catalog';
-import { foldUrdu } from './search';
+import { isSearchText } from './search';
 
 /**
  * Search text from a shopper: 2–100 characters, and at least 2 left after folding (two tatweels or two vowel marks
@@ -12,7 +12,7 @@ export const searchTextSchema = z
   .trim()
   .min(2)
   .max(100)
-  .refine((v) => foldUrdu(v).length >= 2, { message: 'Type at least 2 letters to search' });
+  .refine(isSearchText, { message: 'Type at least 2 letters to search' });
 
 /**
  * A list filter: accepts a comma-separated value (`en,ur`), repeated keys (`?language=en&language=ur`, which arrive

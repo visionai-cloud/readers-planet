@@ -28,9 +28,9 @@ const config: NextConfig = {
       : [],
   },
   reactStrictMode: true,
-  // In production Caddy sends /api to the API container. In development, Next forwards it.
+  // Behind Caddy (Compose, production) /api goes straight to the API and never reaches Next. Anywhere else (pnpm dev,
+  // a plain `next start` as in the e2e tests) Next forwards it, so the browser can call /api (search suggestions).
   async rewrites() {
-    if (process.env.NODE_ENV !== 'development') return [];
     return [
       { source: '/api/:path*', destination: `${process.env.API_INTERNAL_URL ?? 'http://localhost:4000'}/api/:path*` },
     ];

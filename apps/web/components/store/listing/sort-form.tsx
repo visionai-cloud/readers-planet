@@ -28,10 +28,10 @@ export function SortForm({ action, listing, id }: { action: string; listing: Lis
       <select
         id={id}
         name="sort"
-        defaultValue={listing.sort ?? 'newest'}
+        defaultValue={listing.sort ?? (listing.q ? 'relevance' : 'newest')}
         className="h-12 w-full min-w-0 rounded-[10px] border-[1.5px] border-input bg-surface px-3 text-[15px] text-ink lg:h-11 lg:w-auto lg:rounded-lg"
       >
-        {SORTS.map(([value, label]) => (
+        {(listing.q ? [['relevance', 'Most relevant'] as const, ...SORTS] : SORTS).map(([value, label]) => (
           <option key={value} value={value}>
             {label}
           </option>

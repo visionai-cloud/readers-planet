@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@rp/db';
 import { searchTerm } from '@rp/shared';
-import { SLUG_PATTERN, type ListingCategory, type WorkListResponse } from '@rp/shared/catalog';
+import { SLUG_PATTERN, type ListingCategory, type SearchSuggestions, type WorkListResponse } from '@rp/shared/catalog';
 import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -74,11 +74,12 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
         listWorks(db, { q, sort: 'relevance', page: 1, pageSize: 6, facets: false }, ids, { search, withTotal: false }),
         suggestContributors(db, search, ids),
       ]);
-      return reply.header('cache-control', CACHE).send({
+      const body: SearchSuggestions = {
         // Everything a card has, except the edition count.
         works: works.items.map(({ editionCount: _, ...work }) => work),
         authors,
-      });
+      };
+      return reply.header('cache-control', CACHE).send(body);
     },
   );
 

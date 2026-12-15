@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+import { watchForErrors } from './errors';
+
+// Sample catalog: Atomic Habits has three editions (Rs 1,095 on sale from Rs 1,460; Rs 895; a hardcover on order)
+// and an Urdu translation at Rs 850.
+
+test('a book page shows price and stock on the first phone screen, without errors', async ({ page, isMobile }) => {
+  const errors = watchForErrors(page);
+  const res = await page.goto('/books/atomic-habits');
+  expect(res?.status()).toBe(200);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atomic Habits');
+  await expect(page.getByRole('link', { name: 'James Clear' }).first()).toHaveAttribute('href', '/authors/james-clear');
+  const price = page.getByText('Rs 1,095', { exact: true }).first();
+  await expect(price).toBeVisible();
+  await expect(page.getByText('Save 25%')).toBeVisible();
+  if (isMobile) {
+    // CLAUDE.md: price visible on the first mobile screen.
+    const box = await price.boundingBox();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  }
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Self-help');
+  expect(errors).toEqual([]);
+});
+
+test('choosing another edition shows its price, and stays the same page for search engines', async ({ page }) => {
+  await page.goto('/books/atomic-habits');
+  const editions = page.getByRole('region', { name: /Editions/ });
+  await editions.getByRole('link', { name: /Sample Publisher B/ }).click();
+
+  await expect(page).toHaveURL(/\/books\/atomic-habits\?edition=/);
+  await expect(editions.getByRole('link', { name: /Sample Publisher B/ })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByText('Rs 895', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    'http://localhost:3000/books/atomic-habits',
+  );
+});
+
+test('the book page describes the book and its offer for search engines', async ({ page }) => {
+  await page.goto('/books/atomic-habits');
+  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const book = blocks.map((b) => JSON.parse(b)).find((d) => Array.isArray(d['@type']) && d['@type'].includes('Book'));
+  expect(book).toMatchObject({
+    name: 'Atomic Habits',
+    author: [{ name: 'James Clear' }],
+    offers: { price: '1095', priceCurrency: 'PKR', availability: 'https://schema.org/InStock' },
+  });
+});
+
+test('a translation links back to the original, and the original to it', async ({ page }) => {
+  await page.goto('/books/atomic-habits');
+  await page
+    .getByRole('region', { name: 'Other versions' })
+    .getByRole('link', { name: /Urdu translation/ })
+    .click();
+  await expect(page).toHaveURL('/books/atomic-habits-urdu');
+  await expect(
+    page.getByRole('region', { name: 'Other versions' }).getByRole('link', { name: /Atomic Habits/ }),
+  ).toHaveAttribute('href', '/books/atomic-habits');
+});
+
+test('unknown and malformed book and author addresses are real 404s', async ({ page }) => {
+  for (const path of ['/books/no-such-book', '/books/Not_A_Slug', '/authors/nobody-at-all']) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+  }
+});
+
+test('an author page lists their books', async ({ page }) => {
+  const res = await page.goto('/authors/james-clear');
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('James Clear');
+  await expect(page.getByRole('region', { name: 'Books' }).getByRole('article')).toHaveCount(2);
+});

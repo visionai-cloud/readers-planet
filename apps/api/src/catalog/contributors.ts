@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@rp/db';
 import type { SearchTerm } from '@rp/shared';
+import type { ContributorProfile, SearchSuggestions } from '@rp/shared/catalog';
 import { contributorMatch, contributorScore } from './search';
 import { visibleWork } from './visibility';
 
@@ -9,7 +10,11 @@ import { visibleWork } from './visibility';
  * Their books come from GET /api/v1/works?author=<slug>. Only the AUTHOR role counts: null when they have no
  * visible book as author (translators, editors, foreword writers… don't get an author page).
  */
-export async function getContributor(db: PrismaClient, slug: string, visibleCategoryIds: string[]) {
+export async function getContributor(
+  db: PrismaClient,
+  slug: string,
+  visibleCategoryIds: string[],
+): Promise<ContributorProfile | null> {
   const person = await db.contributor.findUnique({
     where: { slug },
     select: { id: true, slug: true, name: true, nameUr: true, bio: true, photoPath: true },
@@ -51,7 +56,7 @@ export async function getContributor(db: PrismaClient, slug: string, visibleCate
 /** Up to `limit` authors (AUTHOR role) whose name or spellings match, with their number of visible books. */
 export async function suggestContributors(db: PrismaClient, s: SearchTerm, visibleCategoryIds: string[], limit = 3) {
   // Scored once per person (not per book); their visible books as author are counted in a separate lateral query.
-  return db.$queryRaw<{ slug: string; name: string; nameUr: string | null; workCount: number }[]>`
+  return db.$queryRaw<SearchSuggestions['authors']>`
     SELECT c.slug, c.name, c."nameUr", n."workCount"
     FROM "Contributor" c
     JOIN LATERAL (

@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
+import { availabilityOf, effectivePrice, type ContributorRole, type WorkDetail } from '@rp/shared/catalog';
 import { breadcrumbOf, type VisibleCategory } from './categories';
 import { visibleWork } from './visibility';
 
@@ -16,14 +16,14 @@ const byDisplayOrder = (a: EditionRow, b: EditionRow) =>
   effectivePrice(a).pricePaisa - effectivePrice(b).pricePaisa ||
   a.id.localeCompare(b.id);
 
-const person = (c: { contributor: { slug: string; name: string }; role: string }) => ({
+const person = (c: { contributor: { slug: string; name: string }; role: ContributorRole }) => ({
   slug: c.contributor.slug,
   name: c.contributor.name,
   role: c.role,
 });
 
 /** A work's page: every live edition, linked original and translations, contributors, breadcrumb, series. */
-export async function getWork(db: PrismaClient, slug: string, visible: VisibleCategory[]) {
+export async function getWork(db: PrismaClient, slug: string, visible: VisibleCategory[]): Promise<WorkDetail | null> {
   const visibleIds = visible.map((c) => c.id);
   // Cheap check first, so hidden books and old links don't load the whole graph only to return 404.
   const [hit] = await db.$queryRaw<{ id: string }[]>`

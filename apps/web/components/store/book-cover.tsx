@@ -10,6 +10,10 @@ interface BookCoverProps {
   coverPath: string | null;
   /** next/image `sizes`: the rendered width at each breakpoint. */
   sizes: string;
+  /** Colour only, no text: for covers too small to read (search suggestions). */
+  bare?: boolean;
+  /** Load at once with high priority: the page's main image (Next 16 replaced `priority` with this pairing). */
+  eager?: boolean;
   className?: string;
 }
 
@@ -18,19 +22,27 @@ interface BookCoverProps {
  * always written next to it. Text scales with the cover's width (container queries), so one component serves cards
  * and the larger hero covers.
  */
-export function BookCover({ slug, title, titleUr, author, coverPath, sizes, className }: BookCoverProps) {
+export function BookCover({ slug, title, titleUr, author, coverPath, sizes, bare, eager, className }: BookCoverProps) {
   const shape = 'relative aspect-[2/3] w-full overflow-hidden rounded-[2px_4px_4px_2px]';
   // Baked in at build time (next.config.ts), so it always matches the image allow-list.
   const src = coverUrl(coverPath, process.env.COVERS_BASE_URL);
   if (src) {
     return (
       <div className={cn(shape, 'bg-soft', className)}>
-        <Image src={src} alt="" fill sizes={sizes} className="object-cover" />
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes={sizes}
+          className="object-cover"
+          {...(eager ? { loading: 'eager' as const, fetchPriority: 'high' as const } : {})}
+        />
       </div>
     );
   }
 
   const { bg, fg } = fallbackCover(slug);
+  if (bare) return <div aria-hidden className={cn(shape, className)} style={{ backgroundColor: bg }} />;
   return (
     <div
       aria-hidden
