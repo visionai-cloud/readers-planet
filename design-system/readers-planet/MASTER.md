@@ -29,7 +29,7 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `ink` | `#172033` | Text, dark buttons, dark surfaces (header strip, footer, toasts) | |
 | `ink-2` | `#3A4356` | Secondary text | 9.57:1 on paper |
 | `ink-3` | `#4A5468` | Hints, captions | 7.35:1 on paper |
-| `faint` | `#6B7280` | Struck-through old price only | 4.83:1 on white |
+| `faint` | `#6B7280` | Struck-through old price, out-of-stock dot | 4.83:1 on white |
 | `line` | `#E3E5EA` | Dividers (decorative) | |
 | `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
 | `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 3.72:1 on white, 3.59:1 on paper, 3.32:1 on soft (WCAG 1.4.11) |
@@ -39,13 +39,20 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `ok` | `#1E7B4F` | In stock, success | 5.25:1 on white |
 | `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
 | `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
+| `pre` | `#2457A6` | Pre-order dot (beside its label) | 7.03:1 on white |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
+| `shelf` | `#E8E1D3` | The shelf line under covers (decorative) | |
+| `on-dark-2` | `#C9D0DD` | Secondary text on `ink` (hero, footer) | 10.50:1 on ink |
 | `on-dark-border` | `#8C96AB` | Borders of ghost buttons on `ink` surfaces | 5.47:1 on ink |
 | `focus` | `#A47020` | Focus outline on every surface except marigold fills | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink; only 2.30:1 on marigold |
 
 Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
 `#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
 (now the deep-amber `focus` outline below); chevrons `#8C96AB` were 2.97:1 (now `ink-3`).
+
+Stock dots: `ok` in stock, `warn` on order, `pre` pre-order, `faint` out of stock, always beside their text label.
+Fallback covers (books without a cover image) use the fixed palette in `apps/web/lib/covers.ts`, tested at 4.5:1 for
+their text; like real cover art, they are content rather than interface colour.
 
 Chevrons and other small icons use `ink-3` (7.35:1), not `input-border`, so retuning control borders never changes them.
 

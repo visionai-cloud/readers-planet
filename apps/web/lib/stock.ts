@@ -1,0 +1,34 @@
+import type { Availability } from '@rp/shared/catalog';
+
+export type StockTone = 'ok' | 'warn' | 'pre' | 'out';
+
+// Release dates are calendar dates (YYYY-MM-DD); format them in UTC so no time zone moves them a day.
+const releaseDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+/** The text shown beside a stock dot, and the dot's colour (MASTER.md: colour is never the only signal). */
+export function stockStatus(a: Availability): { label: string; tone: StockTone } {
+  switch (a.state) {
+    case 'in_stock':
+      return { label: 'In stock', tone: 'ok' };
+    case 'on_order': {
+      if (a.etaDays == null) return { label: 'On order', tone: 'warn' };
+      const wait = a.etaDays < 7 ? plural(a.etaDays, 'day') : plural(Math.ceil(a.etaDays / 7), 'week');
+      return { label: `On order, about ${wait}`, tone: 'warn' };
+    }
+    case 'preorder':
+      return {
+        label: a.releaseDate ? `Pre-order, out ${releaseDate.format(new Date(a.releaseDate))}` : 'Pre-order',
+        tone: 'pre',
+      };
+    case 'out_of_stock':
+      return { label: 'Out of stock', tone: 'out' };
+    case 'unavailable':
+      return { label: 'Not available', tone: 'out' };
+  }
+}

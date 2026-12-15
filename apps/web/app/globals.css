@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 
 /* Design tokens: design-system/readers-planet/MASTER.md. Contrast pairs are checked by lib/design-tokens.test.ts.
    Names avoid shadcn/ui's (muted, ring, border, input…), which map onto these when shadcn is added. */
@@ -21,27 +23,45 @@
   --color-ok: #1e7b4f;
   --color-warn: #9a5c00;
   --color-bad: #a32019;
+  --color-pre: #2457a6;
   --color-whatsapp: #17804a;
+  --color-shelf: #e8e1d3;
+  --color-on-dark-2: #c9d0dd;
   --color-focus: #a47020;
   --color-on-dark-border: #8c96ab;
 
   --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
   --font-urdu: var(--font-nastaliq), serif;
+
+  /* MASTER.md motion: sheets, drawers and press feedback. */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Keyboard focus and in-page links stop below the sticky phone header (it is static on desktop). */
+    scroll-padding-top: 8rem;
+    @media (width >= 64rem) {
+      scroll-padding-top: 0;
+    }
   }
   body {
-    @apply bg-paper text-ink font-sans antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  * {
+    @apply border-border;
   }
   /* One outline for every surface: the deep amber is at least 3:1 on both light and dark backgrounds, and it uses
      outline (not box-shadow), so component shadows can't hide it. */
   :focus-visible {
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -51,4 +71,55 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* shadcn/ui's semantic variables, mapped onto our tokens (design-system/readers-planet/MASTER.md, "Components").
+   No dark theme: the store has none. lib/design-tokens.test.ts checks this mapping. */
+:root {
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-marigold);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-soft);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-soft);
+  --muted-foreground: var(--color-ink-3);
+  --accent: var(--color-marigold-soft);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-bad);
+  --border: var(--color-line);
+  --input: var(--color-input-border);
+  --ring: var(--color-focus);
+  --radius: 0.625rem;
+}
+
+@theme inline {
+  --font-heading: var(--font-serif);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
 }

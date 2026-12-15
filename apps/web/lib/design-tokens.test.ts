@@ -24,6 +24,14 @@ const pairs: [string, string, string, number][] = [
   ['warn on soft', 'warn', 'soft', TEXT],
   ['bad on surface', 'bad', 'surface', TEXT],
   ['marigold-ink on marigold-soft', 'marigold-ink', 'marigold-soft', TEXT],
+  // Ink surfaces: the header strip, the hero and the footer.
+  ['paper on ink', 'paper', 'ink', TEXT],
+  ['on-dark-2 (secondary text) on ink', 'on-dark-2', 'ink', TEXT],
+  ['marigold (links) on ink', 'marigold', 'ink', TEXT],
+  // Stock dots sit next to their text label, so they need the non-text minimum.
+  ['ok (in-stock dot) on surface', 'ok', 'surface', UI],
+  ['pre (pre-order dot) on surface', 'pre', 'surface', UI],
+  ['faint (out-of-stock dot) on paper', 'faint', 'paper', UI],
   ['input-border on surface', 'input-border', 'surface', UI],
   ['input-border on paper', 'input-border', 'paper', UI],
   ['input-border on soft', 'input-border', 'soft', UI],
@@ -46,5 +54,34 @@ describe('colour utilities', () => {
   it("resets Tailwind's stock palette, so only the tested tokens can be used (no text-amber-600, text-gray-400…)", () => {
     const theme = css.slice(css.indexOf('@theme'));
     expect(theme).toMatch(/@theme\s*\{\s*(\/\*[\s\S]*?\*\/\s*)?--color-\*\s*:\s*initial;/);
+  });
+});
+
+describe('shadcn/ui variables', () => {
+  // The mapping in design-system/readers-planet/MASTER.md ("Components").
+  const expected: Record<string, string> = {
+    background: 'paper',
+    foreground: 'ink',
+    card: 'surface',
+    popover: 'surface',
+    primary: 'marigold',
+    'primary-foreground': 'ink',
+    secondary: 'soft',
+    muted: 'soft',
+    'muted-foreground': 'ink-3',
+    accent: 'marigold-soft',
+    destructive: 'bad',
+    border: 'line',
+    input: 'input-border',
+    ring: 'focus',
+  };
+
+  it.each(Object.entries(expected))('--%s points at our --color-%s token', (name, tokenName) => {
+    const m = css.match(new RegExp(`(?<![\\w-])--${name}:\\s*var\\(--color-([a-z0-9-]+)\\)`));
+    expect(m?.[1]).toBe(tokenName);
+  });
+
+  it('defines no dark theme', () => {
+    expect(css).not.toMatch(/\.dark\s*\{/);
   });
 });

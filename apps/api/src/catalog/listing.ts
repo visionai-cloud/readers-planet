@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
+import { availabilityOf, effectivePrice, type WorkCard, type WorkList } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
 import { editionMatch, searchHits, searchScore } from './search';
@@ -72,7 +72,7 @@ export async function listWorks(
   q: ListQuery,
   scopeIds: string[],
   { search = q.q ? searchTerm(q.q) : undefined, withTotal = true }: { search?: SearchTerm; withTotal?: boolean } = {},
-) {
+): Promise<WorkList> {
   const f = facetFlags(q);
   const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
   // IS TRUE, not "= isbn": an edition without an ISBN gives NULL, which would sort first under DESC.
@@ -155,7 +155,7 @@ export async function listWorks(
 }
 
 /** Loads authors and editions for a page of works in two queries (no query per work). */
-async function hydrate(db: PrismaClient, rows: { workId: string; editionId: string }[]) {
+async function hydrate(db: PrismaClient, rows: { workId: string; editionId: string }[]): Promise<WorkCard[]> {
   if (rows.length === 0) return [];
   const [works, editions] = await Promise.all([
     db.work.findMany({

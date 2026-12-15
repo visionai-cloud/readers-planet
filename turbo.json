@@ -7,7 +7,7 @@
     "build": {
       "dependsOn": ["^build", "generate", "^generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "passThroughEnv": ["ALLOW_INDEXING", "API_INTERNAL_URL"]
+      "passThroughEnv": ["ALLOW_INDEXING", "API_INTERNAL_URL", "COVERS_BASE_URL"]
     },
     "lint": {},
     "typecheck": {
@@ -23,8 +23,9 @@
       "persistent": true
     },
     "e2e": {
-      "dependsOn": ["build"],
-      "cache": false
+      "dependsOn": ["build", "@rp/api#build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "E2E_DATABASE_URL"]
     }
   }
 }

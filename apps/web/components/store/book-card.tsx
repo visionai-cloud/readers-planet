@@ -1,0 +1,76 @@
+import { formatPKR } from '@rp/shared';
+import type { WorkCard } from '@rp/shared/catalog';
+import Link from 'next/link';
+import { Fragment } from 'react';
+import { editionLabel } from '@/lib/edition';
+import { authorHref, bookHref } from '@/lib/routes';
+import { stockStatus, type StockTone } from '@/lib/stock';
+import { cn } from '@/lib/utils';
+import { BookCover } from './book-cover';
+
+const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
+
+/**
+ * A book in a shelf or listing: cover on its shelf line, title, authors, edition, price and stock. Add to cart joins
+ * the card with the cart (Phase 3).
+ */
+export function BookCard({ book }: { book: WorkCard }) {
+  const href = bookHref(book.slug);
+  const { edition } = book;
+  const { price } = edition;
+  const stock = stockStatus(edition.availability);
+
+  return (
+    <article className="flex min-w-0 flex-col">
+      {/* The title link below is the one in the tab order; the cover is a larger tap target for the same page. */}
+      <Link href={href} tabIndex={-1} aria-hidden className="flex px-1.5 lg:px-2.5">
+        <BookCover
+          slug={book.slug}
+          title={book.title}
+          titleUr={book.titleUr}
+          author={book.authors[0]?.name}
+          coverPath={edition.coverPath}
+          sizes="(min-width: 1024px) 190px, 128px"
+        />
+      </Link>
+      <div
+        aria-hidden
+        className="-mx-2 h-2 bg-shelf shadow-[0_8px_10px_-8px_color-mix(in_srgb,var(--color-ink)_40%,transparent)] lg:-mx-3 lg:h-2.5"
+      />
+      <div className="flex flex-col gap-[3px] pt-3 lg:gap-[5px] lg:pt-3.5">
+        <h3 className="font-serif text-[15px] leading-[1.3] font-semibold lg:text-base">
+          <Link href={href} className="line-clamp-2 min-h-[2.6em] hover:underline">
+            {book.title}
+          </Link>
+        </h3>
+        {book.authors.length > 0 && (
+          <p className="truncate text-[13px] text-ink-3 lg:text-sm">
+            {book.authors.map((a, i) => (
+              <Fragment key={a.slug}>
+                {i > 0 && ', '}
+                <Link href={authorHref(a.slug)} className="hover:underline">
+                  {a.name}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        )}
+        <p className="text-[13px] text-ink-3">{editionLabel(edition.format, edition.languageCode)}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+          <span className="text-base font-extrabold lg:text-[17px]">{formatPKR(price.pricePaisa)}</span>
+          {price.wasPaisa != null && (
+            <s className="text-[13px] text-faint">
+              <span className="sr-only">was </span>
+              {formatPKR(price.wasPaisa)}
+            </s>
+          )}
+          {price.percentOff != null && <span className="text-[13px] font-bold text-bad">−{price.percentOff}%</span>}
+        </p>
+        <p className="flex items-start gap-1.5 text-xs leading-snug text-ink-2 lg:text-[13px]">
+          <span aria-hidden className={cn('mt-[5px] size-[7px] shrink-0 rounded-full', DOT[stock.tone])} />
+          {stock.label}
+        </p>
+      </div>
+    </article>
+  );
+}

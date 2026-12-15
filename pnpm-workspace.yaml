@@ -6,6 +6,9 @@ packages:
 # without a reason in the PR). The value is in minutes. Exclude a package here only with a PR note.
 minimumReleaseAge: 20160
 
+# `pnpm add` writes exact versions (CLAUDE.md: pin dependency versions), including packages tools like shadcn add.
+saveExact: true
+
 # Packages allowed to run install scripts. Prisma installs its schema engine; esbuild checks its binary.
 allowBuilds:
   '@prisma/engines': true

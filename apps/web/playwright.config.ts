@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// End-to-end tests run against the production build (`pnpm build` first).
+// End-to-end tests run the production builds (`pnpm e2e` builds both) against a real API and a migrated, seeded
+// database: E2E_DATABASE_URL, or the local Compose Postgres. Never point this at Supabase.
+const databaseUrl = process.env.E2E_DATABASE_URL ?? 'postgresql://rp:rp@localhost:56432/readers_planet';
+
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
@@ -11,10 +14,21 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
   ],
-  webServer: {
-    command: 'pnpm start',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'pnpm --filter @rp/api start',
+      url: 'http://localhost:4000/api/health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      env: { NODE_ENV: 'production', PORT: '4000', DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl },
+    },
+    {
+      command: 'pnpm start',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+      // A sample number, so the WhatsApp links render and can be checked.
+      env: { API_INTERNAL_URL: 'http://localhost:4000', WHATSAPP_NUMBER: '0300 1234567' },
+    },
+  ],
 });
