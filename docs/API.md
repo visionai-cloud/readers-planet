@@ -54,10 +54,10 @@ The signed-in staff member: `{ id, email, name }`.
 
 Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the order as it is now.
 
-- `GET /orders?view=to-confirm|to-ship|shipped|all&q=&page=`: the lists staff work from (50 a page; the working lists
+- `GET /orders?view=to-confirm|to-verify|awaiting-payment|to-ship|shipped|all&q=&page=`: the lists staff work from (50 a page; the working lists
   oldest first, `all` newest first), with `counts` of each working list. `q` is an order number (`RP-10532` or
   `10532`), a phone number in any form (or its last digits), or part of a name.
-- `GET /orders/counts`: `{ toConfirm, toShip, shipped }` alone (the admin's home).
+- `GET /orders/counts`: `{ toConfirm, toVerify, awaitingPayment, toShip, shipped }` alone (the admin's home).
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), and `actions` allowed now.
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
@@ -65,6 +65,15 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
   which puts back the copies it took from the shelf. Each step is one conditional update: an order that has moved
   since is `409 ORDER_CHANGED`, so two staff acting at once can't both move it, and stock goes back once.
+- `POST /orders/:id/verify-payment` (`{ paymentId }`, the receipt staff opened): the payment is received and the order
+  confirmed in one step; a newer receipt sent meanwhile makes it `409 ORDER_CHANGED`. `POST /orders/:id/reject-payment`
+  (`{ paymentId, reason }`): the receipt doesn't match; the customer sees the reason on
+  their order page and can send another. `GET /payments/:id/receipt`: `302` to a 5-minute link to the receipt in the
+  private bucket. `POST /orders/:id/mark-refunded`: a paid order that was cancelled (its timeline notes the refund
+  owed) had its money sent back.
+- `GET /bank-accounts`, `POST /bank-accounts` (201), `PATCH /bank-accounts/:id`, `DELETE /bank-accounts/:id`: the
+  shop's accounts for bank transfer (`bankAccountInputSchema`: title, bank, account number, optional Pakistani IBAN
+  stored without spaces, shown or hidden).
 - `GET /shipping-zones`, `POST /shipping-zones` (201), `PATCH /shipping-zones/:id`, `DELETE /shipping-zones/:id`:
   delivery fees by city. A zone with no cities covers every other city; there is at most one, each city is in one
   zone, and names are unique (`409 CONFLICT` naming the field). Checkout charges the zones as they are at once.
@@ -126,7 +135,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   priced once `city` is given: by the city's zone (or the catch-all zone), first kilo plus each started kilo after it
   (500 g for an edition with no weight), free from the zone's threshold. `problems` lists why the order can't be
   placed as it is (lines; no delivery to the city; no cash on delivery there).
-- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod: 'COD'`, and a
+- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
+  has an active bank account; cash on delivery is refused where the city's zone doesn't allow it, which the quote shows
+  as `delivery.codAllowed`), and a
   `checkoutId` made once per checkout page). Priced and checked again in one transaction; stock is held at once (all
   copies of a book kept in stock, or what there is of one ordered in). `201 { number, token }`; the same `checkoutId`
   again is `200` with the same number and the same link (the token is derived from the checkout id with the server's
@@ -134,6 +145,15 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   shelf (`stockTaken`), for a cancellation to put back. `409 CART_CHANGED` when the cart can't be ordered as it is (or
   another order took the last copies), `429 TOO_MANY_ORDERS` after 5 orders from one phone number, or 30 from one client address, in an hour, `400`
   naming the fields.
+- `GET /api/v1/payment-methods`: `{ bankAccounts }`, the shop's active accounts (`PublicBankAccount`). Checkout
+  offers bank transfer while there is one.
+- `POST /api/v1/orders/:number/receipt?token=`: a bank-transfer receipt for the order behind the link: the file itself
+  as `image/jpeg`, `image/png`, `image/webp`, `application/pdf` or `application/octet-stream`, its type read from its
+  bytes (`400 NOT_A_RECEIPT` otherwise), up to 5 MB (`413`). Stored in the private `receipts` bucket at
+  `orders/<number>/<content hash>.<ext>`; the order waits for staff (`paymentStatus: AWAITING_VERIFICATION`). A receipt
+  sent while the last one waits takes its place (the older stays on record). Up to 10 receipts an hour per order
+  (`429 TOO_MANY_ATTEMPTS`). `409` for a cash-on-delivery order, or one already paid or closed; `503
+  RECEIPTS_UNAVAILABLE` without storage. Answers the order as `GET /orders/:number` does.
 - `POST /api/v1/orders/track`: `{ number, phone }` (`RP-10532` or `10532`; the phone in any form) → the order's
   progress (`TrackedOrder`): first name, city and area, the books, the total, and `progress` (placed, confirmed,
   shipped with courier and tracking number, delivered, cancelled). Less than the order page shows, since a number and

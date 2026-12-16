@@ -182,10 +182,9 @@ describe('the checkout quote', () => {
     expect(q.removed).toEqual([hidden.id]);
     expect(JSON.stringify(q)).not.toContain('Unpublished draft');
     expect(q.subtotalPaisa).toBe(100_000);
-    expect(q.problems).toEqual([
-      'Some books in your cart can’t be ordered as they are.',
-      'Cash on delivery isn’t available in Sukkur yet.',
-    ]);
+    // Cash on delivery not being available is the order's concern (bank transfer may be chosen), not the quote's.
+    expect(q.problems).toEqual(['Some books in your cart can’t be ordered as they are.']);
+    expect(q.delivery?.codAllowed).toBe(false);
   });
 });
 
@@ -324,7 +323,10 @@ describe('placing an order', () => {
       error: { code: 'CART_CHANGED', message: 'Some books in your cart can’t be ordered as they are.' },
     });
     const sukkur = await order([{ editionId: stocked.id, quantity: 1 }], { city: 'Sukkur' });
-    expect(sukkur.json()).toMatchObject({ error: { message: 'Cash on delivery isn’t available in Sukkur yet.' } });
+    expect(sukkur.json()).toMatchObject({
+      // No bank account here, so bank transfer isn't suggested.
+      error: { message: 'Cash on delivery isn’t available in Sukkur yet.' },
+    });
     expect(await db.order.count()).toBe(0);
   });
 

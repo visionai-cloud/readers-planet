@@ -1,6 +1,6 @@
 import { createPrismaClient } from '@rp/db';
 import { buildApp } from './app';
-import { authSettings, coverStore, loadConfig } from './config';
+import { authSettings, coverStore, loadConfig, receiptStore } from './config';
 import { loadLocalEnv } from './local-env';
 
 loadLocalEnv();
@@ -15,6 +15,7 @@ const app = buildApp({
   auth: authSettings(config),
   trustProxy: config.TRUST_PROXY,
   covers,
+  receipts: receiptStore(config),
 });
 if (!covers) app.log.warn('Supabase Storage is not configured: cover uploads will answer 503');
 app.addHook('onClose', () => db.$disconnect());

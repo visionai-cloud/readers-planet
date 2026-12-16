@@ -45,6 +45,23 @@ describe('orderStatus', () => {
       label: 'Cancelled',
       tone: 'out',
     });
+    const bank = (paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION') =>
+      orderStatus({
+        status: 'PENDING_CONFIRMATION',
+        fulfilmentStatus: 'UNFULFILLED',
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus,
+      });
+    expect(bank('UNPAID')).toEqual({ label: 'Awaiting payment', tone: 'out' });
+    expect(bank('AWAITING_VERIFICATION')).toEqual({ label: 'To verify', tone: 'warn' });
+    expect(
+      orderStatus({
+        status: 'CANCELLED',
+        fulfilmentStatus: 'UNFULFILLED',
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus: 'PAID',
+      }),
+    ).toEqual({ label: 'Cancelled, refund owed', tone: 'warn' });
   });
 });
 
@@ -65,6 +82,10 @@ describe('eventLabel', () => {
     // Whether cash was collected is the event's own message: only cash-on-delivery orders say so.
     expect(eventLabel('delivered')).toBe('Delivered');
     expect(eventLabel('note')).toBe('Note');
+    expect(eventLabel('receipt_sent')).toBe('Receipt sent by the customer');
+    expect(eventLabel('payment_verified')).toBe('Payment received');
+    expect(eventLabel('payment_rejected')).toBe('Receipt rejected');
+    expect(eventLabel('refunded')).toBe('Refunded');
     expect(eventLabel('something-new')).toBe('something-new');
   });
 });

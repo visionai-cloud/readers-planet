@@ -15,14 +15,18 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books|admin-orders|checkout/ },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /admin-books|admin-orders|checkout/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books|admin-orders|bank-transfer|checkout/ },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: /admin-books|admin-orders|bank-transfer|checkout/,
+    },
     // Adds books and takes stock: runs after the rest, whose book counts and stock it would otherwise change.
     // If any of those fail, this is skipped and the run is already red. Alone: `--project catalog-editing --no-deps`.
     {
       name: 'catalog-editing',
       use: { ...devices['Desktop Chrome'] },
-      testMatch: /admin-books|admin-orders|checkout/,
+      testMatch: /admin-books|admin-orders|bank-transfer|checkout/,
       dependencies: ['mobile', 'desktop'],
       fullyParallel: false,
     },

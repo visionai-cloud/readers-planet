@@ -14,7 +14,7 @@ export default async function AdminHome() {
     <div className="flex flex-col items-start gap-6">
       <h1 className="font-serif text-3xl font-bold">Welcome, {staff?.name}</h1>
       {counts && (
-        <ul className="grid w-full gap-4 sm:grid-cols-2 lg:max-w-3xl" aria-label="Waiting for you">
+        <ul className="grid w-full gap-4 sm:grid-cols-3 lg:max-w-4xl" aria-label="Waiting for you">
           <li>
             <Link
               href="/admin/orders"
@@ -22,6 +22,17 @@ export default async function AdminHome() {
             >
               <span className="text-3xl font-extrabold tabular-nums">{counts.toConfirm}</span>
               <span className="font-semibold">{counts.toConfirm === 1 ? 'order' : 'orders'} to confirm by phone</span>
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/admin/orders?view=to-verify"
+              className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-5 hover:border-ink"
+            >
+              <span className="text-3xl font-extrabold tabular-nums">{counts.toVerify}</span>
+              <span className="font-semibold">
+                {counts.toVerify === 1 ? 'bank transfer receipt' : 'bank transfer receipts'} to check
+              </span>
             </Link>
           </li>
           <li>

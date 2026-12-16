@@ -22,9 +22,20 @@ const PAYMENT: Record<AdminOrder['paymentMethod'], string> = {
   BANK_TRANSFER: 'Bank transfer',
 };
 
+const RECEIPT_STATUS: Record<AdminOrder['payments'][number]['status'], string> = {
+  PENDING: 'Waiting to be checked',
+  SUCCEEDED: 'Received',
+  FAILED: 'Not accepted (rejected, or a newer one sent)',
+  REFUNDED: 'Refunded',
+};
+
 /** What the total line says: paid, to collect, to be paid, or nothing owed (cancelled). */
 function totalLabel(order: AdminOrder) {
-  if (order.status === 'CANCELLED') return 'Total (cancelled: nothing to collect)';
+  if (order.status === 'CANCELLED') {
+    if (order.paymentStatus === 'PAID') return 'Total paid: refund owed';
+    if (order.paymentStatus === 'REFUNDED') return 'Total, refunded';
+    return 'Total (cancelled: nothing to collect)';
+  }
   if (order.paymentStatus === 'PAID') return 'Total, paid';
   return order.paymentMethod === 'COD' ? 'Total, to collect on delivery' : 'Total, not paid yet';
 }
@@ -149,6 +160,37 @@ export default async function OrderPage({ params }: Props) {
               </div>
             </dl>
           </FormSection>
+
+          {order.paymentMethod !== 'COD' && (
+            <FormSection title="Payment">
+              <p>
+                {PAYMENT[order.paymentMethod]} · <span className="tabular-nums">{formatPKR(order.totalPaisa)}</span> ·
+                reference <span translate="no">{orderLabel(order.number)}</span>
+              </p>
+              {order.payments.length === 0 ? (
+                <p className="text-ink-2">No receipt yet: the customer sends it from their order page.</p>
+              ) : (
+                <ul className="flex flex-col gap-2" aria-label="Receipts">
+                  {order.payments.map((p) => (
+                    <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-semibold">{RECEIPT_STATUS[p.status]}</span>
+                      <span className="text-sm text-ink-3">{orderTime(p.createdAt)}</span>
+                      {p.hasReceipt && (
+                        <a
+                          href={`/api/v1/admin/payments/${p.id}/receipt`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm font-semibold underline underline-offset-4"
+                        >
+                          View receipt<span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </FormSection>
+          )}
 
           {order.shipments.length > 0 && (
             <FormSection title="Shipment">

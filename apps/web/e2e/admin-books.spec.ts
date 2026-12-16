@@ -111,7 +111,7 @@ test('staff change a price and the stock, and hide an edition', async ({ page })
   await expect(panel.getByRole('status')).toHaveText('Cover saved.');
   await expect(panel.getByText('Shown on the store.')).toBeVisible();
   const stored = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
-  expect(stored.some((path) => /^editions\/[0-9a-f-]{36}\/[0-9a-f]{16}\.jpg$/.test(path))).toBe(true);
+  expect(stored.some((path) => /^covers\/editions\/[0-9a-f-]{36}\/[0-9a-f]{16}\.jpg$/.test(path))).toBe(true);
   await panel.getByRole('button', { name: 'Remove cover' }).click();
   await expect(panel.getByRole('status')).toHaveText('Cover removed.');
   await page.keyboard.press('Escape');

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/button';
+import { BankTransfer } from '@/components/store/checkout/bank-transfer';
 import { OrderProgress } from '@/components/store/checkout/order-progress';
 import { getCustomerOrder } from '@/lib/api';
 import type { SearchParams } from '@/lib/listing';
@@ -15,6 +16,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
+
+const PAYMENT = {
+  COD: 'Cash on delivery',
+  BANK_TRANSFER: 'Bank transfer',
+  JAZZCASH: 'JazzCash',
+  EASYPAISA: 'Easypaisa',
+} as const;
 
 type Props = { params: Promise<{ number: string }>; searchParams: Promise<SearchParams> };
 
@@ -36,11 +44,22 @@ export default async function OrderPage({ params, searchParams }: Props) {
             : `Order ${orderLabel(order.number)}`}
         </h1>
         <p className="text-ink-2">
-          Order <strong translate="no">{orderLabel(order.number)}</strong> · Cash on delivery ·{' '}
+          Order <strong translate="no">{orderLabel(order.number)}</strong> · {PAYMENT[order.paymentMethod]} ·{' '}
           <strong className="tabular-nums">{formatPKR(order.totalPaisa)}</strong>
         </p>
         <p className="font-semibold">{orderHeadline(order)}</p>
       </div>
+
+      {order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED' && (
+        <BankTransfer
+          number={order.number}
+          token={t}
+          totalPaisa={order.totalPaisa}
+          accounts={order.bankAccounts}
+          receiptSentAt={order.payment.receiptSentAt}
+          lastRejection={order.payment.lastRejection}
+        />
+      )}
 
       <section aria-labelledby="where" className="flex flex-col gap-3">
         <h2 id="where" className="font-serif text-xl font-bold">
@@ -77,7 +96,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <dd className="tabular-nums">{order.shippingPaisa === 0 ? 'Free' : formatPKR(order.shippingPaisa)}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-line pt-2 text-lg font-extrabold">
-            <dt>Total, paid on delivery</dt>
+            <dt>
+              {order.paymentMethod === 'COD'
+                ? 'Total, paid on delivery'
+                : order.paymentStatus === 'PAID'
+                  ? 'Total, paid'
+                  : 'Total, to pay by bank transfer'}
+            </dt>
             <dd className="tabular-nums">{formatPKR(order.totalPaisa)}</dd>
           </div>
         </dl>

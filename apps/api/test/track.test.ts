@@ -96,6 +96,7 @@ describe('tracking an order', () => {
         city: 'Lahore',
         area: 'Gulberg III',
         paymentMethod: 'COD',
+        paymentStatus: 'UNPAID',
         items: [{ title: 'Mindset', formatLabel: 'Paperback, English', quantity: 1 }],
         totalPaisa: 115_000,
         progress: {

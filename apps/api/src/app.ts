@@ -6,6 +6,7 @@ import { errorHandler, notFoundHandler } from './errors';
 import { redactSecrets } from './redact';
 import { categoryCache, type CategoryCache } from './catalog/categories';
 import type { CoverStore } from './catalog/covers';
+import type { ReceiptStore } from './storage';
 import { adminRoutes, staffGuard } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
@@ -24,6 +25,8 @@ export interface AppDeps {
   logStream?: NodeJS.WritableStream;
   /** Where cover images go (config: coverStore). Without one, uploads answer 503. */
   covers?: CoverStore;
+  /** Where bank-transfer receipts go (config: receiptStore). Without one, receipts answer 503. */
+  receipts?: ReceiptStore;
 }
 
 /** Builds the API without starting it, so tests can call it with app.inject(). */
@@ -34,6 +37,7 @@ export function buildApp({
   auth: authSettings,
   trustProxy = false,
   covers,
+  receipts,
   logStream,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
@@ -71,12 +75,12 @@ export function buildApp({
   const categories = categoryCache(db);
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
-  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories, secret: authSettings.secret });
+  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories, secret: authSettings.secret, receipts });
 
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
-  app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers });
+  app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers, receipts });
   return app;
 }
 

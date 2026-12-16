@@ -6,6 +6,8 @@ import {
   type AdminZone,
   type FulfilmentStatus,
   type OrderStatus,
+  type PaymentMethod,
+  type PaymentStatus,
   type ZoneInput,
 } from '@rp/shared/admin-orders';
 import type { SearchParams } from './listing';
@@ -41,11 +43,25 @@ export const ordersApiPath = (q: AdminOrdersQuery) => {
 };
 
 /** Where an order is, in staff's words, with a tone (never the only signal: the words are always shown). */
-export function orderStatus(o: { status: OrderStatus; fulfilmentStatus: FulfilmentStatus }): {
+export function orderStatus(o: {
+  status: OrderStatus;
+  fulfilmentStatus: FulfilmentStatus;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+}): {
   label: string;
   tone: StockTone;
 } {
-  if (o.status === 'CANCELLED') return { label: 'Cancelled', tone: 'out' };
+  if (o.status === 'CANCELLED') {
+    return o.paymentStatus === 'PAID'
+      ? { label: 'Cancelled, refund owed', tone: 'warn' }
+      : { label: 'Cancelled', tone: 'out' };
+  }
+  if (o.status === 'PENDING_CONFIRMATION' && o.paymentMethod === 'BANK_TRANSFER') {
+    return o.paymentStatus === 'AWAITING_VERIFICATION'
+      ? { label: 'To verify', tone: 'warn' }
+      : { label: 'Awaiting payment', tone: 'out' };
+  }
   if (o.status === 'PENDING_CONFIRMATION') return { label: 'To confirm', tone: 'warn' };
   if (o.status === 'COMPLETED' || o.fulfilmentStatus === 'DELIVERED') return { label: 'Delivered', tone: 'ok' };
   if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') return { label: 'Returned', tone: 'out' };
@@ -68,6 +84,10 @@ const EVENTS: Record<string, string> = {
   shipped: 'Handed to the courier',
   delivered: 'Delivered',
   note: 'Note',
+  receipt_sent: 'Receipt sent by the customer',
+  payment_verified: 'Payment received',
+  payment_rejected: 'Receipt rejected',
+  refunded: 'Refunded',
 };
 export const eventLabel = (type: string) => EVENTS[type] ?? type;
 

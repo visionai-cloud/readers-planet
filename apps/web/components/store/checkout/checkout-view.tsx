@@ -8,8 +8,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { submitOrder } from '@/lib/checkout-client';
+import { fetchPaymentMethods, submitOrder } from '@/lib/checkout-client';
 import { useCart } from '@/lib/use-cart';
+import { cn } from '@/lib/utils';
 import { useQuote } from './use-quote';
 
 const OTHER = 'other';
@@ -54,6 +55,14 @@ export function CheckoutView() {
     return () => clearTimeout(t);
   }, [city, form.cityChoice]);
   const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined);
+  // How to pay: bank transfer while the shop has an account; cash on delivery unless the city's zone doesn't allow it.
+  const [bankAvailable, setBankAvailable] = useState(false);
+  useEffect(() => {
+    void fetchPaymentMethods().then((m) => setBankAvailable(m.bankAccounts.length > 0));
+  }, []);
+  const codAvailable = quote?.delivery?.codAllowed ?? true;
+  const [chosen, setChosen] = useState<'COD' | 'BANK_TRANSFER'>('COD');
+  const method = !codAvailable && bankAvailable ? 'BANK_TRANSFER' : chosen;
   // The city typed or chosen isn't priced yet: the total shown would be the old city's.
   const pricing = cityKey(city) !== cityKey(quotedCity) || (!!quotedCity && quote === undefined);
   // The city list from the first quote stays put while delivery is re-priced.
@@ -98,7 +107,7 @@ export function CheckoutView() {
       line1: form.line1,
       landmark: form.landmark,
       note: form.note,
-      paymentMethod: 'COD',
+      paymentMethod: method,
       // The total on the button: the order is refused if it is different now.
       expectedTotalPaisa: quote?.delivery ? quote.totalPaisa : undefined,
     });
@@ -193,17 +202,47 @@ export function CheckoutView() {
         </FormSection>
 
         <FormSection title="Payment">
-          <div className="rounded-[10px] border-[1.5px] border-ink bg-marigold-soft p-4">
-            <p className="font-bold">Cash on delivery</p>
-            <p className="text-sm text-ink-2">Pay the rider when your books arrive.</p>
-          </div>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="sr-only">Payment method</legend>
+            <PaymentOption
+              value="COD"
+              checked={method === 'COD'}
+              disabled={!codAvailable}
+              onChange={setChosen}
+              title="Cash on delivery"
+              detail={
+                codAvailable
+                  ? 'Pay the rider when your books arrive.'
+                  : `Not available in ${quote?.delivery?.city} yet: pay by bank transfer.`
+              }
+            />
+            {bankAvailable && (
+              <PaymentOption
+                value="BANK_TRANSFER"
+                checked={method === 'BANK_TRANSFER'}
+                onChange={setChosen}
+                title="Bank transfer"
+                detail="Transfer the total, then send us the receipt from your order page. We ship once it arrives."
+              />
+            )}
+          </fieldset>
+          {!codAvailable && !bankAvailable && (
+            <p role="alert" className="text-sm font-semibold text-bad">
+              We can’t take payment for {quote?.delivery?.city} right now. Message us on WhatsApp and we’ll help.
+            </p>
+          )}
           <TextArea {...field('note')} label="Note for us (optional)" rows={3} maxLength={500} />
         </FormSection>
       </div>
 
       <Summary quote={quote} city={quotedCity} retry={retry}>
         <SaveStatus error={error} saved={null} />
-        <Button type="submit" disabled={pending || pricing || !quote || quote.lines.every((l) => l.problem)}>
+        <Button
+          type="submit"
+          disabled={
+            pending || pricing || !quote || quote.lines.every((l) => l.problem) || (!codAvailable && !bankAvailable)
+          }
+        >
           {pending
             ? 'Placing your order…'
             : pricing
@@ -305,5 +344,44 @@ function Summary({
       )}
       {children}
     </aside>
+  );
+}
+
+/** One way to pay, as a large tappable choice. */
+function PaymentOption({
+  value,
+  checked,
+  disabled,
+  onChange,
+  title,
+  detail,
+}: {
+  value: 'COD' | 'BANK_TRANSFER';
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: 'COD' | 'BANK_TRANSFER') => void;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-start gap-3 rounded-[10px] border-[1.5px] border-input p-4 has-[:checked]:border-ink has-[:checked]:bg-marigold-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
+      )}
+    >
+      <input
+        type="radio"
+        name="paymentMethod"
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={() => onChange(value)}
+        className="mt-1 size-5 shrink-0 accent-ink"
+      />
+      <span className="flex flex-col">
+        <span className="font-bold">{title}</span>
+        <span className="text-sm text-ink-2">{detail}</span>
+      </span>
+    </label>
   );
 }

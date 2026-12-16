@@ -22,6 +22,7 @@ const time = (iso: string) => TIME.format(new Date(iso));
 type Tracked = {
   status: CustomerOrder['status'];
   paymentMethod: CustomerOrder['paymentMethod'];
+  paymentStatus?: CustomerOrder['paymentStatus'];
   progress: OrderProgress;
 };
 
@@ -31,7 +32,13 @@ export function orderHeadline(order: Tracked): string {
   if (order.status === 'CANCELLED') return 'Cancelled';
   if (p.deliveredAt || order.status === 'COMPLETED') return 'Delivered';
   if (p.shippedAt) return 'With the courier';
-  if (p.confirmedAt) return 'Confirmed: we’re packing your books';
+  if (p.confirmedAt)
+    return order.paymentMethod === 'COD' ? 'Confirmed: we’re packing your books' : 'Paid: we’re packing your books';
+  if (order.paymentMethod === 'BANK_TRANSFER') {
+    return order.paymentStatus === 'AWAITING_VERIFICATION'
+      ? 'We’re checking your receipt'
+      : 'Waiting for your bank transfer';
+  }
   return 'Waiting for us to confirm it with you';
 }
 
@@ -61,13 +68,24 @@ export function progressSteps(order: Tracked, { phone }: { phone?: string } = {}
     done ? 'done' : current ? 'current' : 'upcoming';
   return [
     placed,
-    {
-      label: 'Confirmed with you',
-      detail: p.confirmedAt
-        ? time(p.confirmedAt)
-        : `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`,
-      state: state(!!p.confirmedAt, !p.confirmedAt),
-    },
+    // Cash on delivery: we confirm with the customer. Bank transfer: the payment received confirms the order.
+    order.paymentMethod === 'BANK_TRANSFER'
+      ? {
+          label: 'Payment received',
+          detail: p.confirmedAt
+            ? time(p.confirmedAt)
+            : order.paymentStatus === 'AWAITING_VERIFICATION'
+              ? 'We’re checking your receipt'
+              : 'Send your bank transfer receipt from this page',
+          state: state(!!p.confirmedAt, !p.confirmedAt),
+        }
+      : {
+          label: 'Confirmed with you',
+          detail: p.confirmedAt
+            ? time(p.confirmedAt)
+            : `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`,
+          state: state(!!p.confirmedAt, !p.confirmedAt),
+        },
     {
       label: 'With the courier',
       // Confirmed but not shipped yet: this is where the order is now.

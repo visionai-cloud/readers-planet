@@ -8,6 +8,7 @@ const LINKS = [
   { href: '/admin/orders', label: 'Orders' },
   { href: '/admin/books', label: 'Books and editions' },
   { href: '/admin/delivery-zones', label: 'Delivery zones' },
+  { href: '/admin/bank-accounts', label: 'Bank accounts' },
 ];
 
 /** The admin's sections; the current one is marked for screen readers and by its underline. */

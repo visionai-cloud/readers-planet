@@ -4,6 +4,8 @@ import {
   cancelSchema,
   confirmSchema,
   noteSchema,
+  rejectPaymentSchema,
+  verifyPaymentSchema,
   shipSchema,
   zoneInputSchema,
   type AdminOrdersQuery,
@@ -11,7 +13,16 @@ import {
 } from '@rp/shared/admin-orders';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { bankAccountInputSchema, type BankAccountInput } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
+import {
+  bankAccounts,
+  createBankAccount,
+  deleteBankAccount,
+  receiptLink,
+  updateBankAccount,
+} from '../payments/payments';
+import { unavailableReceiptStore, type ReceiptStore } from '../storage';
 import {
   addNote,
   cancelOrder,
@@ -22,7 +33,10 @@ import {
   getOrder,
   listOrders,
   listZones,
+  markRefunded,
   orderCounts,
+  rejectPayment,
+  verifyPayment,
   shipOrder,
   updateZone,
 } from '../orders/admin-orders';
@@ -34,7 +48,10 @@ type Id = { id: string };
  * Staff's orders and delivery zones, under /api/v1/admin (the staff guard runs first: routes/admin.ts). Every step
  * answers with the order as it is now.
  */
-export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
+export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?: ReceiptStore }> = async (
+  app,
+  { db, receipts = unavailableReceiptStore },
+) => {
   const staffId = (request: FastifyRequest) => request.staff!.id;
   const current = async (id: string) => (await getOrder(db, id))!;
 
@@ -78,6 +95,53 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async 
     const { id } = request.params as Id;
     await addNote(db, id, staffId(request), (request.body as z.infer<typeof noteSchema>).message);
     return current(id);
+  });
+
+  app.post(
+    '/orders/:id/verify-payment',
+    { schema: { params: idParams, body: verifyPaymentSchema } },
+    async (request) => {
+      const { id } = request.params as Id;
+      await verifyPayment(db, id, staffId(request), (request.body as z.infer<typeof verifyPaymentSchema>).paymentId);
+      return current(id);
+    },
+  );
+
+  app.post('/orders/:id/mark-refunded', { schema: { params: idParams } }, async (request) => {
+    const { id } = request.params as Id;
+    await markRefunded(db, id, staffId(request));
+    return current(id);
+  });
+
+  app.post(
+    '/orders/:id/reject-payment',
+    { schema: { params: idParams, body: rejectPaymentSchema } },
+    async (request) => {
+      const { id } = request.params as Id;
+      const { paymentId, reason } = request.body as z.infer<typeof rejectPaymentSchema>;
+      await rejectPayment(db, id, staffId(request), paymentId, reason);
+      return current(id);
+    },
+  );
+
+  // A receipt opens through a 5-minute link to the private bucket (staff open it from the order page).
+  app.get('/payments/:id/receipt', { schema: { params: idParams } }, async (request, reply) =>
+    reply.redirect(await receiptLink(db, receipts, (request.params as Id).id), 302),
+  );
+
+  app.get('/bank-accounts', async () => ({ accounts: await bankAccounts(db) }));
+
+  app.post('/bank-accounts', { schema: { body: bankAccountInputSchema } }, async (request, reply) =>
+    reply.status(201).send(await createBankAccount(db, request.body as BankAccountInput)),
+  );
+
+  app.patch('/bank-accounts/:id', { schema: { params: idParams, body: bankAccountInputSchema } }, async (request) =>
+    updateBankAccount(db, (request.params as Id).id, request.body as BankAccountInput),
+  );
+
+  app.delete('/bank-accounts/:id', { schema: { params: idParams } }, async (request) => {
+    await deleteBankAccount(db, (request.params as Id).id);
+    return { deleted: true };
   });
 
   app.get('/shipping-zones', async () => ({ zones: await listZones(db) }));

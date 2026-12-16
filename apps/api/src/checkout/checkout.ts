@@ -21,6 +21,7 @@ import {
 } from '@rp/shared/checkout';
 import { editionLabel } from '@rp/shared/edition';
 import { ApiProblem } from '../errors';
+import { activeBankAccounts } from '../payments/payments';
 import type { VisibleCategory } from '../catalog/categories';
 
 // The cart priced now, and orders placed from it. Prices, stock and delivery always come from the database: the
@@ -134,7 +135,6 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
       etaMinDays: zone.etaMinDays,
       etaMaxDays: zone.etaMaxDays,
     };
-    if (!zone.codAllowed) problems.push(`Cash on delivery isn’t available in ${city} yet.`);
   }
   const thresholds = allZones.flatMap((z) => (z.freeOverPaisa == null ? [] : [z.freeOverPaisa]));
   return {
@@ -214,6 +214,18 @@ export async function placeOrder(
 
         const quote = await quoteCart(tx, visible, { items: req.items, city: req.city });
         if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
+        const bankTransfer = (await tx.bankAccount.count({ where: { isActive: true } })) > 0;
+        if (req.paymentMethod === 'COD' && !quote.delivery!.codAllowed) {
+          throw new ApiProblem(
+            409,
+            'CART_CHANGED',
+            `Cash on delivery isn’t available in ${quote.delivery!.city} yet.` +
+              (bankTransfer ? ' Pay by bank transfer instead.' : ''),
+          );
+        }
+        if (req.paymentMethod === 'BANK_TRANSFER' && !bankTransfer) {
+          throw new ApiProblem(409, 'CART_CHANGED', 'Bank transfer isn’t available right now.');
+        }
         if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
           throw new ApiProblem(
             409,
@@ -253,7 +265,7 @@ export async function placeOrder(
             shipLine1: req.line1,
             shipLandmark: req.landmark,
             customerNote: req.note,
-            paymentMethod: 'COD',
+            paymentMethod: req.paymentMethod,
             subtotalPaisa: quote.subtotalPaisa,
             shippingPaisa: quote.delivery!.feePaisa,
             totalPaisa: quote.totalPaisa,
@@ -269,7 +281,12 @@ export async function placeOrder(
                 stockTaken: taken.get(l.editionId)!.stockTaken,
               })),
             },
-            events: { create: { type: 'placed', message: 'Order placed: cash on delivery' } },
+            events: {
+              create: {
+                type: 'placed',
+                message: `Order placed: ${req.paymentMethod === 'COD' ? 'cash on delivery' : 'bank transfer'}`,
+              },
+            },
           },
           select: { number: true },
         });
@@ -327,21 +344,39 @@ export async function trackOrder(db: PrismaClient, number: number, phone: string
     city: order.shipCity,
     area: order.shipArea,
     paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
     items: order.items.map((i) => ({ title: i.title, formatLabel: i.formatLabel, quantity: i.quantity })),
     totalPaisa: order.totalPaisa,
     progress: progressOf(order),
   };
 }
 
-/** The order as its customer sees it, only with the secret from their link; null otherwise (a plain 404). */
-export async function customerOrder(db: PrismaClient, number: number, token: string): Promise<CustomerOrder | null> {
-  const order = await db.order.findUnique({
-    where: { number },
-    include: { items: { orderBy: { id: 'asc' } }, ...progressInclude },
-  });
+/** The order behind a customer's link (its number and secret), or null: the same answer for a wrong number or secret. */
+export async function orderByLink(db: PrismaClient, number: number, token: string) {
+  const order = await db.order.findUnique({ where: { number }, select: { id: true, accessTokenHash: true } });
   if (!order?.accessTokenHash) return null;
   const given = Buffer.from(sha256(token), 'hex');
-  if (!timingSafeEqual(given, Buffer.from(order.accessTokenHash, 'hex'))) return null;
+  return timingSafeEqual(given, Buffer.from(order.accessTokenHash, 'hex')) ? order.id : null;
+}
+
+/** The order as its customer sees it, only with the secret from their link; null otherwise (a plain 404). */
+export async function customerOrder(db: PrismaClient, number: number, token: string): Promise<CustomerOrder | null> {
+  const id = await orderByLink(db, number, token);
+  if (!id) return null;
+  const order = await db.order.findUniqueOrThrow({
+    where: { id },
+    include: {
+      items: { orderBy: { id: 'asc' } },
+      ...progressInclude,
+      payments: { where: { receiptPath: { not: null } }, orderBy: { updatedAt: 'desc' }, take: 1 },
+      events: { where: { type: 'payment_rejected' }, orderBy: { createdAt: 'desc' }, take: 1 },
+    },
+  });
+  const receipt = order.payments[0];
+  const rejection = order.events[0];
+  // A rejection counts until a newer receipt is sent.
+  const rejected = rejection && (!receipt || receipt.status === 'FAILED') ? rejection.message : null;
+  const waitingForPayment = order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus !== 'PAID';
   return {
     number: order.number,
     status: order.status,
@@ -349,6 +384,12 @@ export async function customerOrder(db: PrismaClient, number: number, token: str
     customerName: order.customerName,
     phone: maskedPhone(order.phone),
     paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    payment: {
+      receiptSentAt: receipt && receipt.status !== 'FAILED' ? receipt.updatedAt.toISOString() : null,
+      lastRejection: rejected,
+    },
+    bankAccounts: waitingForPayment && order.status !== 'CANCELLED' ? await activeBankAccounts(db) : [],
     address: { city: order.shipCity, area: order.shipArea, line1: order.shipLine1, landmark: order.shipLandmark },
     items: order.items.map((i) => ({
       title: i.title,

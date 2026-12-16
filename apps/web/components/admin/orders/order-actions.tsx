@@ -1,6 +1,8 @@
 'use client';
 
+import { formatPKR } from '@rp/shared';
 import type { AdminOrder } from '@rp/shared/admin-orders';
+import { orderLabel } from '@rp/shared/checkout';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
@@ -77,6 +79,8 @@ export function OrderActions({ order }: { order: AdminOrder }) {
   const can = (a: AdminOrder['actions'][number]) => order.actions.includes(a);
   if (order.actions.length === 0 && !changed) return null;
   const step = { id: order.id, onChanged: setChanged };
+  // The receipt on the page (the newest waiting): verify and reject act on this one only.
+  const waitingReceipt = order.payments.findLast((p) => p.status === 'PENDING')?.id;
   return (
     <FormSection title="Next step">
       {changed && (
@@ -97,6 +101,60 @@ export function OrderActions({ order }: { order: AdminOrder }) {
             Call or WhatsApp the customer first. Confirm once they’ve said yes to the order and the address.
           </p>
           <TextField id="confirm-note" label="Note (optional)" hint="Like “Confirmed on WhatsApp”." maxLength={500} />
+        </Step>
+      )}
+      {can('verify-payment') && (
+        <Step
+          {...step}
+          path="verify-payment"
+          body={() => ({ paymentId: waitingReceipt })}
+          button="Payment received: confirm order"
+          pendingLabel="Saving…"
+          confirmQuestion={`Has ${formatPKR(order.totalPaisa)} arrived in the shop’s account? The order will be confirmed.`}
+        >
+          <p className="text-sm text-ink-2">
+            Open the receipt below and check the amount and the reference ({orderLabel(order.number)}) in the shop’s
+            account before marking it received.
+          </p>
+        </Step>
+      )}
+      {can('reject-payment') && (
+        <details className="rounded-[10px] border border-line p-4">
+          <summary className="cursor-pointer font-semibold">The receipt doesn’t match</summary>
+          <div className="pt-4">
+            <Step
+              {...step}
+              path="reject-payment"
+              body={(f) => ({ paymentId: waitingReceipt, reason: f.get('reject-reason') })}
+              button="Reject receipt"
+              pendingLabel="Saving…"
+              variant="outline"
+            >
+              <TextArea
+                id="reject-reason"
+                label="What should the customer fix?"
+                hint="They see this on their order page, and can send another receipt."
+                rows={2}
+                maxLength={300}
+                required
+              />
+            </Step>
+          </div>
+        </details>
+      )}
+      {can('mark-refunded') && (
+        <Step
+          {...step}
+          path="mark-refunded"
+          body={() => ({})}
+          button="Refund sent: mark refunded"
+          pendingLabel="Saving…"
+          confirmQuestion={`Have you sent ${formatPKR(order.totalPaisa)} back to the customer?`}
+        >
+          <p className="text-sm text-ink-2">
+            This order was paid, then cancelled: send {formatPKR(order.totalPaisa)} back to the customer, then mark it
+            refunded.
+          </p>
         </Step>
       )}
       {can('ship') && (

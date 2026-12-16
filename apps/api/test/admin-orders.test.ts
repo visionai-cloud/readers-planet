@@ -133,7 +133,7 @@ describe('the order lists', () => {
 
     const toConfirm = (await staff('GET', `${A}/orders`)).json() as AdminOrderList;
     expect(toConfirm.items.map((o) => o.number)).toEqual([first.number, second.number]);
-    expect(toConfirm.counts).toEqual({ toConfirm: 2, toShip: 1, shipped: 0 });
+    expect(toConfirm.counts).toEqual({ toConfirm: 2, toVerify: 0, awaitingPayment: 0, toShip: 1, shipped: 0 });
     expect(toConfirm.items[0]).toMatchObject({
       customerName: 'Hamza Ali',
       city: 'Lahore',
@@ -169,7 +169,13 @@ describe('the order lists', () => {
 
   it('count what waits, without loading the orders (the admin’s home)', async () => {
     await shopperOrder();
-    expect((await staff('GET', `${A}/orders/counts`)).json()).toEqual({ toConfirm: 1, toShip: 0, shipped: 0 });
+    expect((await staff('GET', `${A}/orders/counts`)).json()).toEqual({
+      toConfirm: 1,
+      toVerify: 0,
+      awaitingPayment: 0,
+      toShip: 0,
+      shipped: 0,
+    });
   });
 });
 
