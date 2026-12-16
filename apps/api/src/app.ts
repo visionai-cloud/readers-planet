@@ -71,7 +71,7 @@ export function buildApp({
   const categories = categoryCache(db);
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
-  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories });
+  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories, secret: authSettings.secret });
 
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });

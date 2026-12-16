@@ -9,10 +9,12 @@ import { customerOrder, placeOrder, quoteCart } from '../checkout/checkout';
  * The cart and checkout under /api/v1: no sign-in (guest checkout). Answers are never cached: they carry today's
  * prices and stock, or a customer's order.
  */
-export const checkoutRoutes: FastifyPluginAsync<{ db: PrismaClient; categories: CategoryCache }> = async (
-  app,
-  { db, categories },
-) => {
+export const checkoutRoutes: FastifyPluginAsync<{
+  db: PrismaClient;
+  categories: CategoryCache;
+  /** Signs order links (the app's auth secret). */
+  secret: string;
+}> = async (app, { db, categories, secret }) => {
   app.addHook('onSend', async (_request, reply) => {
     reply.header('cache-control', 'no-store');
   });
@@ -24,7 +26,10 @@ export const checkoutRoutes: FastifyPluginAsync<{ db: PrismaClient; categories: 
 
   app.post('/orders', { schema: { body: orderRequestSchema } }, async (request, reply) => {
     const { visible } = await categories.get();
-    const { created, order } = await placeOrder(db, visible, request.body as OrderRequest, request.ip);
+    const { created, order } = await placeOrder(db, visible, request.body as OrderRequest, {
+      clientIp: request.ip,
+      secret,
+    });
     return reply.status(created ? 201 : 200).send(order);
   });
 

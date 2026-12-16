@@ -5,7 +5,6 @@ import { MAX_QUANTITY } from '@rp/shared/cart';
 import type { QuoteLine } from '@rp/shared/checkout';
 import { MinusIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -22,31 +21,33 @@ const DOT = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' } as 
 /** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
 export function CartView() {
   const { cart, ready, update } = useCart();
-  const { quote, retry } = useQuote(cart, ready);
-
-  // A book the shop no longer has at all: take it out of the cart.
-  useEffect(() => {
-    if (!quote) return;
-    const known = new Set(quote.lines.map((l) => l.editionId));
-    if (cart.some((c) => !known.has(c.editionId))) update((c) => c.filter((i) => known.has(i.editionId)));
-  }, [quote, cart, update]);
+  const { quote, retry, removed } = useQuote(cart, ready, update);
 
   if (!ready || (cart.length > 0 && quote === undefined)) {
     return <p className="py-10 text-ink-2">Loading your cart…</p>;
   }
+  const removedNote = removed > 0 && (
+    <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+      {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we took{' '}
+      {removed === 1 ? 'it' : 'them'} out.
+    </p>
+  );
   if (cart.length === 0) {
     return (
-      <Empty className="border border-line bg-surface py-12">
-        <EmptyHeader>
-          <EmptyTitle className="text-lg font-bold">Your cart is empty</EmptyTitle>
-          <EmptyDescription>Books you add show up here.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Link href="/books" className={buttonVariants()}>
-            Browse books
-          </Link>
-        </EmptyContent>
-      </Empty>
+      <>
+        {removedNote}
+        <Empty className="border border-line bg-surface py-12">
+          <EmptyHeader>
+            <EmptyTitle className="text-lg font-bold">Your cart is empty</EmptyTitle>
+            <EmptyDescription>Books you add show up here.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/books" className={buttonVariants()}>
+              Browse books
+            </Link>
+          </EmptyContent>
+        </Empty>
+      </>
     );
   }
   if (quote === null) {
@@ -62,6 +63,7 @@ export function CartView() {
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+      {removedNote && <div className="lg:col-span-2">{removedNote}</div>}
       <ul
         className="flex flex-col border-y border-line bg-surface lg:rounded-xl lg:border"
         aria-label="Books in your cart"
@@ -142,7 +144,7 @@ function CartLine({
         </p>
         {line.problem && <p className="text-sm font-semibold text-bad">{line.problem}</p>}
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          {line.problemCode !== 'UNAVAILABLE' && line.problemCode !== 'OUT_OF_STOCK' && (
+          {line.problemCode !== 'OUT_OF_STOCK' && (
             <div className="inline-flex h-11 items-center rounded-[10px] border-[1.5px] border-input">
               <Button
                 type="button"

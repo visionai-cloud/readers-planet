@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import { formatPKR } from '@rp/shared';
@@ -26,9 +26,12 @@ import type { VisibleCategory } from '../catalog/categories';
 type Db = PrismaClient | Prisma.TransactionClient;
 
 const LINES_PROBLEM = 'Some books in your cart can’t be ordered as they are.';
-/** Orders one phone number, and one address, may place in an hour: cash on delivery invites fake orders. */
+/**
+ * Orders one phone number, and one address, may place in an hour: cash on delivery invites fake orders. The address
+ * limit is generous: mobile networks put many customers behind one address.
+ */
 const ORDERS_PER_PHONE_HOUR = 5;
-const ORDERS_PER_ADDRESS_HOUR = 10;
+const ORDERS_PER_ADDRESS_HOUR = 30;
 
 async function zones(db: Db) {
   return db.shippingZone.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
@@ -66,31 +69,29 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
 
   let subtotal = 0;
   let grams = 0;
-  let lineProblem = req.items.some((i) => !byId.has(i.editionId));
+  let lineProblem = false;
   const lines: QuoteLine[] = [];
+  const removed: string[] = [];
   for (const item of req.items) {
     const e = byId.get(item.editionId);
-    if (!e) continue; // Never existed: nothing to show.
-    const sold = e.isActive && e.work.isActive && e.work.categories.some((c) => visibleIds.has(c.categoryId));
+    const sold = !!e && e.isActive && e.work.isActive && e.work.categories.some((c) => visibleIds.has(c.categoryId));
+    if (!e || !sold) {
+      // Not sold (any more): nothing about it is shown, the cart drops it.
+      removed.push(item.editionId);
+      lineProblem = true;
+      continue;
+    }
     const availability = availabilityOf(e);
     const price = effectivePrice(e);
     // Kept in stock or out of print: only the copies there are. Ordered in or pre-order: no limit.
     const maxQuantity = e.supply === 'STOCKED' || e.supply === 'OUT_OF_PRINT' ? e.stockQty : null;
-    const problemCode = !sold
-      ? ('UNAVAILABLE' as const)
-      : !availability.canBuy
-        ? ('OUT_OF_STOCK' as const)
-        : maxQuantity != null && item.quantity > maxQuantity
-          ? ('TOO_MANY' as const)
-          : null;
+    const problemCode = !availability.canBuy
+      ? ('OUT_OF_STOCK' as const)
+      : maxQuantity != null && item.quantity > maxQuantity
+        ? ('TOO_MANY' as const)
+        : null;
     const problem =
-      problemCode === 'UNAVAILABLE'
-        ? 'No longer available'
-        : problemCode === 'OUT_OF_STOCK'
-          ? 'Out of stock'
-          : problemCode === 'TOO_MANY'
-            ? `Only ${maxQuantity} left`
-            : null;
+      problemCode === 'OUT_OF_STOCK' ? 'Out of stock' : problemCode === 'TOO_MANY' ? `Only ${maxQuantity} left` : null;
     if (problem) lineProblem = true;
     else {
       subtotal += price.pricePaisa * item.quantity;
@@ -135,6 +136,7 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
   const thresholds = allZones.flatMap((z) => (z.freeOverPaisa == null ? [] : [z.freeOverPaisa]));
   return {
     lines,
+    removed,
     subtotalPaisa: subtotal,
     delivery,
     totalPaisa: subtotal + (delivery?.feePaisa ?? 0),
@@ -145,124 +147,144 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
 }
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
-const newToken = () => randomBytes(24).toString('base64url');
+/**
+ * The order link's secret, from the checkout's id and the server's secret: the same checkout always gets the same
+ * link (a repeated submit returns a link that works), and only the server can make one.
+ */
+const linkToken = (secret: string, checkoutId: string) =>
+  createHmac('sha256', secret).update(`order-link:${checkoutId}`).digest('base64url').slice(0, 32);
 
 /**
  * Places a cash-on-delivery order from the cart, priced and checked again inside one transaction. Stock is held at
- * once: a kept-in-stock edition must have every copy asked for, others give what they have and order the rest. The
- * same checkout submitted again returns the order it placed (with a new link secret, as the old one isn't stored).
+ * once, rows locked in id order (so two orders can't deadlock): a book kept in stock (or out of print) must have every
+ * copy asked for; one ordered in or on pre-order takes what is on the shelf and orders the rest. Each line records
+ * the copies it took. The same checkout sent again returns its order, unless the cart or number changed.
  */
 export async function placeOrder(
   db: PrismaClient,
   visible: VisibleCategory[],
   req: OrderRequest,
-  clientIp: string,
+  { clientIp, secret }: { clientIp: string; secret: string },
 ): Promise<{ created: boolean; order: PlacedOrder }> {
-  const token = newToken();
-  const again = async () => {
+  const token = linkToken(secret, req.checkoutId);
+  const placedBefore = async () => {
     const existing = await db.order.findUnique({
       where: { checkoutId: req.checkoutId },
-      select: { id: true, number: true },
+      select: { number: true, phone: true, items: { select: { editionId: true, quantity: true } } },
     });
     if (!existing) return null;
-    await db.order.update({ where: { id: existing.id }, data: { accessTokenHash: sha256(token) } });
+    const asked = new Map(req.items.map((i) => [i.editionId, i.quantity]));
+    const same =
+      existing.phone === req.phone &&
+      existing.items.length === asked.size &&
+      existing.items.every((i) => asked.get(i.editionId) === i.quantity);
+    if (!same) {
+      throw new ApiProblem(
+        409,
+        'CHECKOUT_USED',
+        `This checkout was already placed as order RP-${existing.number}. Reload the page to place another order.`,
+      );
+    }
     return { created: false, order: { number: existing.number, token } };
   };
-  const earlier = await again();
+  const earlier = await placedBefore();
   if (earlier) return earlier;
 
   try {
-    const number = await db.$transaction(async (tx) => {
-      // One order at a time per address and per number (always in this order, so two locks can't deadlock), so the
-      // limits below hold however many requests arrive at once.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order-ip:${clientIp}`}))`;
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order-phone:${req.phone}`}))`;
-      const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-      const [byPhone, byAddress] = await Promise.all([
-        tx.order.count({ where: { phone: req.phone, placedAt: { gt: hourAgo } } }),
-        tx.order.count({ where: { clientIp, placedAt: { gt: hourAgo } } }),
-      ]);
-      if (byPhone >= ORDERS_PER_PHONE_HOUR || byAddress >= ORDERS_PER_ADDRESS_HOUR) {
-        throw new ApiProblem(
-          429,
-          'TOO_MANY_ORDERS',
-          'Several orders have come from you in the last hour. Message us on WhatsApp and we’ll help.',
-        );
-      }
+    const number = await db.$transaction(
+      async (tx) => {
+        // One order at a time per number, so its limit holds however many requests arrive at once. The address limit
+        // is a looser count (no lock): many customers can share an address, and they shouldn't wait on each other.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order-phone:${req.phone}`}))`;
+        const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+        const [byPhone, byAddress] = await Promise.all([
+          tx.order.count({ where: { phone: req.phone, placedAt: { gt: hourAgo } } }),
+          tx.order.count({ where: { clientIp, placedAt: { gt: hourAgo } } }),
+        ]);
+        if (byPhone >= ORDERS_PER_PHONE_HOUR || byAddress >= ORDERS_PER_ADDRESS_HOUR) {
+          throw new ApiProblem(
+            429,
+            'TOO_MANY_ORDERS',
+            'Several orders have come from you in the last hour. Message us on WhatsApp and we’ll help.',
+          );
+        }
 
-      const quote = await quoteCart(tx, visible, { items: req.items, city: req.city });
-      if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
-      if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
-        throw new ApiProblem(
-          409,
-          'CART_CHANGED',
-          `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
-        );
-      }
-      // Rows locked in one order (by id), so two orders for the same books can't deadlock.
-      for (const line of [...quote.lines].sort((a, b) => a.editionId.localeCompare(b.editionId))) {
-        const take =
-          line.maxQuantity != null ? line.quantity : Math.min(line.quantity, await stockOf(tx, line.editionId));
-        if (take === 0) continue;
-        // Only if the copies are still there: of two orders racing for the last copies, one gets them.
-        const held = await tx.edition.updateMany({
-          where: { id: line.editionId, stockQty: { gte: take } },
-          data: { stockQty: { decrement: take } },
-        });
-        if (held.count === 0) {
+        const quote = await quoteCart(tx, visible, { items: req.items, city: req.city });
+        if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
+        if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
           throw new ApiProblem(
             409,
             'CART_CHANGED',
-            `Someone just bought the last copies of ${line.title}. Check your cart.`,
+            `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
           );
         }
-      }
-      const order = await tx.order.create({
-        data: {
-          checkoutId: req.checkoutId,
-          accessTokenHash: sha256(token),
-          clientIp,
-          customerName: req.customerName,
-          phone: req.phone,
-          email: req.email,
-          shipCity: quote.delivery!.city,
-          shipArea: req.area,
-          shipLine1: req.line1,
-          shipLandmark: req.landmark,
-          customerNote: req.note,
-          paymentMethod: 'COD',
-          subtotalPaisa: quote.subtotalPaisa,
-          shippingPaisa: quote.delivery!.feePaisa,
-          totalPaisa: quote.totalPaisa,
-          items: {
-            create: quote.lines.map((l) => ({
-              editionId: l.editionId,
-              title: l.title,
-              formatLabel: editionLabel(l.format, l.languageCode),
-              unitPricePaisa: l.unitPricePaisa,
-              quantity: l.quantity,
-              lineTotalPaisa: l.unitPricePaisa * l.quantity,
-            })),
+        const taken = new Map<string, { stockTaken: number; isbn13: string | null }>();
+        for (const line of [...quote.lines].sort((a, b) => a.editionId.localeCompare(b.editionId))) {
+          // Locked until the order is saved: the copies counted here are the copies taken.
+          const [row] = await tx.$queryRaw<{ stockQty: number; isbn13: string | null }[]>`
+            SELECT "stockQty", "isbn13" FROM "Edition" WHERE id = ${line.editionId}::uuid FOR UPDATE`;
+          const onShelf = row!.stockQty;
+          if (line.maxQuantity != null && onShelf < line.quantity) {
+            throw new ApiProblem(
+              409,
+              'CART_CHANGED',
+              `Someone just bought the last copies of ${line.title}. Check your cart.`,
+            );
+          }
+          const take = Math.min(line.quantity, onShelf);
+          if (take > 0) {
+            await tx.edition.update({ where: { id: line.editionId }, data: { stockQty: onShelf - take } });
+          }
+          taken.set(line.editionId, { stockTaken: take, isbn13: row!.isbn13 });
+        }
+        const order = await tx.order.create({
+          data: {
+            checkoutId: req.checkoutId,
+            accessTokenHash: sha256(token),
+            clientIp,
+            customerName: req.customerName,
+            phone: req.phone,
+            email: req.email,
+            shipCity: quote.delivery!.city,
+            shipArea: req.area,
+            shipLine1: req.line1,
+            shipLandmark: req.landmark,
+            customerNote: req.note,
+            paymentMethod: 'COD',
+            subtotalPaisa: quote.subtotalPaisa,
+            shippingPaisa: quote.delivery!.feePaisa,
+            totalPaisa: quote.totalPaisa,
+            items: {
+              create: quote.lines.map((l) => ({
+                editionId: l.editionId,
+                title: l.title,
+                formatLabel: editionLabel(l.format, l.languageCode),
+                isbn13: taken.get(l.editionId)!.isbn13,
+                unitPricePaisa: l.unitPricePaisa,
+                quantity: l.quantity,
+                lineTotalPaisa: l.unitPricePaisa * l.quantity,
+                stockTaken: taken.get(l.editionId)!.stockTaken,
+              })),
+            },
+            events: { create: { type: 'placed', message: 'Order placed: cash on delivery' } },
           },
-          events: { create: { type: 'placed', message: 'Order placed: cash on delivery' } },
-        },
-        select: { number: true },
-      });
-      return order.number;
-    });
+          select: { number: true },
+        });
+        return order.number;
+      },
+      // Waiting on locked stock rows takes a moment when orders arrive together.
+      { timeout: 15_000, maxWait: 5_000 },
+    );
     return { created: true, order: { number, token } };
   } catch (error) {
     // The same checkout arrived twice at once: the other request placed it.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      const placed = await again();
+      const placed = await placedBefore();
       if (placed) return placed;
     }
     throw error;
   }
 }
-
-const stockOf = async (tx: Prisma.TransactionClient, id: string) =>
-  (await tx.edition.findUniqueOrThrow({ where: { id }, select: { stockQty: true } })).stockQty;
 
 /** The order as its customer sees it, only with the secret from their link; null otherwise (a plain 404). */
 export async function customerOrder(db: PrismaClient, number: number, token: string): Promise<CustomerOrder | null> {

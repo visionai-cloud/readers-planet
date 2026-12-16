@@ -51,3 +51,14 @@ export const removeFromCart = (cart: CartItem[], editionId: string) => cart.filt
 
 /** Books in the cart, counting copies. */
 export const cartCount = (cart: CartItem[]) => cart.reduce((n, c) => n + c.quantity, 0);
+
+/** Adding a book, and what happened: added, or not (it already has the most copies, or the cart is full). */
+export function tryAddToCart(
+  cart: CartItem[],
+  editionId: string,
+): { cart: CartItem[]; outcome: 'added' | 'most-copies' | 'cart-full' } {
+  const quantity = quantityOf(cart, editionId);
+  if (quantity != null && quantity >= MAX_QUANTITY) return { cart, outcome: 'most-copies' };
+  if (quantity == null && cart.length >= MAX_CART_LINES) return { cart, outcome: 'cart-full' };
+  return { cart: addToCart(cart, editionId), outcome: 'added' };
+}

@@ -4,7 +4,7 @@ import { formatPKR } from '@rp/shared';
 import { cityKey, orderRequestSchema, type CheckoutQuote } from '@rp/shared/checkout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -36,8 +36,10 @@ export function CheckoutView() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const { cart, ready, update } = useCart();
-  // Once per visit: submitting twice (a double tap, a retry after a lost answer) places one order.
-  const [checkoutId] = useState(() => crypto.randomUUID());
+  // Once per cart: submitting it twice (a double tap, a retry after a lost answer) places one order; a changed cart
+  // is a new checkout.
+  const cartKey = JSON.stringify(cart);
+  const checkoutId = useMemo(() => (cartKey ? crypto.randomUUID() : ''), [cartKey]);
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function CheckoutView() {
     const t = setTimeout(() => setQuotedCity(city), form.cityChoice === OTHER ? 500 : 0);
     return () => clearTimeout(t);
   }, [city, form.cityChoice]);
-  const { quote, retry } = useQuote(cart, ready, quotedCity || undefined);
+  const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined);
   // The city typed or chosen isn't priced yet: the total shown would be the old city's.
   const pricing = cityKey(city) !== cityKey(quotedCity) || (!!quotedCity && quote === undefined);
   // The city list from the first quote stays put while delivery is re-priced.
@@ -128,6 +130,12 @@ export function CheckoutView() {
     <form ref={formRef} onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
       <div className="flex flex-col gap-6">
         <p className="text-sm text-ink-2">You’re checking out as a guest.</p>
+        {removed > 0 && (
+          <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+            {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we took{' '}
+            {removed === 1 ? 'it' : 'them'} out. Check your order summary.
+          </p>
+        )}
         <FormSection title="Your details">
           <TextField
             {...field('phone')}

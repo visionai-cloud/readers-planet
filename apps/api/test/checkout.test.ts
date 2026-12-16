@@ -49,9 +49,9 @@ beforeEach(async () => {
         ...data,
       },
     });
-  stocked = await edition({ stockQty: 3, weightGrams: 400, isDefault: true });
+  stocked = await edition({ stockQty: 3, weightGrams: 400, isDefault: true, isbn13: '9780345472328' });
   onOrder = await edition({ format: 'HARDCOVER', pricePaisa: 100_000, supply: 'ON_ORDER', etaDays: 14 });
-  hidden = await edition({ stockQty: 9, isActive: false });
+  hidden = await edition({ stockQty: 9, isActive: false, titleAsPrinted: 'Unpublished draft' });
   soldOut = await edition({ format: 'BOX_SET', stockQty: 0 });
   await db.shippingZone.createMany({
     data: [
@@ -176,9 +176,11 @@ describe('the checkout quote', () => {
     expect(q.lines.map((l) => [l.editionId, l.problem, l.problemCode])).toEqual([
       [stocked.id, 'Only 3 left', 'TOO_MANY'],
       [soldOut.id, 'Out of stock', 'OUT_OF_STOCK'],
-      [hidden.id, 'No longer available', 'UNAVAILABLE'],
       [onOrder.id, null, null],
     ]);
+    // Books the shop doesn't sell are named by id only, for the cart to drop: nothing about them is shown.
+    expect(q.removed).toEqual([hidden.id]);
+    expect(JSON.stringify(q)).not.toContain('Unpublished draft');
     expect(q.subtotalPaisa).toBe(100_000);
     expect(q.problems).toEqual([
       'Some books in your cart can’t be ordered as they are.',
@@ -213,9 +215,19 @@ describe('placing an order', () => {
       totalPaisa: 410_000,
     });
     expect(saved.accessTokenHash).not.toContain(placed.token);
-    expect(saved.items.map((i) => [i.title, i.formatLabel, i.quantity, i.unitPricePaisa, i.lineTotalPaisa])).toEqual([
-      ['Mindset', 'Paperback, English', 2, 155_000, 310_000],
-      ['Mindset', 'Hardcover, English', 1, 100_000, 100_000],
+    expect(
+      saved.items.map((i) => [
+        i.title,
+        i.formatLabel,
+        i.isbn13,
+        i.quantity,
+        i.unitPricePaisa,
+        i.lineTotalPaisa,
+        i.stockTaken,
+      ]),
+    ).toEqual([
+      ['Mindset', 'Paperback, English', '9780345472328', 2, 155_000, 310_000, 2],
+      ['Mindset', 'Hardcover, English', null, 1, 100_000, 100_000, 0],
     ]);
     expect(saved.events.map((e) => e.type)).toEqual(['placed']);
     expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(1);
@@ -252,6 +264,45 @@ describe('placing an order', () => {
     expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(2);
     const link = again.json() as PlacedOrder;
     expect((await app.inject({ url: `/api/v1/orders/${link.number}?token=${link.token}` })).statusCode).toBe(200);
+  });
+
+  it('records the copies taken from stock for a book ordered in, so a cancelled order puts back exactly those', async () => {
+    await db.edition.update({ where: { id: onOrder.id }, data: { stockQty: 2 } });
+    const placed = (await order([{ editionId: onOrder.id, quantity: 5 }])).json() as PlacedOrder;
+    const item = await db.orderItem.findFirstOrThrow({ where: { order: { number: placed.number } } });
+    expect(item).toMatchObject({ quantity: 5, stockTaken: 2 });
+    expect((await db.edition.findUniqueOrThrow({ where: { id: onOrder.id } })).stockQty).toBe(0);
+  });
+
+  it('never refuses a book ordered in because another order took the copies on the shelf', async () => {
+    await db.edition.update({ where: { id: onOrder.id }, data: { stockQty: 1 } });
+    const results = await Promise.all([
+      order([{ editionId: onOrder.id, quantity: 1 }]),
+      order([{ editionId: onOrder.id, quantity: 1 }], { phone: '0321 7654321' }),
+    ]);
+    expect(results.map((r) => r.statusCode)).toEqual([201, 201]);
+    const taken = await db.orderItem.findMany({ select: { stockTaken: true } });
+    expect(taken.map((t) => t.stockTaken).sort()).toEqual([0, 1]);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: onOrder.id } })).stockQty).toBe(0);
+  });
+
+  it('gives the same working link however many times one checkout is sent', async () => {
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000f00d';
+    const items = [{ editionId: stocked.id, quantity: 1 }];
+    const [a, b] = await Promise.all([order(items, { checkoutId }), order(items, { checkoutId })]);
+    const tokens = [a, b].map((r) => (r.json() as PlacedOrder).token);
+    expect(tokens[0]).toBe(tokens[1]);
+    const number = (a.json() as PlacedOrder).number;
+    expect((await app.inject({ url: `/api/v1/orders/${number}?token=${tokens[0]}` })).statusCode).toBe(200);
+  });
+
+  it('refuses a checkout sent again with a different cart, rather than returning the old order', async () => {
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000d00d';
+    await order([{ editionId: stocked.id, quantity: 1 }], { checkoutId });
+    const changed = await order([{ editionId: stocked.id, quantity: 2 }], { checkoutId });
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({ error: { code: 'CHECKOUT_USED' } });
+    expect(await db.order.count()).toBe(1);
   });
 
   it('sells the last copies once when two orders race for them', async () => {
@@ -335,9 +386,9 @@ describe('placing an order', () => {
     }
   });
 
-  it('takes at most 10 orders an hour from one address, whatever numbers they give', async () => {
+  it('takes at most 30 orders an hour from one address (mobile networks share addresses), whatever numbers they give', async () => {
     await db.edition.update({ where: { id: stocked.id }, data: { stockQty: 50 } });
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       const res = await order(
         [{ editionId: stocked.id, quantity: 1 }],
         { phone: `0300 00000${String(i).padStart(2, '0')}` },
@@ -345,8 +396,8 @@ describe('placing an order', () => {
       );
       expect(res.statusCode).toBe(201);
     }
-    const eleventh = await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 0000099' }, '10.9.9.9');
-    expect(eleventh.statusCode).toBe(429);
+    const thirtyFirst = await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 0000099' }, '10.9.9.9');
+    expect(thirtyFirst.statusCode).toBe(429);
     expect(
       (await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 0000098' }, '10.9.9.8')).statusCode,
     ).toBe(201);

@@ -473,6 +473,8 @@ model OrderItem {
   quantity       Int
   /// Always unitPrice × quantity (CHECK constraint).
   lineTotalPaisa Int
+  /// Copies taken from the shelf when the order was placed (the rest are ordered in): what a cancellation puts back.
+  stockTaken     Int       @default(0)
 
   @@index([orderId])
   @@index([editionId])

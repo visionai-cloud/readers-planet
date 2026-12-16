@@ -121,8 +121,8 @@ export interface QuoteLine {
   maxQuantity: number | null;
   /** Why this line can't be ordered as it is (left out of the totals), or null. */
   problem: string | null;
-  /** The same, for code to act on: no longer sold, none left, or more than are left. */
-  problemCode: 'UNAVAILABLE' | 'OUT_OF_STOCK' | 'TOO_MANY' | null;
+  /** The same, for code to act on: none left, or more than are left. */
+  problemCode: 'OUT_OF_STOCK' | 'TOO_MANY' | null;
 }
 
 export interface QuoteDelivery {
@@ -137,6 +137,8 @@ export interface QuoteDelivery {
 
 export interface CheckoutQuote {
   lines: QuoteLine[];
+  /** Editions in the cart the shop doesn't sell (removed, hidden): only their ids, for the cart to drop them. */
+  removed: string[];
   /** Lines that can be ordered. */
   subtotalPaisa: number;
   /** Null until a city is chosen (and for a city with no delivery: see `problems`). */
