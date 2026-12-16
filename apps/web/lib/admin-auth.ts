@@ -17,10 +17,16 @@ export function staffRoute(status: number, code: string | null): StaffRoute {
   return { kind: 'unavailable' };
 }
 
-/** Where to go after signing in: an admin page from `?next=`, never another site (no open redirect). */
+/**
+ * Where to go after signing in: an admin page from `?next=`, never another site (no open redirect). The address is
+ * resolved first (dot segments, encoded dots), so one that merely starts with /admin can't climb out of it.
+ */
 export function safeNext(next: string | undefined): string {
-  if (!next || !/^\/admin(?:[/?#]|$)/.test(next) || next.includes('\\')) return '/admin';
-  return next;
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/admin';
+  const base = 'http://admin.invalid';
+  const url = new URL(next, base);
+  if (url.origin !== base || !/^\/admin(?:\/|$)/.test(url.pathname)) return '/admin';
+  return url.pathname + url.search + url.hash;
 }
 
 const MESSAGES: Record<string, string> = {
@@ -75,27 +81,4 @@ export interface StaffMember {
   id: string;
   email: string;
   name: string;
-}
-
-export interface StaffHeader {
-  route: StaffRoute;
-  staff?: StaffMember | null;
-}
-
-/** Request header from the proxy to the admin pages: the gate's answer, so the page doesn't ask the API again. */
-export const STAFF_HEADER = 'x-rp-staff';
-
-/** Header values must be Latin-1 (a staff name may be in Urdu): URL-encoded JSON. */
-export const encodeStaffHeader = (value: StaffHeader) => encodeURIComponent(JSON.stringify(value));
-
-const ROUTE_KINDS = new Set(['staff', 'redirect', 'forbidden', 'unavailable']);
-
-export function decodeStaffHeader(raw: string | null): StaffHeader | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(decodeURIComponent(raw)) as StaffHeader;
-    return ROUTE_KINDS.has(value?.route?.kind) ? value : null;
-  } catch {
-    return null;
-  }
 }

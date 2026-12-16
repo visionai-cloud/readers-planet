@@ -2,14 +2,11 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SignOutButton } from '@/components/admin/sign-out-button';
 import { Forbidden, Unavailable } from '@/components/admin/status-pages';
-import { staffForPage } from '@/lib/admin-session';
+import { currentStaff } from '@/lib/admin-session';
 
-/**
- * Every admin page: the gate's answer (from proxy.ts, which redirects to sign-in or set-up before the page renders),
- * then the admin's own header.
- */
+/** Every admin page: the API's answer for this request (sign-in, set-up, staff only), then the admin's own header. */
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {
-  const { route, staff } = await staffForPage();
+  const { route, staff } = await currentStaff();
   if (route.kind === 'redirect') redirect(route.to);
   if (route.kind === 'forbidden') return <Forbidden />;
   if (route.kind === 'unavailable' || !staff) return <Unavailable />;

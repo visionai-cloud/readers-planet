@@ -105,10 +105,22 @@ async function enrolledStaff(page: Page) {
   const key = (await page.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
   await page.getByLabel('Code from your authenticator app').fill(totp(key));
   await page.getByRole('button', { name: 'Turn on' }).click();
+  const codes = page.getByRole('list', { name: 'Backup codes' }).getByRole('listitem');
+  await expect(codes).toHaveCount(10);
+  const backupCodes = await codes.allTextContents();
   await page.getByRole('button', { name: 'I’ve saved them, continue' }).click();
   await expect(page).toHaveURL('/admin');
-  return { email, key };
+  return { email, key, backupCodes };
 }
+
+/** Runs SQL against the e2e database (test set-up only). */
+const sql = (statement: string) =>
+  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
+    cwd: new URL('../../..', import.meta.url),
+    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
+    input: statement,
+    stdio: 'pipe',
+  });
 
 test('a link into the admin returns to that page after signing in', async ({ page }) => {
   const { email, key } = await enrolledStaff(page);
@@ -175,4 +187,58 @@ test('set-up explains a mistyped password, and says when copying the backup code
   await page.getByRole('button', { name: 'Copy codes' }).click();
   await expect(page.getByText(/Couldn’t copy/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copied' })).toHaveCount(0);
+});
+
+test('every admin path is checked, including ones that only start like the sign-in page', async ({ page }) => {
+  const res = await page.request.get('/admin/sign-ins', { maxRedirects: 0 });
+  expect(res.status()).toBe(307);
+  expect(res.headers()['location']).toMatch(/^\/admin\/sign-in\?next=%2Fadmin%2Fsign-ins/);
+});
+
+test('a backup code signs in once the phone is lost', async ({ page }) => {
+  const { email, backupCodes } = await enrolledStaff(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signInWithPassword(page, email);
+  await page.getByRole('button', { name: 'Use a backup code' }).click();
+  await page.getByLabel('Backup code').fill(backupCodes[0]!);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL('/admin');
+});
+
+test('a session that never entered a code is asked to sign in again', async ({ browser }) => {
+  // One browser opens a session with the password before the app is set up; the owner then sets it up elsewhere.
+  const early = await browser.newPage();
+  const email = createStaff();
+  await signInWithPassword(early, email);
+  await expect(early).toHaveURL(/\/admin\/two-factor/);
+
+  const owner = await browser.newPage();
+  await signInWithPassword(owner, email);
+  await owner.getByLabel('Your password').fill(PASSWORD);
+  await owner.getByRole('button', { name: 'Start set-up' }).click();
+  const key = (await owner.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
+  await owner.getByLabel('Code from your authenticator app').fill(totp(key));
+  await owner.getByRole('button', { name: 'Turn on' }).click();
+  await expect(owner.getByRole('status').first()).toHaveText('Your authenticator app is set up.');
+
+  await early.goto('/admin');
+  await expect(early).toHaveURL('/admin/sign-in?again=1&next=%2Fadmin');
+  await expect(early.getByText('For your security, sign in again with your authenticator app code.')).toBeVisible();
+});
+
+test('a customer account sees that the admin is for staff', async ({ page }) => {
+  const email = createStaff();
+  sql(`UPDATE "User" SET role = 'CUSTOMER' WHERE email = '${email}';`);
+  await signInWithPassword(page, email);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This area is for staff');
+});
+
+test('a code pasted with the space some apps show still works', async ({ page }) => {
+  const { email, key } = await enrolledStaff(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signInWithPassword(page, email);
+  const code = totp(key, Date.now() + 30_000);
+  await page.getByLabel('Code from your authenticator app').fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL('/admin');
 });

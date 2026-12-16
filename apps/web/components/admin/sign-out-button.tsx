@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { authPost } from '@/lib/auth-client';
+import { FormError } from './auth-card';
 
 /** Signs out, or says it didn't: on a shared computer, believing you're signed out when you aren't is the risk. */
 export function SignOutButton() {
@@ -12,9 +13,7 @@ export function SignOutButton() {
   const [failed, setFailed] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <p role="alert" className="text-sm font-semibold text-bad empty:hidden">
-        {failed ? 'That didn’t sign you out. Check your connection and try again.' : ''}
-      </p>
+      <FormError message={failed ? 'That didn’t sign you out. Check your connection and try again.' : null} />
       <Button
         variant="outline"
         size="sm"

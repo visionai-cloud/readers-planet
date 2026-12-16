@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  adminGate,
-  authErrorMessage,
-  decodeStaffHeader,
-  encodeStaffHeader,
-  groupedKey,
-  qrPath,
-  safeNext,
-  secretOf,
-  staffRoute,
-} from './admin-auth';
+import { adminGate, authErrorMessage, groupedKey, qrPath, safeNext, secretOf, staffRoute } from './admin-auth';
 
 describe('staffRoute', () => {
   it('sends each answer of GET /api/v1/admin/me where it belongs', () => {
@@ -38,6 +28,12 @@ describe('safeNext', () => {
       '/administer',
     ])
       expect(safeNext(bad), bad).toBe('/admin');
+  });
+
+  it('resolves dot segments first, so a path that only starts with /admin can’t leave it', () => {
+    for (const bad of ['/admin/..//evil.example/x', '/admin/../books', '/admin/%2e%2e/books', '/admin/./../x'])
+      expect(safeNext(bad), bad).toBe('/admin');
+    expect(safeNext('/admin/./books?page=2#top')).toBe('/admin/books?page=2#top');
   });
 });
 
@@ -102,25 +98,5 @@ describe('adminGate', () => {
   it('shows the staff-only and unavailable pages in place', () => {
     expect(adminGate({ kind: 'forbidden' }, '/admin')).toEqual({ kind: 'continue' });
     expect(adminGate({ kind: 'unavailable' }, '/admin')).toEqual({ kind: 'continue' });
-  });
-});
-
-describe('the staff header from the proxy', () => {
-  it('carries the gate’s answer to the page, Urdu names included (headers allow only Latin-1)', () => {
-    const value = encodeStaffHeader({
-      route: { kind: 'staff' },
-      staff: { id: '1', email: 'a@b.test', name: 'عائشہ خان' },
-    });
-    expect(value).toMatch(/^[\x20-\x7e]+$/);
-    expect(decodeStaffHeader(value)).toEqual({
-      route: { kind: 'staff' },
-      staff: { id: '1', email: 'a@b.test', name: 'عائشہ خان' },
-    });
-  });
-
-  it('is ignored when missing or malformed', () => {
-    expect(decodeStaffHeader(null)).toBeNull();
-    expect(decodeStaffHeader('%7Bnot json')).toBeNull();
-    expect(decodeStaffHeader(encodeURIComponent(JSON.stringify({ route: { kind: 'boss' } })))).toBeNull();
   });
 });

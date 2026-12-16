@@ -74,7 +74,7 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
       onSubmit={(e) =>
         submit(e, async (form) => {
           const res = await authPost(backup ? 'two-factor/verify-backup-code' : 'two-factor/verify-totp', {
-            code: String(form.get('code')).trim(),
+            code: String(form.get('code')).replace(/\s/g, ''),
           });
           if (!res.ok) return setError(res.message);
           signedIn();
@@ -104,8 +104,7 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
           hint="The 6-digit code for Readers Planet."
           inputMode="numeric"
           autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
+          pattern="\s*([0-9]\s*){6}"
           required
         />
       )}
