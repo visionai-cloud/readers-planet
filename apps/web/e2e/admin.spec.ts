@@ -1,0 +1,97 @@
+import { execFileSync } from 'node:child_process';
+import { expect, test, type Page } from '@playwright/test';
+import { totp } from './totp';
+
+// Staff sign-in, end to end against the real API. Desktop only: sign-in is limited to 5 attempts a minute per address,
+// and both viewports here share one (the counters are cleared before each test, below).
+test.skip(({ isMobile }) => isMobile, 'Desktop only (shared sign-in rate limit)');
+
+const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgresql://rp:rp@localhost:56432/readers_planet';
+const PASSWORD = 'e2e staff password long';
+
+/** A new staff account for this run, made with the real script (as an owner would). */
+function createStaff(): string {
+  const email = `staff-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
+  execFileSync('pnpm', ['--filter', '@rp/api', 'create-staff', '--email', email, '--name', 'E2E Staff'], {
+    cwd: new URL('../../..', import.meta.url),
+    env: { ...process.env, DATABASE_URL },
+    input: PASSWORD + '\n',
+    stdio: 'pipe',
+  });
+  return email;
+}
+
+/**
+ * Sign-in is limited to 5 attempts a minute per address, and every test here signs in from the same one; a rerun or a
+ * CI retry within the minute would be refused. Clear the counters first (the API's own tests cover the limit itself).
+ */
+test.beforeEach(() => {
+  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
+    cwd: new URL('../../..', import.meta.url),
+    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
+    input: 'DELETE FROM "RateLimit";',
+    stdio: 'pipe',
+  });
+});
+
+async function signInWithPassword(page: Page, email: string) {
+  await page.goto('/admin/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+test('visitors are sent to sign-in, and the admin stays out of search engines', async ({ page }) => {
+  await page.goto('/admin');
+  await expect(page).toHaveURL('/admin/sign-in');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Staff sign-in');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+});
+
+test('a wrong password is refused with a message', async ({ page }) => {
+  const email = createStaff();
+  await page.goto('/admin/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill('not the right password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  // Scoped to the form: Next.js has its own hidden role="alert" (the route announcer).
+  await expect(page.locator('form').getByRole('alert')).toHaveText('That email and password don’t match. Try again.');
+  await expect(page).toHaveURL('/admin/sign-in');
+});
+
+test('a new staff member sets up the app, then signs in with password and code', async ({ page }) => {
+  const email = createStaff();
+
+  // First sign-in: the password alone leads only to setting up the app.
+  await signInWithPassword(page, email);
+  await expect(page).toHaveURL('/admin/two-factor');
+  await page.goto('/admin');
+  await expect(page).toHaveURL('/admin/two-factor');
+
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Start set-up' }).click();
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
+  const key = (await page.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
+  await page.getByLabel('Code from your authenticator app').fill(totp(key));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(page.getByRole('status')).toHaveText('Your authenticator app is set up.');
+  await expect(page.getByRole('list', { name: 'Backup codes' }).getByRole('listitem')).toHaveCount(10);
+  await page.getByRole('button', { name: 'I’ve saved them, continue' }).click();
+  await expect(page).toHaveURL('/admin');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, E2E Staff');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/admin/sign-in');
+  await page.goto('/admin');
+  await expect(page).toHaveURL('/admin/sign-in');
+
+  // From now on: password, then the code (the next 30-second step, as the app would show soon after).
+  await signInWithPassword(page, email);
+  const code = page.getByLabel('Code from your authenticator app');
+  await expect(code).toBeFocused();
+  await code.fill(totp(key, Date.now() + 30_000));
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL('/admin');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, E2E Staff');
+});
