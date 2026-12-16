@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryFee, orderRequestSchema, quoteRequestSchema, zoneFor, type Zone } from './checkout';
+import {
+  deliveryFee,
+  firstName,
+  orderRequestSchema,
+  quoteRequestSchema,
+  trackRequestSchema,
+  zoneFor,
+  type Zone,
+} from './checkout';
 
 const zones: Zone[] = [
   {
@@ -117,5 +125,36 @@ describe('the order request', () => {
     expect(quoteRequestSchema.safeParse({ items: [item(1, 11)] }).success).toBe(false);
     expect(quoteRequestSchema.safeParse({ items: [item(1), item(1)] }).success).toBe(false);
     expect(quoteRequestSchema.safeParse({ items: [] }).success).toBe(false);
+  });
+});
+
+describe('the track request', () => {
+  it('reads an order number as customers type it', () => {
+    const number = (n: string) => trackRequestSchema.parse({ number: n, phone: '0300 1234567' }).number;
+    expect(number('RP-10532')).toBe(10532);
+    expect(number(' rp10532 ')).toBe(10532);
+    expect(number('RP–10532')).toBe(10532); // an en dash, from phone keyboards' autocorrect
+    expect(number('#10532')).toBe(10532);
+    expect(number('10532')).toBe(10532);
+  });
+
+  it('refuses a number longer than any order number, as a field error', () => {
+    const result = trackRequestSchema.safeParse({ number: '923001234567', phone: '0300 1234567' });
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['number', 'Enter the order number, like RP-10532'],
+    ]);
+  });
+
+  it('gives a first name the same way everywhere', () => {
+    expect(firstName('  Hamza   Ali ')).toBe('Hamza');
+    expect(firstName('Madonna')).toBe('Madonna');
+  });
+
+  it('says what is wrong with each field', () => {
+    const result = trackRequestSchema.safeParse({ number: 'RP-', phone: 'xyz' });
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['number', 'Enter the order number, like RP-10532'],
+      ['phone', 'Enter the mobile number you ordered with'],
+    ]);
   });
 });

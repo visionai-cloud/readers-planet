@@ -5,11 +5,14 @@ import { formatPKR } from '@rp/shared';
 import {
   cityKey,
   DEFAULT_BOOK_WEIGHT_GRAMS,
+  firstName,
   deliveryFee,
   maskedPhone,
   zoneFor,
   type CheckoutQuote,
   type CustomerOrder,
+  type OrderProgress,
+  type TrackedOrder,
   type OrderRequest,
   type PlacedOrder,
   type QuoteDelivery,
@@ -286,11 +289,55 @@ export async function placeOrder(
   }
 }
 
+const progressInclude = {
+  shipments: { orderBy: { bookedAt: 'asc' as const }, take: 1 },
+} satisfies Prisma.OrderInclude;
+
+/** Where an order has got to, from its own times and its shipment. */
+function progressOf(order: {
+  placedAt: Date;
+  confirmedAt: Date | null;
+  cancelledAt: Date | null;
+  shipments: { courier: string; trackingNo: string | null; bookedAt: Date; deliveredAt: Date | null }[];
+}): OrderProgress {
+  const shipment = order.shipments[0];
+  return {
+    placedAt: order.placedAt.toISOString(),
+    confirmedAt: order.confirmedAt?.toISOString() ?? null,
+    shippedAt: shipment?.bookedAt.toISOString() ?? null,
+    deliveredAt: shipment?.deliveredAt?.toISOString() ?? null,
+    cancelledAt: order.cancelledAt?.toISOString() ?? null,
+    courier: shipment?.courier ?? null,
+    trackingNo: shipment?.trackingNo ?? null,
+  };
+}
+
+/** The order with this number, if it was placed with this phone; null otherwise (the same either way). */
+export async function trackOrder(db: PrismaClient, number: number, phone: string): Promise<TrackedOrder | null> {
+  if (!Number.isSafeInteger(number) || number < 1 || number > 2_147_483_647) return null;
+  const order = await db.order.findUnique({
+    where: { number },
+    include: { items: { orderBy: { id: 'asc' } }, ...progressInclude },
+  });
+  if (!order || order.phone !== phone) return null;
+  return {
+    number: order.number,
+    status: order.status,
+    firstName: firstName(order.customerName),
+    city: order.shipCity,
+    area: order.shipArea,
+    paymentMethod: order.paymentMethod,
+    items: order.items.map((i) => ({ title: i.title, formatLabel: i.formatLabel, quantity: i.quantity })),
+    totalPaisa: order.totalPaisa,
+    progress: progressOf(order),
+  };
+}
+
 /** The order as its customer sees it, only with the secret from their link; null otherwise (a plain 404). */
 export async function customerOrder(db: PrismaClient, number: number, token: string): Promise<CustomerOrder | null> {
   const order = await db.order.findUnique({
     where: { number },
-    include: { items: { orderBy: { id: 'asc' } } },
+    include: { items: { orderBy: { id: 'asc' } }, ...progressInclude },
   });
   if (!order?.accessTokenHash) return null;
   const given = Buffer.from(sha256(token), 'hex');
@@ -314,5 +361,6 @@ export async function customerOrder(db: PrismaClient, number: number, token: str
     shippingPaisa: order.shippingPaisa,
     discountPaisa: order.discountPaisa,
     totalPaisa: order.totalPaisa,
+    progress: progressOf(order),
   };
 }

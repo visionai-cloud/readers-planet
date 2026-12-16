@@ -134,7 +134,14 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   shelf (`stockTaken`), for a cancellation to put back. `409 CART_CHANGED` when the cart can't be ordered as it is (or
   another order took the last copies), `429 TOO_MANY_ORDERS` after 5 orders from one phone number, or 30 from one client address, in an hour, `400`
   naming the fields.
-- `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked), only with the secret from
+- `POST /api/v1/orders/track`: `{ number, phone }` (`RP-10532` or `10532`; the phone in any form) → the order's
+  progress (`TrackedOrder`): first name, city and area, the books, the total, and `progress` (placed, confirmed,
+  shipped with courier and tracking number, delivered, cancelled). Less than the order page shows, since a number and
+  phone could be guessed. A wrong number or phone is the same `404`. Misses are limited to 30 per client address
+  (an IPv6 /64 counts as one) and 10 per phone number in 15 minutes, then `429 TOO_MANY_ATTEMPTS`: never per order
+  number, which would let anyone lock an order's owner out. Counts are kept in the database (`RateLimit`, keys
+  `track:…`), so restarts don't reset them; each lookup is counted before it runs, and a correct one is given back.
+- `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked, with its `progress`), only with the secret from
   their link (stored as a SHA-256 hash); `404` otherwise.
 
 ### `GET /api/v1/sitemap` and `GET /api/v1/sitemap/works?page=`

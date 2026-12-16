@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+// Its own client address (fixtures.ts): its deliberate tracking miss never counts against another test or run.
+import { expect, test } from './fixtures';
 import { sql } from './db';
 import { watchForErrors } from './errors';
 
@@ -53,7 +54,32 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await expect(page.getByText(`0${phone.slice(1, 4)} •••• ${phone.slice(-3)}`)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cart, empty' })).toBeVisible();
 
+  const steps = page.getByRole('list', { name: 'Where your order is' });
+  await expect(steps.getByRole('listitem')).toHaveText([
+    /^Order placed \(done\)/,
+    /^Confirmed with you \(now\)We’ll call or WhatsApp you/,
+    /^With the courier \(to come\)/,
+    /^Delivered \(to come\)You pay the rider/,
+  ]);
+  const number = (await page.getByText(/^Order RP-\d+/).textContent())!.match(/RP-(\d+)/)![1]!;
   expect(errors).toEqual([]);
+
+  // Found again with its number and phone, from the footer's Track your order.
+  const orderPage = page.url();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Track your order' }).click();
+  await expect(page).toHaveURL('/track');
+  await page.getByLabel('Order number').fill(`RP-${number}`);
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByRole('button', { name: 'Track order' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: `RP-${number} for E2E` })).toBeFocused();
+  await expect(page.getByText('To Gulberg III, Lahore')).toBeVisible();
+  await page.getByLabel('Mobile number').fill('0300 0000000');
+  await page.getByRole('button', { name: 'Track order' }).click();
+  // In the form: Next's route announcer is an alert too.
+  await expect(page.locator('form').getByRole('alert')).toHaveText(
+    'No order matches that number and phone. Check both against your order confirmation.',
+  );
+  await page.goto(orderPage);
 
   // The link is the key: without it there is no order to see.
   const url = new URL(page.url());

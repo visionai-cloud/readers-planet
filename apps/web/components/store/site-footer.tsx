@@ -22,6 +22,11 @@ export function SiteFooter({ categories, whatsapp }: { categories: CategoryNode[
                 All books
               </Link>
             </li>
+            <li>
+              <Link href="/track" className="flex min-h-11 items-center hover:text-paper hover:underline">
+                Track your order
+              </Link>
+            </li>
             {categories.map((c) => (
               <li key={c.path}>
                 <Link

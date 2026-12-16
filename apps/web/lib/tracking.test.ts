@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { orderHeadline, progressSteps } from './tracking';
+
+const at = (h: number) => `2026-12-17T0${h}:00:00.000Z`;
+const base = {
+  placedAt: at(4),
+  confirmedAt: null,
+  shippedAt: null,
+  deliveredAt: null,
+  cancelledAt: null,
+  courier: null,
+  trackingNo: null,
+};
+
+describe('progressSteps', () => {
+  it('shows a new order waiting for our call, with what comes after', () => {
+    expect(progressSteps({ status: 'PENDING_CONFIRMATION', paymentMethod: 'COD', progress: base })).toEqual([
+      { label: 'Order placed', detail: '17 Dec, 9:00 am', state: 'done' },
+      { label: 'Confirmed with you', detail: 'We’ll call or WhatsApp you to confirm before we ship', state: 'current' },
+      { label: 'With the courier', detail: null, state: 'upcoming' },
+      { label: 'Delivered', detail: 'You pay the rider when it arrives', state: 'upcoming' },
+    ]);
+  });
+
+  it('shows a confirmed order as being packed, so a step is always marked as now', () => {
+    const confirmed = { ...base, confirmedAt: at(5) };
+    expect(progressSteps({ status: 'CONFIRMED', paymentMethod: 'COD', progress: confirmed })[2]).toEqual({
+      label: 'With the courier',
+      detail: 'We’re packing your books',
+      state: 'current',
+    });
+  });
+
+  it('says on which number we’ll call, where the page may show it', () => {
+    const steps = progressSteps(
+      { status: 'PENDING_CONFIRMATION', paymentMethod: 'COD', progress: base },
+      { phone: '0300 •••• 567' },
+    );
+    expect(steps[1]!.detail).toBe('We’ll call or WhatsApp you on 0300 •••• 567 to confirm before we ship');
+  });
+
+  it('names the courier and the tracking number once it ships, and the day it arrived', () => {
+    const shipped = { ...base, confirmedAt: at(5), shippedAt: at(6), courier: 'TCS', trackingNo: '7712345' };
+    expect(progressSteps({ status: 'CONFIRMED', paymentMethod: 'COD', progress: shipped }).slice(1)).toEqual([
+      { label: 'Confirmed with you', detail: '17 Dec, 10:00 am', state: 'done' },
+      { label: 'With the courier', detail: 'TCS, tracking number 7712345 · 17 Dec, 11:00 am', state: 'current' },
+      { label: 'Delivered', detail: 'You pay the rider when it arrives', state: 'upcoming' },
+    ]);
+    const delivered = { ...shipped, deliveredAt: at(8) };
+    expect(progressSteps({ status: 'COMPLETED', paymentMethod: 'COD', progress: delivered }).at(-1)).toEqual({
+      label: 'Delivered',
+      detail: '17 Dec, 1:00 pm',
+      state: 'done',
+    });
+  });
+
+  it('shows a cancelled order as cancelled, after what had happened', () => {
+    const cancelled = { ...base, confirmedAt: at(5), cancelledAt: at(6) };
+    expect(progressSteps({ status: 'CANCELLED', paymentMethod: 'COD', progress: cancelled })).toEqual([
+      { label: 'Order placed', detail: '17 Dec, 9:00 am', state: 'done' },
+      { label: 'Confirmed with you', detail: '17 Dec, 10:00 am', state: 'done' },
+      {
+        label: 'Cancelled',
+        detail: '17 Dec, 11:00 am · Message us on WhatsApp if you didn’t expect this',
+        state: 'cancelled',
+      },
+    ]);
+  });
+});
+
+describe('orderHeadline', () => {
+  it('says where the order is in one line, agreeing with the steps below it', () => {
+    const headline = (status: Parameters<typeof orderHeadline>[0]['status'], over: object = {}) =>
+      orderHeadline({ status, paymentMethod: 'COD', progress: { ...base, ...over } });
+    expect(headline('PENDING_CONFIRMATION')).toBe('Waiting for us to confirm it with you');
+    expect(headline('CONFIRMED', { confirmedAt: at(5) })).toBe('Confirmed: we’re packing your books');
+    expect(headline('CONFIRMED', { confirmedAt: at(5), shippedAt: at(6), courier: 'TCS' })).toBe('With the courier');
+    expect(headline('COMPLETED', { deliveredAt: at(7) })).toBe('Delivered');
+    expect(headline('CANCELLED', { cancelledAt: at(7) })).toBe('Cancelled');
+  });
+});

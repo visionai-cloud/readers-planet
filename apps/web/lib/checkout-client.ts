@@ -1,4 +1,4 @@
-import type { CheckoutQuote, OrderRequest, PlacedOrder } from '@rp/shared/checkout';
+import type { CheckoutQuote, OrderRequest, PlacedOrder, TrackedOrder } from '@rp/shared/checkout';
 import type { CartItem } from './cart';
 
 /** Today's prices, stock and (for a city) delivery for the cart; null when the shop can't be reached. */
@@ -57,5 +57,37 @@ export async function submitOrder(order: OrderRequest, fetchImpl: typeof fetch =
       errors: {},
       cartChanged: false,
     };
+  }
+}
+
+/** Finds an order by its number and phone: the order, or what to check (or that there were too many tries). */
+export async function trackOrder(
+  number: string,
+  phone: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; order: TrackedOrder } | { ok: false; message: string; errors: Record<string, string> }> {
+  try {
+    const res = await fetchImpl('/api/v1/orders/track', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ number, phone }),
+    });
+    const body = (await res.json().catch(() => null)) as
+      (TrackedOrder & { error?: { message?: string; issues?: { path: string; message: string }[] } }) | null;
+    if (res.ok && body) return { ok: true, order: body };
+    const error = body?.error;
+    if (error?.issues?.length) {
+      // Each field's own message, next to it.
+      const errors: Record<string, string> = {};
+      for (const issue of error.issues) errors[issue.path.replace(/^body\./, '')] ??= issue.message;
+      return { ok: false, message: 'Check the highlighted fields.', errors };
+    }
+    return {
+      ok: false,
+      message: error?.message ?? 'Something went wrong on our side. Try again in a moment.',
+      errors: {},
+    };
+  } catch {
+    return { ok: false, message: 'The shop can’t be reached. Check your connection and try again.', errors: {} };
   }
 }
