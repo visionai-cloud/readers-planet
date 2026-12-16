@@ -48,6 +48,15 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
+  # Background jobs: cancels bank-transfer orders not paid in time (every 5 minutes).
+  worker:
+    build: { context: ., dockerfile: infra/Dockerfile, target: worker }
+    environment:
+      DATABASE_URL: postgresql://rp:rp@postgres:5432/readers_planet
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
   web:
     build: { context: ., dockerfile: infra/Dockerfile, target: web }
     environment:

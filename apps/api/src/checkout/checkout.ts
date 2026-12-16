@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { Prisma, type PrismaClient } from '@rp/db';
+import { Prisma, type OrderStatus, type PaymentMethod, type PaymentStatus, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import { formatPKR } from '@rp/shared';
 import {
@@ -20,6 +20,7 @@ import {
   type QuoteRequest,
 } from '@rp/shared/checkout';
 import { editionLabel } from '@rp/shared/edition';
+import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
 import { activeBankAccounts } from '../payments/payments';
 import type { VisibleCategory } from '../catalog/categories';
@@ -266,6 +267,7 @@ export async function placeOrder(
             shipLandmark: req.landmark,
             customerNote: req.note,
             paymentMethod: req.paymentMethod,
+            payBy: req.paymentMethod === 'BANK_TRANSFER' ? payDeadline(new Date()) : null,
             subtotalPaisa: quote.subtotalPaisa,
             shippingPaisa: quote.delivery!.feePaisa,
             totalPaisa: quote.totalPaisa,
@@ -312,13 +314,26 @@ const progressInclude = {
 
 /** Where an order has got to, from its own times and its shipment. */
 function progressOf(order: {
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   placedAt: Date;
+  payBy: Date | null;
   confirmedAt: Date | null;
   cancelledAt: Date | null;
   shipments: { courier: string; trackingNo: string | null; bookedAt: Date; deliveredAt: Date | null }[];
 }): OrderProgress {
   const shipment = order.shipments[0];
+  const unpaidTransfer = order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus === 'UNPAID';
   return {
+    payBy: unpaidTransfer && order.status === 'PENDING_CONFIRMATION' ? (order.payBy?.toISOString() ?? null) : null,
+    // Cancelled once its time to pay had passed, still unpaid: by the worker, or by staff after the deadline.
+    notPaidInTime:
+      order.status === 'CANCELLED' &&
+      unpaidTransfer &&
+      !!order.payBy &&
+      !!order.cancelledAt &&
+      order.cancelledAt >= order.payBy,
     placedAt: order.placedAt.toISOString(),
     confirmedAt: order.confirmedAt?.toISOString() ?? null,
     shippedAt: shipment?.bookedAt.toISOString() ?? null,

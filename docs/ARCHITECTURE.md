@@ -151,7 +151,11 @@ An order has three independent statuses:
 - A COD order can't be booked with a courier until it is `CONFIRMED`; a prepaid order can't be booked
   until it is `PAID`. COD payment becomes `PAID` when the courier remits the cash.
 - Stock is held when the order is created.
-- A job puts the stock back if an unpaid order expires, or a COD order is cancelled.
+- Cancelling an order puts back the copies it took from the shelf (`OrderItem.stockTaken`), once.
+- A bank-transfer order must be paid within 48 hours (`Order.payBy`; a rejected receipt gives 48 hours from the
+  rejection). The worker (pg-boss, every 5 minutes) cancels orders still `UNPAID` after that and puts their stock back.
+  An order whose receipt is waiting to be checked never expires. pg-boss keeps its own tables in the `pgboss` schema,
+  which it creates and migrates on start; Prisma owns `public`.
 
 ## 6. Key flows
 

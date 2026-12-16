@@ -9,6 +9,7 @@ import {
   type ZoneInput,
 } from '@rp/shared/admin-orders';
 import { cityKey } from '@rp/shared/checkout';
+import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
 
 // Staff's work on orders: lists to work from, one order in full, and the steps it goes through (confirm with the
@@ -128,6 +129,7 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
     id: o.id,
     number: o.number,
     placedAt: o.placedAt.toISOString(),
+    payBy: o.payBy?.toISOString() ?? null,
     customerName: o.customerName,
     phone: o.phone,
     email: o.email,
@@ -241,13 +243,13 @@ export const verifyPayment = (db: PrismaClient, id: string, staffId: string, pay
       settleReceipt(tx, id, paymentId, { status: 'SUCCEEDED', verifiedByUserId: staffId, verifiedAt: new Date() }),
   );
 
-/** The receipt doesn't match a payment: the customer is told why and can send another. */
+/** The receipt doesn't match a payment: the customer is told why and can send another, with the full time to pay. */
 export const rejectPayment = (db: PrismaClient, id: string, staffId: string, paymentId: string, reason: string) =>
   step(
     db,
     id,
     { status: 'PENDING_CONFIRMATION', paymentStatus: 'AWAITING_VERIFICATION' },
-    { paymentStatus: 'UNPAID' },
+    { paymentStatus: 'UNPAID', payBy: payDeadline(new Date()) },
     { type: 'payment_rejected', message: reason, actorUserId: staffId },
     (tx) => settleReceipt(tx, id, paymentId, { status: 'FAILED' }),
   );
@@ -287,17 +289,20 @@ export async function cancelOrder(db: PrismaClient, id: string, staffId: string,
       message: paid ? `${reason} · Refund owed: ${formatPKR(order.totalPaisa)}` : reason,
       actorUserId: staffId,
     },
-    async (tx) => {
-      // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
-      const items = await tx.orderItem.findMany({
-        where: { orderId: id, stockTaken: { gt: 0 } },
-        orderBy: { editionId: 'asc' },
-      });
-      for (const item of items) {
-        await tx.edition.update({ where: { id: item.editionId }, data: { stockQty: { increment: item.stockTaken } } });
-      }
-    },
+    (tx) => returnStock(tx, id),
   );
+}
+
+/** Puts back the copies a cancelled order took from the shelf. Call once, in the transaction that cancels it. */
+export async function returnStock(tx: Tx, orderId: string) {
+  // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
+  const items = await tx.orderItem.findMany({
+    where: { orderId, stockTaken: { gt: 0 } },
+    orderBy: { editionId: 'asc' },
+  });
+  for (const item of items) {
+    await tx.edition.update({ where: { id: item.editionId }, data: { stockQty: { increment: item.stockTaken } } });
+  }
 }
 
 /** Hands a confirmed order to the courier: one shipment for every line, carrying the cash to collect. */

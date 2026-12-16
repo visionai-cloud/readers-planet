@@ -88,6 +88,8 @@ const EVENTS: Record<string, string> = {
   payment_verified: 'Payment received',
   payment_rejected: 'Receipt rejected',
   refunded: 'Refunded',
+  // By the worker: a bank transfer not received in time.
+  expired: 'Cancelled: not paid in time',
 };
 export const eventLabel = (type: string) => EVENTS[type] ?? type;
 

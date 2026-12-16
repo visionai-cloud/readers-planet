@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Images are built in CI, never on the VPS (docs/ARCHITECTURE.md §4). Targets: api, web, migrate.
+# Images are built in CI, never on the VPS (docs/ARCHITECTURE.md §4). Targets: api, worker, web, migrate.
 # Node 24.24.0 is a security release published 2026-12-07; see the PR that added this line.
 ARG NODE_IMAGE=node:24.24.0-alpine3.24
 
@@ -29,6 +29,15 @@ EXPOSE 4000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "--enable-source-maps", "dist/server.mjs"]
+
+# ── Worker (background jobs: pg-boss) ─────────────────────────────────────────
+# The same bundle as the API, started at its other entry point. It serves no HTTP; Docker restarts it if it exits.
+FROM ${NODE_IMAGE} AS worker
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=api-build --chown=node:node /repo/apps/api/dist ./dist
+USER node
+CMD ["node", "--enable-source-maps", "dist/worker.mjs"]
 
 # ── Migrations (one-off: applies pending Prisma migrations, then exits) ──────
 FROM deps AS migrate

@@ -185,6 +185,10 @@ export interface CustomerOrder {
 /** Where an order has got to, for its customer: each step's time (ISO 8601), or null until it happens. */
 export interface OrderProgress {
   placedAt: string;
+  /** Bank transfer not paid yet: the time to pay by, after which the order is cancelled. Null otherwise. */
+  payBy: string | null;
+  /** Cancelled because the bank transfer didn't arrive in time. */
+  notPaidInTime: boolean;
   confirmedAt: string | null;
   shippedAt: string | null;
   deliveredAt: string | null;

@@ -440,6 +440,8 @@ model Order {
   /// The address the order came from: orders per address are limited (fake cash-on-delivery orders).
   clientIp         String?
   placedAt         DateTime         @default(now()) @db.Timestamptz(3)
+  /// Bank transfer: pay by then, or the order is cancelled and its stock put back (see PAY_WITHIN_HOURS).
+  payBy            DateTime?        @db.Timestamptz(3)
   confirmedAt      DateTime?        @db.Timestamptz(3)
   cancelledAt      DateTime?        @db.Timestamptz(3)
   createdAt        DateTime         @default(now()) @db.Timestamptz(3)
@@ -454,6 +456,7 @@ model Order {
   @@index([userId])
   @@index([phone])
   @@index([clientIp, placedAt])
+  @@index([payBy])
   @@index([couponId])
 }
 

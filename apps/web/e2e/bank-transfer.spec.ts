@@ -51,6 +51,10 @@ test('a shopper pays by bank transfer and sends the receipt', async ({ page }) =
   await expect(pay.getByRole('list', { name: 'Our bank accounts' })).toContainText(bank);
   await expect(pay).toContainText('PK36 SCBL 0000 0011 2345 6702');
   await expect(page.getByText('Waiting for your bank transfer')).toBeVisible();
+  // 48 hours to pay, in Pakistan time, with its weekday.
+  await expect(pay).toContainText(
+    /Send the receipt by \w{3} \d{1,2} \w{3}, \d{1,2}:\d{2} [ap]m\. After that the order is cancelled/,
+  );
 
   await pay.getByLabel('Send the receipt').setInputFiles({
     name: 'receipt.jpg',

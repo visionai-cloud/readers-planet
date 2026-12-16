@@ -67,5 +67,11 @@ export interface PaymentMethods {
   bankAccounts: PublicBankAccount[];
 }
 
+/** How long a customer has to pay by bank transfer before the order is cancelled and its books go back on sale. */
+export const PAY_WITHIN_HOURS = 48;
+
+/** The deadline to pay, counted from `from`: the order, or a rejected receipt (which gives the full time again). */
+export const payDeadline = (from: Date): Date => new Date(from.getTime() + PAY_WITHIN_HOURS * 60 * 60 * 1000);
+
 /** `PK36 SCBL 0000 0011 2345 6702`: an IBAN in groups of four, as banks print it. */
 export const formatIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, '$1 ');

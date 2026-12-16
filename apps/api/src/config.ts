@@ -68,6 +68,21 @@ export const authSettings = (config: Config): AuthSettings => ({
   secureCookies: new URL(config.SITE_URL).protocol === 'https:',
 });
 
+/** The worker needs only the database; it has no sign-in, site or storage settings to check. */
+const WorkerConfig = Env.pick({ NODE_ENV: true, LOG_LEVEL: true, DATABASE_URL: true }).extend({
+  /** Connections the worker's Prisma client may hold (pg-boss holds two more). */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
+});
+
+export type WorkerConfig = z.infer<typeof WorkerConfig>;
+
+export function loadWorkerConfig(env: Record<string, string | undefined>): WorkerConfig {
+  const result = WorkerConfig.safeParse(env);
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+  throw new Error(`Invalid environment:\n  ${problems.join('\n  ')}`);
+}
+
 /** Cover storage for buildApp: Supabase Storage when configured, else none (uploads answer 503). */
 export const coverStore = (config: Config): CoverStore | undefined =>
   config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
