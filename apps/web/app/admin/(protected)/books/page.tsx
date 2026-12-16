@@ -38,9 +38,14 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
             A book is the work itself; each edition is a language, format or publisher you stock and sell.
           </p>
         </div>
-        <Link href="/admin/books/new" className={buttonVariants()}>
-          Add a book
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/admin/books/import" className={buttonVariants({ variant: 'outline' })}>
+            Import from a spreadsheet
+          </Link>
+          <Link href="/admin/books/new" className={buttonVariants()}>
+            Add a book
+          </Link>
+        </div>
       </div>
 
       <form method="get" action="/admin/books" className="flex flex-wrap items-end gap-3" role="search">

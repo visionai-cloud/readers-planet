@@ -5,8 +5,10 @@ import { BOOK_FORMATS, CONTRIBUTOR_ROLES, SLUG_PATTERN, SUPPLIES } from './catal
 import { normalizeIsbn } from './isbn';
 
 /** BCP 47 language tag as stored on works and editions (`en`, `ur`, `pa-Arab`), in the column's 8 characters. */
-const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
-const language = z.string().max(8).regex(LANGUAGE);
+export const LANGUAGE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+/** The column holds 8 characters. */
+export const MAX_LANGUAGE_LENGTH = 8;
+const language = z.string().max(MAX_LANGUAGE_LENGTH).regex(LANGUAGE_PATTERN);
 const uuid = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 /** Optional text: trimmed, and a blank value means "not set" (stored as null). */
@@ -19,7 +21,9 @@ const optionalText = (max: number) =>
     .transform((v) => (v ? v : null))
     .optional();
 /** Money in whole paisa, up to Rs 1,000,000. */
-const paisa = z.number().int().min(0).max(100_000_000);
+export const MAX_PRICE_PAISA = 100_000_000;
+export const MAX_STOCK = 1_000_000;
+const paisa = z.number().int().min(0).max(MAX_PRICE_PAISA);
 const count = (max: number) => z.number().int().min(1).max(max).nullable().optional();
 const day = z.iso.date().nullable().optional();
 
@@ -94,7 +98,7 @@ const editionFields = {
   weightGrams: count(20_000),
   pricePaisa: paisa,
   salePricePaisa: paisa.nullable(),
-  stockQty: z.number().int().min(0).max(1_000_000),
+  stockQty: z.number().int().min(0).max(MAX_STOCK),
   supply: z.enum(SUPPLIES),
   /** On order: the usual wait shown to shoppers, in days. */
   etaDays: z.number().int().min(0).max(365).nullable(),
