@@ -5,7 +5,9 @@ import { usePathname } from 'next/navigation';
 
 const LINKS = [
   { href: '/admin', label: 'Home' },
+  { href: '/admin/orders', label: 'Orders' },
   { href: '/admin/books', label: 'Books and editions' },
+  { href: '/admin/delivery-zones', label: 'Delivery zones' },
 ];
 
 /** The admin's sections; the current one is marked for screen readers and by its underline. */

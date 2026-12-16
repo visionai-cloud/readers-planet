@@ -1,0 +1,157 @@
+import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import {
+  adminOrdersQuerySchema,
+  zoneInputSchema,
+  type AdminOrdersQuery,
+  type AdminZone,
+  type FulfilmentStatus,
+  type OrderStatus,
+  type ZoneInput,
+} from '@rp/shared/admin-orders';
+import type { SearchParams } from './listing';
+import type { StockTone } from './stock';
+
+// The admin's orders screens: list addresses, how an order's state reads, and the delivery zone form.
+
+const DEFAULTS = adminOrdersQuerySchema.parse({});
+
+/** The list's query from the address bar; each malformed value falls back to its default. */
+export function parseOrdersQuery(params: SearchParams): AdminOrdersQuery {
+  const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+  const field = <K extends keyof AdminOrdersQuery>(key: K): Partial<AdminOrdersQuery> => {
+    const parsed = adminOrdersQuerySchema.shape[key].safeParse(one(params[key]));
+    return parsed.success && parsed.data !== undefined ? { [key]: parsed.data } : {};
+  };
+  return { ...DEFAULTS, ...field('view'), ...field('q'), ...field('page') };
+}
+
+export function ordersHref(q: Partial<AdminOrdersQuery>): string {
+  const params = new URLSearchParams();
+  if (q.view && q.view !== DEFAULTS.view) params.set('view', q.view);
+  if (q.q) params.set('q', q.q);
+  if (q.page && q.page !== 1) params.set('page', String(q.page));
+  const s = params.toString();
+  return `/admin/orders${s ? `?${s}` : ''}`;
+}
+
+export const ordersApiPath = (q: AdminOrdersQuery) => {
+  const params = new URLSearchParams({ view: q.view, page: String(q.page) });
+  if (q.q) params.set('q', q.q);
+  return `v1/admin/orders?${params}`;
+};
+
+/** Where an order is, in staff's words, with a tone (never the only signal: the words are always shown). */
+export function orderStatus(o: { status: OrderStatus; fulfilmentStatus: FulfilmentStatus }): {
+  label: string;
+  tone: StockTone;
+} {
+  if (o.status === 'CANCELLED') return { label: 'Cancelled', tone: 'out' };
+  if (o.status === 'PENDING_CONFIRMATION') return { label: 'To confirm', tone: 'warn' };
+  if (o.status === 'COMPLETED' || o.fulfilmentStatus === 'DELIVERED') return { label: 'Delivered', tone: 'ok' };
+  if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') return { label: 'Returned', tone: 'out' };
+  if (o.fulfilmentStatus === 'SHIPPED' || o.fulfilmentStatus === 'PARTIALLY_SHIPPED')
+    return { label: 'Shipped', tone: 'pre' };
+  return { label: 'To ship', tone: 'pre' };
+}
+
+/** Where a line's copies come from: the shelf (taken when ordered), or to be ordered in. */
+export function shelfLabel(item: { quantity: number; stockTaken: number }): string {
+  if (item.stockTaken >= item.quantity) return 'From the shelf';
+  if (item.stockTaken === 0) return 'To order in';
+  return `${item.stockTaken} from the shelf, ${item.quantity - item.stockTaken} to order in`;
+}
+
+const EVENTS: Record<string, string> = {
+  placed: 'Order placed',
+  confirmed: 'Confirmed with the customer',
+  cancelled: 'Cancelled',
+  shipped: 'Handed to the courier',
+  delivered: 'Delivered, cash collected',
+  note: 'Note',
+};
+export const eventLabel = (type: string) => EVENTS[type] ?? type;
+
+// The shop is in Pakistan: staff read times there, whatever the server's own time zone.
+const TIME = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Karachi',
+});
+export const orderTime = (iso: string) => TIME.format(new Date(iso));
+
+// The delivery zone form: fees in rupees, cities one per line.
+
+export interface ZoneForm {
+  name: string;
+  cities: string;
+  firstKg: string;
+  extraKg: string;
+  freeOver: string;
+  codAllowed: boolean;
+  etaMin: string;
+  etaMax: string;
+  sortOrder: string;
+}
+
+export function zoneToForm(zone: AdminZone | undefined): ZoneForm {
+  return {
+    name: zone?.name ?? '',
+    cities: zone?.cities.join('\n') ?? '',
+    firstKg: zone ? paisaToRupees(zone.firstKgPaisa) : '',
+    extraKg: zone ? paisaToRupees(zone.extraKgPaisa) : '',
+    freeOver: zone?.freeOverPaisa == null ? '' : paisaToRupees(zone.freeOverPaisa),
+    codAllowed: zone?.codAllowed ?? true,
+    etaMin: zone ? String(zone.etaMinDays) : '',
+    etaMax: zone ? String(zone.etaMaxDays) : '',
+    sortOrder: String(zone?.sortOrder ?? 0),
+  };
+}
+
+/** The API's zone fields (paisa, days) as the form's fields (rupees, days). */
+export const ZONE_FIELDS: Record<string, keyof ZoneForm> = {
+  firstKgPaisa: 'firstKg',
+  extraKgPaisa: 'extraKg',
+  freeOverPaisa: 'freeOver',
+  etaMinDays: 'etaMin',
+  etaMaxDays: 'etaMax',
+};
+
+export function zoneFromForm(
+  form: ZoneForm,
+): { ok: true; data: ZoneInput } | { ok: false; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const rupees = (key: 'firstKg' | 'extraKg' | 'freeOver', optional = false) => {
+    const v = form[key].trim();
+    if (!v && optional) return null;
+    const paisa = parseRupeesToPaisa(v);
+    if (paisa == null) errors[key] = 'Enter an amount in rupees, like 150';
+    return paisa ?? 0;
+  };
+  const days = (key: 'etaMin' | 'etaMax' | 'sortOrder') => {
+    const v = form[key].trim();
+    if (!/^\d{1,4}$/.test(v))
+      errors[key] = key === 'sortOrder' ? 'Enter a whole number' : 'Enter a whole number of days';
+    return Number(v) || 0;
+  };
+  const parsed = zoneInputSchema.safeParse({
+    name: form.name,
+    cities: form.cities.split(/[\n,]/),
+    firstKgPaisa: rupees('firstKg'),
+    extraKgPaisa: rupees('extraKg'),
+    freeOverPaisa: rupees('freeOver', true),
+    codAllowed: form.codAllowed,
+    etaMinDays: days('etaMin'),
+    etaMaxDays: days('etaMax'),
+    sortOrder: days('sortOrder'),
+  });
+  if (parsed.success && Object.keys(errors).length === 0) return { ok: true, data: parsed.data };
+  for (const issue of parsed.success ? [] : parsed.error.issues) {
+    const key = String(issue.path[0]);
+    errors[ZONE_FIELDS[key] ?? key] ??= issue.message;
+  }
+  return { ok: false, errors };
+}

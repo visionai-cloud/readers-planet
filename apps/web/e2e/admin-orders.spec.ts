@@ -1,0 +1,123 @@
+import { expect, test } from './fixtures';
+import type { APIRequestContext } from '@playwright/test';
+import { sql } from './db';
+import { enrolledStaff } from './staff';
+
+// Staff work orders end to end: confirm, ship, deliver, cancel; and set a delivery fee. It runs after the store's other
+// tests (it takes stock), and puts back what it changed. Its zone is its own (a made-up city), so the checkout test
+// running beside it never sees a fee change.
+
+test.describe.configure({ mode: 'serial' });
+const run = Date.now();
+
+const cleanUp = () =>
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i."stockTaken"
+         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+         WHERE i."editionId" = e.id AND o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E admin order%';
+       DELETE FROM "Shipment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E admin order%');
+       DELETE FROM "Order" WHERE "customerName" LIKE 'E2E admin order%';
+       DELETE FROM "ShippingZone" WHERE name LIKE 'E2E zone%';`);
+// Before too: a run that was killed leaves its orders behind.
+test.beforeAll(cleanUp);
+test.afterAll(cleanUp);
+
+/** An order placed the way a shopper places one, for a book of the sample catalog. */
+async function placeOrder(request: APIRequestContext, name: string, n: number) {
+  const book = await (await request.get('/api/v1/works/atomic-habits')).json();
+  const res = await request.post('/api/v1/orders', {
+    data: {
+      checkoutId: crypto.randomUUID(),
+      items: [{ editionId: book.editions[0].id, quantity: 1 }],
+      customerName: name,
+      phone: `03${String(run + n).slice(-9)}`,
+      city: 'Lahore',
+      area: 'Gulberg III',
+      line1: 'House 12, Street 4',
+      paymentMethod: 'COD',
+    },
+  });
+  expect(res.status()).toBe(201);
+  return ((await res.json()) as { number: number }).number;
+}
+
+test('staff confirm an order with the customer, ship it, and mark it delivered', async ({ page }) => {
+  const number = await placeOrder(page.request, 'E2E admin order one', 1);
+  await enrolledStaff(page);
+  await expect(page.getByRole('list', { name: 'Waiting for you' })).toContainText('to confirm by phone');
+
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders' }).click();
+  await expect(page.getByRole('link', { name: 'To confirm', exact: false })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: `RP-${number}` }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`RP-${number}`);
+  await expect(page.getByRole('link', { name: /^WhatsApp/ })).toHaveAttribute(
+    'href',
+    /^https:\/\/wa\.me\/92\d{10}\?text=/,
+  );
+  await expect(page.getByText('From the shelf')).toBeVisible();
+
+  await page.getByLabel('Note (optional)').fill('Confirmed on WhatsApp');
+  await page.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(page.getByText('To ship', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText(
+    'Confirmed on WhatsApp',
+  );
+
+  await page.getByLabel('Courier').fill('TCS');
+  await page.getByLabel('Tracking number (optional)').fill(`E2E${run}`);
+  await page.getByRole('button', { name: 'Mark shipped' }).click();
+  await expect(page.getByText('Shipped', { exact: true })).toBeVisible();
+  // In the shipment, and in the timeline.
+  await expect(page.getByText(`TCS · E2E${run}`)).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Mark delivered, cash collected' }).click();
+  await expect(page.getByText('Delivered', { exact: true })).toBeVisible();
+  await expect(page.getByText('Total, paid')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Next step' })).toHaveCount(0);
+});
+
+test('staff cancel an order with a reason, and find orders by number', async ({ page }) => {
+  const number = await placeOrder(page.request, 'E2E admin order two', 2);
+  await enrolledStaff(page);
+  await page.goto('/admin/orders');
+  await page.getByLabel('Search').fill(`RP-${number}`);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: `RP-${number}` }).click();
+
+  await page.getByText('Cancel this order').click();
+  await page.getByLabel('Why is it cancelled?').fill('Customer ordered by mistake');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText(
+    'Customer ordered by mistake',
+  );
+});
+
+test('staff add a delivery zone and change its fee, and checkout charges it at once', async ({ page }) => {
+  const city = `E2E Town ${run}`;
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Delivery zones' }).click();
+  const add = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Add a zone', exact: true }) });
+  await add.getByLabel('Zone name').fill(`E2E zone ${run}`);
+  await add.getByLabel('Cities').fill(city);
+  await add.getByLabel('First kilo (Rs)').fill('150');
+  await add.getByLabel('Each kilo after that (Rs)').fill('50');
+  await add.getByLabel('Delivery, fastest (days)').fill('2');
+  await add.getByLabel('Delivery, slowest (days)').fill('3');
+  await add.getByRole('button', { name: 'Add zone' }).click();
+
+  const zone = page
+    .locator('form')
+    .filter({ has: page.getByRole('heading', { name: `E2E zone ${run}`, exact: true }) });
+  await zone.getByLabel('First kilo (Rs)').fill('175');
+  await zone.getByRole('button', { name: 'Save zone' }).click();
+  await expect(zone.getByRole('status')).toHaveText('Saved. Checkout charges this now.');
+
+  const book = await (await page.request.get('/api/v1/works/atomic-habits')).json();
+  const quote = await (
+    await page.request.post('/api/v1/checkout/quote', {
+      data: { items: [{ editionId: book.editions[0].id, quantity: 1 }], city },
+    })
+  ).json();
+  expect(quote.delivery).toMatchObject({ city, feePaisa: 17_500, etaMinDays: 2, etaMaxDays: 3 });
+});

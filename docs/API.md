@@ -50,6 +50,25 @@ A session renewed while in use (hourly) comes back as a new `Set-Cookie` on admi
 
 The signed-in staff member: `{ id, email, name }`.
 
+### Orders and delivery zones (`/api/v1/admin`)
+
+Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the order as it is now.
+
+- `GET /orders?view=to-confirm|to-ship|shipped|all&q=&page=`: the lists staff work from (50 a page; the working lists
+  oldest first, `all` newest first), with `counts` of each working list. `q` is an order number (`RP-10532` or
+  `10532`), a phone number in any form (or its last digits), or part of a name.
+- `GET /orders/counts`: `{ toConfirm, toShip, shipped }` alone (the admin's home).
+- `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
+  shipments, the timeline (newest first, with who did what), and `actions` allowed now.
+- `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
+  `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
+  to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
+  which puts back the copies it took from the shelf. Each step is one conditional update: an order that has moved
+  since is `409 ORDER_CHANGED`, so two staff acting at once can't both move it, and stock goes back once.
+- `GET /shipping-zones`, `POST /shipping-zones` (201), `PATCH /shipping-zones/:id`, `DELETE /shipping-zones/:id`:
+  delivery fees by city. A zone with no cities covers every other city; there is at most one, each city is in one
+  zone, and names are unique (`409 CONFLICT` naming the field). Checkout charges the zones as they are at once.
+
 ### Catalog editing (`/api/v1/admin/catalog`)
 
 Request schemas: `@rp/shared/catalog-admin`. Money is integer paisa. Nothing is deleted: books and editions are hidden

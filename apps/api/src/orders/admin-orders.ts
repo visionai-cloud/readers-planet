@@ -1,0 +1,341 @@
+import { Prisma, type PrismaClient } from '@rp/db';
+import { normalizePakistaniMobile } from '@rp/shared';
+import {
+  allowedActions,
+  type AdminOrder,
+  type AdminOrderList,
+  type AdminOrdersQuery,
+  type AdminZone,
+  type ZoneInput,
+} from '@rp/shared/admin-orders';
+import { cityKey } from '@rp/shared/checkout';
+import { ApiProblem } from '../errors';
+
+// Staff's work on orders: lists to work from, one order in full, and the steps it goes through (confirm with the
+// customer, ship, deliver; or cancel before it ships). Every step is one conditional update, so two staff acting at
+// once can't both move an order, and a cancelled order puts its stock back exactly once.
+
+const PAGE_SIZE = 50;
+const CHANGED = () => new ApiProblem(409, 'ORDER_CHANGED', 'This order changed since you opened it. Reload to see it.');
+const NOT_FOUND = () => new ApiProblem(404, 'NOT_FOUND', 'Order not found');
+
+const VIEWS: Record<AdminOrdersQuery['view'], { where: Prisma.OrderWhereInput; oldestFirst: boolean }> = {
+  'to-confirm': { where: { status: 'PENDING_CONFIRMATION' }, oldestFirst: true },
+  'to-ship': { where: { status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' }, oldestFirst: true },
+  shipped: { where: { status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' }, oldestFirst: true },
+  all: { where: {}, oldestFirst: false },
+};
+
+/**
+ * An order number (`RP-10532`, `10532`), a phone number in any form (`0300 1234567`, `300 1234567`, `+92…`), its last
+ * digits (`4567`), or part of a name.
+ */
+function search(q: string): Prisma.OrderWhereInput {
+  const compact = q.replace(/[\s-]/g, '');
+  const prefixed = /^rp-?(\d{1,10})$/i.exec(compact);
+  if (prefixed) return { number: Number(prefixed[1]) };
+  const phone = normalizePakistaniMobile(q) ?? (/^3\d{9}$/.test(compact) ? `+92${compact}` : null);
+  if (phone) return { phone };
+  // Digits: an order number, or the end of a phone number.
+  if (/^\d{3,9}$/.test(compact)) return { OR: [{ number: Number(compact) }, { phone: { endsWith: compact } }] };
+  return { customerName: { contains: q, mode: 'insensitive' } };
+}
+
+/** How many orders wait in each working list. */
+export async function orderCounts(db: PrismaClient): Promise<AdminOrderList['counts']> {
+  const [toConfirm, toShip, shipped] = await Promise.all([
+    db.order.count({ where: VIEWS['to-confirm'].where }),
+    db.order.count({ where: VIEWS['to-ship'].where }),
+    db.order.count({ where: VIEWS.shipped.where }),
+  ]);
+  return { toConfirm, toShip, shipped };
+}
+
+export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
+  const view = VIEWS[q.view];
+  const where: Prisma.OrderWhereInput = { ...view.where, ...(q.q ? search(q.q) : {}) };
+  const [rows, total, counts] = await Promise.all([
+    db.order.findMany({
+      where,
+      orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+      skip: (q.page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { items: { select: { quantity: true } } },
+    }),
+    db.order.count({ where }),
+    orderCounts(db),
+  ]);
+  return {
+    items: rows.map((o) => ({
+      id: o.id,
+      number: o.number,
+      placedAt: o.placedAt.toISOString(),
+      customerName: o.customerName,
+      phone: o.phone,
+      city: o.shipCity,
+      totalPaisa: o.totalPaisa,
+      itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
+      status: o.status,
+      fulfilmentStatus: o.fulfilmentStatus,
+    })),
+    total,
+    page: q.page,
+    pageCount: Math.ceil(total / PAGE_SIZE),
+    counts,
+  };
+}
+
+export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder | null> {
+  const o = await db.order.findUnique({
+    where: { id },
+    include: {
+      items: { orderBy: { id: 'asc' } },
+      shipments: { orderBy: { bookedAt: 'asc' } },
+      events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
+    },
+  });
+  if (!o) return null;
+  const actorIds = [...new Set(o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : [])))];
+  const actors = new Map(
+    (await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })).map((u) => [
+      u.id,
+      u.name,
+    ]),
+  );
+  return {
+    id: o.id,
+    number: o.number,
+    placedAt: o.placedAt.toISOString(),
+    customerName: o.customerName,
+    phone: o.phone,
+    email: o.email,
+    city: o.shipCity,
+    address: { city: o.shipCity, area: o.shipArea, line1: o.shipLine1, landmark: o.shipLandmark },
+    customerNote: o.customerNote,
+    totalPaisa: o.totalPaisa,
+    subtotalPaisa: o.subtotalPaisa,
+    shippingPaisa: o.shippingPaisa,
+    discountPaisa: o.discountPaisa,
+    itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
+    status: o.status,
+    fulfilmentStatus: o.fulfilmentStatus,
+    paymentMethod: o.paymentMethod,
+    paymentStatus: o.paymentStatus,
+    confirmedAt: o.confirmedAt?.toISOString() ?? null,
+    cancelledAt: o.cancelledAt?.toISOString() ?? null,
+    items: o.items.map((i) => ({
+      id: i.id,
+      editionId: i.editionId,
+      title: i.title,
+      formatLabel: i.formatLabel,
+      isbn13: i.isbn13,
+      quantity: i.quantity,
+      unitPricePaisa: i.unitPricePaisa,
+      lineTotalPaisa: i.lineTotalPaisa,
+      stockTaken: i.stockTaken,
+    })),
+    shipments: o.shipments.map((s) => ({
+      id: s.id,
+      courier: s.courier,
+      trackingNo: s.trackingNo,
+      status: s.status,
+      bookedAt: s.bookedAt.toISOString(),
+    })),
+    events: o.events.map((e) => ({
+      id: e.id,
+      type: e.type,
+      message: e.message,
+      by: e.actorUserId ? (actors.get(e.actorUserId) ?? 'Former staff member') : null,
+      at: e.createdAt.toISOString(),
+    })),
+    actions: allowedActions(o),
+  };
+}
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * Moves an order on, if it is still where staff saw it (`from`): the update only matches then, so of two staff
+ * acting at once, one wins and the other is told the order changed. `then` runs in the same transaction.
+ */
+async function step(
+  db: PrismaClient,
+  id: string,
+  from: Prisma.OrderWhereInput,
+  data: Prisma.OrderUpdateManyMutationInput,
+  event: { type: string; message: string | null; actorUserId: string },
+  then?: (tx: Tx) => Promise<void>,
+) {
+  await db.$transaction(async (tx) => {
+    const moved = await tx.order.updateMany({ where: { id, ...from }, data });
+    if (moved.count === 0) {
+      throw (await tx.order.count({ where: { id } })) ? CHANGED() : NOT_FOUND();
+    }
+    await then?.(tx);
+    await tx.orderEvent.create({ data: { orderId: id, ...event } });
+  });
+}
+
+export const confirmOrder = (db: PrismaClient, id: string, staffId: string, note: string | null) =>
+  step(
+    db,
+    id,
+    { status: 'PENDING_CONFIRMATION' },
+    { status: 'CONFIRMED', confirmedAt: new Date() },
+    { type: 'confirmed', message: note, actorUserId: staffId },
+  );
+
+/** Cancels an order that hasn't shipped, and puts back the copies it took from the shelf. */
+export const cancelOrder = (db: PrismaClient, id: string, staffId: string, reason: string) =>
+  step(
+    db,
+    id,
+    { status: { in: ['PENDING_CONFIRMATION', 'CONFIRMED'] }, fulfilmentStatus: 'UNFULFILLED' },
+    { status: 'CANCELLED', cancelledAt: new Date() },
+    { type: 'cancelled', message: reason, actorUserId: staffId },
+    async (tx) => {
+      const items = await tx.orderItem.findMany({ where: { orderId: id, stockTaken: { gt: 0 } } });
+      for (const item of items) {
+        await tx.edition.update({ where: { id: item.editionId }, data: { stockQty: { increment: item.stockTaken } } });
+      }
+    },
+  );
+
+/** Hands a confirmed order to the courier: one shipment for every line, carrying the cash to collect. */
+export async function shipOrder(
+  db: PrismaClient,
+  id: string,
+  staffId: string,
+  { courier, trackingNo }: { courier: string; trackingNo: string | null },
+) {
+  try {
+    await step(
+      db,
+      id,
+      { status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' },
+      { fulfilmentStatus: 'SHIPPED' },
+      { type: 'shipped', message: [courier, trackingNo].filter(Boolean).join(' · '), actorUserId: staffId },
+      async (tx) => {
+        const order = await tx.order.findUniqueOrThrow({
+          where: { id },
+          select: { totalPaisa: true, paymentMethod: true, paymentStatus: true },
+        });
+        const shipment = await tx.shipment.create({
+          data: {
+            orderId: id,
+            courier,
+            trackingNo,
+            codAmountPaisa: order.paymentMethod === 'COD' && order.paymentStatus === 'UNPAID' ? order.totalPaisa : 0,
+          },
+        });
+        await tx.orderItem.updateMany({ where: { orderId: id }, data: { shipmentId: shipment.id } });
+      },
+    );
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const message = `Another shipment with ${courier} has this tracking number`;
+      throw new ApiProblem(409, 'CONFLICT', message, [{ path: 'body.trackingNo', message }]);
+    }
+    throw error;
+  }
+}
+
+/** Delivered: the order is complete, and for cash on delivery the cash is collected. */
+export const deliverOrder = (db: PrismaClient, id: string, staffId: string) =>
+  step(
+    db,
+    id,
+    { status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' },
+    { status: 'COMPLETED', fulfilmentStatus: 'DELIVERED' },
+    { type: 'delivered', message: null, actorUserId: staffId },
+    async (tx) => {
+      const now = new Date();
+      await tx.order.updateMany({ where: { id, paymentMethod: 'COD' }, data: { paymentStatus: 'PAID' } });
+      await tx.shipment.updateMany({
+        where: { orderId: id, status: { notIn: ['DELIVERED', 'CANCELLED'] } },
+        data: { status: 'DELIVERED', deliveredAt: now },
+      });
+    },
+  );
+
+export async function addNote(db: PrismaClient, id: string, staffId: string, message: string) {
+  if (!(await db.order.count({ where: { id } }))) throw NOT_FOUND();
+  await db.orderEvent.create({ data: { orderId: id, type: 'note', message, actorUserId: staffId } });
+}
+
+// Delivery zones.
+
+const toZone = (z: AdminZone) => ({
+  id: z.id,
+  name: z.name,
+  cities: z.cities,
+  firstKgPaisa: z.firstKgPaisa,
+  extraKgPaisa: z.extraKgPaisa,
+  freeOverPaisa: z.freeOverPaisa,
+  codAllowed: z.codAllowed,
+  etaMinDays: z.etaMinDays,
+  etaMaxDays: z.etaMaxDays,
+  sortOrder: z.sortOrder,
+});
+
+export async function listZones(db: PrismaClient): Promise<AdminZone[]> {
+  return (await db.shippingZone.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] })).map(toZone);
+}
+
+/** A zone's name is its own, its cities are in no other zone, and one zone at most covers every other city. */
+async function checkZone(db: Prisma.TransactionClient, input: ZoneInput, id?: string) {
+  const others = (await db.shippingZone.findMany()).filter((z) => z.id !== id);
+  const conflict = (field: string, message: string) =>
+    new ApiProblem(409, 'CONFLICT', message, [{ path: `body.${field}`, message }]);
+  if (others.some((z) => z.name.toLowerCase() === input.name.toLowerCase())) {
+    throw conflict('name', 'Another zone has this name');
+  }
+  if (input.cities.length === 0) {
+    const catchAll = others.find((z) => z.cities.length === 0);
+    if (catchAll) throw conflict('cities', `${catchAll.name} already covers every city not listed in a zone`);
+  }
+  for (const city of input.cities) {
+    const owner = others.find((z) => z.cities.some((c) => cityKey(c) === cityKey(city)));
+    if (owner) {
+      const name = owner.cities.find((c) => cityKey(c) === cityKey(city))!;
+      throw conflict('cities', `${name} is already in ${owner.name}`);
+    }
+  }
+}
+
+/**
+ * Zone changes one at a time (an advisory lock), so the rules checked above hold when two staff save at once; the
+ * database's unique name is the last word.
+ */
+async function zoneChange<T>(db: PrismaClient, change: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  try {
+    return await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('shipping-zones'))`;
+      return change(tx);
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const message = 'Another zone has this name';
+      throw new ApiProblem(409, 'CONFLICT', message, [{ path: 'body.name', message }]);
+    }
+    throw error;
+  }
+}
+
+export const createZone = (db: PrismaClient, input: ZoneInput): Promise<AdminZone> =>
+  zoneChange(db, async (tx) => {
+    await checkZone(tx, input);
+    return toZone(await tx.shippingZone.create({ data: input }));
+  });
+
+export const updateZone = (db: PrismaClient, id: string, input: ZoneInput): Promise<AdminZone> =>
+  zoneChange(db, async (tx) => {
+    if (!(await tx.shippingZone.count({ where: { id } }))) throw new ApiProblem(404, 'NOT_FOUND', 'Zone not found');
+    await checkZone(tx, input, id);
+    return toZone(await tx.shippingZone.update({ where: { id }, data: input }));
+  });
+
+export async function deleteZone(db: PrismaClient, id: string) {
+  const { count } = await db.shippingZone.deleteMany({ where: { id } });
+  if (!count) throw new ApiProblem(404, 'NOT_FOUND', 'Zone not found');
+}
