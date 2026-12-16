@@ -22,6 +22,15 @@ const person = (c: { contributor: { slug: string; name: string }; role: Contribu
   role: c.role,
 });
 
+/** The current web address of a visible book that used to live at `slug` (staff renamed it), or null. */
+export async function movedWork(db: PrismaClient, slug: string, visible: VisibleCategory[]): Promise<string | null> {
+  const visibleIds = visible.map((c) => c.id);
+  const [hit] = await db.$queryRaw<{ slug: string }[]>`
+    SELECT w.slug FROM "WorkSlug" o JOIN "Work" w ON w.id = o."workId"
+    WHERE o.slug = ${slug} AND ${visibleWork('w', visibleIds)}`;
+  return hit?.slug ?? null;
+}
+
 /** A work's page: every live edition, linked original and translations, contributors, breadcrumb, series. */
 export async function getWork(db: PrismaClient, slug: string, visible: VisibleCategory[]): Promise<WorkDetail | null> {
   const visibleIds = visible.map((c) => c.id);

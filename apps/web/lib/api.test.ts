@@ -47,6 +47,15 @@ describe('apiGet', () => {
     expect(error).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'Category x not found' });
   });
 
+  it("reports a renamed book's new address instead of following the redirect (the page must redirect too)", async () => {
+    const fetchImpl = vi.fn(async () =>
+      json(301, { error: { code: 'MOVED', message: 'Book old is now at new-title', slug: 'new-title' } }),
+    );
+    const error = await apiGet('v1/works/old', { fetchImpl, requestTime }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 301, code: 'MOVED', slug: 'new-title' });
+    expect((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].redirect).toBe('manual');
+  });
+
   it('still gives an ApiError when the error body is not JSON (a proxy error page)', async () => {
     const fetchImpl = async () => new Response('<html>Bad gateway</html>', { status: 502, statusText: 'Bad Gateway' });
     await expect(apiGet('v1/categories', { fetchImpl, requestTime })).rejects.toMatchObject({
@@ -83,6 +92,14 @@ describe('orNotFound', () => {
       (e: unknown) => e,
     );
     expect(error).toMatchObject({ digest: expect.stringContaining('404') });
+  });
+
+  it('redirects permanently to the new address when the API says the thing moved', async () => {
+    const moved = new ApiError(301, 'MOVED', 'Book old is now at new-title', 'new-title');
+    const error = await orNotFound(Promise.reject(moved), (slug) => `/books/${slug}`).catch((e: unknown) => e);
+    expect(error).toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;replace;\/books\/new-title;308;/) });
+    // Without somewhere to send it, a move is just another error.
+    await expect(orNotFound(Promise.reject(moved))).rejects.toBe(moved);
   });
 
   it('passes other errors and values through', async () => {

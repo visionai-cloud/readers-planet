@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sql } from './db';
 import { watchForErrors } from './errors';
 
 // Sample catalog: Atomic Habits has three editions (Rs 1,095 on sale from Rs 1,460; Rs 895; a hardcover on order)
@@ -72,4 +73,15 @@ test('an author page lists their books', async ({ page }) => {
   expect(res?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('James Clear');
   await expect(page.getByRole('region', { name: 'Books' }).getByRole('article')).toHaveCount(2);
+});
+
+test("a book's old address, from before staff renamed it, redirects permanently to the new one", async ({ page }) => {
+  sql(`INSERT INTO "WorkSlug" (slug, "workId") SELECT 'atomic-habits-e2e-old', id FROM "Work" WHERE slug = 'atomic-habits'
+       ON CONFLICT (slug) DO NOTHING;`);
+  const res = await page.request.get('/books/atomic-habits-e2e-old', { maxRedirects: 0 });
+  expect(res.status()).toBe(308);
+  expect(res.headers()['location']).toBe('/books/atomic-habits');
+  await page.goto('/books/atomic-habits-e2e-old');
+  await expect(page).toHaveURL('/books/atomic-habits');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atomic Habits');
 });

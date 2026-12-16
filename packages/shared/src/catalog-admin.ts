@@ -1,0 +1,235 @@
+// Request schemas for the admin catalog API (books, editions, people, publishers). Server side and admin forms only:
+// it imports zod. The storefront uses catalog.ts.
+import { z } from 'zod';
+import { BOOK_FORMATS, CONTRIBUTOR_ROLES, SLUG_PATTERN, SUPPLIES } from './catalog';
+import { normalizeIsbn } from './isbn';
+
+/** BCP 47 language tag as stored on works and editions (`en`, `ur`, `pa-Arab`), in the column's 8 characters. */
+const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const language = z.string().max(8).regex(LANGUAGE);
+const uuid = z.uuid();
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** Optional text: trimmed, and a blank value means "not set" (stored as null). */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((v) => (v ? v : null))
+    .optional();
+/** Money in whole paisa, up to Rs 1,000,000. */
+const paisa = z.number().int().min(0).max(100_000_000);
+const count = (max: number) => z.number().int().min(1).max(max).nullable().optional();
+const day = z.iso.date().nullable().optional();
+
+/** A sale price must be below the normal price; null when it is (or when there is no sale). */
+export function saleProblem({ pricePaisa, salePricePaisa }: { pricePaisa: number; salePricePaisa: number | null }) {
+  return salePricePaisa != null && salePricePaisa >= pricePaisa
+    ? 'The sale price must be below the normal price'
+    : null;
+}
+
+const contributorsField = z
+  .array(z.object({ contributorId: uuid, role: z.enum(CONTRIBUTOR_ROLES) }))
+  .max(50)
+  .refine((list) => new Set(list.map((c) => `${c.contributorId}:${c.role}`)).size === list.length, {
+    message: 'Each person is listed once per role',
+  });
+
+const categoriesField = z
+  .object({ primary: uuid, others: z.array(uuid).max(20).default([]) })
+  .superRefine((c, ctx) => {
+    if (c.others.includes(c.primary) || new Set(c.others).size !== c.others.length) {
+      ctx.addIssue({ code: 'custom', path: ['others'], message: 'Each category is listed once' });
+    }
+  })
+  .nullable();
+
+const workFields = {
+  title: text(300),
+  titleUr: optionalText(300),
+  /** Web address; made from the title when not given. */
+  slug: z.string().regex(SLUG_PATTERN).max(120).optional(),
+  originalLanguage: language,
+  description: optionalText(10_000),
+  isActive: z.boolean(),
+  /** In display order: the first author is the one on cards. Replaces the whole list. */
+  contributors: contributorsField,
+  /** The primary category gives the breadcrumb; null means none yet (the book stays out of the store). */
+  categories: categoriesField,
+};
+
+/** POST /api/v1/admin/catalog/works */
+export const workInputSchema = z
+  .object({ ...workFields, isActive: workFields.isActive.default(true) })
+  .partial({ titleUr: true, description: true, contributors: true, categories: true })
+  .strict();
+
+/** PATCH /api/v1/admin/catalog/works/:id: any subset of the fields. */
+export const workPatchSchema = z.object(workFields).partial().strict();
+
+const editionFields = {
+  titleAsPrinted: text(300),
+  titleAsPrintedUr: optionalText(300),
+  languageCode: language,
+  format: z.enum(BOOK_FORMATS),
+  publisherId: uuid.nullable(),
+  /** ISBN-10 or -13, hyphens allowed; stored as ISBN-13 digits. Blank: none (some local editions have none). */
+  isbn13: z
+    .string()
+    .nullable()
+    .transform((v, ctx) => {
+      if (!v?.trim()) return null;
+      const isbn = normalizeIsbn(v);
+      if (!isbn) ctx.addIssue({ code: 'custom', message: 'Not a valid ISBN' });
+      return isbn;
+    })
+    .optional(),
+  editionStatement: optionalText(200),
+  publishedOn: day,
+  pages: count(20_000),
+  widthMm: count(1_000),
+  heightMm: count(1_000),
+  weightGrams: count(20_000),
+  pricePaisa: paisa,
+  salePricePaisa: paisa.nullable(),
+  stockQty: z.number().int().min(0).max(1_000_000),
+  supply: z.enum(SUPPLIES),
+  /** On order: the usual wait shown to shoppers, in days. */
+  etaDays: z.number().int().min(0).max(365).nullable(),
+  /** Pre-order: the release date shown to shoppers. */
+  releaseDate: day,
+  isDefault: z.boolean(),
+  isActive: z.boolean(),
+};
+
+/** POST /api/v1/admin/catalog/works/:id/editions */
+export const editionInputSchema = z
+  .object({
+    ...editionFields,
+    salePricePaisa: editionFields.salePricePaisa.default(null),
+    stockQty: editionFields.stockQty.default(0),
+    supply: editionFields.supply.default('STOCKED'),
+    etaDays: editionFields.etaDays.default(null),
+    isDefault: editionFields.isDefault.default(false),
+    isActive: editionFields.isActive.default(true),
+  })
+  .strict()
+  .superRefine((e, ctx) => {
+    const problem = saleProblem(e);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['salePricePaisa'], message: problem });
+  });
+
+/**
+ * PATCH /api/v1/admin/catalog/editions/:id: any subset. A sale price is checked against the edition's price after the
+ * change (saleProblem), since a change may send only one of the two.
+ */
+export const editionPatchSchema = z.object(editionFields).partial().strict();
+
+/** POST /api/v1/admin/catalog/contributors */
+export const contributorInputSchema = z
+  .object({ name: text(200), nameUr: optionalText(200), aliases: z.array(text(200)).max(20).optional() })
+  .strict();
+
+/** POST /api/v1/admin/catalog/publishers */
+export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
+
+/** GET /api/v1/admin/catalog/works: every book, hidden ones included, newest first. */
+export const adminWorksQuerySchema = z.object({
+  /** Title (English or Urdu), author, or ISBN. */
+  q: z.string().trim().min(1).max(100).optional(),
+  status: z.enum(['all', 'active', 'hidden']).default('all'),
+  /** `low`: an active stocked edition with 1–5 copies; `out`: one with none. */
+  stock: z.enum(['any', 'low', 'out']).default('any'),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+/** GET …/contributors?q= and …/publishers?q=: lookups for the editor. */
+export const lookupQuerySchema = z.object({ q: z.string().trim().min(1).max(100) });
+
+export type WorkInput = z.infer<typeof workInputSchema>;
+export type WorkPatch = z.infer<typeof workPatchSchema>;
+export type EditionInput = z.infer<typeof editionInputSchema>;
+export type EditionPatch = z.infer<typeof editionPatchSchema>;
+export type AdminWorksQuery = z.infer<typeof adminWorksQuerySchema>;
+
+// Response shapes of the admin catalog API.
+
+export interface AdminEdition {
+  id: string;
+  titleAsPrinted: string;
+  titleAsPrintedUr: string | null;
+  languageCode: string;
+  format: (typeof BOOK_FORMATS)[number];
+  publisher: { id: string; name: string } | null;
+  isbn13: string | null;
+  editionStatement: string | null;
+  /** YYYY-MM-DD. */
+  publishedOn: string | null;
+  pages: number | null;
+  widthMm: number | null;
+  heightMm: number | null;
+  weightGrams: number | null;
+  coverPath: string | null;
+  pricePaisa: number;
+  salePricePaisa: number | null;
+  stockQty: number;
+  supply: (typeof SUPPLIES)[number];
+  etaDays: number | null;
+  /** YYYY-MM-DD. */
+  releaseDate: string | null;
+  isDefault: boolean;
+  isActive: boolean;
+}
+
+/** GET /api/v1/admin/catalog/works/:id, and the answer to every change to a book. */
+export interface AdminWork {
+  id: string;
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  originalLanguage: string;
+  description: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  contributors: { id: string; slug: string; name: string; role: (typeof CONTRIBUTOR_ROLES)[number] }[];
+  categories: {
+    primary: { id: string; path: string; name: string } | null;
+    others: { id: string; path: string; name: string }[];
+  };
+  editions: AdminEdition[];
+}
+
+/** One row of GET /api/v1/admin/catalog/works. */
+export interface AdminWorkSummary {
+  id: string;
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  isActive: boolean;
+  authors: { id: string; name: string }[];
+  editions: Pick<
+    AdminEdition,
+    | 'id'
+    | 'format'
+    | 'languageCode'
+    | 'isbn13'
+    | 'pricePaisa'
+    | 'salePricePaisa'
+    | 'stockQty'
+    | 'supply'
+    | 'isActive'
+    | 'isDefault'
+  >[];
+}
+
+export interface AdminWorkList {
+  items: AdminWorkSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pageCount: number;
+}

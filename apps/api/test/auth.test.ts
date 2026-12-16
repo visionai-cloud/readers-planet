@@ -4,10 +4,10 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createStaff, createUserWithPassword } from '../src/staff';
+import { browserFor, PASSWORD, SITE } from './session';
 import { TEST_AUTH } from './test-env';
 import { secretOf, totp } from './totp';
 
-const SITE = 'http://localhost:3000';
 const db = createPrismaClient(inject('databaseUrl'));
 const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
 // A state-changing admin route, to check the cross-site rule (the catalog editor adds real ones).
@@ -24,30 +24,7 @@ afterAll(async () => {
 });
 beforeEach(() => resetTables(db));
 
-const PASSWORD = 'correct horse battery staple';
-let clients = 0;
-
-/** A browser: keeps cookies, sends the site's Origin, and has its own address (so rate limits don't spill over). */
-function browser() {
-  const ip = `10.1.0.${++clients}`;
-  const jar = new Map<string, string>();
-  return async (method: 'GET' | 'POST', url: string, payload?: object, headers: Record<string, string> = {}) => {
-    const res = await app.inject({
-      method,
-      url,
-      ...(payload ? { payload } : {}),
-      remoteAddress: ip,
-      headers: { origin: SITE, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...headers },
-    });
-    for (const line of [res.headers['set-cookie'] ?? []].flat()) {
-      const [pair] = line.split(';');
-      const [name, ...value] = pair!.split('=');
-      if (/max-age=0/i.test(line) || value.join('=') === '') jar.delete(name!);
-      else jar.set(name!, value.join('='));
-    }
-    return Object.assign(res, { cookieNames: () => [...jar.keys()] });
-  };
-}
+const browser = () => browserFor(app);
 
 const signIn = (b: ReturnType<typeof browser>, email = 'staff@example.test', password = PASSWORD) =>
   b('POST', '/api/auth/sign-in/email', { email, password });

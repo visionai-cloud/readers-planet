@@ -22,11 +22,14 @@ type Edition = WorkDetail['editions'][number];
 
 const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
 
-/** The book and the edition to show (`?edition=`). Memoized, so metadata and page share one call. 404 when unknown. */
+/**
+ * The book and the edition to show (`?edition=`). Memoized, so metadata and page share one call. 404 when unknown;
+ * a permanent redirect when staff changed the book's address.
+ */
 async function load({ params, searchParams }: Props) {
   const { slug } = await params;
   if (slug.length > 200 || !SLUG_PATTERN.test(slug)) notFound();
-  const work = await orNotFound(getWork(slug));
+  const work = await orNotFound(getWork(slug), bookHref);
   const { edition: editionId } = await searchParams;
   const edition = pickEdition(work, typeof editionId === 'string' ? editionId : undefined);
   return { work, edition };
