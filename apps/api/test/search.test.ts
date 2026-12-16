@@ -3,11 +3,12 @@ import { foldUrdu } from '@rp/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inject } from 'vitest';
 import { buildApp } from '../src/app';
+import { TEST_AUTH } from './test-env';
 import { loadCatalogFixtures } from './catalog-fixtures';
 
 // Public routes; sign-in arrives in Phase 3, so only the no-login case runs (see catalog.test.ts).
 const db = createPrismaClient(inject('databaseUrl'));
-const app = buildApp({ db, logLevel: 'silent', version: 'test' });
+const app = buildApp({ db, logLevel: 'silent', version: 'test', auth: TEST_AUTH });
 let fx: Awaited<ReturnType<typeof loadCatalogFixtures>>;
 beforeAll(async () => {
   fx = await loadCatalogFixtures(db);

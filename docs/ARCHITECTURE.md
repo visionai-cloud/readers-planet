@@ -26,7 +26,7 @@ Scope for v1:
 | Database | Supabase Postgres via Prisma | Managed backups. Storage for covers and receipts. Prisma gives typed queries and migrations. |
 | Jobs | pg-boss (runs on Postgres) | No Redis to operate. |
 | Search | Postgres full-text search + `pg_trgm` | Good enough for the catalog size. Meilisearch only if needed later. |
-| Auth | Better Auth inside the API, with a cookie session | Same-domain cookies, Prisma adapter, admin role. |
+| Auth | Better Auth inside the API, with a cookie session. Staff sign in with email, password **and an authenticator-app code (required)**; no public sign-up | Same-domain cookies, Prisma adapter, admin role. 2FA decided 15 Dec 2026: admin accounts edit prices and, later, orders and payments. |
 | Email | Resend | Order confirmation and shipped/tracking emails. |
 | Payments in v1 | Cash on delivery, JazzCash, Easypaisa, bank transfer. **No card gateway**; bank card offers stay hidden until there is a gateway (e.g. Safepay or PayFast) and offers agreed with banks. | Decided 15 Dec 2026. Faster launch, fewer integrations; card offers depend on bank deals the client doesn't have yet. |
 | Print on demand | **Paid in full before printing**, by JazzCash, Easypaisa or bank transfer. No cash on delivery for print orders. | Decided 15 Dec 2026. Custom prints can't be resold if a parcel is refused; full payment is the simplest to build and run. |
@@ -118,7 +118,14 @@ covered by `packages/db/test/`.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
 - **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164, `requiresPrepayment` after
-  refused COD parcels) and `Address`. Sessions come with Better Auth in Phase 3.
+  refused COD parcels) and `Address`. Customer sign-in comes in Phase 3.
+- **Sign-in (Better Auth):** `Session`, `Account` (the scrypt password hash), `Verification`, `TwoFactor` (the
+  authenticator secret and backup codes, encrypted) and `RateLimit`. Staff accounts are created with
+  `pnpm --filter @rp/api create-staff` (on a server: `node dist/scripts/create-staff.mjs` in the API container);
+  admin routes require the authenticator app set up, and a session that entered its code.
+  - **VPS step:** behind Cloudflare, Caddy must set the client address from `CF-Connecting-IP` (trusting Cloudflare's
+    ranges) and the API's `TRUST_PROXY` must cover Caddy; otherwise sign-in rate limits key on Cloudflare's edge
+    address and one attacker can lock out staff sharing it.
   Guest orders keep contact and delivery details on the `Order` itself.
 - **Orders:** `Order` (number from 10001, shown as `RP-10001`; subtotal, shipping, discount and total,
   with total = subtotal + shipping − discount enforced), `OrderItem` (title, format, ISBN and price

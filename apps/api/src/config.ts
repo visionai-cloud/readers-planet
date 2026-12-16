@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AuthSettings } from './auth';
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -9,14 +10,51 @@ const Env = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   /** Connections this process may hold. The Supabase instance allows 60 in total, shared with migrations and tools. */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  /** Signs and encrypts sessions and two-factor data (Better Auth). At least 32 characters: `openssl rand -base64 32`. */
+  BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  /** The site's public origin; the API is served under it at /api, so it is also the only trusted origin. */
+  SITE_URL: z
+    .url({ protocol: /^https?$/ })
+    .transform((u) => u.replace(/\/+$/, ''))
+    .optional(),
+  /**
+   * Which proxies to believe about the client's address (Fastify trustProxy): `false`, `true`, or addresses and
+   * ranges such as `loopback, uniquelocal` for Caddy on the Docker network. Rate limits key on that address.
+   */
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .transform((v) => (v === 'true' ? true : v === 'false' || v === '' ? false : v))
+    .default(false),
 });
 
-export type Config = z.infer<typeof Env>;
+/** Development and tests only: production must set its own (checked below). */
+export const LOCAL_AUTH_SECRET = 'readers-planet-local-development-secret-only';
+
+const Config = Env.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET === LOCAL_AUTH_SECRET)
+    ctx.addIssue({ code: 'custom', path: ['BETTER_AUTH_SECRET'], message: 'required in production' });
+  if (!env.SITE_URL) ctx.addIssue({ code: 'custom', path: ['SITE_URL'], message: 'required in production' });
+}).transform((env) => ({
+  ...env,
+  BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? LOCAL_AUTH_SECRET,
+  SITE_URL: env.SITE_URL ?? 'http://localhost:3000',
+}));
+
+export type Config = z.infer<typeof Config>;
 
 /** Validates the environment once at startup. Errors name the variables but never echo their values. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
-  const result = Env.safeParse(env);
+  const result = Config.safeParse(env);
   if (result.success) return result.data;
   const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
   throw new Error(`Invalid environment:\n  ${problems.join('\n  ')}`);
 }
+
+/** Sign-in settings for buildApp. Cookies are Secure when the site is served over https, whatever NODE_ENV says. */
+export const authSettings = (config: Config): AuthSettings => ({
+  secret: config.BETTER_AUTH_SECRET,
+  siteUrl: config.SITE_URL,
+  secureCookies: new URL(config.SITE_URL).protocol === 'https:',
+});

@@ -1,12 +1,13 @@
 import { createPrismaClient } from '@rp/db';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { TEST_AUTH } from './test-env';
 import { loadCatalogFixtures } from './catalog-fixtures';
 
 // Public catalog routes. CLAUDE.md asks for no-login, customer and admin cases on every route; sign-in arrives in
 // Phase 3 (Better Auth), so only the no-login case can run today. The other two are marked below as todo.
 const db = createPrismaClient(inject('databaseUrl'));
-const app = buildApp({ db, logLevel: 'silent', version: 'test' });
+const app = buildApp({ db, logLevel: 'silent', version: 'test', auth: TEST_AUTH });
 let fx: Awaited<ReturnType<typeof loadCatalogFixtures>>;
 beforeAll(async () => {
   fx = await loadCatalogFixtures(db);

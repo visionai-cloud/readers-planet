@@ -20,7 +20,15 @@ export default defineConfig({
       url: 'http://localhost:4000/api/health',
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
-      env: { NODE_ENV: 'production', PORT: '4000', DATABASE_URL: databaseUrl, DIRECT_URL: databaseUrl },
+      env: {
+        NODE_ENV: 'production',
+        PORT: '4000',
+        DATABASE_URL: databaseUrl,
+        DIRECT_URL: databaseUrl,
+        // Test-only sign-in settings: the API runs in production mode here, which requires both.
+        BETTER_AUTH_SECRET: 'e2e-only-secret-'.padEnd(40, 'x'),
+        SITE_URL: 'http://localhost:3000',
+      },
     },
     {
       command: 'pnpm start',

@@ -3,7 +3,8 @@ import { defineConfig } from 'tsup';
 // One self-contained ESM bundle: workspace packages and npm dependencies (Fastify, Zod, Prisma client,
 // pg) are all compiled in, so the runtime image needs no node_modules.
 export default defineConfig({
-  entry: ['src/server.ts'],
+  // The server, and the staff-account script (so the first account is made on the server, not from a laptop).
+  entry: ['src/server.ts', 'src/scripts/create-staff.ts'],
   format: ['esm'],
   platform: 'node',
   target: 'node22',

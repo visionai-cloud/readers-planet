@@ -2,12 +2,13 @@ import { createPrismaClient } from '@rp/db';
 import { z } from 'zod';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
+import { TEST_AUTH } from './test-env';
 const db = createPrismaClient(inject('databaseUrl'));
 // Port 1 on localhost refuses connections: stands in for a database that is down.
 const downDb = createPrismaClient('postgresql://rp:rp@127.0.0.1:1/none?connect_timeout=1');
 afterAll(() => Promise.all([db.$disconnect(), downDb.$disconnect()]));
 
-const app = buildApp({ db, logLevel: 'silent', version: 'test' });
+const app = buildApp({ db, logLevel: 'silent', version: 'test', auth: TEST_AUTH });
 // Routes that exist only to exercise validation and error handling.
 app.post(
   '/api/v1/_test/echo',
@@ -28,7 +29,7 @@ describe('GET /api/health (public, no sign-in)', () => {
   });
 
   it('reports 503 when the database is unreachable', async () => {
-    const down = buildApp({ db: downDb, logLevel: 'silent', version: 'test' });
+    const down = buildApp({ db: downDb, logLevel: 'silent', version: 'test', auth: TEST_AUTH });
     const res = await down.inject({ method: 'GET', url: '/api/health' });
     await down.close();
     expect(res.statusCode).toBe(503);
