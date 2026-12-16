@@ -41,6 +41,9 @@ describe('adminSend', () => {
     await expect(adminSend('POST', 'works', {}, answer(403, 'SIGN_IN_AGAIN'))).resolves.toMatchObject({
       message: 'You’ve been signed out. Sign in again in another tab, then save again.',
     });
+    await expect(adminSend('POST', 'works', {}, answer(503, 'COVERS_UNAVAILABLE'))).resolves.toMatchObject({
+      message: 'x',
+    });
     await expect(adminSend('POST', 'works', {}, answer(500, 'INTERNAL'))).resolves.toMatchObject({
       message: 'The server couldn’t save this. Try again in a moment.',
     });

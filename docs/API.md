@@ -4,7 +4,8 @@ Base path `/api`. Errors always look like `{ "error": { "code", "message", "issu
 fields on `400 VALIDATION_FAILED`. Prices are integer paisa. Request and response types: `packages/shared`.
 A change the database itself refuses after the route's own checks passed (two saves racing for the same ISBN, say) is
 `409 CONFLICT` for a duplicate value and `400 VALIDATION_FAILED` for a value too long, a missing reference or a broken
-rule; any other database failure is `500` without the database's message.
+rule; a record removed in the meantime is `404`; any other database failure is `500` without the database's
+message. A body over a route's size limit is `413 TOO_LARGE`.
 
 ## Health
 
@@ -79,17 +80,21 @@ counts follow at once; other storefront pages follow within a minute (their own 
   whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,
   so a new image gets a new address. Answers `{ coverPath }`. `503 COVERS_UNAVAILABLE` when the API has no
   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
-- `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. The old image stays in the bucket.
+- `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. A replaced or removed image is
+  deleted from the bucket, so it stops being served (stored covers are cached for a day); if that fails, the change
+  still stands and the API logs it.
 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
 
 ## Catalog (public, `cache-control: public, max-age=60`)
 
-### `GET /api/v1/sitemap`
+### `GET /api/v1/sitemap` and `GET /api/v1/sitemap/works?page=`
 
-Every page shoppers can open, for the store's `sitemap.xml`: `{ works: [{ slug, updatedAt }], categories: [{ path }],
-authors: [{ slug }] }`. Same visibility rule as the pages: visible books, visible categories with at least one visible
-book, and authors (AUTHOR role) of a visible book. `cache-control: public, max-age=3600`.
+For the store's sitemap files (`/sitemap.xml`, an index of `/sitemaps/pages.xml` and `/sitemaps/books-N.xml`).
+`/sitemap`: `{ categories: [{ path }], authors: [{ slug }], workPages }`. `/sitemap/works?page=N`: `{ items: [{ slug,
+updatedAt }] }`, 10,000 books a page (`SITEMAP_PAGE_SIZE`) by slug; `updatedAt` is the latest of the book's and its
+active editions' changes. Same visibility rule as the pages: visible books, visible categories with at least one
+visible book, and authors (AUTHOR role) of a visible book. `cache-control: public, max-age=3600`.
 
 ### `GET /api/v1/categories`
 

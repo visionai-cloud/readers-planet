@@ -8,7 +8,10 @@ const SIGNED_OUT = 'You’ve been signed out. Sign in again in another tab, then
 function failureMessage(status: number, code: string | undefined, message: string | undefined): string {
   if (status === 401 || code === 'SIGN_IN_AGAIN' || code === 'TWO_FACTOR_REQUIRED') return SIGNED_OUT;
   if (status === 403) return 'Your account can’t make this change.';
-  if (status >= 500 || !message) return 'The server couldn’t save this. Try again in a moment.';
+  // A server failure stays generic; a known state (cover upload not set up: 503) is said as the API says it.
+  if (!message || (status >= 500 && (!code || code === 'INTERNAL' || code.startsWith('HTTP_')))) {
+    return 'The server couldn’t save this. Try again in a moment.';
+  }
   return message;
 }
 

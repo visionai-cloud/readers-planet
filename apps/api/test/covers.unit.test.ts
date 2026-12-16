@@ -28,7 +28,7 @@ describe('coverPathFor', () => {
 });
 
 describe('supabaseCoverStore', () => {
-  it('uploads to the covers bucket with the server key, cached for a year (the address changes with the image)', async () => {
+  it('uploads to the covers bucket with the server key, cached for a day (so a removed cover goes soon)', async () => {
     const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
     const store = supabaseCoverStore({ url: 'https://abc.supabase.co/', serviceKey: 'service-key', fetchImpl });
     await store.put('editions/e1/abc.jpg', JPEG, 'image/jpeg');
@@ -39,7 +39,17 @@ describe('supabaseCoverStore', () => {
     expect(headers.get('authorization')).toBe('Bearer service-key');
     expect(headers.get('content-type')).toBe('image/jpeg');
     expect(headers.get('x-upsert')).toBe('true');
-    expect(headers.get('cache-control')).toBe('max-age=31536000');
+    expect(headers.get('cache-control')).toBe('max-age=86400');
+  });
+
+  it('removes a stored cover with the server key', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
+    const store = supabaseCoverStore({ url: 'https://abc.supabase.co', serviceKey: 'service-key', fetchImpl });
+    await store.remove('editions/e1/abc.jpg');
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://abc.supabase.co/storage/v1/object/covers/editions/e1/abc.jpg');
+    expect(init.method).toBe('DELETE');
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer service-key');
   });
 
   it("fails loudly when Storage refuses, without echoing Storage's answer or the key", async () => {

@@ -55,6 +55,10 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
         .send({ error: { code: 'VALIDATION_FAILED', message: 'The database refused this change. Check the values.' } });
     }
   }
+  if (error.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
+    const message = request.routeOptions.config.tooLargeMessage ?? 'This is more than the server takes at once.';
+    return reply.status(413).send({ error: { code: 'TOO_LARGE', message } });
+  }
   const status = error.statusCode ?? 500;
   if (status >= 500) {
     request.log.error({ err: error }, 'request failed');
@@ -70,4 +74,11 @@ export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
   return reply
     .status(404)
     .send({ error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found` } });
+}
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** What a 413 says on this route (the size limit in words people can act on). */
+    tooLargeMessage?: string;
+  }
 }

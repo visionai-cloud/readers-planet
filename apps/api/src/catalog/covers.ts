@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
-import { MAX_COVER_BYTES } from '@rp/shared/catalog-admin';
+import type { COVER_MEDIA_TYPES } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
 
 // Book covers in Supabase Storage's public `covers` bucket (5 MB, JPEG/PNG/WebP). The API uploads with the server key;
 // browsers never hold it. The web app shows covers from the bucket's public URL (COVERS_BASE_URL).
 
 export type ImageKind = 'jpeg' | 'png' | 'webp';
-export const COVER_TYPES: Record<ImageKind, string> = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-export { MAX_COVER_BYTES };
+/** Typed by the shared list, so a type added there must be added here too. */
+export const COVER_TYPES: Record<ImageKind, (typeof COVER_MEDIA_TYPES)[number]> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
 
 /** The image type from the file's first bytes; null for anything else (SVG, GIF, a renamed file). */
 export function imageKind(file: Buffer): ImageKind | null {
@@ -28,6 +32,7 @@ export function coverPathFor(editionId: string, file: Buffer, kind: ImageKind): 
 
 export interface CoverStore {
   put(path: string, body: Buffer, contentType: string): Promise<void>;
+  remove(path: string): Promise<void>;
 }
 
 /** Uploads through Supabase Storage's REST API with the service-role key (server only). */
@@ -52,8 +57,9 @@ export function supabaseCoverStore({
           apikey: serviceKey,
           'content-type': contentType,
           'x-upsert': 'true',
-          // The path changes with the image, so a stored file never changes.
-          'cache-control': 'max-age=31536000',
+          // The path changes with the image, so a stored file never changes; but a removed one should stop being
+          // served soon (caches, Next's image optimiser follow this), so a day rather than a year.
+          'cache-control': 'max-age=86400',
         },
         // A view of the same bytes (fetch's types don't take a Buffer), not a copy.
         body: new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
@@ -61,6 +67,14 @@ export function supabaseCoverStore({
       });
       // Storage's answer can quote the request; only the status goes in the error (and the log).
       if (!res.ok) throw new Error(`Cover upload failed: Storage answered ${res.status}`);
+    },
+    async remove(path) {
+      const res = await fetchImpl(`${base}/storage/v1/object/${bucket}/${path}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`Cover removal failed: Storage answered ${res.status}`);
     },
   };
 }
@@ -70,4 +84,6 @@ export const unavailableCoverStore: CoverStore = {
   async put() {
     throw new ApiProblem(503, 'COVERS_UNAVAILABLE', 'Cover upload isn’t set up on this server.');
   },
+  // Nothing was ever stored here.
+  async remove() {},
 };

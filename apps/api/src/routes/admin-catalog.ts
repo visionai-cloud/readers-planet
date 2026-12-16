@@ -17,7 +17,7 @@ import {
   type WorkInput,
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
-import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
   allCategories,
@@ -34,7 +34,7 @@ import {
   updateWork,
 } from '../catalog/admin';
 import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
-import { ApiProblem, errorHandler } from '../errors';
+import { ApiProblem } from '../errors';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -111,8 +111,9 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
 /**
  * An edition's front cover: PUT the image itself (JPEG, PNG or WebP, up to 5 MB), or DELETE to go back to the drawn
  * cover. The file's type is read from its bytes and the browser's guess (from the file name) is ignored, so a PNG
- * saved as .jpg is stored as the PNG it is. Old images stay in the bucket: their addresses may still be cached.
- * Covers don't change what the store lists, so the category cache is left alone.
+ * saved as .jpg is stored as the PNG it is. A replaced or removed image is taken out of the bucket, so it stops being
+ * served; if that fails the change still stands (a leftover file is only storage). Covers don't change what the store
+ * lists, so the category cache is left alone.
  */
 const coverRoutes: FastifyPluginAsync<{ db: PrismaClient; covers: CoverStore }> = async (app, { db, covers }) => {
   // Images (or bytes of unknown type) only in this scope; other catalog routes keep taking JSON alone.
@@ -121,34 +122,38 @@ const coverRoutes: FastifyPluginAsync<{ db: PrismaClient; covers: CoverStore }> 
     { parseAs: 'buffer' },
     (_r, body, done) => done(null, body),
   );
-  const tooLarge = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) =>
-    error.code === 'FST_ERR_CTP_BODY_TOO_LARGE'
-      ? reply.status(413).send({ error: { code: 'TOO_LARGE', message: COVER_TOO_LARGE } })
-      : errorHandler(error, request, reply);
-  const edition = async (id: string) => {
-    if (!(await db.edition.findUnique({ where: { id }, select: { id: true } }))) throw notFound('Edition');
+  const currentCover = async (id: string) => {
+    const edition = await db.edition.findUnique({ where: { id }, select: { coverPath: true } });
+    if (!edition) throw notFound('Edition');
+    return edition.coverPath;
+  };
+  const removeOld = async (old: string | null, now: string | null, log: FastifyBaseLogger) => {
+    if (!old || old === now) return;
+    await covers.remove(old).catch((err: unknown) => log.warn({ err, path: old }, 'old cover not removed'));
   };
 
   app.put(
     '/editions/:id/cover',
-    { schema: { params: idParams }, bodyLimit: MAX_COVER_BYTES, errorHandler: tooLarge },
+    { schema: { params: idParams }, bodyLimit: MAX_COVER_BYTES, config: { tooLargeMessage: COVER_TOO_LARGE } },
     async (request) => {
       const { id } = request.params as Id;
       const file = Buffer.isBuffer(request.body) ? request.body : null;
       const kind = file && imageKind(file);
       if (!file || !kind) throw new ApiProblem(400, 'NOT_AN_IMAGE', 'This file isn’t a JPEG, PNG or WebP image.');
-      await edition(id);
+      const old = await currentCover(id);
       const coverPath = coverPathFor(id, file, kind);
       await covers.put(coverPath, file, COVER_TYPES[kind]);
       await db.edition.update({ where: { id }, data: { coverPath } });
+      await removeOld(old, coverPath, request.log);
       return { coverPath };
     },
   );
 
   app.delete('/editions/:id/cover', { schema: { params: idParams } }, async (request) => {
     const { id } = request.params as Id;
-    await edition(id);
+    const old = await currentCover(id);
     await db.edition.update({ where: { id }, data: { coverPath: null } });
+    await removeOld(old, null, request.log);
     return { coverPath: null };
   });
 };

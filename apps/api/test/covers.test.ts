@@ -10,8 +10,13 @@ import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
 const stored = new Map<string, { body: Buffer; contentType: string }>();
+let failRemoval = false;
 const covers: CoverStore = {
   put: async (path, body, contentType) => void stored.set(path, { body, contentType }),
+  remove: async (path) => {
+    if (failRemoval) throw new Error('Storage is down');
+    stored.delete(path);
+  },
 };
 const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH, covers });
 const noStorage: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
@@ -31,6 +36,7 @@ const coverUrl = () => `/api/v1/admin/catalog/editions/${edition.id}/cover`;
 beforeEach(async () => {
   await resetTables(db);
   stored.clear();
+  failRemoval = false;
   const category = await db.category.create({ data: { slug: 'fiction', path: 'fiction', depth: 0, name: 'Fiction' } });
   const work = await db.work.create({
     data: {
@@ -80,6 +86,26 @@ describe('uploading a cover', () => {
     expect((await db.edition.findUniqueOrThrow({ where: { id: edition.id } })).coverPath).toBeNull();
   });
 
+  it('takes a replaced or removed cover out of the bucket, so it is no longer served', async () => {
+    const first = (await staff('PUT', coverUrl(), JPEG, jpeg)).json().coverPath;
+    const second = (await staff('PUT', coverUrl(), PNG, { 'content-type': 'image/png' })).json().coverPath;
+    expect([...stored.keys()]).toEqual([second]);
+    // The same image again keeps its one copy.
+    await staff('PUT', coverUrl(), PNG, { 'content-type': 'image/png' });
+    expect([...stored.keys()]).toEqual([second]);
+    await staff('DELETE', coverUrl());
+    expect(stored.size).toBe(0);
+    expect(first).not.toBe(second);
+  });
+
+  it('still saves the change when the old image could not be removed (a leftover file is harmless)', async () => {
+    await staff('PUT', coverUrl(), JPEG, jpeg);
+    failRemoval = true;
+    const replaced = await staff('PUT', coverUrl(), PNG, { 'content-type': 'image/png' });
+    expect(replaced.statusCode).toBe(200);
+    expect((await staff('DELETE', coverUrl())).statusCode).toBe(200);
+  });
+
   it('takes JPEG, PNG or WebP only, checked from the file itself', async () => {
     const svg = await staff('PUT', coverUrl(), Buffer.from('<svg/>'), { 'content-type': 'image/svg+xml' });
     expect(svg.statusCode).toBe(415);
@@ -116,6 +142,11 @@ describe('uploading a cover', () => {
   });
 
   it('is 404 for an unknown edition, and 503 where storage is not set up', async () => {
+    const missingDelete = await staff(
+      'DELETE',
+      '/api/v1/admin/catalog/editions/00000000-0000-4000-8000-000000000000/cover',
+    );
+    expect(missingDelete.statusCode).toBe(404);
     const missing = await staff(
       'PUT',
       '/api/v1/admin/catalog/editions/00000000-0000-4000-8000-000000000000/cover',

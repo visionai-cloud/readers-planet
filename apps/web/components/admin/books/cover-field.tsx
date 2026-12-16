@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { coverFileProblem } from '@/lib/admin-books';
+import { coverContentType, coverFileProblem } from '@/lib/admin-books';
 import { adminSend, adminUpload } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
 import { SaveStatus } from '../fields';
@@ -46,7 +46,9 @@ export function CoverField({ work, edition }: { work: AdminWork; edition: AdminE
       if (input.current) input.current.value = '';
       return;
     }
-    void run('upload', () => adminUpload(`editions/${edition.id}/cover`, file));
+    // Sent as plain bytes when the browser names the type oddly (image/pjpeg…): the API reads it from the file.
+    const body = new Blob([file], { type: coverContentType(file.type) });
+    void run('upload', () => adminUpload(`editions/${edition.id}/cover`, body));
   };
 
   return (
