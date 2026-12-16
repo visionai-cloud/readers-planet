@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { deliveryFee, orderRequestSchema, quoteRequestSchema, zoneFor, type Zone } from './checkout';
+
+const zones: Zone[] = [
+  {
+    id: 'z1',
+    name: 'Lahore',
+    cities: ['Lahore'],
+    firstKgPaisa: 15_000,
+    extraKgPaisa: 5_000,
+    freeOverPaisa: 300_000,
+    codAllowed: true,
+    etaMinDays: 1,
+    etaMaxDays: 2,
+  },
+  {
+    id: 'z2',
+    name: 'Major cities',
+    cities: ['Karachi', 'Islamabad'],
+    firstKgPaisa: 25_000,
+    extraKgPaisa: 10_000,
+    freeOverPaisa: null,
+    codAllowed: true,
+    etaMinDays: 2,
+    etaMaxDays: 4,
+  },
+  {
+    id: 'z3',
+    name: 'Rest of Pakistan',
+    cities: [],
+    firstKgPaisa: 30_000,
+    extraKgPaisa: 12_000,
+    freeOverPaisa: 300_000,
+    codAllowed: false,
+    etaMinDays: 3,
+    etaMaxDays: 6,
+  },
+];
+
+describe('zoneFor', () => {
+  it('finds a city’s zone whatever its case or spacing, and sends any other city to the catch-all zone', () => {
+    expect(zoneFor(zones, ' lahore ')?.id).toBe('z1');
+    expect(zoneFor(zones, 'KARACHI')?.id).toBe('z2');
+    expect(zoneFor(zones, 'Sukkur')?.id).toBe('z3');
+  });
+
+  it('has no zone for a city when there is no catch-all, or no city yet', () => {
+    expect(zoneFor(zones.slice(0, 2), 'Sukkur')).toBeNull();
+    expect(zoneFor(zones, '')).toBeNull();
+  });
+});
+
+describe('deliveryFee', () => {
+  it('charges the first kilo, then each started kilo after it', () => {
+    expect(deliveryFee(zones[1]!, 400, 100_000)).toBe(25_000);
+    expect(deliveryFee(zones[1]!, 1_000, 100_000)).toBe(25_000);
+    expect(deliveryFee(zones[1]!, 1_001, 100_000)).toBe(35_000);
+    expect(deliveryFee(zones[1]!, 3_500, 100_000)).toBe(55_000);
+  });
+
+  it('is free from the zone’s threshold up, and never free in a zone without one', () => {
+    expect(deliveryFee(zones[0]!, 2_000, 299_999)).toBe(20_000);
+    expect(deliveryFee(zones[0]!, 2_000, 300_000)).toBe(0);
+    expect(deliveryFee(zones[1]!, 2_000, 10_000_000)).toBe(35_000);
+  });
+});
+
+describe('the order request', () => {
+  const valid = {
+    checkoutId: '0190f1e6-7b5c-7cc0-8000-000000000001',
+    items: [{ editionId: '0190f1e6-7b5c-7cc0-8000-0000000000aa', quantity: 2 }],
+    customerName: '  Hamza Ali ',
+    phone: '0300-1234567',
+    email: '',
+    city: ' Lahore ',
+    area: 'Gulberg III',
+    line1: 'House 12, Street 4',
+    landmark: '',
+    note: '',
+    paymentMethod: 'COD',
+  };
+
+  it('stores the phone in one form, and trims everything else', () => {
+    expect(orderRequestSchema.parse(valid)).toEqual({
+      ...valid,
+      customerName: 'Hamza Ali',
+      phone: '+923001234567',
+      email: null,
+      city: 'Lahore',
+      landmark: null,
+      note: null,
+    });
+  });
+
+  it('says what is wrong with a phone, an email, or a missing address', () => {
+    const result = orderRequestSchema.safeParse({ ...valid, phone: '042 1234567', email: 'not an email', line1: ' ' });
+    expect(result.success).toBe(false);
+    const fields = Object.fromEntries((result.error?.issues ?? []).map((i) => [i.path[0], i.message]));
+    expect(fields).toEqual({
+      phone: 'Enter a mobile number, like 0300 1234567',
+      email: 'Enter an email address, like name@example.com, or leave it empty',
+      line1: 'Enter the house, street and block',
+    });
+  });
+
+  it('takes cash on delivery only, for now', () => {
+    expect(orderRequestSchema.safeParse({ ...valid, paymentMethod: 'JAZZCASH' }).success).toBe(false);
+  });
+
+  it('keeps carts to a sensible size: up to 30 different books, 10 of each', () => {
+    const item = (n: number, quantity = 1) => ({
+      editionId: `0190f1e6-7b5c-7cc0-8000-${String(n).padStart(12, '0')}`,
+      quantity,
+    });
+    expect(quoteRequestSchema.safeParse({ items: Array.from({ length: 30 }, (_, i) => item(i)) }).success).toBe(true);
+    expect(quoteRequestSchema.safeParse({ items: Array.from({ length: 31 }, (_, i) => item(i)) }).success).toBe(false);
+    expect(quoteRequestSchema.safeParse({ items: [item(1, 11)] }).success).toBe(false);
+    expect(quoteRequestSchema.safeParse({ items: [item(1), item(1)] }).success).toBe(false);
+    expect(quoteRequestSchema.safeParse({ items: [] }).success).toBe(false);
+  });
+});

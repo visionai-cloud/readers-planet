@@ -95,6 +95,26 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 ## Catalog (public, `cache-control: public, max-age=60`)
 
+### Cart and checkout (`cache-control: no-store`, no sign-in)
+
+Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browser; the API prices it again each time.
+
+- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city? }` (1–30 editions, 1–10 of each) →
+  `{ lines, subtotalPaisa, delivery, totalPaisa, problems, cities, freeOverPaisa }`. Each line carries today's
+  price, availability, the most that can be ordered (`maxQuantity`, for books kept in stock) and its `problem`
+  (`No longer available`, `Out of stock`, `Only N left`); lines with a problem are left out of the totals. Delivery is
+  priced once `city` is given: by the city's zone (or the catch-all zone), first kilo plus each started kilo after it
+  (500 g for an edition with no weight), free from the zone's threshold. `problems` lists why the order can't be
+  placed as it is (lines; no delivery to the city; no cash on delivery there).
+- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod: 'COD'`, and a
+  `checkoutId` made once per checkout page). Priced and checked again in one transaction; stock is held at once (all
+  copies of a book kept in stock, or what there is of one ordered in). `201 { number, token }`; the same `checkoutId`
+  again is `200` with the same number and a new token. `409 CART_CHANGED` when the cart can't be ordered as it is (or
+  another order took the last copies), `429 TOO_MANY_ORDERS` after 5 orders from one phone number in an hour, `400`
+  naming the fields.
+- `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked), only with the secret from
+  their link (stored as a SHA-256 hash); `404` otherwise.
+
 ### `GET /api/v1/sitemap` and `GET /api/v1/sitemap/works?page=`
 
 For the store's sitemap files (`/sitemap.xml`, an index of `/sitemaps/pages.xml` and `/sitemaps/books-N.xml`).

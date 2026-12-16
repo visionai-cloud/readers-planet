@@ -433,6 +433,12 @@ model Order {
   coupon           Coupon?          @relation(fields: [couponId], references: [id], onDelete: Restrict)
   giftWrap         Boolean          @default(false)
   customerNote     String?
+  /// Made once per checkout page: a repeated submit returns this order instead of placing another.
+  checkoutId       String?          @unique @db.Uuid
+  /// SHA-256 (hex) of the secret in the customer's order link; the secret itself is never stored.
+  accessTokenHash  String?          @db.Char(64)
+  /// The address the order came from: orders per address are limited (fake cash-on-delivery orders).
+  clientIp         String?
   placedAt         DateTime         @default(now()) @db.Timestamptz(3)
   confirmedAt      DateTime?        @db.Timestamptz(3)
   cancelledAt      DateTime?        @db.Timestamptz(3)
@@ -447,6 +453,7 @@ model Order {
   @@index([status, placedAt])
   @@index([userId])
   @@index([phone])
+  @@index([clientIp, placedAt])
   @@index([couponId])
 }
 

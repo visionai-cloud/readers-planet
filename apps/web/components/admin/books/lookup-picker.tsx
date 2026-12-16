@@ -4,7 +4,7 @@ import type { AdminLookupItem } from '@rp/shared/catalog-admin';
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { adminLookup, adminSend } from '@/lib/admin-client';
-import { inputClass } from '../fields';
+import { inputClass } from '@/components/forms/fields';
 
 const MIN_CHARS = 2;
 const DELAY_MS = 250;

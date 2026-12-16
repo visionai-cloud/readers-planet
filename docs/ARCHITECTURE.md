@@ -166,7 +166,7 @@ An order has three independent statuses:
   2. The shipping fee is calculated by city.
   3. The customer chooses a payment method.
   4. `POST /api/v1/orders` creates the order and holds the stock inside one transaction.
-- **COD:** the order starts as `COD_UNCONFIRMED`. Admin confirms with the customer by phone or
+- **COD:** the order starts as `PENDING_CONFIRMATION`. Admin confirms with the customer by phone or
   WhatsApp before dispatch, to cut down on fake orders.
 - **JazzCash / Easypaisa (hosted checkout):**
   1. The API builds a signed request (JazzCash: HMAC-SHA256 `pp_SecureHash`; Easypaisa: hashed

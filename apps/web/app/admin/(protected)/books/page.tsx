@@ -1,7 +1,7 @@
 import type { AdminWorkList } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { inputClass } from '@/components/admin/fields';
+import { inputClass } from '@/components/forms/fields';
 import { EditionPrice } from '@/components/admin/books/edition-price';
 import { EditionStatus } from '@/components/admin/books/edition-status';
 import { buttonVariants } from '@/components/ui/button';

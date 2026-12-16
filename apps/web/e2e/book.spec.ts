@@ -15,10 +15,14 @@ test('a book page shows price and stock on the first phone screen, without error
   const price = page.getByText('Rs 1,095', { exact: true }).first();
   await expect(price).toBeVisible();
   await expect(page.getByText('Save 25%')).toBeVisible();
+  const addToCart = page.getByRole('button', { name: 'Add to cart' });
+  await expect(addToCart).toBeVisible();
   if (isMobile) {
-    // CLAUDE.md: price visible on the first mobile screen.
-    const box = await price.boundingBox();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    // CLAUDE.md: price and Add to cart visible on the first mobile screen.
+    for (const el of [price, addToCart]) {
+      const box = await el.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    }
   }
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Self-help');
   expect(errors).toEqual([]);

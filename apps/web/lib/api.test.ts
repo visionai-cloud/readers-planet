@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, optional, orNotFound, worksPath } from './api';
+import { ApiError, apiGet, getCustomerOrder, optional, orNotFound, worksPath } from './api';
 
 const requestTime = async () => {};
 const json = (status: number, body: unknown) =>
@@ -106,5 +106,21 @@ describe('orNotFound', () => {
     const failure = new ApiError(500, 'INTERNAL', 'boom');
     await expect(orNotFound(Promise.reject(failure))).rejects.toBe(failure);
     await expect(orNotFound(Promise.resolve(1))).resolves.toBe(1);
+  });
+});
+
+describe('getCustomerOrder', () => {
+  it('reads the order with its secret, never cached, and gives null for a wrong number or secret', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { number: 10001 }));
+    await expect(getCustomerOrder(10001, 'a b', { fetchImpl, requestTime })).resolves.toEqual({ number: 10001 });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('http://localhost:4000/api/v1/orders/10001?token=a+b');
+    expect(init.cache).toBe('no-store');
+    await expect(
+      getCustomerOrder(10001, 't', { fetchImpl: async () => json(404, {}), requestTime }),
+    ).resolves.toBeNull();
+    await expect(
+      getCustomerOrder(10001, 't', { fetchImpl: async () => json(500, { error: { code: 'INTERNAL' } }), requestTime }),
+    ).rejects.toBeInstanceOf(ApiError);
   });
 });

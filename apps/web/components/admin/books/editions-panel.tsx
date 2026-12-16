@@ -15,11 +15,11 @@ import {
 } from '@/lib/admin-books';
 import { adminSend } from '@/lib/admin-client';
 import { editionLabel, formatLabel } from '@/lib/edition';
-import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '../fields';
+import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '@/components/forms/fields';
 import { CoverField } from './cover-field';
 import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
-import { DISCARD_QUESTION, focusFirstError, useUnsavedWarning } from '../use-form-guard';
+import { DISCARD_QUESTION, focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
 
 const SUPPLY_LABELS: Record<Supply, string> = {

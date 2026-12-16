@@ -1,0 +1,53 @@
+// Limits from the zod-free module: the header's cart count loads this on every store page.
+import { MAX_CART_LINES, MAX_QUANTITY } from '@rp/shared/cart';
+
+// The cart lives in the browser (localStorage): which editions, and how many. Prices, stock and delivery come from
+// the API each time (POST /api/v1/checkout/quote), so a stale cart never shows a stale price.
+
+export interface CartItem {
+  editionId: string;
+  quantity: number;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const clamp = (n: number) => Math.min(MAX_QUANTITY, Math.max(0, n));
+
+/** A saved cart, cleaned: valid ids, whole quantities from 1 to 10, each edition once, at most 30 lines. */
+export function readCart(raw: string | null): CartItem[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const cart: CartItem[] = [];
+  for (const item of parsed as Partial<CartItem>[]) {
+    if (typeof item?.editionId !== 'string' || !UUID.test(item.editionId)) continue;
+    if (!Number.isInteger(item.quantity) || item.quantity! < 1) continue;
+    if (cart.some((c) => c.editionId === item.editionId) || cart.length >= MAX_CART_LINES) continue;
+    cart.push({ editionId: item.editionId, quantity: clamp(item.quantity!) });
+  }
+  return cart;
+}
+
+/** One more of a book (up to 10), or the book added; a full cart (30 books) stays as it is. */
+export function addToCart(cart: CartItem[], editionId: string): CartItem[] {
+  if (cart.some((c) => c.editionId === editionId))
+    return setQuantity(cart, editionId, (quantityOf(cart, editionId) ?? 0) + 1);
+  return cart.length >= MAX_CART_LINES ? cart : [...cart, { editionId, quantity: 1 }];
+}
+
+const quantityOf = (cart: CartItem[], editionId: string) => cart.find((c) => c.editionId === editionId)?.quantity;
+
+/** A book's quantity, up to 10; 0 removes it. */
+export function setQuantity(cart: CartItem[], editionId: string, quantity: number): CartItem[] {
+  const q = clamp(Math.floor(quantity));
+  if (q === 0) return removeFromCart(cart, editionId);
+  return cart.map((c) => (c.editionId === editionId ? { ...c, quantity: q } : c));
+}
+
+export const removeFromCart = (cart: CartItem[], editionId: string) => cart.filter((c) => c.editionId !== editionId);
+
+/** Books in the cart, counting copies. */
+export const cartCount = (cart: CartItem[]) => cart.reduce((n, c) => n + c.quantity, 0);

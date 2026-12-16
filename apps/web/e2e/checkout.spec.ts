@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { sql } from './db';
+import { watchForErrors } from './errors';
+
+// A shopper buys with cash on delivery, end to end. It runs after the store's other tests (it takes stock, which
+// they check), and puts back what it took.
+
+test.describe.configure({ mode: 'serial' });
+// A fresh number each run: the API takes at most 5 orders an hour from one number.
+const phone = `03${String(Date.now()).slice(-9)}`;
+
+const cleanUp = () =>
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i.quantity
+         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+         WHERE i."editionId" = e.id AND e.supply = 'STOCKED' AND o."customerName" LIKE 'E2E shopper%';
+       DELETE FROM "Order" WHERE "customerName" LIKE 'E2E shopper%';`);
+test.afterAll(cleanUp);
+
+test('a shopper adds a book, checks out with cash on delivery, and sees the order', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Added.' })).toContainText('Atomic Habits in your cart');
+  await expect(page.getByRole('link', { name: 'Cart, 1 book' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'View cart (1)' }).click();
+  await expect(page).toHaveURL('/cart');
+  const line = page.getByRole('list', { name: 'Books in your cart' }).getByRole('listitem');
+  await expect(line).toContainText('Atomic Habits');
+  await expect(line).toContainText('Rs 1,095');
+  await page.getByRole('button', { name: 'One more Atomic Habits' }).click();
+  await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('Subtotal (2 books)Rs 2,190');
+
+  await page.getByRole('link', { name: 'Checkout' }).click();
+  await expect(page).toHaveURL('/checkout');
+  // Nothing filled in: each field says what it needs.
+  await page.getByRole('button', { name: /^Place order/ }).click();
+  await expect(page.getByText('Enter a mobile number, like 0300 1234567')).toBeVisible();
+  await expect(page.getByLabel('Mobile number')).toBeFocused();
+
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByLabel('Full name').fill('E2E shopper');
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 12, Street 4');
+  const summary = page.getByRole('complementary', { name: 'Order summary' });
+  await expect(summary).toContainText('Delivery to Lahore');
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=[A-Za-z0-9_-]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thank you, E2E. Your order is placed.');
+  await expect(page.getByText(/^Order RP-\d+ · Cash on delivery/)).toBeVisible();
+  await expect(page.getByText(`0${phone.slice(1, 4)} •••• ${phone.slice(-3)}`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Cart, empty' })).toBeVisible();
+
+  expect(errors).toEqual([]);
+
+  // The link is the key: without it there is no order to see.
+  const url = new URL(page.url());
+  const res = await page.goto(`${url.pathname}?t=wrong`);
+  expect(res?.status()).toBe(404);
+});

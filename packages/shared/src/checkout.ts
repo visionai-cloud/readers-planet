@@ -1,0 +1,183 @@
+// The cart and checkout: request schemas, delivery zones and fees, and the API's answers. Shared by the API (which
+// prices everything again) and the store's cart and checkout pages. Imports zod: server and checkout pages only.
+import { z } from 'zod';
+import type { Availability, BookFormat } from './catalog';
+import { MAX_CART_LINES, MAX_QUANTITY } from './cart';
+import { normalizePakistaniMobile } from './phone';
+
+export { MAX_CART_LINES, MAX_QUANTITY };
+/** Weight used for an edition with none recorded, so delivery can still be priced. */
+export const DEFAULT_BOOK_WEIGHT_GRAMS = 500;
+
+const cartItems = z
+  .array(z.object({ editionId: z.uuid(), quantity: z.number().int().min(1).max(MAX_QUANTITY) }).strict())
+  .min(1)
+  .max(MAX_CART_LINES)
+  .refine((items) => new Set(items.map((i) => i.editionId)).size === items.length, {
+    message: 'Each edition is listed once',
+  });
+
+/** POST /api/v1/checkout/quote: the cart priced now, with delivery when the city is known. */
+export const quoteRequestSchema = z.object({ items: cartItems, city: z.string().trim().max(60).optional() }).strict();
+
+const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
+const optional = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => v || null);
+
+/** POST /api/v1/orders. `checkoutId` is made once per checkout page, so a repeated submit places one order. */
+export const orderRequestSchema = z
+  .object({
+    checkoutId: z.uuid(),
+    items: cartItems,
+    customerName: required(100, 'Enter your name'),
+    phone: z.string().transform((v, ctx) => {
+      const phone = normalizePakistaniMobile(v);
+      if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter a mobile number, like 0300 1234567' });
+      return phone ?? '';
+    }),
+    email: z
+      .string()
+      .trim()
+      .max(200)
+      .nullable()
+      .optional()
+      .transform((v) => v || null)
+      .pipe(z.email({ message: 'Enter an email address, like name@example.com, or leave it empty' }).nullable()),
+    city: required(60, 'Choose your city'),
+    area: required(100, 'Enter your area'),
+    line1: required(200, 'Enter the house, street and block'),
+    landmark: optional(200),
+    note: optional(500),
+    // Online payments arrive in Phase 4.
+    paymentMethod: z.literal('COD'),
+    /** The total the customer was shown: the order is refused if it differs now (a price or fee changed). */
+    expectedTotalPaisa: z.number().int().min(0).optional(),
+  })
+  .strict();
+
+export type QuoteRequest = z.infer<typeof quoteRequestSchema>;
+export type OrderRequest = z.infer<typeof orderRequestSchema>;
+
+/** A delivery zone (ShippingZone). A zone with no cities is the catch-all for every other city. */
+export interface Zone {
+  id: string;
+  name: string;
+  cities: string[];
+  firstKgPaisa: number;
+  extraKgPaisa: number;
+  freeOverPaisa: number | null;
+  codAllowed: boolean;
+  etaMinDays: number;
+  etaMaxDays: number;
+}
+
+/** Cities compare without case or extra spaces. */
+export const cityKey = (city: string) => city.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The zone a city is in, else the catch-all zone, else null (no delivery there, or no city yet). */
+export function zoneFor<T extends Pick<Zone, 'cities'>>(zones: T[], city: string): T | null {
+  const key = cityKey(city);
+  if (!key) return null;
+  return (
+    zones.find((z) => z.cities.some((c) => cityKey(c) === key)) ?? zones.find((z) => z.cities.length === 0) ?? null
+  );
+}
+
+/** The fee: the first kilo, then each started kilo after it; free from the zone's threshold (if it has one) up. */
+export function deliveryFee(
+  zone: Pick<Zone, 'firstKgPaisa' | 'extraKgPaisa' | 'freeOverPaisa'>,
+  weightGrams: number,
+  subtotalPaisa: number,
+): number {
+  if (zone.freeOverPaisa != null && subtotalPaisa >= zone.freeOverPaisa) return 0;
+  const kilos = Math.max(1, Math.ceil(weightGrams / 1000));
+  return zone.firstKgPaisa + (kilos - 1) * zone.extraKgPaisa;
+}
+
+// The API's answers.
+
+export interface QuoteLine {
+  editionId: string;
+  /** The book's web address (`/books/<slug>`). */
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  authors: string[];
+  format: BookFormat;
+  languageCode: string;
+  coverPath: string | null;
+  unitPricePaisa: number;
+  /** The price before a sale, when on sale. */
+  wasPaisa: number | null;
+  quantity: number;
+  availability: Availability;
+  /** The most that can be ordered now (copies left, for a book kept in stock), or null for no limit. */
+  maxQuantity: number | null;
+  /** Why this line can't be ordered as it is (left out of the totals), or null. */
+  problem: string | null;
+  /** The same, for code to act on: no longer sold, none left, or more than are left. */
+  problemCode: 'UNAVAILABLE' | 'OUT_OF_STOCK' | 'TOO_MANY' | null;
+}
+
+export interface QuoteDelivery {
+  city: string;
+  feePaisa: number;
+  /** Free delivery from this subtotal, or null. */
+  freeOverPaisa: number | null;
+  codAllowed: boolean;
+  etaMinDays: number;
+  etaMaxDays: number;
+}
+
+export interface CheckoutQuote {
+  lines: QuoteLine[];
+  /** Lines that can be ordered. */
+  subtotalPaisa: number;
+  /** Null until a city is chosen (and for a city with no delivery: see `problems`). */
+  delivery: QuoteDelivery | null;
+  totalPaisa: number;
+  /** Why the order can't be placed as it is: a line, or delivery. Empty when it can. */
+  problems: string[];
+  /** Cities for the checkout's city list, from the delivery zones. */
+  cities: string[];
+  /** Free delivery from this subtotal in the city's zone, or the lowest threshold before a city is chosen. */
+  freeOverPaisa: number | null;
+}
+
+/** POST /api/v1/orders: where to send the customer (the order page needs the token). */
+export interface PlacedOrder {
+  number: number;
+  token: string;
+}
+
+/** GET /api/v1/orders/:number?token=: the order, as its customer sees it. */
+export interface CustomerOrder {
+  number: number;
+  status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+  placedAt: string;
+  customerName: string;
+  /** Shown masked (`0300 •••• 567`). */
+  phone: string;
+  paymentMethod: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
+  address: { city: string; area: string; line1: string; landmark: string | null };
+  items: { title: string; formatLabel: string; quantity: number; unitPricePaisa: number; lineTotalPaisa: number }[];
+  subtotalPaisa: number;
+  shippingPaisa: number;
+  discountPaisa: number;
+  totalPaisa: number;
+}
+
+/** A customer's number as shown on screens that anyone holding the link could see: `0300 •••• 567`. */
+export function maskedPhone(e164: string): string {
+  const local = '0' + e164.slice(3);
+  return `${local.slice(0, 4)} •••• ${local.slice(-3)}`;
+}
+
+/** `RP-10532`. */
+export const orderLabel = (number: number) => `RP-${number}`;

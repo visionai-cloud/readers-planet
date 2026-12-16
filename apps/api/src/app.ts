@@ -3,11 +3,13 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { ZodType } from 'zod';
 import { createAuth, type AuthSettings } from './auth';
 import { errorHandler, notFoundHandler } from './errors';
+import { redactSecrets } from './redact';
 import { categoryCache, type CategoryCache } from './catalog/categories';
 import type { CoverStore } from './catalog/covers';
 import { adminRoutes, staffGuard } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
+import { checkoutRoutes } from './routes/checkout';
 import { healthRoutes } from './routes/health';
 
 export interface AppDeps {
@@ -18,6 +20,8 @@ export interface AppDeps {
   auth: AuthSettings;
   /** Proxies to believe about the client address (config: TRUST_PROXY). */
   trustProxy?: boolean | string;
+  /** Where logs go (tests read them); standard output by default. */
+  logStream?: NodeJS.WritableStream;
   /** Where cover images go (config: coverStore). Without one, uploads answer 503. */
   covers?: CoverStore;
 }
@@ -30,10 +34,23 @@ export function buildApp({
   auth: authSettings,
   trustProxy = false,
   covers,
+  logStream,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     trustProxy,
-    logger: { level: logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
+    logger: {
+      level: logLevel,
+      ...(logStream ? { stream: logStream } : {}),
+      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // Order links carry a secret in the query string: logged URLs leave it out.
+      serializers: {
+        req: (req: { method: string; url: string; ip?: string }) => ({
+          method: req.method,
+          url: redactSecrets(req.url),
+          remoteAddress: req.ip,
+        }),
+      },
+    },
     bodyLimit: 1_048_576,
   });
 
@@ -54,6 +71,7 @@ export function buildApp({
   const categories = categoryCache(db);
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
+  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories });
 
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });

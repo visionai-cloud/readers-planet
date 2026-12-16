@@ -1,0 +1,362 @@
+import { createPrismaClient } from '@rp/db';
+import { resetTables } from '@rp/db/testing';
+import type { CheckoutQuote, CustomerOrder, PlacedOrder } from '@rp/shared/checkout';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { buildApp } from '../src/app';
+import { createUserWithPassword } from '../src/staff';
+import { browserFor, enrolledStaff, PASSWORD } from './session';
+import { TEST_AUTH } from './test-env';
+import { Writable } from 'node:stream';
+
+const db = createPrismaClient(inject('databaseUrl'));
+const logs: string[] = [];
+const logStream = new Writable({ write: (chunk, _e, done) => (logs.push(String(chunk)), done()) });
+const app: FastifyInstance = buildApp({ db, logLevel: 'info', logStream, auth: TEST_AUTH });
+afterAll(async () => {
+  await app.close();
+  await db.$disconnect();
+});
+
+let stocked: { id: string }; // 3 copies, Rs 1,550, 400 g
+let onOrder: { id: string }; // none in stock, ordered in, Rs 1,000, no weight recorded
+let hidden: { id: string };
+let soldOut: { id: string }; // kept in stock, none left
+let checkouts = 0;
+
+beforeEach(async () => {
+  await resetTables(db);
+  app.categoryCache.invalidate();
+  const category = await db.category.create({ data: { slug: 'fiction', path: 'fiction', depth: 0, name: 'Fiction' } });
+  const author = await db.contributor.create({ data: { slug: 'carol-dweck', name: 'Carol Dweck' } });
+  const work = await db.work.create({
+    data: {
+      slug: 'mindset',
+      title: 'Mindset',
+      originalLanguage: 'en',
+      categories: { create: { categoryId: category.id, isPrimary: true } },
+      contributors: { create: { contributorId: author.id, role: 'AUTHOR', position: 0 } },
+    },
+  });
+  const edition = (data: object) =>
+    db.edition.create({
+      data: {
+        workId: work.id,
+        titleAsPrinted: 'Mindset',
+        languageCode: 'en',
+        format: 'PAPERBACK',
+        pricePaisa: 155_000,
+        ...data,
+      },
+    });
+  stocked = await edition({ stockQty: 3, weightGrams: 400, isDefault: true });
+  onOrder = await edition({ format: 'HARDCOVER', pricePaisa: 100_000, supply: 'ON_ORDER', etaDays: 14 });
+  hidden = await edition({ stockQty: 9, isActive: false });
+  soldOut = await edition({ format: 'BOX_SET', stockQty: 0 });
+  await db.shippingZone.createMany({
+    data: [
+      {
+        name: 'Lahore',
+        cities: ['Lahore'],
+        firstKgPaisa: 15_000,
+        extraKgPaisa: 5_000,
+        freeOverPaisa: 300_000,
+        etaMinDays: 1,
+        etaMaxDays: 2,
+      },
+      {
+        name: 'Rest of Pakistan',
+        cities: [],
+        firstKgPaisa: 30_000,
+        extraKgPaisa: 12_000,
+        codAllowed: false,
+        etaMinDays: 3,
+        etaMaxDays: 6,
+        sortOrder: 1,
+      },
+    ],
+  });
+});
+
+const quote = async (items: { editionId: string; quantity: number }[], city?: string) => {
+  const res = await app.inject({ method: 'POST', url: '/api/v1/checkout/quote', payload: { items, city } });
+  expect(res.statusCode).toBe(200);
+  return res.json() as CheckoutQuote;
+};
+const order = (items: { editionId: string; quantity: number }[], over: object = {}, remoteAddress = '10.2.0.1') =>
+  app.inject({
+    method: 'POST',
+    url: '/api/v1/orders',
+    payload: {
+      checkoutId: `0190f1e6-7b5c-7cc0-8000-${String(++checkouts).padStart(12, '0')}`,
+      items,
+      customerName: 'Hamza Ali',
+      phone: '0300 1234567',
+      city: 'Lahore',
+      area: 'Gulberg III',
+      line1: 'House 12, Street 4',
+      paymentMethod: 'COD',
+      ...over,
+    },
+    remoteAddress,
+  });
+
+describe('the checkout quote', () => {
+  it('prices the cart now, before a city is chosen, and lists the cities with their own fees', async () => {
+    const q = await quote([{ editionId: stocked.id, quantity: 2 }]);
+    expect(q).toMatchObject({
+      subtotalPaisa: 310_000,
+      delivery: null,
+      totalPaisa: 310_000,
+      problems: [],
+      cities: ['Lahore'],
+      freeOverPaisa: 300_000,
+    });
+    expect(q.lines[0]).toMatchObject({
+      slug: 'mindset',
+      title: 'Mindset',
+      authors: ['Carol Dweck'],
+      unitPricePaisa: 155_000,
+      wasPaisa: null,
+      quantity: 2,
+      maxQuantity: 3,
+      problem: null,
+      availability: { state: 'in_stock', canBuy: true },
+    });
+  });
+
+  it('adds delivery by weight once the city is known, free over the zone’s threshold', async () => {
+    // 400 g + 500 g (no weight recorded): one kilo. Rs 2,550 is under the free-delivery threshold.
+    const q = await quote(
+      [
+        { editionId: stocked.id, quantity: 1 },
+        { editionId: onOrder.id, quantity: 1 },
+      ],
+      'lahore',
+    );
+    expect(q).toMatchObject({
+      subtotalPaisa: 255_000,
+      delivery: {
+        city: 'Lahore',
+        feePaisa: 15_000,
+        freeOverPaisa: 300_000,
+        codAllowed: true,
+        etaMinDays: 1,
+        etaMaxDays: 2,
+      },
+      totalPaisa: 270_000,
+    });
+    expect(q.lines[1]).toMatchObject({ maxQuantity: null, availability: { state: 'on_order', etaDays: 14 } });
+    const free = await quote([{ editionId: stocked.id, quantity: 2 }], 'Lahore');
+    expect(free.delivery?.feePaisa).toBe(0);
+  });
+
+  it('caps an out-of-print edition at the copies left: it can’t be ordered in', async () => {
+    await db.edition.update({ where: { id: soldOut.id }, data: { supply: 'OUT_OF_PRINT', stockQty: 2 } });
+    const q = await quote([{ editionId: soldOut.id, quantity: 5 }]);
+    expect(q.lines[0]).toMatchObject({ maxQuantity: 2, problem: 'Only 2 left', problemCode: 'TOO_MANY' });
+  });
+
+  it('uses the sale price', async () => {
+    await db.edition.update({ where: { id: stocked.id }, data: { salePricePaisa: 120_000 } });
+    const q = await quote([{ editionId: stocked.id, quantity: 1 }]);
+    expect(q.lines[0]).toMatchObject({ unitPricePaisa: 120_000, wasPaisa: 155_000 });
+  });
+
+  it('says which lines can’t be ordered as they are, and leaves them out of the totals', async () => {
+    const q = await quote(
+      [
+        { editionId: stocked.id, quantity: 5 },
+        { editionId: soldOut.id, quantity: 1 },
+        { editionId: hidden.id, quantity: 1 },
+        { editionId: onOrder.id, quantity: 1 },
+      ],
+      'Sukkur',
+    );
+    expect(q.lines.map((l) => [l.editionId, l.problem, l.problemCode])).toEqual([
+      [stocked.id, 'Only 3 left', 'TOO_MANY'],
+      [soldOut.id, 'Out of stock', 'OUT_OF_STOCK'],
+      [hidden.id, 'No longer available', 'UNAVAILABLE'],
+      [onOrder.id, null, null],
+    ]);
+    expect(q.subtotalPaisa).toBe(100_000);
+    expect(q.problems).toEqual([
+      'Some books in your cart can’t be ordered as they are.',
+      'Cash on delivery isn’t available in Sukkur yet.',
+    ]);
+  });
+});
+
+describe('placing an order', () => {
+  it('takes cash on delivery: saves the order with today’s prices, holds the stock, and returns its secret link', async () => {
+    const res = await order([
+      { editionId: stocked.id, quantity: 2 },
+      { editionId: onOrder.id, quantity: 1 },
+    ]);
+    expect(res.statusCode).toBe(201);
+    const placed = res.json() as PlacedOrder;
+    expect(placed.number).toBeGreaterThanOrEqual(10_001);
+    expect(placed.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+
+    const saved = await db.order.findUniqueOrThrow({
+      where: { number: placed.number },
+      include: { items: { orderBy: { unitPricePaisa: 'desc' } }, events: true },
+    });
+    expect(saved).toMatchObject({
+      status: 'PENDING_CONFIRMATION',
+      paymentMethod: 'COD',
+      phone: '+923001234567',
+      customerName: 'Hamza Ali',
+      shipCity: 'Lahore',
+      subtotalPaisa: 410_000,
+      shippingPaisa: 0,
+      totalPaisa: 410_000,
+    });
+    expect(saved.accessTokenHash).not.toContain(placed.token);
+    expect(saved.items.map((i) => [i.title, i.formatLabel, i.quantity, i.unitPricePaisa, i.lineTotalPaisa])).toEqual([
+      ['Mindset', 'Paperback, English', 2, 155_000, 310_000],
+      ['Mindset', 'Hardcover, English', 1, 100_000, 100_000],
+    ]);
+    expect(saved.events.map((e) => e.type)).toEqual(['placed']);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(1);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: onOrder.id } })).stockQty).toBe(0);
+  });
+
+  it('shows the order only with its secret link, with the phone masked', async () => {
+    const placed = (await order([{ editionId: stocked.id, quantity: 1 }])).json() as PlacedOrder;
+    const res = await app.inject({ url: `/api/v1/orders/${placed.number}?token=${placed.token}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.json() as CustomerOrder).toMatchObject({
+      number: placed.number,
+      status: 'PENDING_CONFIRMATION',
+      phone: '0300 •••• 567',
+      address: { city: 'Lahore', area: 'Gulberg III', line1: 'House 12, Street 4', landmark: null },
+      items: [{ title: 'Mindset', formatLabel: 'Paperback, English', quantity: 1, unitPricePaisa: 155_000 }],
+      shippingPaisa: 15_000,
+      totalPaisa: 170_000,
+    });
+    const wrong = await app.inject({ url: `/api/v1/orders/${placed.number}?token=${'x'.repeat(32)}` });
+    expect(wrong.statusCode).toBe(404);
+    expect((await app.inject({ url: `/api/v1/orders/${placed.number}` })).statusCode).toBe(400);
+  });
+
+  it('places one order for a checkout submitted twice', async () => {
+    const items = [{ editionId: stocked.id, quantity: 1 }];
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000beef';
+    const first = (await order(items, { checkoutId })).json() as PlacedOrder;
+    const again = await order(items, { checkoutId });
+    expect(again.statusCode).toBe(200);
+    expect((again.json() as PlacedOrder).number).toBe(first.number);
+    expect(await db.order.count()).toBe(1);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(2);
+    const link = again.json() as PlacedOrder;
+    expect((await app.inject({ url: `/api/v1/orders/${link.number}?token=${link.token}` })).statusCode).toBe(200);
+  });
+
+  it('sells the last copies once when two orders race for them', async () => {
+    const results = await Promise.all([
+      order([{ editionId: stocked.id, quantity: 2 }]),
+      order([{ editionId: stocked.id, quantity: 2 }], { phone: '0321 7654321' }),
+    ]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    const refused = results.find((r) => r.statusCode === 409)!;
+    expect(refused.json()).toMatchObject({ error: { code: 'CART_CHANGED' } });
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(1);
+    expect(await db.order.count()).toBe(1);
+  });
+
+  it('refuses a cart that can’t be ordered as it is, saving nothing', async () => {
+    const res = await order([{ editionId: soldOut.id, quantity: 1 }]);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: { code: 'CART_CHANGED', message: 'Some books in your cart can’t be ordered as they are.' },
+    });
+    const sukkur = await order([{ editionId: stocked.id, quantity: 1 }], { city: 'Sukkur' });
+    expect(sukkur.json()).toMatchObject({ error: { message: 'Cash on delivery isn’t available in Sukkur yet.' } });
+    expect(await db.order.count()).toBe(0);
+  });
+
+  it('says which details are wrong', async () => {
+    const res = await order([{ editionId: stocked.id, quantity: 1 }], { phone: '042 1234567', area: '' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.issues).toEqual([
+      { path: 'body.phone', message: 'Enter a mobile number, like 0300 1234567' },
+      { path: 'body.area', message: 'Enter your area' },
+    ]);
+  });
+
+  it('places one order when the same checkout arrives twice at the same moment', async () => {
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000cafe';
+    const items = [{ editionId: stocked.id, quantity: 1 }];
+    const [a, b] = await Promise.all([order(items, { checkoutId }), order(items, { checkoutId })]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 201]);
+    expect(a.json().number).toBe(b.json().number);
+    expect(await db.order.count()).toBe(1);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(2);
+  });
+
+  it('refuses an order whose total isn’t the one the customer was shown', async () => {
+    const res = await order([{ editionId: stocked.id, quantity: 1 }], { expectedTotalPaisa: 155_000 });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: { code: 'CART_CHANGED', message: 'The total is now Rs 1,700. Check it, then place the order again.' },
+    });
+    expect((await order([{ editionId: stocked.id, quantity: 1 }], { expectedTotalPaisa: 170_000 })).statusCode).toBe(
+      201,
+    );
+  });
+
+  it('keeps the order link’s secret out of the API’s logs', async () => {
+    const placed = (await order([{ editionId: stocked.id, quantity: 1 }])).json() as PlacedOrder;
+    logs.length = 0;
+    await app.inject({ url: `/api/v1/orders/${placed.number}?token=${placed.token}` });
+    expect(logs.join('')).toContain(`/api/v1/orders/${placed.number}`);
+    expect(logs.join('')).not.toContain(placed.token);
+  });
+
+  it('works the same for a signed-in customer or staff member, and their session shows no one else’s order', async () => {
+    await db.edition.update({ where: { id: stocked.id }, data: { stockQty: 50 } });
+    const staff = await enrolledStaff(app, db);
+    await createUserWithPassword(db, {
+      email: 'shopper@example.test',
+      name: 'S',
+      password: PASSWORD,
+      role: 'CUSTOMER',
+    });
+    const shopper = browserFor(app);
+    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
+    const placed = (await order([{ editionId: stocked.id, quantity: 1 }])).json() as PlacedOrder;
+    for (const who of [staff, shopper]) {
+      expect(
+        (await who('POST', '/api/v1/checkout/quote', { items: [{ editionId: stocked.id, quantity: 1 }] })).statusCode,
+      ).toBe(200);
+      expect((await who('GET', `/api/v1/orders/${placed.number}?token=${'x'.repeat(32)}`)).statusCode).toBe(404);
+    }
+  });
+
+  it('takes at most 10 orders an hour from one address, whatever numbers they give', async () => {
+    await db.edition.update({ where: { id: stocked.id }, data: { stockQty: 50 } });
+    for (let i = 0; i < 10; i++) {
+      const res = await order(
+        [{ editionId: stocked.id, quantity: 1 }],
+        { phone: `0300 00000${String(i).padStart(2, '0')}` },
+        '10.9.9.9',
+      );
+      expect(res.statusCode).toBe(201);
+    }
+    const eleventh = await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 0000099' }, '10.9.9.9');
+    expect(eleventh.statusCode).toBe(429);
+    expect(
+      (await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 0000098' }, '10.9.9.8')).statusCode,
+    ).toBe(201);
+  });
+
+  it('takes at most 5 orders an hour from one phone number (fake orders are the risk with cash on delivery)', async () => {
+    await db.edition.update({ where: { id: stocked.id }, data: { stockQty: 50 } });
+    for (let i = 0; i < 5; i++) expect((await order([{ editionId: stocked.id, quantity: 1 }])).statusCode).toBe(201);
+    const sixth = await order([{ editionId: stocked.id, quantity: 1 }]);
+    expect(sixth.statusCode).toBe(429);
+    expect(sixth.json()).toMatchObject({ error: { code: 'TOO_MANY_ORDERS' } });
+  });
+});

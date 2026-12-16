@@ -15,8 +15,8 @@ import {
   type WorkForm,
 } from '@/lib/admin-books';
 import { adminSend } from '@/lib/admin-client';
-import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '../fields';
-import { focusFirstError, useUnsavedWarning } from '../use-form-guard';
+import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
+import { focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
 
 const ROLE_LABELS: Record<ContributorRole, string> = {
