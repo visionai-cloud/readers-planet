@@ -2,6 +2,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@rp/db';
 import type { Auth } from '../auth';
+import type { CoverStore } from '../catalog/covers';
 import { adminCatalogRoutes } from './admin-catalog';
 
 export interface Staff {
@@ -54,9 +55,12 @@ export function staffGuard(auth: Auth, siteUrl: string) {
 }
 
 /** Admin API under /api/v1/admin. Every route in it, and in the plugins it registers, passes the staff guard. */
-export const adminRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
+export const adminRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?: CoverStore }> = async (
+  app,
+  { db, covers },
+) => {
   app.addHook('onRequest', app.requireStaff);
-  app.register(adminCatalogRoutes, { prefix: '/catalog', db });
+  app.register(adminCatalogRoutes, { prefix: '/catalog', db, covers });
 
   /** Who is signed in: the admin shell's header, and the sign-in page's check. */
   app.get('/me', async (request) => request.staff);

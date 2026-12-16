@@ -14,8 +14,9 @@ export function browserFor(app: FastifyInstance) {
   const ip = `10.1.${Math.floor(++clients / 250)}.${clients % 250}`;
   const jar = new Map<string, string>();
   return async (
-    method: 'GET' | 'POST' | 'PATCH',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     url: string,
+    /** An object is sent as JSON; a Buffer as is (set its content-type in `headers`). */
     payload?: object,
     headers: Record<string, string> = {},
   ) => {

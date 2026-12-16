@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
 import { getContributor, suggestContributors } from '../catalog/contributors';
+import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
 import { getWork, movedWork } from '../catalog/work';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
@@ -22,6 +23,23 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
   app,
   { db, categories = categoryCache(db) },
 ) => {
+  // For the store's sitemap files; search engines read them rarely, so an hour's cache is plenty.
+  const SITEMAP_CACHE = 'public, max-age=3600';
+  app.get('/sitemap', async (_request, reply) => {
+    const { visible, counts } = await categories.get();
+    return reply.header('cache-control', SITEMAP_CACHE).send(await sitemapIndex(db, visible, counts));
+  });
+
+  app.get(
+    '/sitemap/works',
+    { schema: { querystring: z.object({ page: z.coerce.number().int().min(1).max(10_000) }) } },
+    async (request, reply) => {
+      const { visible } = await categories.get();
+      const { page } = request.query as { page: number };
+      return reply.header('cache-control', SITEMAP_CACHE).send(await sitemapWorks(db, visible, page));
+    },
+  );
+
   app.get('/categories', async (_request, reply) => {
     const { visible, counts } = await categories.get();
     return reply.header('cache-control', CACHE).send({ categories: buildTree(visible, counts) });

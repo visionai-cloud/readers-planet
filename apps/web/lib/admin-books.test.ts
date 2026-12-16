@@ -4,6 +4,8 @@ import {
   booksApiPath,
   booksHref,
   categoryLabel,
+  coverContentType,
+  coverFileProblem,
   editionFieldErrors,
   editionFromForm,
   editionState,
@@ -364,5 +366,32 @@ describe('categoryLabel', () => {
       ['q', cat('q', 'Q', 'p')],
     ]);
     expect(categoryLabel(loop.get('p')!, loop)).toBe('Q › P');
+  });
+});
+
+describe('coverFileProblem', () => {
+  it('checks the type and size before uploading, in words staff can act on', () => {
+    expect(coverFileProblem({ type: 'image/jpeg', size: 400_000 })).toBeNull();
+    expect(coverFileProblem({ type: 'image/webp', size: 5 * 1024 * 1024 })).toBeNull();
+    expect(coverFileProblem({ type: 'image/png', size: 5 * 1024 * 1024 + 1 })).toBe(
+      'Covers can be up to 5 MB. Save it smaller and try again.',
+    );
+    expect(coverFileProblem({ type: 'image/gif', size: 1000 })).toBe('Choose a JPEG, PNG or WebP image.');
+    // Unknown to this system (no WebP type, say): the API reads the type from the file.
+    expect(coverFileProblem({ type: '', size: 1000 })).toBeNull();
+  });
+});
+
+describe('cover file types', () => {
+  it('sends other names for JPEG and PNG (and unknown types) as bytes, for the API to read; refuses other images', () => {
+    expect(coverContentType('image/jpeg')).toBe('image/jpeg');
+    expect(coverContentType('image/webp')).toBe('image/webp');
+    for (const type of ['image/pjpeg', 'image/jpg', 'image/x-png', '']) {
+      expect(coverContentType(type)).toBe('application/octet-stream');
+      expect(coverFileProblem({ type, size: 1000 })).toBeNull();
+    }
+    for (const type of ['image/gif', 'image/svg+xml', 'image/heic', 'application/pdf']) {
+      expect(coverFileProblem({ type, size: 1000 })).toBe('Choose a JPEG, PNG or WebP image.');
+    }
   });
 });

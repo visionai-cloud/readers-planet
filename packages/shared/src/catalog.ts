@@ -222,3 +222,21 @@ export interface SearchSuggestions {
   works: Omit<WorkCard, 'editionCount'>[];
   authors: { slug: string; name: string; nameUr: string | null; workCount: number }[];
 }
+
+/** Books per sitemap file: well under the format's 50,000 URLs, and a reply small enough for Next's data cache. */
+export const SITEMAP_PAGE_SIZE = 10_000;
+
+/** GET /api/v1/sitemap: what the store's sitemap index and its first file need. */
+export interface SitemapIndexResponse {
+  /** Visible categories with at least one visible book. */
+  categories: { path: string }[];
+  /** Authors (AUTHOR role) of at least one visible book. */
+  authors: { slug: string }[];
+  /** Pages of GET /api/v1/sitemap/works (SITEMAP_PAGE_SIZE books each). */
+  workPages: number;
+}
+
+/** GET /api/v1/sitemap/works?page=: visible books by slug; `updatedAt` (ISO 8601) is the book's or an edition's latest. */
+export interface SitemapWorksResponse {
+  items: { slug: string; updatedAt: string }[];
+}

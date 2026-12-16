@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AuthSettings } from './auth';
+import { supabaseCoverStore, type CoverStore } from './catalog/covers';
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -26,12 +27,19 @@ const Env = z.object({
     .trim()
     .transform((v) => (v === 'true' ? true : v === 'false' || v === '' ? false : v))
     .default(false),
+  /** Supabase project URL and service-role key, for uploading covers to Storage. Server only; set both or neither. */
+  // Compose passes an unset variable as an empty string: the same as not set.
+  SUPABASE_URL: z.preprocess((v) => v || undefined, z.url({ protocol: /^https?$/ }).optional()),
+  SUPABASE_SERVICE_ROLE_KEY: z.preprocess((v) => v || undefined, z.string().min(20).optional()),
 });
 
 /** Development and tests only: production must set its own (checked below). */
 export const LOCAL_AUTH_SECRET = 'readers-planet-local-development-secret-only';
 
 const Config = Env.superRefine((env, ctx) => {
+  if (Boolean(env.SUPABASE_URL) !== Boolean(env.SUPABASE_SERVICE_ROLE_KEY)) {
+    ctx.addIssue({ code: 'custom', path: ['SUPABASE_SERVICE_ROLE_KEY'], message: 'set with SUPABASE_URL, or neither' });
+  }
   if (env.NODE_ENV !== 'production') return;
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET === LOCAL_AUTH_SECRET)
     ctx.addIssue({ code: 'custom', path: ['BETTER_AUTH_SECRET'], message: 'required in production' });
@@ -58,3 +66,9 @@ export const authSettings = (config: Config): AuthSettings => ({
   siteUrl: config.SITE_URL,
   secureCookies: new URL(config.SITE_URL).protocol === 'https:',
 });
+
+/** Cover storage for buildApp: Supabase Storage when configured, else none (uploads answer 503). */
+export const coverStore = (config: Config): CoverStore | undefined =>
+  config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
+    ? supabaseCoverStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
+    : undefined;

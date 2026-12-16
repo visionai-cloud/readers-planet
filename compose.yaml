@@ -41,6 +41,9 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:8080}
       # Caddy, on the Docker network, passes the client's address on; trust it for that and nothing else.
       TRUST_PROXY: uniquelocal
+      # Cover uploads (Supabase Storage). Leave both unset and uploads answer 503.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped

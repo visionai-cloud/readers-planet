@@ -135,6 +135,11 @@ export const contributorInputSchema = z
 /** POST /api/v1/admin/catalog/publishers */
 export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
 
+/** Cover images: the public `covers` bucket's own limits, checked by the admin before uploading and by the API. */
+export const COVER_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const MAX_COVER_BYTES = 5 * 1024 * 1024;
+export const COVER_TOO_LARGE = 'Covers can be up to 5 MB. Save it smaller and try again.';
+
 /** Copies at or below which a kept-in-stock edition counts as low (the list's `stock=low` filter and its label). */
 export const LOW_STOCK = 5;
 
