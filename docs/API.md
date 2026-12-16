@@ -46,6 +46,29 @@ A session renewed while in use (hourly) comes back as a new `Set-Cookie` on admi
 
 The signed-in staff member: `{ id, email, name }`.
 
+### Catalog editing (`/api/v1/admin/catalog`)
+
+Request schemas: `@rp/shared/catalog-admin`. Money is integer paisa. Nothing is deleted: books and editions are hidden
+(`isActive: false`); orders keep pointing at editions. Every change clears the category cache, so the store's category
+counts follow at once; other storefront pages follow within a minute (their own cache).
+
+- `GET /works?q=&status=all|active|hidden&stock=any|low|out&page=&pageSize=`: every book, hidden ones included, newest
+  first: `{ items, total, page, pageSize, pageCount }`. `q` matches the title (English or Urdu), an author's name, or an
+  ISBN in any form. `stock=low` is an active stocked edition with 1–5 copies, `out` one with none.
+- `GET /works/:id`: one book for the editor: fields, `contributors` (in order, with roles), `categories`
+  (`{ primary, others }`) and every edition, hidden ones included.
+- `POST /works` (201) and `PATCH /works/:id`: the book's fields. `contributors` and `categories` replace the whole list
+  when sent. A web address (`slug`) is made from the title when not given (`atomic-habits`, then `atomic-habits-2`…);
+  one that another book has is `409 CONFLICT`. A book with no category stays out of the store.
+- `POST /works/:id/editions` (201) and `PATCH /editions/:id`: an edition. ISBN-10 or -13, hyphens allowed, stored as
+  ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
+  first edition is its default; making another the default unsets the old one.
+- `GET /contributors?q=`, `POST /contributors` (201); `GET /publishers?q=`, `POST /publishers` (201): finding and adding
+  people (by name, Urdu name or other spelling) and publishers for the editor.
+- `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name).
+
+Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
+
 ## Catalog (public, `cache-control: public, max-age=60`)
 
 ### `GET /api/v1/categories`

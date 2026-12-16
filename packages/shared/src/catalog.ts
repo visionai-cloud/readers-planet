@@ -4,7 +4,8 @@
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
 export const BOOK_FORMATS = ['PAPERBACK', 'HARDCOVER', 'BOARD_BOOK', 'SPIRAL', 'BOX_SET', 'OTHER'] as const;
 export type BookFormat = (typeof BOOK_FORMATS)[number];
-export type Supply = 'STOCKED' | 'ON_ORDER' | 'PREORDER' | 'OUT_OF_PRINT';
+export const SUPPLIES = ['STOCKED', 'ON_ORDER', 'PREORDER', 'OUT_OF_PRINT'] as const;
+export type Supply = (typeof SUPPLIES)[number];
 
 export const AVAILABILITY_STATES = ['in_stock', 'on_order', 'preorder', 'out_of_stock', 'unavailable'] as const;
 export type AvailabilityState = (typeof AVAILABILITY_STATES)[number];

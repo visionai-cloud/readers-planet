@@ -54,7 +54,7 @@ export function buildApp({
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
-  app.register(adminRoutes, { prefix: '/api/v1/admin' });
+  app.register(adminRoutes, { prefix: '/api/v1/admin', db });
   return app;
 }
 

@@ -1,8 +1,29 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 
+/**
+ * An error a route raises on purpose, with its status: a conflict (409), an unknown record (404), or a field the schema
+ * can't check alone, such as an id that must exist (400). `issues` name the fields, as validation errors do.
+ */
+export class ApiProblem extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly code: string,
+    message: string,
+    readonly issues?: { path: string; message: string }[],
+  ) {
+    super(message);
+    this.name = 'ApiProblem';
+  }
+}
+
 /** Every error response has this shape: { error: { code, message, issues? } }. */
 export function errorHandler(error: FastifyError, request: FastifyRequest, reply: FastifyReply) {
+  if (error instanceof ApiProblem) {
+    return reply
+      .status(error.statusCode)
+      .send({ error: { code: error.code, message: error.message, ...(error.issues ? { issues: error.issues } : {}) } });
+  }
   if (error.validation !== undefined || error.cause instanceof ZodError) {
     const zod = error.cause instanceof ZodError ? error.cause : undefined;
     const issues = zod?.issues.map((i) => ({
