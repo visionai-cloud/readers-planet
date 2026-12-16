@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AuthSettings } from './auth';
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -28,7 +29,7 @@ const Env = z.object({
 });
 
 /** Development and tests only: production must set its own (checked below). */
-const LOCAL_AUTH_SECRET = 'readers-planet-local-development-secret-only';
+export const LOCAL_AUTH_SECRET = 'readers-planet-local-development-secret-only';
 
 const Config = Env.superRefine((env, ctx) => {
   if (env.NODE_ENV !== 'production') return;
@@ -50,3 +51,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
   throw new Error(`Invalid environment:\n  ${problems.join('\n  ')}`);
 }
+
+/** Sign-in settings for buildApp. Cookies are Secure when the site is served over https, whatever NODE_ENV says. */
+export const authSettings = (config: Config): AuthSettings => ({
+  secret: config.BETTER_AUTH_SECRET,
+  siteUrl: config.SITE_URL,
+  secureCookies: new URL(config.SITE_URL).protocol === 'https:',
+});

@@ -11,7 +11,9 @@ Never cached.
 ## Sign-in (`/api/auth/*`, Better Auth)
 
 Staff only for now; customer sign-in comes in Phase 3. There is no public sign-up: accounts are created with
-`pnpm --filter @rp/api create-staff --email … --name "…"` (the password is asked for, never passed as a flag).
+`pnpm --filter @rp/api create-staff --email … --name "…"` (the password is asked for, never passed as a flag). On a
+server, run it in the API container, so the production database URL never leaves it:
+`docker compose exec -it api node dist/scripts/create-staff.mjs --email … --name "…"`.
 These endpoints answer in Better Auth's own error shape (`{ code, message }`), which its client expects, and are
 never cached.
 
@@ -23,9 +25,10 @@ never cached.
   set up once a code from it is verified with `verify-totp`.
 - `POST /api/auth/sign-out`; `GET /api/auth/get-session`.
 
-Cookies are `rp.*`, httpOnly, `SameSite=Lax`, and Secure in production. Sessions last 12 hours, renewed hourly while in
+Cookies are `rp.*`, httpOnly, `SameSite=Lax`, and Secure whenever `SITE_URL` is https. Sessions last 12 hours, renewed hourly while in
 use. Sign-in and two-factor attempts are limited to 5 a minute per client address (Fastify's `request.ip`: set
-`TRUST_PROXY` to the proxies in front of the API), counted in the database.
+`TRUST_PROXY` to the proxies in front of the API), counted in the database. Behind Cloudflare, Caddy must pass the
+visitor's address (`CF-Connecting-IP`) on, or every visitor shares the edge's limit (see docs/ARCHITECTURE.md).
 
 ## Admin (`/api/v1/admin/*`, staff only, `cache-control: no-store`)
 
@@ -33,7 +36,11 @@ Every admin route needs, in this order:
 - a session: otherwise `401 UNAUTHENTICATED`;
 - a staff account: otherwise `403 FORBIDDEN`;
 - the authenticator app set up: otherwise `403 TWO_FACTOR_REQUIRED` (the admin then shows the set-up step);
-- for anything but GET, an `Origin` of the site itself: otherwise `403 CROSS_SITE`.
+- a session made by entering an authenticator or backup code: otherwise `403 SIGN_IN_AGAIN`. A session opened with
+  the password alone (before the app was set up, or on a "trusted device") never reaches the admin;
+- for anything but GET and HEAD, an `Origin` of the site itself: otherwise `403 CROSS_SITE`.
+
+A session renewed while in use (hourly) comes back as a new `Set-Cookie` on admin responses too.
 
 ### `GET /api/v1/admin/me`
 

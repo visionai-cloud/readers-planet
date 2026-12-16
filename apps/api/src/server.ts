@@ -1,11 +1,9 @@
-import { existsSync } from 'node:fs';
 import { createPrismaClient } from '@rp/db';
 import { buildApp } from './app';
-import { loadConfig } from './config';
+import { authSettings, loadConfig } from './config';
+import { loadLocalEnv } from './local-env';
 
-// Local development reads the repo-root .env; containers get real environment variables.
-const rootEnv = new URL('../../../.env', import.meta.url);
-if (process.env.NODE_ENV !== 'production' && existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+loadLocalEnv();
 
 const config = loadConfig(process.env);
 const db = createPrismaClient(config.DATABASE_URL, { poolMax: config.DB_POOL_MAX });
@@ -13,11 +11,7 @@ const app = buildApp({
   db,
   logLevel: config.LOG_LEVEL,
   version: process.env.APP_VERSION ?? 'dev',
-  auth: {
-    secret: config.BETTER_AUTH_SECRET,
-    siteUrl: config.SITE_URL,
-    secureCookies: config.NODE_ENV === 'production',
-  },
+  auth: authSettings(config),
   trustProxy: config.TRUST_PROXY,
 });
 app.addHook('onClose', () => db.$disconnect());

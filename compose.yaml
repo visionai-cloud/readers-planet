@@ -35,9 +35,9 @@ services:
     environment:
       DATABASE_URL: postgresql://rp:rp@postgres:5432/readers_planet
       APP_VERSION: local
-      # Sign-in. Local-stack values, like the database password above: a real deployment sets its own secret
-      # (openssl rand -base64 32) and domain.
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-compose-stack-secret-not-for-production}
+      # Sign-in. No default secret: it signs sessions and encrypts authenticator secrets. Set it in your shell or the
+      # repo-root .env (openssl rand -base64 32); without it the API refuses to start, and the other services still do.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
       SITE_URL: ${SITE_URL:-http://localhost:8080}
       # Caddy, on the Docker network, passes the client's address on; trust it for that and nothing else.
       TRUST_PROXY: uniquelocal

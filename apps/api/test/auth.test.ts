@@ -4,12 +4,12 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { createStaff, createUserWithPassword } from '../src/staff';
+import { TEST_AUTH } from './test-env';
 import { secretOf, totp } from './totp';
 
 const SITE = 'http://localhost:3000';
-const AUTH = { secret: 'test-secret-'.padEnd(40, 'x'), siteUrl: SITE, secureCookies: false };
 const db = createPrismaClient(inject('databaseUrl'));
-const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: AUTH });
+const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
 // A state-changing admin route, to check the cross-site rule (the catalog editor adds real ones).
 app.register(
   async (scope) => {
@@ -80,6 +80,16 @@ describe('staff accounts', () => {
     await expect(createStaff(db, { email: 'staff@example.test', name: 'Again', password: PASSWORD })).rejects.toThrow(
       /already/,
     );
+  });
+
+  it('say "already exists" when two runs for the same email race, not a raw database error', async () => {
+    const results = await Promise.allSettled([
+      createStaff(db, { email: 'race@example.test', name: 'One', password: PASSWORD }),
+      createStaff(db, { email: 'race@example.test', name: 'Two', password: PASSWORD }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(String(failed.reason)).toMatch(/already exists/);
   });
 
   it('need a long password', async () => {
@@ -209,5 +219,70 @@ describe('admin routes', () => {
     const res = await b('POST', '/api/v1/admin/_test/change', undefined, { origin: 'https://evil.example' });
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: { code: 'CROSS_SITE' } });
+  });
+});
+
+describe('sessions that never passed the authenticator step', () => {
+  beforeEach(() => createStaff(db, { email: 'staff@example.test', name: 'Ayesha', password: PASSWORD }));
+
+  it('stay locked out after the account sets up its app (a password-only session from before)', async () => {
+    const intruder = browser();
+    expect((await signIn(intruder)).statusCode).toBe(200); // before enrolment, the password alone opens a session
+    await enrol(browser()); // the real staff member sets up the app elsewhere
+    const res = await me(intruder);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toMatchObject({ error: { code: 'SIGN_IN_AGAIN' } });
+  });
+
+  it('include "trust this device" sign-ins, which skip the code', async () => {
+    const { secret } = await enrol(browser());
+    const b = browser();
+    await signIn(b);
+    const verified = await b('POST', '/api/auth/two-factor/verify-totp', {
+      code: totp(secret, Date.now() + 30_000),
+      trustDevice: true,
+    });
+    expect(verified.statusCode).toBe(200);
+    expect((await me(b)).statusCode).toBe(200);
+    await b('POST', '/api/auth/sign-out', {});
+
+    // The trusted-device cookie skips the code at sign-in, but that session never passed the authenticator step.
+    const again = await signIn(b);
+    expect(again.json()).not.toHaveProperty('twoFactorRedirect');
+    expect((await me(b)).statusCode).toBe(403);
+  });
+});
+
+describe('the admin gate', () => {
+  beforeEach(() => createStaff(db, { email: 'staff@example.test', name: 'Ayesha', password: PASSWORD }));
+
+  it('passes on the renewed session cookie, so a working staff member is not signed out at 12 hours', async () => {
+    const b = browser();
+    await enrol(b);
+    // An hour (updateAge) and a minute into the session: Better Auth renews it on the next check.
+    const expiresAt = new Date(Date.now() + (12 * 60 - 61) * 60_000);
+    await db.session.updateMany({ data: { expiresAt } });
+    const res = await me(b);
+    expect(res.statusCode).toBe(200);
+    expect([res.headers['set-cookie']].flat().some((c) => c?.startsWith('rp.session_token='))).toBe(true);
+  });
+
+  it('answers in the documented order: no session is 401 even for a cross-site change', async () => {
+    const res = await browser()('POST', '/api/v1/admin/_test/change', undefined, { origin: 'https://evil.example' });
+    expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('the sign-in endpoints', () => {
+  it('pass the request body through as sent: an empty JSON body gets Better Auth’s answer, not a parse error', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/sign-out',
+      headers: { origin: SITE, 'content-type': 'application/json' },
+      remoteAddress: '10.9.0.1',
+    });
+    expect(res.statusCode).not.toBe(500);
+    // Better Auth answers `{ success }` or `{ code, message }`; Fastify's own parser would answer `{ error: … }`.
+    expect(res.json()).not.toHaveProperty('error');
   });
 });

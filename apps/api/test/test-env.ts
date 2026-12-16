@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { authSettings, loadConfig } from '../src/config';
 
 const rootEnv = new URL('../../../.env', import.meta.url);
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
@@ -9,3 +10,6 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
  */
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgresql://rp:rp@localhost:56432/readers_planet_test';
+
+/** Sign-in settings for tests: the local secret, http://localhost:3000, cookies not Secure. */
+export const TEST_AUTH = authSettings(loadConfig({ DATABASE_URL: 'postgresql://unused@localhost/unused' }));

@@ -1,17 +1,17 @@
-import { existsSync } from 'node:fs';
 import { stdin, stdout } from 'node:process';
 import { parseArgs } from 'node:util';
 import { createPrismaClient } from '@rp/db';
+import { loadLocalEnv } from '../local-env';
 import { createStaff } from '../staff';
 
 /*
  * Creates a staff account: pnpm --filter @rp/api create-staff --email ayesha@example.com --name "Ayesha Khan"
+ * On a server, in the API container: docker compose exec -it api node dist/scripts/create-staff.mjs --email … --name "…"
  * The password is asked for (hidden, twice), or read from standard input when piped. Never as a flag: flags end up in
  * shell history. The new staff member sets up their authenticator app at first sign-in.
  */
 
-const rootEnv = new URL('../../../../.env', import.meta.url);
-if (process.env.NODE_ENV !== 'production' && existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+loadLocalEnv();
 
 /** Reads a line without echoing it. */
 function askHidden(prompt: string): Promise<string> {

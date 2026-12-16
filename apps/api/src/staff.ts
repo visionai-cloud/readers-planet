@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@rp/db';
+import { Prisma, type PrismaClient } from '@rp/db';
 import { hashPassword } from 'better-auth/crypto';
 import { z } from 'zod';
 
@@ -28,13 +28,21 @@ export async function createUserWithPassword(
     throw new Error(`An account for ${address} already exists`);
 
   const hash = await hashPassword(password);
-  return db.$transaction(async (tx) => {
-    const user = await tx.user.create({ data: { email: address, name: name.trim(), role, emailVerified: true } });
-    await tx.account.create({
-      data: { userId: user.id, accountId: user.id, providerId: 'credential', password: hash },
+  try {
+    return await db.$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { email: address, name: name.trim(), role, emailVerified: true } });
+      await tx.account.create({
+        data: { userId: user.id, accountId: user.id, providerId: 'credential', password: hash },
+      });
+      return user;
     });
-    return user;
-  });
+  } catch (error) {
+    // Two runs for the same email at once: the unique email decides, and the loser gets the same answer as above.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new Error(`An account for ${address} already exists`, { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** A staff account. They set up their authenticator app at first sign-in, before the admin opens. */

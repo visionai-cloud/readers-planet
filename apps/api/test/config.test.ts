@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config';
+import { authSettings, loadConfig } from '../src/config';
 
 const DATABASE_URL = 'postgresql://app:s3cret-password@db.internal:5432/readers_planet';
 
@@ -79,5 +79,18 @@ describe('loadConfig', () => {
     expect(loadConfig({ DATABASE_URL, TRUST_PROXY: 'loopback, uniquelocal' }).TRUST_PROXY).toBe(
       'loopback, uniquelocal',
     );
+  });
+
+  it('turns secure cookies on from the site address being https, so a plain-http stack can still sign in', () => {
+    const SECRET = 'x'.repeat(32);
+    const prod = (SITE_URL: string) =>
+      authSettings(loadConfig({ DATABASE_URL, NODE_ENV: 'production', BETTER_AUTH_SECRET: SECRET, SITE_URL }));
+    expect(prod('https://readersplanet.pk')).toEqual({
+      secret: SECRET,
+      siteUrl: 'https://readersplanet.pk',
+      secureCookies: true,
+    });
+    expect(prod('http://192.168.1.20:8080').secureCookies).toBe(false);
+    expect(authSettings(loadConfig({ DATABASE_URL })).secureCookies).toBe(false);
   });
 });

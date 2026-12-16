@@ -266,14 +266,17 @@ model User {
 
 /// A signed-in browser. The cookie holds `token`; deleting the row signs that browser out.
 model Session {
-  id        String   @id @default(uuid(7)) @db.Uuid
-  token     String   @unique
-  userId    String   @db.Uuid
-  expiresAt DateTime @db.Timestamptz(3)
-  ipAddress String?
-  userAgent String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id                String   @id @default(uuid(7)) @db.Uuid
+  token             String   @unique
+  userId            String   @db.Uuid
+  expiresAt         DateTime @db.Timestamptz(3)
+  ipAddress         String?
+  userAgent         String?
+  /// True only for sessions made by entering an authenticator or backup code. Admin routes require it, so a session
+  /// opened with the password alone (before the app was set up, or on a "trusted device") never reaches the admin.
+  twoFactorVerified Boolean  @default(false)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

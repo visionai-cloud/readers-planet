@@ -7,6 +7,10 @@ import { CLIENT_IP_HEADER, type Auth } from '../auth';
  * Errors keep Better Auth's own shape (`{ code, message }`), which its client expects.
  */
 export const authRoutes: FastifyPluginAsync<{ auth: Auth; siteUrl: string }> = async (app, { auth, siteUrl }) => {
+  // Better Auth reads the body itself: pass it on exactly as sent (any type, or empty), instead of Fastify's JSON parse.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, done) => done(null, body));
+
   app.route({
     method: ['GET', 'POST'],
     url: '/auth/*',
@@ -15,13 +19,12 @@ export const authRoutes: FastifyPluginAsync<{ auth: Auth; siteUrl: string }> = a
       // The client's address as Fastify sees it (trusting only the configured proxies): rate limits key on it, and a
       // client can't choose its own by sending this header.
       headers.set(CLIENT_IP_HEADER, request.ip);
-      // The body is re-encoded below, so the original length no longer applies.
-      headers.delete('content-length');
+
       const response = await auth.handler(
         new Request(new URL(request.url, siteUrl), {
           method: request.method,
           headers,
-          ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
+          ...(typeof request.body === 'string' && request.body !== '' ? { body: request.body } : {}),
         }),
       );
 

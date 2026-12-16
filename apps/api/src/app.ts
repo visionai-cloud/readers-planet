@@ -13,24 +13,18 @@ export interface AppDeps {
   db: PrismaClient;
   logLevel?: string;
   version?: string;
-  /** Sign-in settings (config: BETTER_AUTH_SECRET, SITE_URL). The defaults are for tests only. */
-  auth?: AuthSettings;
+  /** Sign-in settings: authSettings(config) in config.ts. Required, so no entry point can run on a default secret. */
+  auth: AuthSettings;
   /** Proxies to believe about the client address (config: TRUST_PROXY). */
   trustProxy?: boolean | string;
 }
-
-const TEST_AUTH: AuthSettings = {
-  secret: 'readers-planet-local-development-secret-only',
-  siteUrl: 'http://localhost:3000',
-  secureCookies: false,
-};
 
 /** Builds the API without starting it, so tests can call it with app.inject(). */
 export function buildApp({
   db,
   logLevel = 'info',
   version = 'dev',
-  auth: authSettings = TEST_AUTH,
+  auth: authSettings,
   trustProxy = false,
 }: AppDeps): FastifyInstance {
   const app = Fastify({

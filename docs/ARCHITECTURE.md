@@ -121,7 +121,11 @@ covered by `packages/db/test/`.
   refused COD parcels) and `Address`. Customer sign-in comes in Phase 3.
 - **Sign-in (Better Auth):** `Session`, `Account` (the scrypt password hash), `Verification`, `TwoFactor` (the
   authenticator secret and backup codes, encrypted) and `RateLimit`. Staff accounts are created with
-  `pnpm --filter @rp/api create-staff`; admin routes also require the authenticator app to be set up.
+  `pnpm --filter @rp/api create-staff` (on a server: `node dist/scripts/create-staff.mjs` in the API container);
+  admin routes require the authenticator app set up, and a session that entered its code.
+  - **VPS step:** behind Cloudflare, Caddy must set the client address from `CF-Connecting-IP` (trusting Cloudflare's
+    ranges) and the API's `TRUST_PROXY` must cover Caddy; otherwise sign-in rate limits key on Cloudflare's edge
+    address and one attacker can lock out staff sharing it.
   Guest orders keep contact and delivery details on the `Order` itself.
 - **Orders:** `Order` (number from 10001, shown as `RP-10001`; subtotal, shipping, discount and total,
   with total = subtotal + shipping − discount enforced), `OrderItem` (title, format, ISBN and price
