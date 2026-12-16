@@ -2,25 +2,12 @@ import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } f
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
+import { ApiError, apiErrorOf } from './api-error';
 import { apiUrl } from './api-url';
 import { browsableCategories } from './categories';
 import { queryString, type ListingFilter } from './routes';
 
-/**
- * A non-2xx answer from the API, with its error code (docs/API.md: `{ error: { code, message } }`). A 301 `MOVED`
- * (a renamed book) carries the new slug.
- */
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly slug?: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
+export { ApiError };
 
 /** The API's own cache is 60 s (docs/API.md); caching longer here would only show staler data. */
 const CATALOG_TTL = 60;
@@ -50,15 +37,7 @@ export async function apiGet<T>(
     signal: AbortSignal.timeout(5_000),
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as {
-      error?: { code?: string; message?: string; slug?: string };
-    } | null;
-    throw new ApiError(
-      res.status,
-      body?.error?.code ?? `HTTP_${res.status}`,
-      body?.error?.message ?? res.statusText,
-      body?.error?.slug,
-    );
+    throw await apiErrorOf(res);
   }
   return (await res.json()) as T;
 }

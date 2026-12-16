@@ -10,6 +10,7 @@ import {
   type EditionPatch,
   type WorkInput,
   type WorkPatch,
+  LOW_STOCK,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
 import { contributorMatch, contributorScore } from './search';
@@ -314,7 +315,7 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
   const where: Prisma.WorkWhereInput = {
     ...(q.status === 'active' ? { isActive: true } : q.status === 'hidden' ? { isActive: false } : {}),
     ...(q.stock === 'out' ? { editions: { some: { ...stockedActive, stockQty: 0 } } } : {}),
-    ...(q.stock === 'low' ? { editions: { some: { ...stockedActive, stockQty: { gte: 1, lte: 5 } } } } : {}),
+    ...(q.stock === 'low' ? { editions: { some: { ...stockedActive, stockQty: { gte: 1, lte: LOW_STOCK } } } } : {}),
     ...(ids ? { id: { in: ids } } : {}),
   };
   const [total, works] = await Promise.all([

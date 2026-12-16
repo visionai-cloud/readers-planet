@@ -135,6 +135,9 @@ export const contributorInputSchema = z
 /** POST /api/v1/admin/catalog/publishers */
 export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
 
+/** Copies at or below which a kept-in-stock edition counts as low (the list's `stock=low` filter and its label). */
+export const LOW_STOCK = 5;
+
 /** GET /api/v1/admin/catalog/works: every book, hidden ones included, newest first. */
 export const adminWorksQuerySchema = z.object({
   /** Title (English or Urdu), author, or ISBN. */
@@ -232,4 +235,25 @@ export interface AdminWorkList {
   page: number;
   pageSize: number;
   pageCount: number;
+}
+
+/** One row of GET /api/v1/admin/catalog/categories: every category, hidden ones included, depth first. */
+export interface AdminCategory {
+  id: string;
+  parentId: string | null;
+  /** `fiction/classics`. */
+  path: string;
+  name: string;
+  nameUr: string | null;
+  /** 0 for a top-level category. */
+  depth: number;
+  isActive: boolean;
+}
+
+/** A person or publisher from the editor's lookups (GET …/contributors?q=, …/publishers?q=), or just added. */
+export interface AdminLookupItem {
+  id: string;
+  slug: string;
+  name: string;
+  nameUr: string | null;
 }

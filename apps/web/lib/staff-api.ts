@@ -1,4 +1,5 @@
 import { staffRoute, type StaffMember, type StaffRoute } from './admin-auth';
+import { apiErrorOf } from './api-error';
 import { apiUrl } from './api-url';
 
 export interface StaffCheck {
@@ -25,4 +26,18 @@ export async function fetchStaff(cookie: string): Promise<StaffCheck> {
   } catch {
     return { route: { kind: 'unavailable' }, staff: null, setCookies: [] };
   }
+}
+
+/**
+ * GET from the admin API with the staff member's cookies, for an admin page; never cached (staff see their own
+ * changes at once). A non-2xx answer throws an ApiError.
+ */
+export async function staffGet<T>(path: string, cookie: string, fetchImpl: typeof fetch = fetch): Promise<T> {
+  const res = await fetchImpl(apiUrl(path, { server: true }), {
+    headers: { cookie, accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!res.ok) throw await apiErrorOf(res);
+  return (await res.json()) as T;
 }
