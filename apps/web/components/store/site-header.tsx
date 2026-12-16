@@ -5,6 +5,7 @@ import { LinkPending } from '@/components/store/link-pending';
 import { categoryHref } from '@/lib/routes';
 import { WHATSAPP_GREETING, whatsappHref } from '@/lib/store';
 import { CategoryMenu } from './category-menu';
+import { CartLink } from './cart-link';
 import { Logo } from './logo';
 import { SearchBox } from './search-box';
 
@@ -31,7 +32,7 @@ export function StoreStrip({ whatsapp }: { whatsapp: string | null }) {
 
 /**
  * The site header. Phones: menu, logo, then search on its own row, sticky while scrolling. Desktop: logo and a wide
- * search, then a row of top categories. Sign in and the cart join it with accounts and the cart (Phases 2–3).
+ * search and the cart, then a row of top categories. Sign in joins it with customer accounts.
  */
 export function SiteHeader({ categories }: { categories: CategoryNode[] }) {
   return (
@@ -41,7 +42,10 @@ export function SiteHeader({ categories }: { categories: CategoryNode[] }) {
           <CategoryMenu categories={categories} variant="icon" />
         </div>
         <Logo className="flex-1 lg:flex-none" />
-        <SearchBox className="w-full basis-full px-3 pt-1.5 pb-3 lg:max-w-[680px] lg:flex-1 lg:basis-auto lg:p-0" />
+        <SearchBox className="order-last w-full basis-full px-3 pt-1.5 pb-3 lg:order-none lg:max-w-[680px] lg:flex-1 lg:basis-auto lg:p-0" />
+        <div className="lg:ml-auto">
+          <CartLink />
+        </div>
       </div>
       <nav aria-label="Categories" className="hidden border-t border-line lg:block">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-[26px] px-8 text-[15px] font-medium">

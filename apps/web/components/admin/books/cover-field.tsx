@@ -8,7 +8,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { coverContentType, coverFileProblem } from '@/lib/admin-books';
 import { adminSend, adminUpload } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
-import { SaveStatus } from '../fields';
+import { SaveStatus } from '@/components/forms/fields';
 
 /**
  * An edition's front cover: shown as the store shows it, uploaded the moment a file is chosen (apart from the

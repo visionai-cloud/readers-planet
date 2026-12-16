@@ -1,0 +1,61 @@
+import type { CheckoutQuote, OrderRequest, PlacedOrder } from '@rp/shared/checkout';
+import type { CartItem } from './cart';
+
+/** Today's prices, stock and (for a city) delivery for the cart; null when the shop can't be reached. */
+export async function fetchQuote(
+  items: CartItem[],
+  city?: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<CheckoutQuote | null> {
+  try {
+    const res = await fetchImpl('/api/v1/checkout/quote', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ items, city }),
+    });
+    return res.ok ? ((await res.json()) as CheckoutQuote) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type OrderResult =
+  | { ok: true; order: PlacedOrder }
+  | { ok: false; message: string; errors: Record<string, string>; cartChanged: boolean };
+
+/** Places the order. A failure says what to do: fix a field, check the cart again, or try again later. */
+export async function submitOrder(order: OrderRequest, fetchImpl: typeof fetch = fetch): Promise<OrderResult> {
+  try {
+    const res = await fetchImpl('/api/v1/orders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(order),
+    });
+    const body = (await res.json().catch(() => null)) as
+      | (PlacedOrder & { error?: { code?: string; message?: string; issues?: { path: string; message: string }[] } })
+      | null;
+    if (res.ok && body) return { ok: true, order: { number: body.number, token: body.token } };
+    const error = body?.error;
+    if (res.status === 400 && error?.issues?.length) {
+      const errors: Record<string, string> = {};
+      for (const issue of error.issues) errors[issue.path.replace(/^body\./, '').split('.')[0]!] ??= issue.message;
+      return { ok: false, message: 'Check the highlighted fields.', errors, cartChanged: false };
+    }
+    if (res.status >= 500 || !error?.message) {
+      return {
+        ok: false,
+        message: 'Something went wrong on our side. Your order wasn’t placed. Try again in a moment.',
+        errors: {},
+        cartChanged: false,
+      };
+    }
+    return { ok: false, message: error.message, errors: {}, cartChanged: error.code === 'CART_CHANGED' };
+  } catch {
+    return {
+      ok: false,
+      message: 'The shop can’t be reached. Check your connection and try again.',
+      errors: {},
+      cartChanged: false,
+    };
+  }
+}

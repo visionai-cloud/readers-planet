@@ -7,7 +7,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { adminSend } from '@/lib/admin-client';
 import { importFileProblem, importSummary, readableText } from '@/lib/admin-import';
 import { cn } from '@/lib/utils';
-import { FormSection, SaveStatus } from '../fields';
+import { FormSection, SaveStatus } from '@/components/forms/fields';
 
 const ACTIONS: Record<ImportAction, { label: string; className: string }> = {
   book: { label: 'New book', className: 'text-ok' },

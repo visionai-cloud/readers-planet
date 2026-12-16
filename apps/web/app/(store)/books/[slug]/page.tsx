@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Fragment } from 'react';
+import { AddToCart } from '@/components/store/add-to-cart';
 import { BookCover } from '@/components/store/book-cover';
 import { LinkPending } from '@/components/store/link-pending';
 import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
@@ -148,7 +149,7 @@ export default async function BookPage(props: Props) {
               <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stock.tone])} />
               {stock.label}
             </p>
-            {/* Add to cart joins here with the cart (Phase 3). */}
+            {edition.availability.canBuy && <AddToCart editionId={edition.id} title={work.title} />}
             <p className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
               <strong>Cash on delivery</strong> across Pakistan. We confirm every order by phone or WhatsApp before it
               ships.

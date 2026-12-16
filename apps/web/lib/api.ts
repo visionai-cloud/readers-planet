@@ -1,4 +1,5 @@
 import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
+import type { CustomerOrder } from '@rp/shared/checkout';
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
@@ -103,3 +104,23 @@ export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${en
 export const getContributor = cache((slug: string) =>
   apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),
 );
+
+/**
+ * A customer's order, with the secret from their link: never cached (it changes as staff confirm it, and is private).
+ * Null when the number or secret is wrong.
+ */
+export async function getCustomerOrder(
+  number: number,
+  token: string,
+  { fetchImpl = fetch, requestTime = connection }: { fetchImpl?: typeof fetch; requestTime?: () => Promise<void> } = {},
+) {
+  await requestTime();
+  const res = await fetchImpl(apiUrl(`v1/orders/${number}?${new URLSearchParams({ token })}`, { server: true }), {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw await apiErrorOf(res);
+  return (await res.json()) as CustomerOrder;
+}
