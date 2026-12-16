@@ -61,12 +61,11 @@ export function ZoneEditor({ zone }: { zone?: AdminZone }) {
   };
 
   const remove = async () => {
-    if (
-      !zone ||
-      !window.confirm(`Remove ${zone.name}? Its cities then go to the zone for every other city, if there is one.`)
-    ) {
-      return;
-    }
+    if (!zone) return;
+    const question = zone.cities.length
+      ? `Remove ${zone.name}? Its cities then go to the zone for every other city, if there is one.`
+      : `Remove ${zone.name}? Checkout then can’t deliver to any city that isn’t listed in another zone.`;
+    if (!window.confirm(question)) return;
     setPending(true);
     const res = await adminApi('DELETE', `shipping-zones/${zone.id}`);
     setPending(false);

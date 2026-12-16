@@ -1,7 +1,7 @@
 // Staff's side of orders: the order's states and actions, request schemas, and the admin API's answers. Server side
 // and admin pages only (it imports zod).
 import { z } from 'zod';
-import { orderLabel } from './checkout';
+import { cityKey, orderLabel } from './checkout';
 import { formatPKR } from './money';
 
 export const ORDER_STATUSES = ['PENDING_CONFIRMATION', 'CONFIRMED', 'CANCELLED', 'COMPLETED'] as const;
@@ -35,8 +35,15 @@ export function whatsappConfirmHref(order: {
   number: number;
   totalPaisa: number;
   paymentMethod?: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
+  paymentStatus?: AdminOrder['paymentStatus'];
 }): string {
-  const payment = (order.paymentMethod ?? 'COD') === 'COD' ? 'cash on delivery' : 'paid';
+  // Only what is true: "paid" once the payment is in, never before.
+  const payment =
+    (order.paymentMethod ?? 'COD') === 'COD'
+      ? 'cash on delivery'
+      : order.paymentStatus === 'PAID'
+        ? 'paid'
+        : 'payment not received yet';
   const text =
     `Assalam o alaikum ${order.customerName}, this is Readers Planet about your order ${orderLabel(order.number)} ` +
     `(${payment}, ${formatPKR(order.totalPaisa)}). Can you confirm the order and your address, so we can send it?`;
@@ -95,7 +102,7 @@ export const zoneInputSchema = z
   })
   .strict()
   .superRefine((zone, ctx) => {
-    const keys = zone.cities.map((c) => c.toLowerCase().replace(/\s+/g, ' '));
+    const keys = zone.cities.map(cityKey);
     if (new Set(keys).size !== keys.length) {
       ctx.addIssue({ code: 'custom', path: ['cities'], message: 'Each city is listed once' });
     }

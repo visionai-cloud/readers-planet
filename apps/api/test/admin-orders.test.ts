@@ -161,6 +161,10 @@ describe('the order lists', () => {
     // Without the leading 0, and the last digits alone.
     expect(await find('300 1234501')).toEqual(['Hamza Ali']);
     expect(await find('4501')).toEqual(['Hamza Ali']);
+    // Beyond any order number: nothing found, not an error.
+    const huge = await staff('GET', `${A}/orders?view=all&q=RP-9999999999`);
+    expect(huge.statusCode).toBe(200);
+    expect((huge.json() as AdminOrderList).items).toEqual([]);
   });
 
   it('count what waits, without loading the orders (the admin’s home)', async () => {
@@ -218,6 +222,8 @@ describe('working an order', () => {
     expect(d).toMatchObject({ status: 'COMPLETED', fulfilmentStatus: 'DELIVERED', paymentStatus: 'PAID', actions: [] });
     expect(d.shipments[0]!.status).toBe('DELIVERED');
     expect(d.events.map((e) => e.type)).toEqual(['delivered', 'shipped', 'confirmed', 'placed']);
+    // Cash on delivery: the rider collected it.
+    expect(d.events[0]!.message).toBe('Cash collected');
   });
 
   it('cancels with a reason and puts back exactly the copies the order took from the shelf', async () => {

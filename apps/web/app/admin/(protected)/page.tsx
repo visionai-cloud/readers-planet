@@ -6,11 +6,10 @@ import { optional } from '@/lib/api';
 
 /** The admin's home: what is waiting (orders to confirm and to ship), and the way to the books. */
 export default async function AdminHome() {
-  const [{ staff }, orders] = await Promise.all([
+  const [{ staff }, counts] = await Promise.all([
     currentStaff(),
     optional(adminGet<AdminOrderList['counts']>('v1/admin/orders/counts'), 'order counts'),
   ]);
-  const counts = orders;
   return (
     <div className="flex flex-col items-start gap-6">
       <h1 className="font-serif text-3xl font-bold">Welcome, {staff?.name}</h1>

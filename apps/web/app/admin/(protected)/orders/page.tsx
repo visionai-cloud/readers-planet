@@ -87,9 +87,23 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       </form>
 
       {list.items.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface p-6 font-semibold">
-          {query.q ? `No orders match “${query.q}” here.` : EMPTY[query.view]}
-        </p>
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
+          <p className="font-semibold">
+            {list.total > 0
+              ? 'No orders on this page.'
+              : query.q
+                ? `No orders match “${query.q}” here.`
+                : EMPTY[query.view]}
+          </p>
+          {list.total > 0 && (
+            <Link
+              href={ordersHref({ ...query, page: 1 })}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              Go to the first page
+            </Link>
+          )}
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full text-left text-sm">

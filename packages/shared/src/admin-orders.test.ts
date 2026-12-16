@@ -30,15 +30,21 @@ describe('whatsappConfirmHref', () => {
 });
 
 describe('whatsappConfirmHref for an order paid online', () => {
-  it('says the order is paid, not cash on delivery', () => {
-    const href = whatsappConfirmHref({
-      phone: '+923001234567',
-      customerName: 'Sana',
-      number: 10533,
-      totalPaisa: 100_000,
-      paymentMethod: 'JAZZCASH',
-    });
-    expect(decodeURIComponent(href.split('text=')[1]!)).toContain('your order RP-10533 (paid, Rs 1,000)');
+  const online = (paymentStatus: 'PAID' | 'AWAITING_VERIFICATION') =>
+    decodeURIComponent(
+      whatsappConfirmHref({
+        phone: '+923001234567',
+        customerName: 'Sana',
+        number: 10533,
+        totalPaisa: 100_000,
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus,
+      }).split('text=')[1]!,
+    );
+
+  it('says paid only once the payment is in, never before', () => {
+    expect(online('PAID')).toContain('your order RP-10533 (paid, Rs 1,000)');
+    expect(online('AWAITING_VERIFICATION')).toContain('your order RP-10533 (payment not received yet, Rs 1,000)');
   });
 });
 

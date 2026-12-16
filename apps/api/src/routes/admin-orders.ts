@@ -11,6 +11,7 @@ import {
 } from '@rp/shared/admin-orders';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { ApiProblem } from '../errors';
 import {
   addNote,
   cancelOrder,
@@ -43,9 +44,9 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async 
 
   app.get('/orders/counts', async () => orderCounts(db));
 
-  app.get('/orders/:id', { schema: { params: idParams } }, async (request, reply) => {
+  app.get('/orders/:id', { schema: { params: idParams } }, async (request) => {
     const order = await getOrder(db, (request.params as Id).id);
-    if (!order) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Order not found' } });
+    if (!order) throw new ApiProblem(404, 'NOT_FOUND', 'Order not found');
     return order;
   });
 

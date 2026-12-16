@@ -62,7 +62,8 @@ describe('eventLabel', () => {
     expect(eventLabel('confirmed')).toBe('Confirmed with the customer');
     expect(eventLabel('cancelled')).toBe('Cancelled');
     expect(eventLabel('shipped')).toBe('Handed to the courier');
-    expect(eventLabel('delivered')).toBe('Delivered, cash collected');
+    // Whether cash was collected is the event's own message: only cash-on-delivery orders say so.
+    expect(eventLabel('delivered')).toBe('Delivered');
     expect(eventLabel('note')).toBe('Note');
     expect(eventLabel('something-new')).toBe('something-new');
   });

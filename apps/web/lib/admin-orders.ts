@@ -66,7 +66,7 @@ const EVENTS: Record<string, string> = {
   confirmed: 'Confirmed with the customer',
   cancelled: 'Cancelled',
   shipped: 'Handed to the courier',
-  delivered: 'Delivered, cash collected',
+  delivered: 'Delivered',
   note: 'Note',
 };
 export const eventLabel = (type: string) => EVENTS[type] ?? type;

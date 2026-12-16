@@ -55,8 +55,16 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   );
   await expect(page.getByText('From the shelf')).toBeVisible();
 
-  await page.getByLabel('Note (optional)').fill('Confirmed on WhatsApp');
+  // A colleague confirms it in another tab first: this tab's Confirm says what happened, and shows the order now.
+  const colleague = await page.context().newPage();
+  await colleague.goto(page.url());
+  await colleague.getByLabel('Note (optional)').fill('Confirmed on WhatsApp');
+  await colleague.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(colleague.getByText('To ship', { exact: true })).toBeVisible();
+  await colleague.close();
+
   await page.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'This order changed since you opened it.' })).toBeVisible();
   await expect(page.getByText('To ship', { exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText(
     'Confirmed on WhatsApp',
@@ -70,9 +78,11 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   await expect(page.getByText(`TCS · E2E${run}`)).toHaveCount(2);
 
   await page.getByRole('button', { name: 'Mark delivered, cash collected' }).click();
-  await expect(page.getByText('Delivered', { exact: true })).toBeVisible();
+  // The state, and the timeline's step (with "Cash collected" under it).
+  await expect(page.getByText('Delivered', { exact: true })).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText('Cash collected');
   await expect(page.getByText('Total, paid')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Next step' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Mark|^Confirm|^Cancel/ })).toHaveCount(0);
 });
 
 test('staff cancel an order with a reason, and find orders by number', async ({ page }) => {

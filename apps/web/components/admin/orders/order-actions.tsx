@@ -20,6 +20,7 @@ function Step({
   variant = 'default',
   confirmQuestion,
   onDone,
+  onChanged,
   children,
 }: {
   id: string;
@@ -30,6 +31,8 @@ function Step({
   variant?: 'default' | 'outline' | 'dark';
   confirmQuestion?: string;
   onDone?: () => void;
+  /** The order moved since the page loaded: said by the panel, which outlives this step. */
+  onChanged?: (message: string) => void;
   children?: ReactNode;
 }) {
   const router = useRouter();
@@ -43,9 +46,13 @@ function Step({
     const res = await adminApi<AdminOrder>('POST', `orders/${id}/${path}`, body(new FormData(e.currentTarget)));
     setPending(false);
     if (!res.ok) {
+      // Someone else moved the order: show it as it is now, and say why it changed (this step may be gone).
+      if (res.code === 'ORDER_CHANGED') {
+        onChanged?.(res.message);
+        router.refresh();
+        return;
+      }
       setError(Object.values(res.errors)[0] ?? res.message);
-      // Someone else moved the order: show it as it is now.
-      if (res.code === 'ORDER_CHANGED') router.refresh();
       return;
     }
     onDone?.();
@@ -66,13 +73,21 @@ function Step({
 
 /** What staff can do with the order now, from the API's own list of allowed steps. */
 export function OrderActions({ order }: { order: AdminOrder }) {
+  const [changed, setChanged] = useState<string | null>(null);
   const can = (a: AdminOrder['actions'][number]) => order.actions.includes(a);
-  if (order.actions.length === 0) return null;
+  if (order.actions.length === 0 && !changed) return null;
+  const step = { id: order.id, onChanged: setChanged };
   return (
     <FormSection title="Next step">
+      {changed && (
+        <p role="alert" className="rounded-[10px] bg-marigold-soft px-3.5 py-3 text-sm font-semibold">
+          {changed} It’s shown as it is now.
+        </p>
+      )}
+      {order.actions.length === 0 && <p className="text-ink-2">Nothing left to do on this order.</p>}
       {can('confirm') && (
         <Step
-          id={order.id}
+          {...step}
           path="confirm"
           body={(f) => ({ note: f.get('confirm-note') })}
           button="Confirm order"
@@ -86,7 +101,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
       )}
       {can('ship') && (
         <Step
-          id={order.id}
+          {...step}
           path="ship"
           body={(f) => ({ courier: f.get('courier'), trackingNo: f.get('trackingNo') })}
           button="Mark shipped"
@@ -105,7 +120,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
       )}
       {can('deliver') && (
         <Step
-          id={order.id}
+          {...step}
           path="deliver"
           body={() => ({})}
           button={order.paymentMethod === 'COD' ? 'Mark delivered, cash collected' : 'Mark delivered'}
@@ -117,7 +132,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
           <summary className="cursor-pointer font-semibold">Cancel this order</summary>
           <div className="pt-4">
             <Step
-              id={order.id}
+              {...step}
               path="cancel"
               body={(f) => ({ reason: f.get('reason') })}
               button="Cancel order"

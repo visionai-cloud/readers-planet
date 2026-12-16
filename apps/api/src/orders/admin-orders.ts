@@ -16,6 +16,8 @@ import { ApiProblem } from '../errors';
 // once can't both move an order, and a cancelled order puts its stock back exactly once.
 
 const PAGE_SIZE = 50;
+/** The order number column is a 32-bit integer. */
+const MAX_ORDER_NUMBER = 2_147_483_646;
 const CHANGED = () => new ApiProblem(409, 'ORDER_CHANGED', 'This order changed since you opened it. Reload to see it.');
 const NOT_FOUND = () => new ApiProblem(404, 'NOT_FOUND', 'Order not found');
 
@@ -33,7 +35,8 @@ const VIEWS: Record<AdminOrdersQuery['view'], { where: Prisma.OrderWhereInput; o
 function search(q: string): Prisma.OrderWhereInput {
   const compact = q.replace(/[\s-]/g, '');
   const prefixed = /^rp-?(\d{1,10})$/i.exec(compact);
-  if (prefixed) return { number: Number(prefixed[1]) };
+  // Beyond the column's range: no such order (rather than a database error).
+  if (prefixed) return { number: Math.min(Number(prefixed[1]), MAX_ORDER_NUMBER + 1) };
   const phone = normalizePakistaniMobile(q) ?? (/^3\d{9}$/.test(compact) ? `+92${compact}` : null);
   if (phone) return { phone };
   // Digits: an order number, or the end of a phone number.
@@ -41,14 +44,14 @@ function search(q: string): Prisma.OrderWhereInput {
   return { customerName: { contains: q, mode: 'insensitive' } };
 }
 
-/** How many orders wait in each working list. */
+/** How many orders wait in each working list, in one pass over the orders still in progress. */
 export async function orderCounts(db: PrismaClient): Promise<AdminOrderList['counts']> {
-  const [toConfirm, toShip, shipped] = await Promise.all([
-    db.order.count({ where: VIEWS['to-confirm'].where }),
-    db.order.count({ where: VIEWS['to-ship'].where }),
-    db.order.count({ where: VIEWS.shipped.where }),
-  ]);
-  return { toConfirm, toShip, shipped };
+  const [row] = await db.$queryRaw<{ toConfirm: number; toShip: number; shipped: number }[]>`
+    SELECT count(*) FILTER (WHERE status = 'PENDING_CONFIRMATION')::int AS "toConfirm",
+           count(*) FILTER (WHERE status = 'CONFIRMED' AND "fulfilmentStatus" = 'UNFULFILLED')::int AS "toShip",
+           count(*) FILTER (WHERE status = 'CONFIRMED' AND "fulfilmentStatus" = 'SHIPPED')::int AS "shipped"
+    FROM "Order" WHERE status IN ('PENDING_CONFIRMATION', 'CONFIRMED')`;
+  return row ?? { toConfirm: 0, toShip: 0, shipped: 0 };
 }
 
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
@@ -194,7 +197,11 @@ export const cancelOrder = (db: PrismaClient, id: string, staffId: string, reaso
     { status: 'CANCELLED', cancelledAt: new Date() },
     { type: 'cancelled', message: reason, actorUserId: staffId },
     async (tx) => {
-      const items = await tx.orderItem.findMany({ where: { orderId: id, stockTaken: { gt: 0 } } });
+      // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
+      const items = await tx.orderItem.findMany({
+        where: { orderId: id, stockTaken: { gt: 0 } },
+        orderBy: { editionId: 'asc' },
+      });
       for (const item of items) {
         await tx.edition.update({ where: { id: item.editionId }, data: { stockQty: { increment: item.stockTaken } } });
       }
@@ -241,22 +248,26 @@ export async function shipOrder(
 }
 
 /** Delivered: the order is complete, and for cash on delivery the cash is collected. */
-export const deliverOrder = (db: PrismaClient, id: string, staffId: string) =>
-  step(
+export async function deliverOrder(db: PrismaClient, id: string, staffId: string) {
+  // The payment method never changes, so reading it first is safe.
+  const order = await db.order.findUnique({ where: { id }, select: { paymentMethod: true } });
+  if (!order) throw NOT_FOUND();
+  const cod = order.paymentMethod === 'COD';
+  await step(
     db,
     id,
     { status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' },
-    { status: 'COMPLETED', fulfilmentStatus: 'DELIVERED' },
-    { type: 'delivered', message: null, actorUserId: staffId },
+    { status: 'COMPLETED', fulfilmentStatus: 'DELIVERED', ...(cod ? { paymentStatus: 'PAID' as const } : {}) },
+    // Only cash on delivery is collected by the rider; an order paid online was paid before it shipped.
+    { type: 'delivered', message: cod ? 'Cash collected' : null, actorUserId: staffId },
     async (tx) => {
-      const now = new Date();
-      await tx.order.updateMany({ where: { id, paymentMethod: 'COD' }, data: { paymentStatus: 'PAID' } });
       await tx.shipment.updateMany({
         where: { orderId: id, status: { notIn: ['DELIVERED', 'CANCELLED'] } },
-        data: { status: 'DELIVERED', deliveredAt: now },
+        data: { status: 'DELIVERED', deliveredAt: new Date() },
       });
     },
   );
+}
 
 export async function addNote(db: PrismaClient, id: string, staffId: string, message: string) {
   if (!(await db.order.count({ where: { id } }))) throw NOT_FOUND();
