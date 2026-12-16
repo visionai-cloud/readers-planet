@@ -1,0 +1,107 @@
+import { expect, test } from '@playwright/test';
+import { sql } from './db';
+import { watchForErrors } from './errors';
+import { enrolledStaff } from './staff';
+
+// The catalog editor, end to end: a book added in the admin appears in the store. It runs after the other projects
+// (playwright.config.ts), so the store's book counts they check never include it, and it removes what it adds.
+
+// The second test edits the book the first adds: a retry reruns both.
+test.describe.configure({ mode: 'serial' });
+
+const run = `${Date.now()}`;
+const TITLE = `E2E book ${run}`;
+
+const cleanUp = () =>
+  sql(`DELETE FROM "Edition" WHERE "workId" IN (SELECT id FROM "Work" WHERE title LIKE 'E2E book %');
+       DELETE FROM "Work" WHERE title LIKE 'E2E book %';
+       DELETE FROM "Contributor" WHERE name LIKE 'E2E author %';
+       DELETE FROM "Publisher" WHERE name LIKE 'E2E publisher %';`);
+
+test.beforeAll(() => {
+  sql('DELETE FROM "RateLimit";');
+  cleanUp();
+});
+test.afterAll(cleanUp);
+
+test('staff add a book with its author, category and an edition, and it goes on sale', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Books and editions' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Books and editions');
+  await page.getByRole('link', { name: 'Add a book' }).click();
+
+  // A missing title is said next to the field, and nothing is saved.
+  await page.getByRole('button', { name: 'Add book' }).click();
+  await expect(page.getByText('Enter the title')).toBeVisible();
+  await expect(page).toHaveURL('/admin/books/new');
+
+  await page.getByLabel('Title', { exact: true }).fill(TITLE);
+  await page.getByLabel('Add a person').fill(`E2E author ${run}`);
+  await page.getByRole('button', { name: `Add “E2E author ${run}” as a new person` }).click();
+  await expect(page.getByRole('list', { name: 'People on this book' })).toContainText(`E2E author ${run}`);
+  await page.getByLabel('Main category').selectOption({ label: 'Non-fiction › History' });
+  await page.getByRole('button', { name: 'Add book' }).click();
+
+  await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  await expect(page.getByText('No editions yet.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add an edition' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add an edition' });
+  await expect(sheet.getByLabel('Title as printed', { exact: true })).toHaveValue(TITLE);
+  await sheet.getByLabel('Publisher').fill(`E2E publisher ${run}`);
+  await sheet.getByRole('button', { name: `Add “E2E publisher ${run}” as a new publisher` }).click();
+  await expect(sheet.getByText(`E2E publisher ${run}`, { exact: true })).toBeVisible();
+  // A sale price above the price is refused next to the field.
+  await sheet.getByLabel('Price (Rs)', { exact: true }).fill('1,250');
+  await sheet.getByLabel('Sale price (Rs)').fill('1,500');
+  await sheet.getByLabel('Copies in stock').fill('7');
+  await sheet.getByRole('button', { name: 'Add edition' }).click();
+  await expect(sheet.getByText('The sale price must be below the normal price')).toBeVisible();
+  await sheet.getByLabel('Sale price (Rs)').fill('');
+  await sheet.getByRole('button', { name: 'Add edition' }).click();
+  await expect(sheet).toBeHidden();
+
+  const editions = page.getByRole('table');
+  await expect(editions).toContainText('Rs 1,250');
+  await expect(editions).toContainText('7 in stock');
+  await expect(editions).toContainText('Default');
+
+  // Found by its title in the list.
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  await expect(page.getByRole('status')).toHaveText(`1 book matching “${TITLE}”`);
+  await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
+
+  // On the store, at the address made from its title.
+  const res = await page.goto(`/books/e2e-book-${run}`);
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(TITLE);
+  await expect(page.getByText('Rs 1,250', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: `E2E author ${run}` }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('staff change a price and the stock, and hide an edition', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  await page.getByRole('link', { name: TITLE }).click();
+  await page.getByRole('button', { name: /^Edit .* edition$/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('This is the default edition.')).toBeVisible();
+  await sheet.getByLabel('Sale price (Rs)').fill('999');
+  await sheet.getByLabel('Copies in stock').fill('3');
+  await sheet.getByRole('button', { name: 'Save edition' }).click();
+  await expect(sheet).toBeHidden();
+  const editions = page.getByRole('table');
+  await expect(editions).toContainText('Rs 999');
+  await expect(editions).toContainText('Low: 3 left');
+
+  await page.getByRole('button', { name: /^Edit .* edition$/ }).click();
+  await page.getByRole('dialog').getByLabel('Show on the store').uncheck();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save edition' }).click();
+  await expect(editions).toContainText('Hidden');
+  // The catalog API drops it at once; store pages follow within a minute, their cache (docs/API.md).
+  const res = await page.request.get(`/api/v1/works/e2e-book-${run}`);
+  expect(res.status()).toBe(404);
+});

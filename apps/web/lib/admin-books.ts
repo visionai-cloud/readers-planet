@@ -1,0 +1,317 @@
+import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import type { BookFormat, ContributorRole, Supply } from '@rp/shared/catalog';
+import {
+  adminWorksQuerySchema,
+  editionInputSchema,
+  workInputSchema,
+  type AdminEdition,
+  type AdminWork,
+  type AdminWorksQuery,
+  type EditionInput,
+  type WorkInput,
+} from '@rp/shared/catalog-admin';
+import { languageName } from './edition';
+import type { SearchParams } from './listing';
+import type { StockTone } from './stock';
+
+// The admin's books screens: list addresses, edition status, and the book and edition forms (strings in, the API's
+// request shapes out). Validation is the API's own schemas (@rp/shared/catalog-admin), with messages for people.
+
+export const BOOKS_PATH = '/admin/books';
+export const bookEditHref = (id: string) => `${BOOKS_PATH}/${id}`;
+
+const LIST_DEFAULTS = adminWorksQuerySchema.parse({});
+
+/** The list's query from the address bar. Each malformed value falls back to its default on its own. */
+export function parseBooksQuery(params: SearchParams): AdminWorksQuery {
+  const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+  const field = <K extends keyof AdminWorksQuery>(key: K): Partial<AdminWorksQuery> => {
+    const shape = adminWorksQuerySchema.shape[key];
+    const parsed = shape.safeParse(one(params[key]));
+    return parsed.success && parsed.data !== undefined ? { [key]: parsed.data } : {};
+  };
+  return { ...LIST_DEFAULTS, ...field('q'), ...field('status'), ...field('stock'), ...field('page') };
+}
+
+/** `q=…&status=…`, leaving defaults out, in a fixed order. */
+function listQuery(q: Partial<AdminWorksQuery>): string {
+  const params = new URLSearchParams();
+  if (q.q) params.set('q', q.q);
+  for (const key of ['status', 'stock', 'page', 'pageSize'] as const) {
+    const value = q[key];
+    if (value !== undefined && value !== LIST_DEFAULTS[key]) params.set(key, String(value));
+  }
+  const s = params.toString();
+  return s ? `?${s}` : '';
+}
+
+export const booksHref = (q: Partial<AdminWorksQuery>) => BOOKS_PATH + listQuery(q);
+export const booksApiPath = (q: AdminWorksQuery) => 'v1/admin/catalog/works' + listQuery(q);
+
+/** Low stock, as the API's `stock=low` filter counts it. */
+const LOW_STOCK = 5;
+
+/** An edition's state in the admin's tables: what staff act on (hidden, low, out), worded, with a tone. */
+export function editionState(e: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'>): {
+  label: string;
+  tone: StockTone;
+} {
+  if (!e.isActive) return { label: 'Hidden', tone: 'out' };
+  if (e.stockQty > LOW_STOCK) return { label: `${e.stockQty} in stock`, tone: 'ok' };
+  if (e.stockQty > 0) return { label: `Low: ${e.stockQty} left`, tone: 'warn' };
+  switch (e.supply) {
+    case 'ON_ORDER':
+      return { label: 'On order', tone: 'warn' };
+    case 'PREORDER':
+      return { label: 'Pre-order', tone: 'pre' };
+    case 'OUT_OF_PRINT':
+      return { label: 'Out of print', tone: 'out' };
+    case 'STOCKED':
+      return { label: 'Out of stock', tone: 'out' };
+  }
+}
+
+/** The API's `issues` (`body.isbn13`, `body.contributors.1.contributorId`) as one message per top-level field. */
+export function fieldErrors(issues: { path: string; message: string }[] | undefined): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of issues ?? []) {
+    const field = issue.path.replace(/^(?:body|query|params)\./, '').split('.')[0]!;
+    errors[field] ??= issue.message;
+  }
+  return errors;
+}
+
+type Issue = { path: PropertyKey[]; code: string; message: string };
+
+/**
+ * Schema issues as messages on form fields: our own rules (`custom`) keep their wording, the rest get the field's
+ * message. `rename` maps request fields to form fields (pricePaisa → price); fields already in `errors` keep theirs.
+ */
+function issuesToErrors(
+  issues: Issue[],
+  messages: Record<string, string>,
+  errors: Record<string, string>,
+  rename: Record<string, string> = {},
+) {
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? '');
+    const field = rename[key] ?? key;
+    errors[field] ??= issue.code === 'custom' ? issue.message : (messages[field] ?? 'Check this value');
+  }
+  return errors;
+}
+
+// Languages the store mostly sells, first; a book's own code is kept when it isn't one of them.
+const LANGUAGES = ['en', 'ur', 'ar', 'fa', 'pa', 'sd', 'ps', 'hi'];
+
+export function languageOptions(current: string): { code: string; name: string }[] {
+  const codes = LANGUAGES.includes(current) ? LANGUAGES : [...LANGUAGES, current];
+  return codes.map((code) => ({ code, name: languageName(code) }));
+}
+
+// The book form.
+
+export interface WorkForm {
+  title: string;
+  titleUr: string;
+  /** Blank on a new book: the API makes one from the title. */
+  slug: string;
+  originalLanguage: string;
+  description: string;
+  isActive: boolean;
+  /** In display order. */
+  contributors: { id: string; name: string; role: ContributorRole }[];
+  /** Category id, or blank for none yet. */
+  primaryCategory: string;
+  otherCategories: string[];
+}
+
+export function workToForm(work: AdminWork | undefined): WorkForm {
+  return {
+    title: work?.title ?? '',
+    titleUr: work?.titleUr ?? '',
+    slug: work?.slug ?? '',
+    originalLanguage: work?.originalLanguage ?? 'en',
+    description: work?.description ?? '',
+    isActive: work?.isActive ?? true,
+    contributors: work?.contributors.map(({ id, name, role }) => ({ id, name, role })) ?? [],
+    primaryCategory: work?.categories.primary?.id ?? '',
+    otherCategories: work?.categories.others.map((c) => c.id) ?? [],
+  };
+}
+
+const WORK_MESSAGES: Record<string, string> = {
+  title: 'Enter the title',
+  titleUr: 'Keep the Urdu title under 300 characters',
+  slug: 'Use lowercase letters, numbers and hyphens, like atomic-habits',
+  originalLanguage: 'Choose a language',
+  description: 'Keep the description under 10,000 characters',
+  contributors: 'Check the people listed',
+  categories: 'Check the categories',
+};
+
+export type FormResult<T> = { ok: true; data: T } | { ok: false; errors: Record<string, string> };
+
+/** The book form as the API's request (POST, or a PATCH of every field), or the form's errors. */
+export function workFromForm(form: WorkForm): FormResult<WorkInput> {
+  const slug = form.slug.trim();
+  const parsed = workInputSchema.safeParse({
+    title: form.title,
+    titleUr: form.titleUr,
+    ...(slug ? { slug } : {}),
+    originalLanguage: form.originalLanguage,
+    description: form.description,
+    isActive: form.isActive,
+    contributors: form.contributors.map((c) => ({ contributorId: c.id, role: c.role })),
+    categories: form.primaryCategory
+      ? { primary: form.primaryCategory, others: form.otherCategories.filter((id) => id !== form.primaryCategory) }
+      : null,
+  });
+  if (parsed.success) return { ok: true, data: parsed.data };
+  return { ok: false, errors: issuesToErrors(parsed.error.issues, WORK_MESSAGES, {}) };
+}
+
+// The edition form.
+
+export interface EditionForm {
+  titleAsPrinted: string;
+  titleAsPrintedUr: string;
+  languageCode: string;
+  format: BookFormat;
+  publisher: { id: string; name: string } | null;
+  isbn13: string;
+  editionStatement: string;
+  /** YYYY-MM-DD, as a date input gives it; blank for none. */
+  publishedOn: string;
+  pages: string;
+  widthMm: string;
+  heightMm: string;
+  weightGrams: string;
+  /** Rupees, as typed (`1,095`, `Rs 1095.50`). */
+  price: string;
+  salePrice: string;
+  stockQty: string;
+  supply: Supply;
+  etaDays: string;
+  releaseDate: string;
+  isActive: boolean;
+  /** Ticked on the default edition; ticking it on another moves the default there. */
+  makeDefault: boolean;
+}
+
+const text = (n: number | null | undefined) => (n == null ? '' : String(n));
+
+/** An edition as form values; a new one starts from the book's titles and language. */
+export function editionToForm(
+  e: AdminEdition | undefined,
+  work?: Pick<AdminWork, 'title' | 'titleUr' | 'originalLanguage'>,
+): EditionForm {
+  return {
+    titleAsPrinted: e?.titleAsPrinted ?? work?.title ?? '',
+    titleAsPrintedUr: e?.titleAsPrintedUr ?? work?.titleUr ?? '',
+    languageCode: e?.languageCode ?? work?.originalLanguage ?? 'en',
+    format: e?.format ?? 'PAPERBACK',
+    publisher: e?.publisher ?? null,
+    isbn13: e?.isbn13 ?? '',
+    editionStatement: e?.editionStatement ?? '',
+    publishedOn: e?.publishedOn ?? '',
+    pages: text(e?.pages),
+    widthMm: text(e?.widthMm),
+    heightMm: text(e?.heightMm),
+    weightGrams: text(e?.weightGrams),
+    price: e ? paisaToRupees(e.pricePaisa) : '',
+    salePrice: e?.salePricePaisa == null ? '' : paisaToRupees(e.salePricePaisa),
+    stockQty: text(e?.stockQty ?? 0),
+    supply: e?.supply ?? 'STOCKED',
+    etaDays: text(e?.etaDays),
+    releaseDate: e?.releaseDate ?? '',
+    isActive: e?.isActive ?? true,
+    makeDefault: e?.isDefault ?? false,
+  };
+}
+
+const EDITION_MESSAGES: Record<string, string> = {
+  titleAsPrinted: 'Enter the title as printed',
+  titleAsPrintedUr: 'Keep the Urdu title under 300 characters',
+  languageCode: 'Choose a language',
+  format: 'Choose a format',
+  editionStatement: 'Keep this under 200 characters',
+  publishedOn: 'Enter a date',
+  pages: 'Enter a number from 1 to 20,000',
+  widthMm: 'Enter millimetres, from 1 to 1,000',
+  heightMm: 'Enter millimetres, from 1 to 1,000',
+  weightGrams: 'Enter grams, from 1 to 20,000',
+  price: 'Enter an amount up to Rs 1,000,000',
+  salePrice: 'Enter an amount up to Rs 1,000,000',
+  stockQty: 'Enter a number of copies',
+  supply: 'Choose how this edition is supplied',
+  etaDays: 'Enter a number of days, up to 365',
+  releaseDate: 'Enter a date',
+};
+const EDITION_FIELDS: Record<string, string> = {
+  pricePaisa: 'price',
+  salePricePaisa: 'salePrice',
+  publisherId: 'publisher',
+};
+
+/** Without `isDefault: false`: a default moves by making another edition the default, never by unticking one. */
+export type EditionRequest = Omit<EditionInput, 'isDefault'> & { isDefault?: true };
+
+/** The edition form as the API's request (POST, or a PATCH of every field), or the form's errors. */
+export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
+  const errors: Record<string, string> = {};
+  const money = (field: 'price' | 'salePrice', required: boolean) => {
+    const value = form[field].trim();
+    if (!value) {
+      if (required) errors[field] = 'Enter the price';
+      return null;
+    }
+    const paisa = parseRupeesToPaisa(value);
+    if (paisa == null) errors[field] = 'Enter an amount in rupees, like 1,095';
+    return paisa;
+  };
+  const whole = (field: 'pages' | 'widthMm' | 'heightMm' | 'weightGrams' | 'stockQty' | 'etaDays') => {
+    const value = form[field].trim();
+    if (!value) return null;
+    if (!/^\d+$/.test(value)) {
+      errors[field] = 'Enter a whole number';
+      return null;
+    }
+    return Number(value);
+  };
+  const pricePaisa = money('price', true);
+  const salePricePaisa = money('salePrice', false);
+  const etaDays = whole('etaDays');
+
+  const parsed = editionInputSchema.safeParse({
+    titleAsPrinted: form.titleAsPrinted,
+    titleAsPrintedUr: form.titleAsPrintedUr,
+    languageCode: form.languageCode,
+    format: form.format,
+    publisherId: form.publisher?.id ?? null,
+    isbn13: form.isbn13,
+    editionStatement: form.editionStatement,
+    publishedOn: form.publishedOn || null,
+    pages: whole('pages'),
+    widthMm: whole('widthMm'),
+    heightMm: whole('heightMm'),
+    weightGrams: whole('weightGrams'),
+    // A price that didn't parse is reported above; leaving it out keeps the sale check from running on a guess.
+    ...(pricePaisa == null ? {} : { pricePaisa }),
+    salePricePaisa,
+    stockQty: whole('stockQty') ?? 0,
+    supply: form.supply,
+    etaDays: form.supply === 'ON_ORDER' ? etaDays : null,
+    releaseDate: form.supply === 'PREORDER' ? form.releaseDate || null : null,
+    isActive: form.isActive,
+    isDefault: form.makeDefault,
+  });
+  if (!parsed.success || Object.keys(errors).length) {
+    return {
+      ok: false,
+      errors: issuesToErrors(parsed.success ? [] : parsed.error.issues, EDITION_MESSAGES, errors, EDITION_FIELDS),
+    };
+  }
+  const { isDefault, ...rest } = parsed.data;
+  return { ok: true, data: isDefault ? { ...rest, isDefault: true } : rest };
+}

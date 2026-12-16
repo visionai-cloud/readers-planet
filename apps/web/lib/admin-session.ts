@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import type { StaffMember, StaffRoute } from './admin-auth';
-import { fetchStaff } from './staff-api';
+import { fetchStaff, staffGet } from './staff-api';
 
 export type { StaffMember };
 
@@ -13,3 +13,6 @@ export const currentStaff = cache(async (): Promise<{ route: StaffRoute; staff: 
   const { route, staff } = await fetchStaff((await cookies()).toString());
   return { route, staff };
 });
+
+/** GET from the admin API as the signed-in staff member (the page's own request cookies). */
+export const adminGet = async <T>(path: string): Promise<T> => staffGet<T>(path, (await cookies()).toString());

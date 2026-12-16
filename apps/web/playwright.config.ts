@@ -11,8 +11,16 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /admin-books/ },
+    // Adds a book to the store: runs after the rest, whose book counts it would otherwise change, one test at a time.
+    {
+      name: 'catalog-editing',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: /admin-books/,
+      dependencies: ['mobile', 'desktop'],
+      fullyParallel: false,
+    },
   ],
   webServer: [
     {

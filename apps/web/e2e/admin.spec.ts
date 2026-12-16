@@ -1,38 +1,17 @@
-import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
-import { DATABASE_URL, sql } from './db';
+import { expect, test } from '@playwright/test';
+import { sql } from './db';
+import { createStaff, enrolledStaff, PASSWORD, signInWithPassword } from './staff';
 import { totp } from './totp';
 
 // Staff sign-in, end to end against the real API. Desktop only: sign-in is limited to 5 attempts a minute per address,
 // and both viewports here share one (the counters are cleared before each test, below).
 test.skip(({ isMobile }) => isMobile, 'Desktop only (shared sign-in rate limit)');
 
-const PASSWORD = 'e2e staff password long';
-
-/** A new staff account for this run, made with the real script (as an owner would). */
-function createStaff(): string {
-  const email = `staff-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
-  execFileSync('pnpm', ['--filter', '@rp/api', 'create-staff', '--email', email, '--name', 'E2E Staff'], {
-    cwd: new URL('../../..', import.meta.url),
-    env: { ...process.env, DATABASE_URL },
-    input: PASSWORD + '\n',
-    stdio: 'pipe',
-  });
-  return email;
-}
-
 /**
  * Sign-in is limited to 5 attempts a minute per address, and every test here signs in from the same one; a rerun or a
  * CI retry within the minute would be refused. Clear the counters first (the API's own tests cover the limit itself).
  */
 test.beforeEach(() => sql('DELETE FROM "RateLimit";'));
-
-async function signInWithPassword(page: Page, email: string) {
-  await page.goto('/admin/sign-in');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-}
 
 test('visitors are sent to sign-in, and the admin stays out of search engines', async ({ page }) => {
   await page.goto('/admin');
@@ -90,22 +69,6 @@ test('a new staff member sets up the app, then signs in with password and code',
 });
 
 /** A staff member who has set up the app, signed in at /admin. Returns their email and authenticator key. */
-async function enrolledStaff(page: Page) {
-  const email = createStaff();
-  await signInWithPassword(page, email);
-  await page.getByLabel('Your password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Start set-up' }).click();
-  const key = (await page.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
-  await page.getByLabel('Code from your authenticator app').fill(totp(key));
-  await page.getByRole('button', { name: 'Turn on' }).click();
-  const codes = page.getByRole('list', { name: 'Backup codes' }).getByRole('listitem');
-  await expect(codes).toHaveCount(10);
-  const backupCodes = await codes.allTextContents();
-  await page.getByRole('button', { name: 'I’ve saved them, continue' }).click();
-  await expect(page).toHaveURL('/admin');
-  return { email, key, backupCodes };
-}
-
 test('a link into the admin returns to that page after signing in', async ({ page }) => {
   const { email, key } = await enrolledStaff(page);
   await page.getByRole('button', { name: 'Sign out' }).click();

@@ -233,3 +233,24 @@ export interface AdminWorkList {
   pageSize: number;
   pageCount: number;
 }
+
+/** One row of GET /api/v1/admin/catalog/categories: every category, hidden ones included, depth first. */
+export interface AdminCategory {
+  id: string;
+  parentId: string | null;
+  /** `fiction/classics`. */
+  path: string;
+  name: string;
+  nameUr: string | null;
+  /** 0 for a top-level category. */
+  depth: number;
+  isActive: boolean;
+}
+
+/** A person or publisher from the editor's lookups (GET …/contributors?q=, …/publishers?q=), or just added. */
+export interface AdminLookupItem {
+  id: string;
+  slug: string;
+  name: string;
+  nameUr: string | null;
+}

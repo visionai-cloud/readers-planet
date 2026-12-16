@@ -1,0 +1,296 @@
+import type { AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
+import { describe, expect, it } from 'vitest';
+import {
+  booksApiPath,
+  booksHref,
+  editionFromForm,
+  editionState,
+  editionToForm,
+  fieldErrors,
+  languageOptions,
+  parseBooksQuery,
+  workFromForm,
+  workToForm,
+} from './admin-books';
+
+const P1 = '11111111-1111-4111-8111-111111111111';
+const C1 = '22222222-2222-4222-8222-222222222222';
+const K1 = '33333333-3333-4333-8333-333333333333';
+const K2 = '44444444-4444-4444-8444-444444444444';
+
+const edition = (over: Partial<AdminEdition> = {}): AdminEdition => ({
+  id: 'e1',
+  titleAsPrinted: 'Atomic Habits',
+  titleAsPrintedUr: null,
+  languageCode: 'en',
+  format: 'PAPERBACK',
+  publisher: { id: P1, name: 'Sample Press' },
+  isbn13: '9780735211292',
+  editionStatement: null,
+  publishedOn: '2018-10-16',
+  pages: 320,
+  widthMm: null,
+  heightMm: null,
+  weightGrams: 380,
+  coverPath: null,
+  pricePaisa: 146_000,
+  salePricePaisa: 109_550,
+  stockQty: 2,
+  supply: 'STOCKED',
+  etaDays: null,
+  releaseDate: null,
+  isDefault: true,
+  isActive: true,
+  ...over,
+});
+
+describe('the books list address', () => {
+  it('reads the query, falling back to defaults for anything malformed', () => {
+    expect(parseBooksQuery({})).toEqual({ status: 'all', stock: 'any', page: 1, pageSize: 50 });
+    expect(parseBooksQuery({ q: '  habits ', status: 'hidden', stock: 'low', page: '3' })).toEqual({
+      q: 'habits',
+      status: 'hidden',
+      stock: 'low',
+      page: 3,
+      pageSize: 50,
+    });
+    expect(parseBooksQuery({ q: '', status: 'nope', stock: ['low', 'out'], page: '-2' })).toEqual({
+      status: 'all',
+      stock: 'any',
+      page: 1,
+      pageSize: 50,
+    });
+  });
+
+  it('leaves defaults out of links, and keeps the rest', () => {
+    expect(booksHref({})).toBe('/admin/books');
+    expect(booksHref({ q: 'peer e kamil', status: 'all', stock: 'out', page: 1 })).toBe(
+      '/admin/books?q=peer+e+kamil&stock=out',
+    );
+    expect(booksHref({ status: 'hidden', page: 2 })).toBe('/admin/books?status=hidden&page=2');
+  });
+
+  it('asks the API for the same page', () => {
+    expect(booksApiPath(parseBooksQuery({ q: 'ایٹمی', page: '2' }))).toBe(
+      'v1/admin/catalog/works?q=%D8%A7%DB%8C%D9%B9%D9%85%DB%8C&page=2',
+    );
+    expect(booksApiPath(parseBooksQuery({}))).toBe('v1/admin/catalog/works');
+  });
+});
+
+describe('editionState', () => {
+  it('says what staff need to act on, with a tone that is never the only signal', () => {
+    expect(editionState(edition({ stockQty: 24 }))).toEqual({ label: '24 in stock', tone: 'ok' });
+    expect(editionState(edition({ stockQty: 2 }))).toEqual({ label: 'Low: 2 left', tone: 'warn' });
+    expect(editionState(edition({ stockQty: 1 }))).toEqual({ label: 'Low: 1 left', tone: 'warn' });
+    expect(editionState(edition({ stockQty: 0 }))).toEqual({ label: 'Out of stock', tone: 'out' });
+    expect(editionState(edition({ stockQty: 0, supply: 'ON_ORDER' }))).toEqual({ label: 'On order', tone: 'warn' });
+    expect(editionState(edition({ stockQty: 0, supply: 'PREORDER' }))).toEqual({ label: 'Pre-order', tone: 'pre' });
+    expect(editionState(edition({ stockQty: 0, supply: 'OUT_OF_PRINT' }))).toEqual({
+      label: 'Out of print',
+      tone: 'out',
+    });
+    expect(editionState(edition({ isActive: false }))).toEqual({ label: 'Hidden', tone: 'out' });
+  });
+});
+
+describe('fieldErrors', () => {
+  it("puts the API's messages on the fields they name", () => {
+    expect(
+      fieldErrors([
+        { path: 'body.isbn13', message: 'Another edition has this ISBN' },
+        { path: 'body.contributors.1.contributorId', message: 'Person not found' },
+        { path: 'body.isbn13', message: 'second message for the same field' },
+      ]),
+    ).toEqual({ isbn13: 'Another edition has this ISBN', contributors: 'Person not found' });
+    expect(fieldErrors(undefined)).toEqual({});
+  });
+});
+
+describe('the edition form', () => {
+  it('shows an edition in rupees, and a new one from the book', () => {
+    expect(editionToForm(edition())).toMatchObject({
+      price: '1460',
+      salePrice: '1095.50',
+      stockQty: '2',
+      pages: '320',
+      widthMm: '',
+      publishedOn: '2018-10-16',
+      isbn13: '9780735211292',
+      publisher: { id: P1, name: 'Sample Press' },
+      isActive: true,
+      makeDefault: true,
+    });
+    expect(
+      editionToForm(undefined, { title: 'Peer-e-Kamil', titleUr: 'پیر کامل', originalLanguage: 'ur' }),
+    ).toMatchObject({
+      titleAsPrinted: 'Peer-e-Kamil',
+      titleAsPrintedUr: 'پیر کامل',
+      languageCode: 'ur',
+      format: 'PAPERBACK',
+      price: '',
+      stockQty: '0',
+      supply: 'STOCKED',
+      isActive: true,
+      makeDefault: false,
+    });
+  });
+
+  it('turns rupees into paisa and blanks into "not set"', () => {
+    const form = { ...editionToForm(edition()), price: 'Rs 1,460', salePrice: '', pages: '', isbn13: '0-7352-1129-9' };
+    const result = editionFromForm(form);
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        pricePaisa: 146_000,
+        salePricePaisa: null,
+        pages: null,
+        isbn13: '9780735211292',
+        publisherId: P1,
+        stockQty: 2,
+        isDefault: true,
+      },
+    });
+  });
+
+  it('round-trips an edition unchanged', () => {
+    const e = edition();
+    const result = editionFromForm(editionToForm(e));
+    expect(result.ok && result.data).toMatchObject({
+      pricePaisa: e.pricePaisa,
+      salePricePaisa: e.salePricePaisa,
+      weightGrams: 380,
+      publishedOn: '2018-10-16',
+    });
+  });
+
+  it('says what is wrong next to each field', () => {
+    const form = {
+      ...editionToForm(edition()),
+      titleAsPrinted: ' ',
+      price: 'about 500',
+      salePrice: '2000',
+      pages: '12.5',
+      isbn13: '123',
+    };
+    const result = editionFromForm(form);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.errors).toEqual({
+      titleAsPrinted: 'Enter the title as printed',
+      price: 'Enter an amount in rupees, like 1,095',
+      pages: 'Enter a whole number',
+      isbn13: 'Not a valid ISBN',
+    });
+    const sale = editionFromForm({ ...editionToForm(edition()), salePrice: '1460' });
+    expect(!sale.ok && sale.errors).toEqual({ salePrice: 'The sale price must be below the normal price' });
+    expect(editionFromForm({ ...editionToForm(edition()), price: '' })).toMatchObject({
+      ok: false,
+      errors: { price: 'Enter the price' },
+    });
+  });
+
+  it('keeps only the wait or release date that fits how the edition is supplied', () => {
+    const base = { ...editionToForm(edition()), etaDays: '21', releaseDate: '2027-02-01' };
+    expect(editionFromForm({ ...base, supply: 'ON_ORDER' })).toMatchObject({
+      ok: true,
+      data: { etaDays: 21, releaseDate: null },
+    });
+    expect(editionFromForm({ ...base, supply: 'PREORDER' })).toMatchObject({
+      ok: true,
+      data: { etaDays: null, releaseDate: '2027-02-01' },
+    });
+    expect(editionFromForm({ ...base, supply: 'STOCKED' })).toMatchObject({
+      ok: true,
+      data: { etaDays: null, releaseDate: null },
+    });
+  });
+
+  it('only ever sets the default, never unsets it (the API moves it from the old one)', () => {
+    const result = editionFromForm({ ...editionToForm(edition({ isDefault: false })), makeDefault: false });
+    expect(result.ok && 'isDefault' in result.data).toBe(false);
+    const made = editionFromForm({ ...editionToForm(edition({ isDefault: false })), makeDefault: true });
+    expect(made.ok && made.data.isDefault).toBe(true);
+  });
+});
+
+describe('the book form', () => {
+  const work: AdminWork = {
+    id: 'w1',
+    slug: 'atomic-habits',
+    title: 'Atomic Habits',
+    titleUr: null,
+    originalLanguage: 'en',
+    description: 'Small habits.',
+    isActive: true,
+    createdAt: '2026-12-01T00:00:00Z',
+    updatedAt: '2026-12-01T00:00:00Z',
+    contributors: [{ id: C1, slug: 'james-clear', name: 'James Clear', role: 'AUTHOR' }],
+    categories: {
+      primary: { id: K1, path: 'self-help', name: 'Self-help' },
+      others: [{ id: K2, path: 'business', name: 'Business' }],
+    },
+    editions: [],
+  };
+
+  it('round-trips a book', () => {
+    expect(workFromForm(workToForm(work))).toEqual({
+      ok: true,
+      data: {
+        title: 'Atomic Habits',
+        titleUr: null,
+        slug: 'atomic-habits',
+        originalLanguage: 'en',
+        description: 'Small habits.',
+        isActive: true,
+        contributors: [{ contributorId: C1, role: 'AUTHOR' }],
+        categories: { primary: K1, others: [K2] },
+      },
+    });
+  });
+
+  it('starts a new book with English, shown, and no address (made from the title)', () => {
+    const form = workToForm(undefined);
+    expect(form).toMatchObject({ title: '', slug: '', originalLanguage: 'en', isActive: true, contributors: [] });
+    const result = workFromForm({ ...form, title: 'Mindset' });
+    expect(result.ok && result.data).toEqual({
+      title: 'Mindset',
+      titleUr: null,
+      originalLanguage: 'en',
+      description: null,
+      isActive: true,
+      contributors: [],
+      categories: null,
+    });
+  });
+
+  it('says what is wrong next to each field', () => {
+    const result = workFromForm({
+      ...workToForm(work),
+      title: '',
+      slug: 'Atomic Habits!',
+      contributors: [
+        { id: C1, name: 'James Clear', role: 'AUTHOR' },
+        { id: C1, name: 'James Clear', role: 'AUTHOR' },
+      ],
+    });
+    expect(!result.ok && result.errors).toEqual({
+      title: 'Enter the title',
+      slug: 'Use lowercase letters, numbers and hyphens, like atomic-habits',
+      contributors: 'Each person is listed once per role',
+    });
+  });
+
+  it('drops a secondary category that is also the primary', () => {
+    const result = workFromForm({ ...workToForm(work), otherCategories: [K1, K2] });
+    expect(result.ok && result.data.categories).toEqual({ primary: K1, others: [K2] });
+  });
+});
+
+describe('languageOptions', () => {
+  it("offers the store's languages by name, and keeps a book's unusual one", () => {
+    const options = languageOptions('en');
+    expect(options[0]).toEqual({ code: 'en', name: 'English' });
+    expect(options).toContainEqual({ code: 'ur', name: 'Urdu' });
+    expect(languageOptions('pa-Arab').at(-1)).toEqual({ code: 'pa-Arab', name: 'Punjabi (Arabic)' });
+  });
+});
