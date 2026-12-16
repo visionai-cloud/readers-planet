@@ -17,6 +17,7 @@ import {
   type WorkInput,
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
+import { MAX_IMPORT_BYTES } from '@rp/shared/catalog-import';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -33,6 +34,7 @@ import {
   updateEdition,
   updateWork,
 } from '../catalog/admin';
+import { importCatalog } from '../catalog/import';
 import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
 import { ApiProblem } from '../errors';
 
@@ -50,6 +52,23 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
 ) => {
   const changed = () => app.categoryCache.invalidate();
   app.register(coverRoutes, { db, covers });
+
+  // A CSV file of editions: checked (`apply: false`), or saved when it has no errors. See catalog/import.ts.
+  app.post(
+    '/import',
+    {
+      schema: { body: z.object({ csv: z.string().max(MAX_IMPORT_BYTES), apply: z.boolean().default(false) }).strict() },
+      // The JSON around the file adds a little; escaped Urdu text can double its size.
+      bodyLimit: MAX_IMPORT_BYTES * 2 + 1024,
+      config: { tooLargeMessage: 'This file is over 2 MB. Split it into smaller files.' },
+    },
+    async (request) => {
+      const { csv, apply } = request.body as { csv: string; apply: boolean };
+      const report = await importCatalog(db, csv, apply);
+      if (report.applied) changed();
+      return report;
+    },
+  );
 
   app.get('/works', { schema: { querystring: adminWorksQuerySchema } }, async (request) =>
     listAdminWorks(db, request.query as AdminWorksQuery),

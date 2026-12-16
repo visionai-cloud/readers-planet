@@ -80,6 +80,13 @@ counts follow at once; other storefront pages follow within a minute (their own 
   whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,
   so a new image gets a new address. Answers `{ coverPath }`. `503 COVERS_UNAVAILABLE` when the API has no
   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- `POST /import`: `{ csv, apply }`. A CSV file of editions (template and columns: `IMPORT_TEMPLATE` in
+  `@rp/shared/catalog-import`; up to 2,000 rows and 2 MB), checked (`apply: false`, nothing saved) or saved (`apply:
+  true`, all in one transaction, only when no row has an error). A known ISBN updates that edition's price, sale price
+  and stock (blank cells are left alone; a sale price of 0 ends the sale). Otherwise a row is an edition of the book
+  with the same title and author (in the catalog or earlier in the file; without an ISBN, matched by format, language
+  and publisher), or a new book. New people and publishers are created by name. Answers `{ applied, problems, counts:
+  { book, edition, update, unchanged, error }, rows: [{ line, action, title, isbn, messages }] }`.
 - `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. A replaced or removed image is
   deleted from the bucket, so it stops being served (stored covers are cached for a day); if that fails, the change
   still stands and the API logs it.

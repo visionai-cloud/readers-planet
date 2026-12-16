@@ -173,3 +173,39 @@ test('a second click on "Add book" while the new book opens adds nothing', async
   await page.goto(`/admin/books?q=${encodeURIComponent(title)}`);
   await expect(page.getByRole('status')).toHaveText(`1 book matching “${title}”`);
 });
+
+test('staff import books from a spreadsheet: checked first, and only saved without errors', async ({ page }) => {
+  const title = `E2E book ${run} imported`;
+  const header = 'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category';
+  const good = `,${title},,E2E author ${run} import,English,Paperback,E2E publisher ${run} import,999,,5,non-fiction/history`;
+  const csv = (...rows: string[]) => ({
+    name: 'books.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from([header, ...rows].join('\r\n')),
+  });
+
+  await enrolledStaff(page);
+  await page.goto('/admin/books');
+  await page.getByRole('link', { name: 'Import from a spreadsheet' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import from a spreadsheet');
+  await expect(page.getByRole('link', { name: 'Download the template' })).toHaveAttribute(
+    'download',
+    'readers-planet-import-template.csv',
+  );
+
+  await page.getByLabel('Choose a CSV file').setInputFiles(csv(good, '123,Bad row,,,,,,500,,,'));
+  await expect(page.getByText('This file has: 1 new book, 1 error')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Bad row/ })).toContainText('ISBN: not a valid ISBN-10 or ISBN-13');
+  await expect(page.getByRole('button', { name: /^Import / })).toBeDisabled();
+
+  await page.getByLabel('Choose another file').setInputFiles(csv(good));
+  await expect(page.getByText('This file has: 1 new book')).toBeVisible();
+  await page.getByRole('button', { name: 'Import 1 change' }).click();
+  await expect(page.getByText('Saved: 1 new book')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Go to books and editions' }).click();
+  await page.getByLabel('Search').fill(title);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+  await expect(page.getByRole('table')).toContainText('Rs 999');
+});

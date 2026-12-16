@@ -16,6 +16,7 @@ import { ApiProblem } from '../errors';
 import { contributorMatch, contributorScore } from './search';
 
 const { sql, empty } = Prisma;
+type Tx = Prisma.TransactionClient;
 
 // The admin catalog: staff create and edit books (works) and their editions. Nothing is deleted: a book or edition is
 // hidden instead (orders keep pointing at editions). Every rule the database enforces is checked here first, so staff
@@ -35,7 +36,7 @@ const fromDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) 
  * `base`, or `base-N` with N one past the highest number in use: one query, whatever the table holds. Slugs are
  * [a-z0-9-], so `base` needs no escaping in the pattern. For books, old addresses (WorkSlug) count as taken.
  */
-async function freeSlug(db: PrismaClient, table: 'Work' | 'Contributor' | 'Publisher', base: string) {
+export async function freeSlug(db: PrismaClient | Tx, table: 'Work' | 'Contributor' | 'Publisher', base: string) {
   const slugs =
     table === 'Work'
       ? sql`(SELECT slug FROM "Work" UNION ALL SELECT slug FROM "WorkSlug")`
@@ -146,8 +147,6 @@ async function checkReferences(db: PrismaClient, input: Pick<WorkPatch, 'contrib
     }
   }
 }
-
-type Tx = Prisma.TransactionClient;
 
 async function replaceLinks(tx: Tx, workId: string, input: Pick<WorkPatch, 'contributors' | 'categories'>) {
   if (input.contributors !== undefined) {
