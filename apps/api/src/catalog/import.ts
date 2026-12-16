@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@rp/db';
+import { Prisma, type PrismaClient } from '@rp/db';
 import { formatPKR, slugify } from '@rp/shared';
 import { saleProblem } from '@rp/shared/catalog-admin';
 import type { BookFormat } from '@rp/shared/catalog';
@@ -9,6 +9,7 @@ import {
   type ImportResultRow,
   type ImportRow,
 } from '@rp/shared/catalog-import';
+import { ApiProblem } from '../errors';
 import { freeSlug } from './admin';
 
 // Planning a catalog import (pure: rows from readImport, plus what the catalog already has), so every rule is tested
@@ -28,13 +29,21 @@ export interface ExistingEdition {
   pricePaisa: number;
   salePricePaisa: number | null;
   stockQty: number;
+  isActive: boolean;
 }
 
 /** What the catalog has that the file's rows may refer to (loadSnapshot). Names and titles are key()s. */
 export interface Snapshot {
   editionsByIsbn: Map<string, ExistingEdition>;
-  /** `title` is key()ed for matching; `name` is the title as stored, for messages. */
-  works: { id: string; title: string; name: string; authors: string[]; editions: ExistingEdition[] }[];
+  /** `title` is key()ed for matching; `name` is the title as stored, for messages; `authors` are contributor ids. */
+  works: {
+    id: string;
+    title: string;
+    name: string;
+    authors: string[];
+    isActive: boolean;
+    editions: ExistingEdition[];
+  }[];
   /** key() of a name or other spelling → id. */
   contributors: Map<string, string>;
   publishers: Map<string, string>;
@@ -79,6 +88,13 @@ export interface Plan {
 type Slot = { format: BookFormat; languageCode: string; publisher: string | null };
 const sameSlot = (a: Slot, b: Slot) =>
   a.format === b.format && a.languageCode === b.languageCode && (a.publisher ?? '') === (b.publisher ?? '');
+/** Why an update won't show on the store, when it won't. */
+const hiddenNote = (e: ExistingEdition, work: { isActive: boolean } | undefined) =>
+  !e.isActive
+    ? ['This edition is hidden from the store']
+    : work && !work.isActive
+      ? ['This book is hidden from the store']
+      : [];
 const money = (paisa: number | null) => (paisa == null ? 'none' : formatPKR(paisa));
 
 /** What changes when a row meets an edition it names: only the cells that are filled and differ. */
@@ -130,6 +146,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
   const touched = new Map<string, number>();
   // New books by title key, with their authors' keys: found without walking every earlier book.
   const fileBooks = new Map<string, { index: number; authors: string[] }[]>();
+  const worksById = new Map(snapshot.works.map((w) => [w.id, w]));
   const worksByTitle = new Map<string, Snapshot['works']>();
   for (const w of snapshot.works) worksByTitle.set(w.title, [...(worksByTitle.get(w.title) ?? []), w]);
 
@@ -148,7 +165,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       if ('error' in u) return fail(u.error!);
       touched.set(e.id, row.line);
       result.action = Object.keys(u.data).length ? 'update' : 'unchanged';
-      result.messages = u.messages;
+      result.messages = [...u.messages, ...hiddenNote(e, worksById.get(e.workId))];
       plan.counts[result.action]++;
       if (result.action === 'update') plan.updates.push({ editionId: e.id, data: u.data });
     };
@@ -172,7 +189,9 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
     const authorNames = row.authors
       .map((a) => a.trim())
       .filter((a, i, all) => all.findIndex((b) => key(b) === key(a)) === i);
-    const authors = authorNames.map(key);
+    // People by who they are (any spelling the catalog knows maps to one contributor), not by how they're written.
+    const who = (name: string) => snapshot.contributors.get(key(name)) ?? `new:${key(name)}`;
+    const authors = authorNames.map(who);
     const byAuthor = (theirs: string[]) => authors.length === 0 || authors.some((a) => theirs.includes(a));
     const slot: Slot = {
       format: row.format,
@@ -186,7 +205,12 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       continue;
     }
     const existing = matches[0];
-    const fileBook = existing ? -1 : (fileBooks.get(title)?.find((b) => byAuthor(b.authors))?.index ?? -1);
+    const fileMatches = existing ? [] : (fileBooks.get(title) ?? []).filter((b) => byAuthor(b.authors));
+    if (fileMatches.length > 1) {
+      fail(`Several books are called ${plan.books[fileMatches[0]!.index]!.work.title}: add the author, or the ISBN`);
+      continue;
+    }
+    const fileBook = fileMatches[0]?.index ?? -1;
     const bookKey = existing ? existing.id : fileBook >= 0 ? `new:${fileBook}` : null;
 
     if (existing && !row.isbn) {
@@ -221,11 +245,19 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
     }
 
     const notes: string[] = [];
-    for (const name of authorNames) {
-      if (!knownPeople.has(key(name))) {
-        knownPeople.add(key(name));
-        plan.newContributors.push(name);
-        notes.push(`New person: ${name}`);
+    if (bookKey) {
+      // An edition keeps its book's people: anyone else named is noted, never created unlinked.
+      const theirs = existing ? existing.authors : fileBooks.get(title)!.find((b) => b.index === fileBook)!.authors;
+      const others = authorNames.filter((name) => !theirs.includes(who(name)));
+      if (others.length)
+        notes.push(`Not on this book: ${others.join(', ')} (add them in the book editor if they should be)`);
+    } else {
+      for (const name of authorNames) {
+        if (!knownPeople.has(key(name))) {
+          knownPeople.add(key(name));
+          plan.newContributors.push(name);
+          notes.push(`New person: ${name}`);
+        }
       }
     }
     if (row.publisher && !knownPublishers.has(key(row.publisher))) {
@@ -254,6 +286,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
         `New edition of ${name}`,
         ...notes,
         ...(existing && row.category ? ['Category ignored: the book already has its categories'] : []),
+        ...(existing && !existing.isActive ? ['This book is hidden from the store'] : []),
       ];
       // A known book's first edition becomes its default; a new book's default is the one that created it.
       const isDefault = !!existing && existing.editions.length === 0 && !added.get(bookKey)?.length;
@@ -326,7 +359,8 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
     select: {
       id: true,
       title: true,
-      contributors: { where: { role: 'AUTHOR' }, select: { contributor: { select: { name: true, aliases: true } } } },
+      isActive: true,
+      contributors: { where: { role: 'AUTHOR' }, select: { contributorId: true } },
       editions: {
         select: {
           id: true,
@@ -336,6 +370,7 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
           pricePaisa: true,
           salePricePaisa: true,
           stockQty: true,
+          isActive: true,
           publisher: { select: { name: true } },
         },
       },
@@ -361,13 +396,15 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
       pricePaisa: e.pricePaisa,
       salePricePaisa: e.salePricePaisa,
       stockQty: e.stockQty,
+      isActive: e.isActive,
     }));
     for (const e of editions) if (e.isbn) snapshot.editionsByIsbn.set(e.isbn, e);
     snapshot.works.push({
       id: w.id,
       title: key(w.title),
       name: w.title,
-      authors: w.contributors.flatMap(({ contributor: c }) => [c.name, ...c.aliases].map(key)),
+      authors: w.contributors.map((c) => c.contributorId),
+      isActive: w.isActive,
       editions,
     });
   }
@@ -379,6 +416,25 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
  * edition as the default), new editions, and updates. All or nothing.
  */
 export async function applyImport(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
+  try {
+    await save(db, plan, snapshot);
+  } catch (error) {
+    // The plan was made from the catalog as it was; another save since (an ISBN taken, an edition removed) breaks it.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2003', 'P2025'].includes(error.code)) {
+      throw new ApiProblem(
+        409,
+        'CATALOG_CHANGED',
+        'The catalog changed while this file was being imported. Check the file again.',
+      );
+    }
+    throw error;
+  }
+}
+
+const chunks = <T>(list: T[], size: number) =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+async function save(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
   await db.$transaction(
     async (tx) => {
       const people = new Map(snapshot.contributors);
@@ -428,11 +484,33 @@ export async function applyImport(db: PrismaClient, plan: Plan, snapshot: Snapsh
         });
         bookIds.push(created.id);
       }
-      for (const { work, edition, isDefault } of plan.editions) {
-        const workId = 'id' in work ? work.id : bookIds[work.newBook]!;
-        await tx.edition.create({ data: { ...editionData(edition), workId, isDefault } });
+      // Editions and updates in batches: one statement per 500 rows rather than one per row.
+      for (const part of chunks(plan.editions, 500)) {
+        await tx.edition.createMany({
+          data: part.map(({ work, edition, isDefault }) => ({
+            ...editionData(edition),
+            workId: 'id' in work ? work.id : bookIds[work.newBook]!,
+            isDefault,
+          })),
+        });
       }
-      for (const { editionId, data } of plan.updates) await tx.edition.update({ where: { id: editionId }, data });
+      for (const part of chunks(plan.updates, 500)) {
+        const values = Prisma.join(
+          part.map(
+            ({ editionId, data }) =>
+              Prisma.sql`(${editionId}::uuid, ${data.pricePaisa ?? null}::int, ${data.salePricePaisa !== undefined}::boolean,
+                ${data.salePricePaisa ?? null}::int, ${data.stockQty ?? null}::int)`,
+          ),
+        );
+        await tx.$executeRaw`
+          UPDATE "Edition" e SET
+            "pricePaisa" = COALESCE(v.price, e."pricePaisa"),
+            "salePricePaisa" = CASE WHEN v.set_sale THEN v.sale ELSE e."salePricePaisa" END,
+            "stockQty" = COALESCE(v.stock, e."stockQty"),
+            "updatedAt" = now()
+          FROM (VALUES ${values}) AS v(id, price, set_sale, sale, stock)
+          WHERE e.id = v.id`;
+      }
     },
     // A 2,000-row file is a few thousand statements.
     { timeout: 120_000, maxWait: 10_000 },

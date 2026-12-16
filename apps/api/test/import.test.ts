@@ -3,7 +3,9 @@ import { resetTables } from '@rp/db/testing';
 import type { ImportReport } from '@rp/shared/catalog-import';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { readImport } from '@rp/shared/catalog-import';
 import { buildApp } from '../src/app';
+import { applyImport, loadSnapshot, planImport } from '../src/catalog/import';
 import { createUserWithPassword } from '../src/staff';
 import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
 import { TEST_AUTH } from './test-env';
@@ -130,8 +132,32 @@ describe('importing the catalog', () => {
     expect(book.contributors).toHaveLength(1);
   });
 
+  it('says the catalog changed when another save took a value while the file was being imported', async () => {
+    const { rows } = readImport(file('9780141036144,1984,,George Orwell,,,,650,,,fiction'));
+    const snapshot = await loadSnapshot(db, rows);
+    const plan = planImport(rows, snapshot);
+    // Meanwhile, someone adds that ISBN in the editor.
+    const work = await db.work.findFirstOrThrow();
+    await db.edition.create({
+      data: {
+        workId: work.id,
+        titleAsPrinted: '1984',
+        languageCode: 'en',
+        format: 'HARDCOVER',
+        pricePaisa: 100,
+        isbn13: '9780141036144',
+      },
+    });
+    await expect(applyImport(db, plan, snapshot)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CATALOG_CHANGED',
+      message: 'The catalog changed while this file was being imported. Check the file again.',
+    });
+    expect(await db.contributor.count({ where: { name: 'George Orwell' } })).toBe(0);
+  });
+
   it('never saves a file with errors, and says which rows to fix', async () => {
-    const report = await send(file('9780141036144,1984,,George Orwell,,,650,,,', '123,Bad,,,,,500,,,'), true);
+    const report = await send(file('9780141036144,1984,,George Orwell,,,,650,,,', '123,Bad,,,,,,500,,,'), true);
     expect(report.applied).toBe(false);
     expect(report.problems).toEqual(['Fix the rows marked as errors, then check the file again.']);
     expect(report.rows[1]).toMatchObject({

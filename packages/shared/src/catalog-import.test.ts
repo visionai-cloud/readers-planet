@@ -125,6 +125,32 @@ describe('readImport', () => {
     ]);
   });
 
+  it("holds names to the editor's lengths, and ignores look-alike keys such as constructor", () => {
+    const long = 'x'.repeat(301);
+    const { rows } = readImport(
+      [
+        'title,title (urdu),author,publisher,language,format',
+        `${long},${'ا'.repeat(301)},${'y'.repeat(201)},${'z'.repeat(201)},constructor,__proto__`,
+      ].join('\n'),
+    );
+    expect(rows[0]!.errors).toEqual([
+      'Title: up to 300 characters',
+      'Title (Urdu): up to 300 characters',
+      'Author: each name up to 200 characters',
+      'Publisher: up to 200 characters',
+      'Language: use a name like English or Urdu, or a code like en',
+      'Format: use Paperback, Hardcover, Board book, Spiral-bound, Box set or Other',
+    ]);
+  });
+
+  it('catches Urdu letters lost to "?" (Excel’s plain CSV), not just unreadable bytes', () => {
+    const { rows } = readImport(['title,title (urdu)', 'Peer-e-Kamil,?????', 'Raja Gidh,راجہ گدھ'].join('\n'));
+    expect(rows.map((r) => r.errors)).toEqual([
+      ['Title (Urdu): no Urdu letters. If they show as ?, save the file as “CSV UTF-8” and choose it again'],
+      [],
+    ]);
+  });
+
   it('flags the same ISBN twice in one file', () => {
     const { rows } = readImport(csv('isbn,price', '9780735211292,500', '0-7352-1129-9,600'));
     expect(rows[1]!.errors).toEqual(['ISBN: also on line 2 of this file']);
@@ -136,6 +162,7 @@ describe('readImport', () => {
       'The first row must name the columns, with at least Title or ISBN. Start from the template.',
     ]);
     expect(readImport('').problems).toEqual(['The file is empty.']);
+    expect(readImport('isbn,title\n,\n').problems).toEqual(['The file has no books below its first row.']);
     const big = ['title', ...Array.from({ length: MAX_IMPORT_ROWS + 1 }, (_, i) => `Book ${i}`)].join('\n');
     expect(readImport(big).problems).toEqual([
       `A file can have up to ${MAX_IMPORT_ROWS.toLocaleString('en')} books. Split it into smaller files.`,

@@ -17,13 +17,25 @@ const snapshot = (): Snapshot => {
     pricePaisa: 146_000,
     salePricePaisa: 109_500,
     stockQty: 12,
+    isActive: true,
   };
   return {
     editionsByIsbn: new Map([[HABITS, paperback]]),
     works: [
-      { id: 'w1', title: 'atomic habits', name: 'Atomic Habits', authors: ['james clear'], editions: [paperback] },
+      {
+        id: 'w1',
+        title: 'atomic habits',
+        name: 'Atomic Habits',
+        authors: ['c1'],
+        isActive: true,
+        editions: [paperback],
+      },
     ],
-    contributors: new Map([['james clear', 'c1']]),
+    // James Clear, also written J. Clear.
+    contributors: new Map([
+      ['james clear', 'c1'],
+      ['j. clear', 'c1'],
+    ]),
     publishers: new Map([['sample press', 'p1']]),
     categories: new Map([['fiction', 'k1']]),
   };
@@ -174,7 +186,14 @@ describe('planImport', () => {
 
   it('refuses to guess between books with the same title, or editions in the same format, language and publisher', () => {
     const s = snapshot();
-    s.works.push({ id: 'w2', title: 'atomic habits', name: 'Atomic Habits', authors: ['someone else'], editions: [] });
+    s.works.push({
+      id: 'w2',
+      title: 'atomic habits',
+      name: 'Atomic Habits',
+      authors: ['c2'],
+      isActive: true,
+      editions: [],
+    });
     expect(actions(planImport(rows(`,Atomic Habits,,English,Paperback,Sample Press,,,9,`), s))).toEqual([
       [2, 'error', ['Several books are called Atomic Habits: add the author, or the ISBN']],
     ]);
@@ -195,7 +214,7 @@ describe('planImport', () => {
 
   it('decides which new edition becomes a book’s default without asking the database', () => {
     const s = snapshot();
-    s.works.push({ id: 'w3', title: 'empty book', name: 'Empty Book', authors: [], editions: [] });
+    s.works.push({ id: 'w3', title: 'empty book', name: 'Empty Book', authors: [], isActive: true, editions: [] });
     const plan = planImport(
       rows(
         `,Empty Book,,,Paperback,,500,,,`,
@@ -208,6 +227,55 @@ describe('planImport', () => {
       [2, true],
       [3, false],
       [4, false],
+    ]);
+  });
+
+  it('creates people only for a new book: a co-author on an edition row is noted, not left unlinked', () => {
+    const plan = planImport(rows(`${OTHER},Atomic Habits,James Clear; New Co-author,,Hardcover,,500,,,`), snapshot());
+    expect(actions(plan)).toEqual([
+      [
+        2,
+        'edition',
+        [
+          'New edition of Atomic Habits',
+          'Not on this book: New Co-author (add them in the book editor if they should be)',
+        ],
+      ],
+    ]);
+    expect(plan.newContributors).toEqual([]);
+  });
+
+  it('matches a book made earlier in the file by any spelling of its author', () => {
+    const plan = planImport(
+      rows(`,Tiny Changes,James Clear,,Paperback,,500,,,fiction`, `,Tiny Changes,J. Clear,,Hardcover,,600,,,fiction`),
+      snapshot(),
+    );
+    expect(actions(plan).map(([line, action]) => [line, action])).toEqual([
+      [2, 'book'],
+      [3, 'edition'],
+    ]);
+  });
+
+  it('refuses to guess between two books of the same title made earlier in the file', () => {
+    expect(
+      actions(
+        planImport(
+          rows(`,Poems,A,,,,500,,,fiction`, `,Poems,B,,,,500,,,fiction`, `,Poems,,,Hardcover,,500,,,`),
+          snapshot(),
+        ),
+      ).at(-1),
+    ).toEqual([4, 'error', ['Several books are called Poems: add the author, or the ISBN']]);
+  });
+
+  it('says when a row changes a book or edition the store hides', () => {
+    const s = snapshot();
+    s.works[0]!.isActive = false;
+    s.works[0]!.editions[0]!.isActive = false;
+    expect(
+      actions(planImport(rows(`${HABITS},,,,,,,,5,`, `${OTHER},Atomic Habits,James Clear,,Hardcover,,500,,,`), s)),
+    ).toEqual([
+      [2, 'update', ['Stock 12 → 5', 'This edition is hidden from the store']],
+      [3, 'edition', ['New edition of Atomic Habits', 'This book is hidden from the store']],
     ]);
   });
 

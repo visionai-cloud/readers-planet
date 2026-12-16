@@ -146,6 +146,10 @@ const FORMATS: Record<string, BookFormat> = {
   box_set: 'BOX_SET',
   other: 'OTHER',
 };
+/** A lookup that ignores what every object inherits (`constructor`, `__proto__`…). */
+const own = <T>(table: Record<string, T>, k: string): T | undefined => (Object.hasOwn(table, k) ? table[k] : undefined);
+/** Any letter of the Arabic script, which Urdu is written in. */
+const URDU_LETTER = /\p{Script=Arabic}/u;
 const CATEGORY_PATH = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 
 /**
@@ -155,7 +159,7 @@ const CATEGORY_PATH = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$
 export function readImport(text: string): { rows: ImportRow[]; problems: string[] } {
   const table = parseCsv(text);
   if (table.length === 0) return { rows: [], problems: ['The file is empty.'] };
-  const columns = table[0]!.map((h) => COLUMNS[columnKey(h)]);
+  const columns = table[0]!.map((h) => own(COLUMNS, columnKey(h)));
   if (!columns.includes('title') && !columns.includes('isbn')) {
     return {
       rows: [],
@@ -166,6 +170,7 @@ export function readImport(text: string): { rows: ImportRow[]; problems: string[
     .map((cells, i) => ({ cells, line: i + 1 }))
     .slice(1)
     .filter(({ cells }) => cells.some((c) => c.trim()));
+  if (lines.length === 0) return { rows: [], problems: ['The file has no books below its first row.'] };
   if (lines.length > MAX_IMPORT_ROWS) {
     return {
       rows: [],
@@ -191,15 +196,30 @@ export function readImport(text: string): { rows: ImportRow[]; problems: string[
     }
     const title = get('title') || null;
     if (!isbn && !title && !rawIsbn) errors.push('Needs a title or an ISBN');
+    // The editor's own lengths, so a book saved here can be saved again there.
+    if (title && title.length > 300) errors.push('Title: up to 300 characters');
+    const titleUr = get('titleUr') || null;
+    if (titleUr && titleUr.length > 300) errors.push('Title (Urdu): up to 300 characters');
+    // Excel's plain "CSV" turns Urdu into question marks, which read as valid text.
+    else if (titleUr && !URDU_LETTER.test(titleUr)) {
+      errors.push('Title (Urdu): no Urdu letters. If they show as ?, save the file as “CSV UTF-8” and choose it again');
+    }
+    const authors = get('author')
+      .split(';')
+      .map((a) => a.trim())
+      .filter(Boolean);
+    if (authors.some((a) => a.length > 200)) errors.push('Author: each name up to 200 characters');
+    const publisher = get('publisher') || null;
+    if (publisher && publisher.length > 200) errors.push('Publisher: up to 200 characters');
 
     const rawLanguage = get('language');
     const languageCode = rawLanguage
-      ? (LANGUAGES[rawLanguage.toLowerCase()] ?? (isLanguageCode(rawLanguage) ? rawLanguage : null))
+      ? (own(LANGUAGES, rawLanguage.toLowerCase()) ?? (isLanguageCode(rawLanguage) ? rawLanguage : null))
       : 'en';
     if (!languageCode) errors.push('Language: use a name like English or Urdu, or a code like en');
 
     const rawFormat = get('format');
-    const format = rawFormat ? FORMATS[columnKey(rawFormat)] : 'PAPERBACK';
+    const format = rawFormat ? own(FORMATS, columnKey(rawFormat)) : 'PAPERBACK';
     if (!format) errors.push('Format: use Paperback, Hardcover, Board book, Spiral-bound, Box set or Other');
 
     const rawPrice = get('price');
@@ -228,14 +248,11 @@ export function readImport(text: string): { rows: ImportRow[]; problems: string[
       line,
       isbn,
       title,
-      titleUr: get('titleUr') || null,
-      authors: get('author')
-        .split(';')
-        .map((a) => a.trim())
-        .filter(Boolean),
+      titleUr,
+      authors,
       languageCode: languageCode ?? 'en',
       format: format ?? 'PAPERBACK',
-      publisher: get('publisher') || null,
+      publisher,
       pricePaisa,
       salePricePaisa,
       stockQty,
