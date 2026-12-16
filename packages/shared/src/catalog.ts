@@ -222,3 +222,13 @@ export interface SearchSuggestions {
   works: Omit<WorkCard, 'editionCount'>[];
   authors: { slug: string; name: string; nameUr: string | null; workCount: number }[];
 }
+
+/** GET /api/v1/sitemap: every page shoppers can open, for the store's sitemap.xml. */
+export interface SitemapResponse {
+  /** Visible books; `updatedAt` is ISO 8601. */
+  works: { slug: string; updatedAt: string }[];
+  /** Visible categories with at least one visible book. */
+  categories: { path: string }[];
+  /** Authors (AUTHOR role) of at least one visible book. */
+  authors: { slug: string }[];
+}

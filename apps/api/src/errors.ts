@@ -42,6 +42,12 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
         error: { code: 'CONFLICT', message: 'Someone saved the same value just now. Check and try again.' },
       });
     }
+    // Removed between a route's check and its write.
+    if (error.code === 'P2025') {
+      return reply
+        .status(404)
+        .send({ error: { code: 'NOT_FOUND', message: 'This record no longer exists. Reload the page.' } });
+    }
     // Too long for its column, a reference that doesn't exist, a check constraint.
     if (['P2000', 'P2003', 'P2004'].includes(error.code)) {
       return reply

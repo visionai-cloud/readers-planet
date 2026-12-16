@@ -2,6 +2,9 @@ import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import type { BookFormat, ContributorRole, Supply } from '@rp/shared/catalog';
 import {
   adminWorksQuerySchema,
+  COVER_MEDIA_TYPES,
+  COVER_TOO_LARGE,
+  MAX_COVER_BYTES,
   LOW_STOCK,
   type AdminCategory,
   editionInputSchema,
@@ -124,6 +127,18 @@ const LANGUAGES = ['en', 'ur', 'ar', 'fa', 'pa', 'sd', 'ps', 'hi'];
 export function languageOptions(current: string): { code: string; name: string }[] {
   const codes = LANGUAGES.includes(current) ? LANGUAGES : [...LANGUAGES, current];
   return codes.map((code) => ({ code, name: languageName(code) }));
+}
+
+/**
+ * Why a chosen cover file can't be uploaded, or null. A file of unknown type (some systems have no WebP type) goes
+ * up anyway: the API reads the type from the file itself.
+ */
+export function coverFileProblem(file: { type: string; size: number }): string | null {
+  if (file.type && !(COVER_MEDIA_TYPES as readonly string[]).includes(file.type)) {
+    return 'Choose a JPEG, PNG or WebP image.';
+  }
+  if (file.size > MAX_COVER_BYTES) return COVER_TOO_LARGE;
+  return null;
 }
 
 // The book form.

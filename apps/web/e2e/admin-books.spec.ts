@@ -97,6 +97,29 @@ test('staff change a price and the stock, and hide an edition', async ({ page })
   await expect(editions).toContainText('Rs 999');
   await expect(editions).toContainText('Low: 3 left');
 
+  // A cover: the wrong kind of file is refused before uploading; an image is stored and can be removed.
+  await page.getByRole('button', { name: /^Edit .* edition$/ }).click();
+  const panel = page.getByRole('dialog');
+  await panel.getByLabel('Upload a cover').setInputFiles({
+    name: 'cover.gif',
+    mimeType: 'image/gif',
+    buffer: Buffer.from('GIF89a'),
+  });
+  await expect(panel.getByRole('alert')).toHaveText('Choose a JPEG, PNG or WebP image.');
+  await panel.getByLabel('Upload a cover').setInputFiles({
+    name: 'cover.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000, 9)]),
+  });
+  await expect(panel.getByRole('status')).toHaveText('Cover saved.');
+  await expect(panel.getByText('Shown on the store.')).toBeVisible();
+  const stored = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
+  expect(stored.some((path) => /^editions\/[0-9a-f-]{36}\/[0-9a-f]{16}\.jpg$/.test(path))).toBe(true);
+  await panel.getByRole('button', { name: 'Remove cover' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Cover removed.');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+
   await page.getByRole('button', { name: /^Edit .* edition$/ }).click();
   await page.getByRole('dialog').getByLabel('Show on the store').uncheck();
   await page.getByRole('dialog').getByRole('button', { name: 'Save edition' }).click();

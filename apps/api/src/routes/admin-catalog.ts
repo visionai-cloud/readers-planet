@@ -1,10 +1,13 @@
 import type { PrismaClient } from '@rp/db';
 import {
   adminWorksQuerySchema,
+  COVER_MEDIA_TYPES,
+  COVER_TOO_LARGE,
   contributorInputSchema,
   editionInputSchema,
   editionPatchSchema,
   lookupQuerySchema,
+  MAX_COVER_BYTES,
   publisherInputSchema,
   workInputSchema,
   workPatchSchema,
@@ -14,7 +17,7 @@ import {
   type WorkInput,
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyError, FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   allCategories,
@@ -30,6 +33,8 @@ import {
   updateEdition,
   updateWork,
 } from '../catalog/admin';
+import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
+import { ApiProblem, errorHandler } from '../errors';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -39,8 +44,12 @@ type Id = { id: string };
  * clears the category cache, so the store's category counts follow at once; the storefront's own cache (60 s) shows
  * other changes within a minute.
  */
-export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
+export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?: CoverStore }> = async (
+  app,
+  { db, covers = unavailableCoverStore },
+) => {
   const changed = () => app.categoryCache.invalidate();
+  app.register(coverRoutes, { db, covers });
 
   app.get('/works', { schema: { querystring: adminWorksQuerySchema } }, async (request) =>
     listAdminWorks(db, request.query as AdminWorksQuery),
@@ -97,4 +106,49 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient }> = asyn
   );
 
   app.get('/categories', async () => ({ categories: await allCategories(db) }));
+};
+
+/**
+ * An edition's front cover: PUT the image itself (JPEG, PNG or WebP, up to 5 MB), or DELETE to go back to the drawn
+ * cover. The file's type is read from its bytes and the browser's guess (from the file name) is ignored, so a PNG
+ * saved as .jpg is stored as the PNG it is. Old images stay in the bucket: their addresses may still be cached.
+ * Covers don't change what the store lists, so the category cache is left alone.
+ */
+const coverRoutes: FastifyPluginAsync<{ db: PrismaClient; covers: CoverStore }> = async (app, { db, covers }) => {
+  // Images (or bytes of unknown type) only in this scope; other catalog routes keep taking JSON alone.
+  app.addContentTypeParser(
+    [...COVER_MEDIA_TYPES, 'application/octet-stream'],
+    { parseAs: 'buffer' },
+    (_r, body, done) => done(null, body),
+  );
+  const tooLarge = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) =>
+    error.code === 'FST_ERR_CTP_BODY_TOO_LARGE'
+      ? reply.status(413).send({ error: { code: 'TOO_LARGE', message: COVER_TOO_LARGE } })
+      : errorHandler(error, request, reply);
+  const edition = async (id: string) => {
+    if (!(await db.edition.findUnique({ where: { id }, select: { id: true } }))) throw notFound('Edition');
+  };
+
+  app.put(
+    '/editions/:id/cover',
+    { schema: { params: idParams }, bodyLimit: MAX_COVER_BYTES, errorHandler: tooLarge },
+    async (request) => {
+      const { id } = request.params as Id;
+      const file = Buffer.isBuffer(request.body) ? request.body : null;
+      const kind = file && imageKind(file);
+      if (!file || !kind) throw new ApiProblem(400, 'NOT_AN_IMAGE', 'This file isn’t a JPEG, PNG or WebP image.');
+      await edition(id);
+      const coverPath = coverPathFor(id, file, kind);
+      await covers.put(coverPath, file, COVER_TYPES[kind]);
+      await db.edition.update({ where: { id }, data: { coverPath } });
+      return { coverPath };
+    },
+  );
+
+  app.delete('/editions/:id/cover', { schema: { params: idParams } }, async (request) => {
+    const { id } = request.params as Id;
+    await edition(id);
+    await db.edition.update({ where: { id }, data: { coverPath: null } });
+    return { coverPath: null };
+  });
 };

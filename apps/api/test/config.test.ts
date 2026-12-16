@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authSettings, loadConfig } from '../src/config';
+import { authSettings, coverStore, loadConfig } from '../src/config';
 
 const DATABASE_URL = 'postgresql://app:s3cret-password@db.internal:5432/readers_planet';
 
@@ -92,5 +92,20 @@ describe('loadConfig', () => {
     });
     expect(prod('http://192.168.1.20:8080').secureCookies).toBe(false);
     expect(authSettings(loadConfig({ DATABASE_URL })).secureCookies).toBe(false);
+  });
+
+  it('takes the Supabase URL and server key together for cover uploads, or neither', () => {
+    const db = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+    expect(coverStore(loadConfig(db))).toBeUndefined();
+    const both = loadConfig({
+      ...db,
+      SUPABASE_URL: 'https://abc.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40),
+    });
+    expect(coverStore(both)).toBeDefined();
+    expect(() => loadConfig({ ...db, SUPABASE_URL: 'https://abc.supabase.co' })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+    expect(() => loadConfig({ ...db, SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40) })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+    // Compose passes unset variables as empty strings: the same as not set.
+    expect(coverStore(loadConfig({ ...db, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' }))).toBeUndefined();
   });
 });

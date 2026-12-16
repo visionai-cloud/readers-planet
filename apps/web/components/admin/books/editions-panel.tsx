@@ -16,6 +16,7 @@ import {
 import { adminSend } from '@/lib/admin-client';
 import { editionLabel, formatLabel } from '@/lib/edition';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '../fields';
+import { CoverField } from './cover-field';
 import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
 import { DISCARD_QUESTION, focusFirstError, useUnsavedWarning } from '../use-form-guard';
@@ -193,6 +194,11 @@ function EditionFormView({
       </SheetHeader>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4">
+        {edition ? (
+          <CoverField work={work} edition={edition} />
+        ) : (
+          <p className="text-sm text-ink-3">Add the edition first, then upload its cover.</p>
+        )}
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField label="Title as printed" required maxLength={300} {...field('titleAsPrinted')} />
           <TextField

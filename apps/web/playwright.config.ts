@@ -4,6 +4,10 @@ import { defineConfig, devices } from '@playwright/test';
 // database: E2E_DATABASE_URL, or the local Compose Postgres. Never point this at Supabase.
 const databaseUrl = process.env.E2E_DATABASE_URL ?? 'postgresql://rp:rp@localhost:56432/readers_planet';
 
+// A stand-in for Supabase Storage (e2e/fake-storage.mjs), so cover uploads run end to end without the real one.
+const FAKE_STORAGE = 'http://localhost:54999';
+const FAKE_STORAGE_KEY = 'e2e-only-service-role-key';
+
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
@@ -37,7 +41,16 @@ export default defineConfig({
         // Test-only sign-in settings: the API runs in production mode here, which requires both.
         BETTER_AUTH_SECRET: 'e2e-only-secret-'.padEnd(40, 'x'),
         SITE_URL: 'http://localhost:3000',
+        // Cover uploads go to the fake Storage below.
+        SUPABASE_URL: FAKE_STORAGE,
+        SUPABASE_SERVICE_ROLE_KEY: FAKE_STORAGE_KEY,
       },
+    },
+    {
+      command: 'node e2e/fake-storage.mjs',
+      url: `${FAKE_STORAGE}/health`,
+      reuseExistingServer: !process.env.CI,
+      env: { PORT: '54999', SERVICE_KEY: FAKE_STORAGE_KEY },
     },
     {
       command: 'pnpm start',

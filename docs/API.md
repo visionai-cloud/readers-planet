@@ -74,10 +74,22 @@ counts follow at once; other storefront pages follow within a minute (their own 
   people (by name, Urdu name or other spelling, matched as the store's search matches them, closest first) and
   publishers (by name or Urdu name) for the editor. Up to 20 each.
 - `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name).
+- `PUT /editions/:id/cover`: the edition's front cover. The body is the image itself, sent as `image/jpeg`,
+  `image/png`, `image/webp` or `application/octet-stream` (other types `415`). Its real type is read from its bytes,
+  whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,
+  so a new image gets a new address. Answers `{ coverPath }`. `503 COVERS_UNAVAILABLE` when the API has no
+  `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. The old image stays in the bucket.
 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
 
 ## Catalog (public, `cache-control: public, max-age=60`)
+
+### `GET /api/v1/sitemap`
+
+Every page shoppers can open, for the store's `sitemap.xml`: `{ works: [{ slug, updatedAt }], categories: [{ path }],
+authors: [{ slug }] }`. Same visibility rule as the pages: visible books, visible categories with at least one visible
+book, and authors (AUTHOR role) of a visible book. `cache-control: public, max-age=3600`.
 
 ### `GET /api/v1/categories`
 

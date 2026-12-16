@@ -4,6 +4,7 @@ import type { ZodType } from 'zod';
 import { createAuth, type AuthSettings } from './auth';
 import { errorHandler, notFoundHandler } from './errors';
 import { categoryCache, type CategoryCache } from './catalog/categories';
+import type { CoverStore } from './catalog/covers';
 import { adminRoutes, staffGuard } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
@@ -17,6 +18,8 @@ export interface AppDeps {
   auth: AuthSettings;
   /** Proxies to believe about the client address (config: TRUST_PROXY). */
   trustProxy?: boolean | string;
+  /** Where cover images go (config: coverStore). Without one, uploads answer 503. */
+  covers?: CoverStore;
 }
 
 /** Builds the API without starting it, so tests can call it with app.inject(). */
@@ -26,6 +29,7 @@ export function buildApp({
   version = 'dev',
   auth: authSettings,
   trustProxy = false,
+  covers,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     trustProxy,
@@ -54,7 +58,7 @@ export function buildApp({
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
-  app.register(adminRoutes, { prefix: '/api/v1/admin', db });
+  app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers });
   return app;
 }
 

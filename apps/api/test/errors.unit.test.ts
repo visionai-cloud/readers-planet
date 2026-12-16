@@ -39,4 +39,11 @@ describe('database rule errors', () => {
     expect(status).toBe(500);
     expect(JSON.stringify(body)).not.toContain('database said no');
   });
+
+  it('answer 404 when the record was removed between the check and the write', async () => {
+    expect(await answer(prismaError('P2025'))).toEqual({
+      status: 404,
+      body: { error: { code: 'NOT_FOUND', message: 'This record no longer exists. Reload the page.' } },
+    });
+  });
 });

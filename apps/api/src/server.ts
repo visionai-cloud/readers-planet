@@ -1,19 +1,22 @@
 import { createPrismaClient } from '@rp/db';
 import { buildApp } from './app';
-import { authSettings, loadConfig } from './config';
+import { authSettings, coverStore, loadConfig } from './config';
 import { loadLocalEnv } from './local-env';
 
 loadLocalEnv();
 
 const config = loadConfig(process.env);
 const db = createPrismaClient(config.DATABASE_URL, { poolMax: config.DB_POOL_MAX });
+const covers = coverStore(config);
 const app = buildApp({
   db,
   logLevel: config.LOG_LEVEL,
   version: process.env.APP_VERSION ?? 'dev',
   auth: authSettings(config),
   trustProxy: config.TRUST_PROXY,
+  covers,
 });
+if (!covers) app.log.warn('Supabase Storage is not configured: cover uploads will answer 503');
 app.addHook('onClose', () => db.$disconnect());
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

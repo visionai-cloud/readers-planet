@@ -12,21 +12,18 @@ function failureMessage(status: number, code: string | undefined, message: strin
   return message;
 }
 
-/**
- * A change to the catalog from the admin, in the browser: JSON to the same-site admin API (/api/v1/admin/catalog/…),
- * with the session cookie. Problems come back as a message for the form and messages for the fields they name.
- */
-export async function adminSend<T = unknown>(
-  method: 'POST' | 'PATCH',
+/** Sends a request to the same-site admin API (/api/v1/admin/catalog/…) with the session cookie, and reads the answer. */
+async function request<T>(
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
-  body: object,
-  fetchImpl: typeof fetch = fetch,
+  body: { data: BodyInit; type: string } | undefined,
+  fetchImpl: typeof fetch,
 ): Promise<SendResult<T>> {
   try {
     const res = await fetchImpl(`/api/v1/admin/catalog/${path}`, {
       method,
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(body),
+      headers: { accept: 'application/json', ...(body ? { 'content-type': body.type } : {}) },
+      ...(body ? { body: body.data } : {}),
     });
     const data = (await res.json().catch(() => null)) as
       (T & { error?: { code?: string; message?: string; issues?: { path: string; message: string }[] } }) | null;
@@ -41,6 +38,21 @@ export async function adminSend<T = unknown>(
     return { ok: false, message: 'The admin can’t be reached. Check your connection and try again.', errors: {} };
   }
 }
+
+/**
+ * A change to the catalog from the admin, in the browser: JSON (none for DELETE). Problems come back as a message for
+ * the form and messages for the fields they name.
+ */
+export const adminSend = <T = unknown>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: object,
+  fetchImpl: typeof fetch = fetch,
+) => request<T>(method, path, body && { data: JSON.stringify(body), type: 'application/json' }, fetchImpl);
+
+/** A file (a cover image) PUT as it is, with its own content type (bytes of unknown type when it has none). */
+export const adminUpload = <T = unknown>(path: string, file: Blob, fetchImpl: typeof fetch = fetch) =>
+  request<T>('PUT', path, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);
 
 /** A lookup for the editor (people, publishers), by what staff typed. Empty when it fails: the picker says so. */
 export async function adminLookup<T>(

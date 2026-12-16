@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { adminSend } from './admin-client';
+import { adminSend, adminUpload } from './admin-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -52,5 +52,53 @@ describe('adminSend', () => {
       message: 'The admin can’t be reached. Check your connection and try again.',
       errors: {},
     });
+  });
+});
+
+describe('adminUpload', () => {
+  it('sends the file itself with its own type, and gives back the answer', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { coverPath: 'editions/e1/abc.jpg' }));
+    const file = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    await expect(adminUpload('editions/e1/cover', file, fetchImpl)).resolves.toEqual({
+      ok: true,
+      data: { coverPath: 'editions/e1/abc.jpg' },
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/admin/catalog/editions/e1/cover');
+    expect(init.method).toBe('PUT');
+    expect(init.body).toBe(file);
+    expect(new Headers(init.headers).get('content-type')).toBe('image/jpeg');
+  });
+
+  it('sends a file of unknown type as plain bytes (the API reads the type from the file)', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { coverPath: 'editions/e1/abc.webp' }));
+    await adminUpload('editions/e1/cover', new Blob([new Uint8Array([1])]), fetchImpl);
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(new Headers(init.headers).get('content-type')).toBe('application/octet-stream');
+  });
+
+  it("says what was wrong with the file in the API's words", async () => {
+    const fetchImpl = async () =>
+      json(413, { error: { code: 'TOO_LARGE', message: 'Covers can be up to 5 MB. Save it smaller and try again.' } });
+    await expect(
+      adminUpload('editions/e1/cover', new Blob(['x'], { type: 'image/png' }), fetchImpl),
+    ).resolves.toMatchObject({
+      ok: false,
+      message: 'Covers can be up to 5 MB. Save it smaller and try again.',
+    });
+  });
+});
+
+describe('adminSend DELETE', () => {
+  it('sends no body and no content type', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { coverPath: null }));
+    await expect(adminSend('DELETE', 'editions/e1/cover', undefined, fetchImpl)).resolves.toEqual({
+      ok: true,
+      data: { coverPath: null },
+    });
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.method).toBe('DELETE');
+    expect(init.body).toBeUndefined();
+    expect(new Headers(init.headers).has('content-type')).toBe(false);
   });
 });
