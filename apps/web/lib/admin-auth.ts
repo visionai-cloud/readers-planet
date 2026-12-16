@@ -29,6 +29,8 @@ const MESSAGES: Record<string, string> = {
     'That code didn’t work. Use the newest code in your authenticator app, and check your phone’s clock is set automatically.',
   INVALID_BACKUP_CODE: 'That backup code didn’t work. Each one works only once.',
   INVALID_TWO_FACTOR_COOKIE: 'This sign-in took too long. Start again with your email and password.',
+  INVALID_PASSWORD: 'That password isn’t right. Type it again.',
+  TOTP_ALREADY_ENABLED: 'Your authenticator app is already set up. Sign in with a code from it.',
 };
 
 /** Plain words for a failed sign-in step, saying what to do next. */
@@ -52,4 +54,48 @@ export function qrPath(modules: boolean[][], border: number): string {
     }),
   );
   return path;
+}
+
+export type GateDecision = { kind: 'continue' } | { kind: 'redirect'; to: string };
+
+/**
+ * What the proxy does with the gate's answer for the admin page at `here` (path and query): send the person to sign-in
+ * or set-up with `?next=here`, so they come back to it, or let the page render (staff, or the staff-only and
+ * unavailable views, which the layout shows in place).
+ */
+export function adminGate(route: StaffRoute, here: string): GateDecision {
+  if (route.kind !== 'redirect') return { kind: 'continue' };
+  const [path, query = ''] = route.to.split('?');
+  const params = new URLSearchParams(query);
+  params.set('next', here);
+  return { kind: 'redirect', to: `${path}?${params}` };
+}
+
+export interface StaffMember {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface StaffHeader {
+  route: StaffRoute;
+  staff?: StaffMember | null;
+}
+
+/** Request header from the proxy to the admin pages: the gate's answer, so the page doesn't ask the API again. */
+export const STAFF_HEADER = 'x-rp-staff';
+
+/** Header values must be Latin-1 (a staff name may be in Urdu): URL-encoded JSON. */
+export const encodeStaffHeader = (value: StaffHeader) => encodeURIComponent(JSON.stringify(value));
+
+const ROUTE_KINDS = new Set(['staff', 'redirect', 'forbidden', 'unavailable']);
+
+export function decodeStaffHeader(raw: string | null): StaffHeader | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(decodeURIComponent(raw)) as StaffHeader;
+    return ROUTE_KINDS.has(value?.route?.kind) ? value : null;
+  } catch {
+    return null;
+  }
 }

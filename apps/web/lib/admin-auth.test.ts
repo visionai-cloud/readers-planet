@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { authErrorMessage, groupedKey, qrPath, safeNext, secretOf, staffRoute } from './admin-auth';
+import {
+  adminGate,
+  authErrorMessage,
+  decodeStaffHeader,
+  encodeStaffHeader,
+  groupedKey,
+  qrPath,
+  safeNext,
+  secretOf,
+  staffRoute,
+} from './admin-auth';
 
 describe('staffRoute', () => {
   it('sends each answer of GET /api/v1/admin/me where it belongs', () => {
@@ -41,6 +51,11 @@ describe('authErrorMessage', () => {
     expect(authErrorMessage(401, 'INVALID_TWO_FACTOR_COOKIE')).toMatch(/Start again/);
     expect(authErrorMessage(500, null)).toMatch(/Something went wrong/);
   });
+
+  it('says when the password typed at set-up is wrong, and when the app is set up already', () => {
+    expect(authErrorMessage(400, 'INVALID_PASSWORD')).toBe('That password isn’t right. Type it again.');
+    expect(authErrorMessage(400, 'TOTP_ALREADY_ENABLED')).toMatch(/already set up/);
+  });
 });
 
 describe('the authenticator key', () => {
@@ -64,5 +79,48 @@ describe('qrPath', () => {
         4,
       ),
     ).toBe('M4 4h1v1h-1zM5 5h1v1h-1z');
+  });
+});
+
+describe('adminGate', () => {
+  it('lets staff through, and returns people to the page they asked for after signing in or setting up', () => {
+    expect(adminGate({ kind: 'staff' }, '/admin')).toEqual({ kind: 'continue' });
+    expect(adminGate({ kind: 'redirect', to: '/admin/sign-in' }, '/admin/books?page=3')).toEqual({
+      kind: 'redirect',
+      to: '/admin/sign-in?next=%2Fadmin%2Fbooks%3Fpage%3D3',
+    });
+    expect(adminGate({ kind: 'redirect', to: '/admin/sign-in?again=1' }, '/admin/books')).toEqual({
+      kind: 'redirect',
+      to: '/admin/sign-in?again=1&next=%2Fadmin%2Fbooks',
+    });
+    expect(adminGate({ kind: 'redirect', to: '/admin/two-factor' }, '/admin')).toEqual({
+      kind: 'redirect',
+      to: '/admin/two-factor?next=%2Fadmin',
+    });
+  });
+
+  it('shows the staff-only and unavailable pages in place', () => {
+    expect(adminGate({ kind: 'forbidden' }, '/admin')).toEqual({ kind: 'continue' });
+    expect(adminGate({ kind: 'unavailable' }, '/admin')).toEqual({ kind: 'continue' });
+  });
+});
+
+describe('the staff header from the proxy', () => {
+  it('carries the gate’s answer to the page, Urdu names included (headers allow only Latin-1)', () => {
+    const value = encodeStaffHeader({
+      route: { kind: 'staff' },
+      staff: { id: '1', email: 'a@b.test', name: 'عائشہ خان' },
+    });
+    expect(value).toMatch(/^[\x20-\x7e]+$/);
+    expect(decodeStaffHeader(value)).toEqual({
+      route: { kind: 'staff' },
+      staff: { id: '1', email: 'a@b.test', name: 'عائشہ خان' },
+    });
+  });
+
+  it('is ignored when missing or malformed', () => {
+    expect(decodeStaffHeader(null)).toBeNull();
+    expect(decodeStaffHeader('%7Bnot json')).toBeNull();
+    expect(decodeStaffHeader(encodeURIComponent(JSON.stringify({ route: { kind: 'boss' } })))).toBeNull();
   });
 });

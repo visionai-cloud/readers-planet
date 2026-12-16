@@ -43,7 +43,7 @@ async function signInWithPassword(page: Page, email: string) {
 
 test('visitors are sent to sign-in, and the admin stays out of search engines', async ({ page }) => {
   await page.goto('/admin');
-  await expect(page).toHaveURL('/admin/sign-in');
+  await expect(page).toHaveURL('/admin/sign-in?next=%2Fadmin');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Staff sign-in');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
 });
@@ -64,9 +64,9 @@ test('a new staff member sets up the app, then signs in with password and code',
 
   // First sign-in: the password alone leads only to setting up the app.
   await signInWithPassword(page, email);
-  await expect(page).toHaveURL('/admin/two-factor');
+  await expect(page).toHaveURL('/admin/two-factor?next=%2Fadmin');
   await page.goto('/admin');
-  await expect(page).toHaveURL('/admin/two-factor');
+  await expect(page).toHaveURL('/admin/two-factor?next=%2Fadmin');
 
   await page.getByLabel('Your password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Start set-up' }).click();
@@ -84,7 +84,7 @@ test('a new staff member sets up the app, then signs in with password and code',
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/admin/sign-in');
   await page.goto('/admin');
-  await expect(page).toHaveURL('/admin/sign-in');
+  await expect(page).toHaveURL('/admin/sign-in?next=%2Fadmin');
 
   // From now on: password, then the code (the next 30-second step, as the app would show soon after).
   await signInWithPassword(page, email);
@@ -94,4 +94,85 @@ test('a new staff member sets up the app, then signs in with password and code',
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL('/admin');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, E2E Staff');
+});
+
+/** A staff member who has set up the app, signed in at /admin. Returns their email and authenticator key. */
+async function enrolledStaff(page: Page) {
+  const email = createStaff();
+  await signInWithPassword(page, email);
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Start set-up' }).click();
+  const key = (await page.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
+  await page.getByLabel('Code from your authenticator app').fill(totp(key));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'I’ve saved them, continue' }).click();
+  await expect(page).toHaveURL('/admin');
+  return { email, key };
+}
+
+test('a link into the admin returns to that page after signing in', async ({ page }) => {
+  const { email, key } = await enrolledStaff(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/admin/sign-in');
+
+  await page.goto('/admin?tab=orders');
+  await expect(page).toHaveURL('/admin/sign-in?next=%2Fadmin%3Ftab%3Dorders');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Code from your authenticator app').fill(totp(key, Date.now() + 30_000));
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL('/admin?tab=orders');
+});
+
+test('in-app navigation is checked too, not only full page loads', async ({ page }) => {
+  // The request Next.js makes when moving between admin pages without a reload.
+  const res = await page.request.get('/admin', { headers: { rsc: '1' }, maxRedirects: 0 });
+  expect(res.status()).toBe(307);
+  expect(res.headers()['location']).toMatch(/^\/admin\/sign-in\?next=/);
+});
+
+test('the renewed session cookie reaches the browser when an admin page loads', async ({ page }) => {
+  const { email } = await enrolledStaff(page);
+  // An hour and a minute into the session: Better Auth renews it on the next check.
+  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
+    cwd: new URL('../../..', import.meta.url),
+    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
+    input: `UPDATE "Session" SET "expiresAt" = now() + interval '10 hours 59 minutes' WHERE "userId" = (SELECT id FROM "User" WHERE email = '${email}');`,
+    stdio: 'pipe',
+  });
+  const res = await page.goto('/admin');
+  expect((await res!.headerValues('set-cookie')).some((c) => c.startsWith('rp.session_token='))).toBe(true);
+});
+
+test('a sign-out that fails says so, and leaves the button usable', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.route('**/api/auth/sign-out', (route) => route.fulfill({ status: 503, body: '' }));
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'sign' })).toHaveText(/didn’t sign you out/);
+  await expect(page).toHaveURL('/admin');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+});
+
+test('set-up explains a mistyped password, and says when copying the backup codes failed', async ({ page }) => {
+  // A browser that refuses clipboard access (an http address, or permission denied).
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+    });
+  });
+  const email = createStaff();
+  await signInWithPassword(page, email);
+  await page.getByLabel('Your password').fill('not my password at all');
+  await page.getByRole('button', { name: 'Start set-up' }).click();
+  await expect(page.locator('form').getByRole('alert')).toHaveText('That password isn’t right. Type it again.');
+
+  await page.getByLabel('Your password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Start set-up' }).click();
+  const key = (await page.getByTestId('setup-key').textContent())!.replace(/\s/g, '');
+  await page.getByLabel('Code from your authenticator app').fill(totp(key));
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await page.getByRole('button', { name: 'Copy codes' }).click();
+  await expect(page.getByText(/Couldn’t copy/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copied' })).toHaveCount(0);
 });

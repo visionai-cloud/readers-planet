@@ -1,13 +1,9 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
-import { staffRoute, type StaffRoute } from './admin-auth';
+import { decodeStaffHeader, STAFF_HEADER, staffRoute, type StaffMember, type StaffRoute } from './admin-auth';
 import { apiUrl } from './api-url';
 
-export interface StaffMember {
-  id: string;
-  email: string;
-  name: string;
-}
+export type { StaffMember };
 
 /**
  * Who is signed in, asked of the API (GET /api/v1/admin/me) with this request's cookies, and where the page should go.
@@ -29,3 +25,13 @@ export const currentStaff = cache(async (): Promise<{ route: StaffRoute; staff: 
     return { route: { kind: 'unavailable' }, staff: null };
   }
 });
+
+/**
+ * The gate's answer for this admin page: handed over by the proxy (proxy.ts) in a request header, or, if the proxy
+ * didn't run for this path, asked of the API here.
+ */
+export async function staffForPage(): Promise<{ route: StaffRoute; staff: StaffMember | null }> {
+  const fromProxy = decodeStaffHeader((await headers()).get(STAFF_HEADER));
+  if (fromProxy) return { route: fromProxy.route, staff: fromProxy.staff ?? null };
+  return currentStaff();
+}

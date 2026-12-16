@@ -21,6 +21,3 @@ export function totp(secret: string, time = Date.now()): string {
   const value = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
   return value.toString().padStart(6, '0');
 }
-
-/** The secret in an otpauth:// URI (what the QR code holds). */
-export const secretOf = (totpURI: string) => new URL(totpURI).searchParams.get('secret')!;

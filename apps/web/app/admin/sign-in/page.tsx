@@ -15,7 +15,8 @@ export default async function SignInPage({ searchParams }: Props) {
   const { route } = await currentStaff();
   // Already in: go on. Signed in but the app isn't set up: set it up.
   if (route.kind === 'staff') redirect(next);
-  if (route.kind === 'redirect' && route.to === '/admin/two-factor') redirect(route.to);
+  if (route.kind === 'redirect' && route.to === '/admin/two-factor')
+    redirect(`${route.to}?${new URLSearchParams({ next })}`);
 
   return (
     <AuthCard title="Staff sign-in">

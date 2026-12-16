@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { authPost } from '@/lib/auth-client';
 import { Field, FormError } from './auth-card';
+import { useAuthForm } from './use-auth-form';
 
 type Step = 'password' | 'code' | 'backup';
 
@@ -15,21 +16,12 @@ type Step = 'password' | 'code' | 'backup';
 export function SignInForm({ next, again }: { next: string; again: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('password');
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { error, setError, pending, submit } = useAuthForm();
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (step !== 'password') codeInput.current?.focus();
   }, [step]);
-
-  const submit = async (e: FormEvent<HTMLFormElement>, run: (form: FormData) => Promise<void>) => {
-    e.preventDefault();
-    setPending(true);
-    setError(null);
-    await run(new FormData(e.currentTarget));
-    setPending(false);
-  };
 
   const signedIn = () => {
     router.replace(next);
@@ -48,8 +40,8 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
             });
             if (!res.ok) return setError(res.message);
             if (res.data?.twoFactorRedirect) return setStep('code');
-            // No authenticator app yet: setting it up comes first.
-            router.replace('/admin/two-factor');
+            // No authenticator app yet: setting it up comes first, then on to the page asked for.
+            router.replace(`/admin/two-factor?${new URLSearchParams({ next })}`);
           })
         }
       >

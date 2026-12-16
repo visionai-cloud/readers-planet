@@ -1,12 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { encode } from 'uqr';
 import { Button } from '@/components/ui/button';
 import { groupedKey, qrPath, secretOf } from '@/lib/admin-auth';
 import { authPost } from '@/lib/auth-client';
 import { Field, FormError } from './auth-card';
+import { useAuthForm } from './use-auth-form';
 
 type Setup = { totpURI: string; backupCodes: string[] };
 
@@ -36,21 +37,12 @@ function QrCode({ value }: { value: string }) {
  * Setting up the authenticator app, once per staff member: confirm the password, scan the code (or type the key), prove
  * it works with a code, then keep the backup codes. Until this is done the admin stays closed.
  */
-export function TwoFactorSetup() {
+export function TwoFactorSetup({ next }: { next: string }) {
   const router = useRouter();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const submit = async (e: FormEvent<HTMLFormElement>, run: (form: FormData) => Promise<void>) => {
-    e.preventDefault();
-    setPending(true);
-    setError(null);
-    await run(new FormData(e.currentTarget));
-    setPending(false);
-  };
+  const { error, setError, pending, submit } = useAuthForm();
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   if (!setup) {
     return (
@@ -149,11 +141,16 @@ export function TwoFactorSetup() {
           variant="outline"
           size="sm"
           onClick={async () => {
-            await navigator.clipboard.writeText(text).catch(() => {});
-            setCopied(true);
+            try {
+              await navigator.clipboard.writeText(text);
+              setCopy('copied');
+            } catch {
+              // No clipboard on an http address, or permission refused: say so, never pretend.
+              setCopy('failed');
+            }
           }}
         >
-          {copied ? 'Copied' : 'Copy codes'}
+          {copy === 'copied' ? 'Copied' : 'Copy codes'}
         </Button>
         <a
           download="readers-planet-backup-codes.txt"
@@ -163,10 +160,13 @@ export function TwoFactorSetup() {
           Download as a text file
         </a>
       </div>
+      <p role="status" className="text-sm font-semibold text-bad empty:hidden">
+        {copy === 'failed' ? 'Couldn’t copy the codes here. Download the file, or write them down.' : ''}
+      </p>
       <Button
         type="button"
         onClick={() => {
-          router.replace('/admin');
+          router.replace(next);
           router.refresh();
         }}
       >
