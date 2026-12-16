@@ -1,6 +1,7 @@
 import { fieldErrors } from './admin-books';
 
-export type SendResult<T> = { ok: true; data: T } | { ok: false; message: string; errors: Record<string, string> };
+export type SendResult<T> =
+  { ok: true; data: T } | { ok: false; message: string; errors: Record<string, string>; code?: string };
 
 const SIGNED_OUT = 'You’ve been signed out. Sign in again in another tab, then save again.';
 
@@ -15,7 +16,7 @@ function failureMessage(status: number, code: string | undefined, message: strin
   return message;
 }
 
-/** Sends a request to the same-site admin API (/api/v1/admin/catalog/…) with the session cookie, and reads the answer. */
+/** Sends a request to the same-site admin API (/api/v1/admin/…) with the session cookie, and reads the answer. */
 async function request<T>(
   method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -23,7 +24,7 @@ async function request<T>(
   fetchImpl: typeof fetch,
 ): Promise<SendResult<T>> {
   try {
-    const res = await fetchImpl(`/api/v1/admin/catalog/${path}`, {
+    const res = await fetchImpl(`/api/v1/admin/${path}`, {
       method,
       headers: { accept: 'application/json', ...(body ? { 'content-type': body.type } : {}) },
       ...(body ? { body: body.data } : {}),
@@ -36,6 +37,7 @@ async function request<T>(
       ok: false,
       message: failureMessage(res.status, error?.code, error?.message),
       errors: fieldErrors(error?.issues),
+      ...(error?.code ? { code: error.code } : {}),
     };
   } catch {
     return { ok: false, message: 'The admin can’t be reached. Check your connection and try again.', errors: {} };
@@ -51,11 +53,19 @@ export const adminSend = <T = unknown>(
   path: string,
   body?: object,
   fetchImpl: typeof fetch = fetch,
+) => adminApi<T>(method, `catalog/${path}`, body, fetchImpl);
+
+/** Any change through the admin API (/api/v1/admin/…): orders, delivery zones. JSON in, as for the catalog. */
+export const adminApi = <T = unknown>(
+  method: 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: object,
+  fetchImpl: typeof fetch = fetch,
 ) => request<T>(method, path, body && { data: JSON.stringify(body), type: 'application/json' }, fetchImpl);
 
 /** A file (a cover image) PUT as it is, with its own content type (bytes of unknown type when it has none). */
 export const adminUpload = <T = unknown>(path: string, file: Blob, fetchImpl: typeof fetch = fetch) =>
-  request<T>('PUT', path, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);
+  request<T>('PUT', `catalog/${path}`, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);
 
 /** A lookup for the editor (people, publishers), by what staff typed. Empty when it fails: the picker says so. */
 export async function adminLookup<T>(

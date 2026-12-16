@@ -1,17 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { sql } from './db';
 import { createStaff, enrolledStaff, PASSWORD, signInWithPassword } from './staff';
 import { totp } from './totp';
 
-// Staff sign-in, end to end against the real API. Desktop only: sign-in is limited to 5 attempts a minute per address,
-// and both viewports here share one (the counters are cleared before each test, below).
-test.skip(({ isMobile }) => isMobile, 'Desktop only (shared sign-in rate limit)');
-
-/**
- * Sign-in is limited to 5 attempts a minute per address, and every test here signs in from the same one; a rerun or a
- * CI retry within the minute would be refused. Clear the counters first (the API's own tests cover the limit itself).
- */
-test.beforeEach(() => sql('DELETE FROM "RateLimit";'));
+// Staff sign-in, end to end against the real API. Desktop only: the sign-in screens are the same at both sizes, and
+// each test signs in from its own address (fixtures.ts), so the sign-in limit never spills between tests.
+test.skip(({ isMobile }) => isMobile, 'Desktop only');
 
 test('visitors are sent to sign-in, and the admin stays out of search engines', async ({ page }) => {
   await page.goto('/admin');

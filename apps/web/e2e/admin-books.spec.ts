@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { sql } from './db';
 import { watchForErrors } from './errors';
 import { enrolledStaff } from './staff';
@@ -18,10 +18,7 @@ const cleanUp = () =>
        DELETE FROM "Contributor" WHERE name LIKE 'E2E author %';
        DELETE FROM "Publisher" WHERE name LIKE 'E2E publisher %';`);
 
-test.beforeAll(() => {
-  sql('DELETE FROM "RateLimit";');
-  cleanUp();
-});
+test.beforeAll(cleanUp);
 test.afterAll(cleanUp);
 
 test('staff add a book with its author, category and an edition, and it goes on sale', async ({ page }) => {

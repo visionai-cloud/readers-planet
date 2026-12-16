@@ -4,6 +4,7 @@ import type { PrismaClient } from '@rp/db';
 import type { Auth } from '../auth';
 import type { CoverStore } from '../catalog/covers';
 import { adminCatalogRoutes } from './admin-catalog';
+import { adminOrderRoutes } from './admin-orders';
 
 export interface Staff {
   id: string;
@@ -61,6 +62,7 @@ export const adminRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?: CoverS
 ) => {
   app.addHook('onRequest', app.requireStaff);
   app.register(adminCatalogRoutes, { prefix: '/catalog', db, covers });
+  app.register(adminOrderRoutes, { db });
 
   /** Who is signed in: the admin shell's header, and the sign-in page's check. */
   app.get('/me', async (request) => request.staff);

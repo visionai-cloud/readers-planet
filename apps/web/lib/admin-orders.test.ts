@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import {
+  eventLabel,
+  orderStatus,
+  ordersHref,
+  orderTime,
+  parseOrdersQuery,
+  shelfLabel,
+  zoneFromForm,
+  zoneToForm,
+} from './admin-orders';
+
+describe('the orders list address', () => {
+  it('starts on the orders to confirm, and leaves defaults out of links', () => {
+    expect(parseOrdersQuery({})).toEqual({ view: 'to-confirm', page: 1 });
+    expect(parseOrdersQuery({ view: 'bogus', q: ' RP-10532 ', page: '0' })).toEqual({
+      view: 'to-confirm',
+      q: 'RP-10532',
+      page: 1,
+    });
+    expect(ordersHref({ view: 'to-confirm' })).toBe('/admin/orders');
+    expect(ordersHref({ view: 'all', q: 'sana', page: 2 })).toBe('/admin/orders?view=all&q=sana&page=2');
+  });
+});
+
+describe('orderStatus', () => {
+  it('says where an order is, in staff’s words', () => {
+    expect(orderStatus({ status: 'PENDING_CONFIRMATION', fulfilmentStatus: 'UNFULFILLED' })).toEqual({
+      label: 'To confirm',
+      tone: 'warn',
+    });
+    expect(orderStatus({ status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' })).toEqual({
+      label: 'To ship',
+      tone: 'pre',
+    });
+    expect(orderStatus({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' })).toEqual({
+      label: 'Shipped',
+      tone: 'pre',
+    });
+    expect(orderStatus({ status: 'COMPLETED', fulfilmentStatus: 'DELIVERED' })).toEqual({
+      label: 'Delivered',
+      tone: 'ok',
+    });
+    expect(orderStatus({ status: 'CANCELLED', fulfilmentStatus: 'UNFULFILLED' })).toEqual({
+      label: 'Cancelled',
+      tone: 'out',
+    });
+  });
+});
+
+describe('shelfLabel', () => {
+  it('says how many copies came from the shelf and how many to order in', () => {
+    expect(shelfLabel({ quantity: 2, stockTaken: 2 })).toBe('From the shelf');
+    expect(shelfLabel({ quantity: 3, stockTaken: 1 })).toBe('1 from the shelf, 2 to order in');
+    expect(shelfLabel({ quantity: 1, stockTaken: 0 })).toBe('To order in');
+  });
+});
+
+describe('eventLabel', () => {
+  it('names each step in the timeline', () => {
+    expect(eventLabel('placed')).toBe('Order placed');
+    expect(eventLabel('confirmed')).toBe('Confirmed with the customer');
+    expect(eventLabel('cancelled')).toBe('Cancelled');
+    expect(eventLabel('shipped')).toBe('Handed to the courier');
+    // Whether cash was collected is the event's own message: only cash-on-delivery orders say so.
+    expect(eventLabel('delivered')).toBe('Delivered');
+    expect(eventLabel('note')).toBe('Note');
+    expect(eventLabel('something-new')).toBe('something-new');
+  });
+});
+
+describe('orderTime', () => {
+  it('shows times in Pakistan, wherever the server runs', () => {
+    expect(orderTime('2026-12-17T09:05:00.000Z')).toBe('17 Dec 2026, 2:05 pm');
+  });
+});
+
+describe('the delivery zone form', () => {
+  const zone = {
+    id: 'z1',
+    name: 'Lahore',
+    cities: ['Lahore', 'Kasur'],
+    firstKgPaisa: 15_000,
+    extraKgPaisa: 5_050,
+    freeOverPaisa: 300_000,
+    codAllowed: true,
+    etaMinDays: 1,
+    etaMaxDays: 2,
+    sortOrder: 0,
+  };
+
+  it('shows fees in rupees and cities one per line, and reads them back', () => {
+    const form = zoneToForm(zone);
+    expect(form).toMatchObject({
+      cities: 'Lahore\nKasur',
+      firstKg: '150',
+      extraKg: '50.50',
+      freeOver: '3000',
+      etaMin: '1',
+    });
+    const { id: _, ...input } = zone;
+    expect(zoneFromForm(form)).toEqual({ ok: true, data: input });
+  });
+
+  it('reads a blank free-delivery amount as "never free", and says what is wrong', () => {
+    expect(zoneFromForm({ ...zoneToForm(zone), freeOver: '' })).toMatchObject({
+      ok: true,
+      data: { freeOverPaisa: null },
+    });
+    expect(zoneFromForm({ ...zoneToForm(zone), firstKg: 'cheap', etaMin: 'x', name: '' })).toEqual({
+      ok: false,
+      errors: {
+        firstKg: 'Enter an amount in rupees, like 150',
+        etaMin: 'Enter a whole number of days',
+        name: 'Name the zone',
+      },
+    });
+  });
+});

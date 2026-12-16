@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { allowedActions, shipSchema, whatsappConfirmHref, zoneInputSchema } from './admin-orders';
+
+describe('allowedActions', () => {
+  it('follows an order from confirmation to delivery, with cancelling possible until it ships', () => {
+    expect(allowedActions({ status: 'PENDING_CONFIRMATION', fulfilmentStatus: 'UNFULFILLED' })).toEqual([
+      'confirm',
+      'cancel',
+    ]);
+    expect(allowedActions({ status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' })).toEqual(['ship', 'cancel']);
+    expect(allowedActions({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' })).toEqual(['deliver']);
+    expect(allowedActions({ status: 'COMPLETED', fulfilmentStatus: 'DELIVERED' })).toEqual([]);
+    expect(allowedActions({ status: 'CANCELLED', fulfilmentStatus: 'UNFULFILLED' })).toEqual([]);
+  });
+});
+
+describe('whatsappConfirmHref', () => {
+  it('opens a chat with the customer, with the confirmation message written for staff to send', () => {
+    const href = whatsappConfirmHref({
+      phone: '+923001234567',
+      customerName: 'Hamza Ali',
+      number: 10532,
+      totalPaisa: 124_500,
+    });
+    expect(href.startsWith('https://wa.me/923001234567?text=')).toBe(true);
+    expect(decodeURIComponent(href.split('text=')[1]!)).toBe(
+      'Assalam o alaikum Hamza Ali, this is Readers Planet about your order RP-10532 (cash on delivery, Rs 1,245). Can you confirm the order and your address, so we can send it?',
+    );
+  });
+});
+
+describe('whatsappConfirmHref for an order paid online', () => {
+  const online = (paymentStatus: 'PAID' | 'AWAITING_VERIFICATION') =>
+    decodeURIComponent(
+      whatsappConfirmHref({
+        phone: '+923001234567',
+        customerName: 'Sana',
+        number: 10533,
+        totalPaisa: 100_000,
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus,
+      }).split('text=')[1]!,
+    );
+
+  it('says paid only once the payment is in, never before', () => {
+    expect(online('PAID')).toContain('your order RP-10533 (paid, Rs 1,000)');
+    expect(online('AWAITING_VERIFICATION')).toContain('your order RP-10533 (payment not received yet, Rs 1,000)');
+  });
+});
+
+describe('the ship request', () => {
+  it('needs the courier; the tracking number is optional (some couriers give it later)', () => {
+    expect(shipSchema.parse({ courier: ' TCS ', trackingNo: '' })).toEqual({ courier: 'TCS', trackingNo: null });
+    expect(shipSchema.safeParse({ courier: '' }).success).toBe(false);
+  });
+});
+
+describe('a delivery zone', () => {
+  const zone = {
+    name: 'Lahore',
+    cities: [' Lahore ', ''],
+    firstKgPaisa: 15_000,
+    extraKgPaisa: 5_000,
+    freeOverPaisa: null,
+    codAllowed: true,
+    etaMinDays: 1,
+    etaMaxDays: 2,
+  };
+
+  it('trims its cities and drops blank ones', () => {
+    expect(zoneInputSchema.parse(zone)).toMatchObject({ cities: ['Lahore'] });
+  });
+
+  it('refuses a city listed twice, and a delivery time that ends before it starts', () => {
+    const result = zoneInputSchema.safeParse({ ...zone, cities: ['Lahore', 'lahore'], etaMinDays: 3, etaMaxDays: 2 });
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['cities', 'Each city is listed once'],
+      ['etaMaxDays', 'The longest delivery time can’t be shorter than the shortest'],
+    ]);
+  });
+});

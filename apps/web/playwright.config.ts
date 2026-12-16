@@ -15,14 +15,14 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
   projects: [
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books|checkout/ },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /admin-books|checkout/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books|admin-orders|checkout/ },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /admin-books|admin-orders|checkout/ },
     // Adds books and takes stock: runs after the rest, whose book counts and stock it would otherwise change.
     // If any of those fail, this is skipped and the run is already red. Alone: `--project catalog-editing --no-deps`.
     {
       name: 'catalog-editing',
       use: { ...devices['Desktop Chrome'] },
-      testMatch: /admin-books|checkout/,
+      testMatch: /admin-books|admin-orders|checkout/,
       dependencies: ['mobile', 'desktop'],
       fullyParallel: false,
     },
@@ -42,6 +42,8 @@ export default defineConfig({
         BETTER_AUTH_SECRET: 'e2e-only-secret-'.padEnd(40, 'x'),
         SITE_URL: 'http://localhost:3000',
         // Cover uploads go to the fake Storage below.
+        // Each test passes its own client address (X-Forwarded-For through Next), so sign-in limits don't spill over.
+        TRUST_PROXY: 'loopback',
         SUPABASE_URL: FAKE_STORAGE,
         SUPABASE_SERVICE_ROLE_KEY: FAKE_STORAGE_KEY,
       },

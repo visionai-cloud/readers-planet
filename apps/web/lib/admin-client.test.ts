@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { adminSend, adminUpload } from './admin-client';
+import { adminApi, adminSend, adminUpload } from './admin-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -30,6 +30,7 @@ describe('adminSend', () => {
       ok: false,
       message: 'Another edition has this ISBN',
       errors: { isbn13: 'Another edition has this ISBN' },
+      code: 'CONFLICT',
     });
   });
 
@@ -103,5 +104,23 @@ describe('adminSend DELETE', () => {
     expect(init.method).toBe('DELETE');
     expect(init.body).toBeUndefined();
     expect(new Headers(init.headers).has('content-type')).toBe(false);
+  });
+});
+
+describe('adminApi', () => {
+  it('reaches the whole admin API, not only the catalog', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { id: 'o1' }));
+    await adminApi('POST', 'orders/o1/confirm', {}, fetchImpl);
+    expect((fetchImpl.mock.calls[0] as unknown as [string])[0]).toBe('/api/v1/admin/orders/o1/confirm');
+  });
+});
+
+describe('a failed admin request', () => {
+  it('carries the API’s error code, for the page to act on', async () => {
+    const fetchImpl = async () => json(409, { error: { code: 'ORDER_CHANGED', message: 'Changed' } });
+    await expect(adminApi('POST', 'orders/o1/confirm', {}, fetchImpl)).resolves.toMatchObject({
+      ok: false,
+      code: 'ORDER_CHANGED',
+    });
   });
 });
