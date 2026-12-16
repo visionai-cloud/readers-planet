@@ -1,18 +1,24 @@
 'use client';
 
-import { formatPKR } from '@rp/shared';
 import { BOOK_FORMATS, SUPPLIES, type Supply } from '@rp/shared/catalog';
 import type { AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { editionFromForm, editionToForm, languageOptions, type EditionForm } from '@/lib/admin-books';
+import {
+  editionFieldErrors,
+  editionFromForm,
+  editionToForm,
+  languageOptions,
+  type EditionForm,
+} from '@/lib/admin-books';
 import { adminSend } from '@/lib/admin-client';
 import { editionLabel, formatLabel } from '@/lib/edition';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '../fields';
+import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
-import { focusFirstError, useUnsavedWarning } from '../use-form-guard';
+import { DISCARD_QUESTION, focusFirstError, useUnsavedWarning } from '../use-form-guard';
 import { LookupPicker } from './lookup-picker';
 
 const SUPPLY_LABELS: Record<Supply, string> = {
@@ -27,7 +33,19 @@ type Editing = { edition?: AdminEdition } | null;
 /** A book's editions: each with its price, stock and state, and a side panel to add or edit one. */
 export function EditionsPanel({ work }: { work: AdminWork }) {
   const [editing, setEditing] = useState<Editing>(null);
-  const open = (edition?: AdminEdition) => setEditing({ edition });
+  const dirty = useRef(false);
+  const open = (edition?: AdminEdition) => {
+    dirty.current = false;
+    setEditing({ edition });
+  };
+  // Esc, the backdrop and the close button ask first when the panel has unsaved changes.
+  const close = () => {
+    if (dirty.current && !window.confirm(DISCARD_QUESTION)) return;
+    setEditing(null);
+  };
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirty.current = d;
+  }, []);
 
   return (
     <FormSection
@@ -67,14 +85,7 @@ export function EditionsPanel({ work }: { work: AdminWork }) {
                   <td className="hidden px-3 py-3 lg:table-cell">{e.publisher?.name ?? '—'}</td>
                   <td className="hidden px-3 py-3 tabular-nums md:table-cell">{e.isbn13 ?? '—'}</td>
                   <td className="px-3 py-3 text-right tabular-nums">
-                    {e.salePricePaisa != null ? (
-                      <>
-                        <span className="font-semibold">{formatPKR(e.salePricePaisa)}</span>{' '}
-                        <s className="text-faint">{formatPKR(e.pricePaisa)}</s>
-                      </>
-                    ) : (
-                      formatPKR(e.pricePaisa)
-                    )}
+                    <EditionPrice edition={e} />
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">{e.stockQty}</td>
                   <td className="px-3 py-3">
@@ -96,7 +107,7 @@ export function EditionsPanel({ work }: { work: AdminWork }) {
           Add an edition
         </Button>
       </div>
-      <Sheet open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      <Sheet open={editing !== null} onOpenChange={(o) => !o && close()}>
         <SheetContent className="data-[side=right]:w-[min(100vw,600px)]">
           {editing && (
             <EditionFormView
@@ -105,6 +116,7 @@ export function EditionsPanel({ work }: { work: AdminWork }) {
               work={work}
               edition={editing.edition}
               onDone={() => setEditing(null)}
+              onDirtyChange={onDirtyChange}
             />
           )}
         </SheetContent>
@@ -113,13 +125,25 @@ export function EditionsPanel({ work }: { work: AdminWork }) {
   );
 }
 
-function EditionFormView({ work, edition, onDone }: { work: AdminWork; edition?: AdminEdition; onDone: () => void }) {
+function EditionFormView({
+  work,
+  edition,
+  onDone,
+  onDirtyChange,
+}: {
+  work: AdminWork;
+  edition?: AdminEdition;
+  onDone: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [initial] = useState<EditionForm>(() => editionToForm(edition, work));
   const [form, setForm] = useState<EditionForm>(initial);
   const [done, setDone] = useState(false);
-  useUnsavedWarning(!done && JSON.stringify(form) !== JSON.stringify(initial));
+  const dirty = !done && JSON.stringify(form) !== JSON.stringify(initial);
+  useUnsavedWarning(dirty);
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -149,7 +173,7 @@ function EditionFormView({ work, edition, onDone }: { work: AdminWork; edition?:
       : await adminSend('POST', `works/${work.id}/editions`, result.data);
     setPending(false);
     if (!res.ok) {
-      setErrors(res.errors);
+      setErrors(editionFieldErrors(res.errors));
       setError(res.message);
       focusFirstError(formRef);
       return;

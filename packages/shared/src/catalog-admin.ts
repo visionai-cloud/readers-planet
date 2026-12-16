@@ -135,6 +135,9 @@ export const contributorInputSchema = z
 /** POST /api/v1/admin/catalog/publishers */
 export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
 
+/** Copies at or below which a kept-in-stock edition counts as low (the list's `stock=low` filter and its label). */
+export const LOW_STOCK = 5;
+
 /** GET /api/v1/admin/catalog/works: every book, hidden ones included, newest first. */
 export const adminWorksQuerySchema = z.object({
   /** Title (English or Urdu), author, or ISBN. */

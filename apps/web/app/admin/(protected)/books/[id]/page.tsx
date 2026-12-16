@@ -2,6 +2,7 @@ import type { AdminCategory, AdminWork } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { EditionsPanel } from '@/components/admin/books/editions-panel';
 import { WorkFormView } from '@/components/admin/books/work-form';
 import { buttonVariants } from '@/components/ui/button';
@@ -13,8 +14,11 @@ type Props = { params: Promise<{ id: string }> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The book for the editor; the admin's 404 page when the id is unknown. */
-async function load(id: string) {
+/**
+ * The book for the editor; the admin's 404 page when the id is unknown. Memoized per request, so the metadata and the
+ * page share one call (staffGet is uncached, so Next wouldn't deduplicate it).
+ */
+const load = cache(async (id: string) => {
   if (!UUID.test(id)) notFound();
   try {
     return await adminGet<AdminWork>(`v1/admin/catalog/works/${id}`);
@@ -22,7 +26,7 @@ async function load(id: string) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const work = await load((await params).id);

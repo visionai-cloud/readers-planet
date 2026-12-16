@@ -2,6 +2,8 @@ import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import type { BookFormat, ContributorRole, Supply } from '@rp/shared/catalog';
 import {
   adminWorksQuerySchema,
+  LOW_STOCK,
+  type AdminCategory,
   editionInputSchema,
   workInputSchema,
   type AdminEdition,
@@ -48,17 +50,17 @@ function listQuery(q: Partial<AdminWorksQuery>): string {
 export const booksHref = (q: Partial<AdminWorksQuery>) => BOOKS_PATH + listQuery(q);
 export const booksApiPath = (q: AdminWorksQuery) => 'v1/admin/catalog/works' + listQuery(q);
 
-/** Low stock, as the API's `stock=low` filter counts it. */
-const LOW_STOCK = 5;
-
 /** An edition's state in the admin's tables: what staff act on (hidden, low, out), worded, with a tone. */
 export function editionState(e: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'>): {
   label: string;
   tone: StockTone;
 } {
   if (!e.isActive) return { label: 'Hidden', tone: 'out' };
-  if (e.stockQty > LOW_STOCK) return { label: `${e.stockQty} in stock`, tone: 'ok' };
-  if (e.stockQty > 0) return { label: `Low: ${e.stockQty} left`, tone: 'warn' };
+  // Low as the list's stock filter counts it: only editions kept in stock are restocked by staff.
+  if (e.stockQty > 0 && e.stockQty <= LOW_STOCK && e.supply === 'STOCKED') {
+    return { label: `Low: ${e.stockQty} left`, tone: 'warn' };
+  }
+  if (e.stockQty > 0) return { label: `${e.stockQty} in stock`, tone: 'ok' };
   switch (e.supply) {
     case 'ON_ORDER':
       return { label: 'On order', tone: 'warn' };
@@ -102,6 +104,21 @@ function issuesToErrors(
 }
 
 // Languages the store mostly sells, first; a book's own code is kept when it isn't one of them.
+/** "Fiction › Classics", with "(hidden)" for a category the store doesn't show. Stops at a missing parent or a loop. */
+export function categoryLabel(c: AdminCategory, byId: Map<string, AdminCategory>): string {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (
+    let at: AdminCategory | undefined = c;
+    at && !seen.has(at.id);
+    at = at.parentId ? byId.get(at.parentId) : undefined
+  ) {
+    seen.add(at.id);
+    names.unshift(at.name);
+  }
+  return names.join(' › ') + (c.isActive ? '' : ' (hidden)');
+}
+
 const LANGUAGES = ['en', 'ur', 'ar', 'fa', 'pa', 'sd', 'ps', 'hi'];
 
 export function languageOptions(current: string): { code: string; name: string }[] {
@@ -154,6 +171,10 @@ export type FormResult<T> = { ok: true; data: T } | { ok: false; errors: Record<
 
 /** The book form as the API's request (POST, or a PATCH of every field), or the form's errors. */
 export function workFromForm(form: WorkForm): FormResult<WorkInput> {
+  // Without a main category the API stores none at all, so other categories would be dropped.
+  if (!form.primaryCategory && form.otherCategories.length) {
+    return { ok: false, errors: { primaryCategory: 'Choose a main category first' } };
+  }
   const slug = form.slug.trim();
   const parsed = workInputSchema.safeParse({
     title: form.title,
@@ -254,6 +275,13 @@ const EDITION_FIELDS: Record<string, string> = {
   publisherId: 'publisher',
 };
 
+/** The API's errors on an edition request (pricePaisa…) as errors on the form's fields (price…). */
+export function editionFieldErrors(errors: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(errors).map(([field, message]) => [EDITION_FIELDS[field] ?? field, message]),
+  );
+}
+
 /** Without `isDefault: false`: a default moves by making another edition the default, never by unticking one. */
 export type EditionRequest = Omit<EditionInput, 'isDefault'> & { isDefault?: true };
 
@@ -281,7 +309,8 @@ export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
   };
   const pricePaisa = money('price', true);
   const salePricePaisa = money('salePrice', false);
-  const etaDays = whole('etaDays');
+  // Only read for "ordered in": the field is hidden otherwise, and a hidden mistake must not block the save.
+  const etaDays = form.supply === 'ON_ORDER' ? whole('etaDays') : null;
 
   const parsed = editionInputSchema.safeParse({
     titleAsPrinted: form.titleAsPrinted,
@@ -301,7 +330,7 @@ export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
     salePricePaisa,
     stockQty: whole('stockQty') ?? 0,
     supply: form.supply,
-    etaDays: form.supply === 'ON_ORDER' ? etaDays : null,
+    etaDays,
     releaseDate: form.supply === 'PREORDER' ? form.releaseDate || null : null,
     isActive: form.isActive,
     isDefault: form.makeDefault,

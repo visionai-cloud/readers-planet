@@ -6,7 +6,14 @@ import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
-import { bookEditHref, languageOptions, workFromForm, workToForm, type WorkForm } from '@/lib/admin-books';
+import {
+  bookEditHref,
+  categoryLabel,
+  languageOptions,
+  workFromForm,
+  workToForm,
+  type WorkForm,
+} from '@/lib/admin-books';
 import { adminSend } from '@/lib/admin-client';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '../fields';
 import { focusFirstError, useUnsavedWarning } from '../use-form-guard';
@@ -20,15 +27,6 @@ const ROLE_LABELS: Record<ContributorRole, string> = {
   COMPILER: 'Compiler',
   FOREWORD: 'Foreword',
 };
-
-/** "Fiction › Classics", with "(hidden)" for categories the store doesn't show. */
-function categoryLabel(c: AdminCategory, byId: Map<string, AdminCategory>) {
-  const names: string[] = [];
-  for (let at: AdminCategory | undefined = c; at; at = at.parentId ? byId.get(at.parentId) : undefined) {
-    names.unshift(at.name);
-  }
-  return names.join(' › ') + (c.isActive ? '' : ' (hidden)');
-}
 
 /**
  * A book's own details, shared by every edition: titles, language, description, web address, whether the store shows
@@ -76,8 +74,8 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
     const res = work
       ? await adminSend<AdminWork>('PATCH', `works/${work.id}`, result.data)
       : await adminSend<AdminWork>('POST', 'works', result.data);
-    setPending(false);
     if (!res.ok) {
+      setPending(false);
       setErrors(res.errors);
       setError(res.message);
       focusFirstError(formRef);
@@ -86,9 +84,11 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
     const next = workToForm(res.data);
     setSavedForm(next);
     if (!work) {
+      // Stays pending while the new book's page loads: a second click would add the book twice.
       router.push(bookEditHref(res.data.id));
       return;
     }
+    setPending(false);
     setForm(next);
     setSavedMessage('Saved.');
     router.refresh();
@@ -260,7 +260,7 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
           label="Main category"
           value={form.primaryCategory}
           onChange={(e) => set('primaryCategory', e.target.value)}
-          error={errors.categories}
+          error={errors.primaryCategory ?? errors.categories}
           options={[{ value: '', label: 'None yet' }, ...categoryOptions]}
         />
         {form.otherCategories.length > 0 && (

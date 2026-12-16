@@ -105,3 +105,48 @@ test('staff change a price and the stock, and hide an edition', async ({ page })
   const res = await page.request.get(`/api/v1/works/e2e-book-${run}`);
   expect(res.status()).toBe(404);
 });
+
+test('unsaved changes stay unless staff choose to discard them', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  await page.getByRole('link', { name: TITLE }).click();
+
+  // The edition panel: Esc asks first.
+  await page.getByRole('button', { name: /^Edit .* edition$/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('Copies in stock').fill('40');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.keyboard.press('Escape');
+  await expect(sheet.getByLabel('Copies in stock')).toHaveValue('40');
+  page.once('dialog', (d) => void d.accept());
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // The book form: a link inside the admin asks first too.
+  await page.getByLabel('Description').fill('Changed, not saved');
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Books and editions' }).click();
+  await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel('Description')).toHaveValue('Changed, not saved');
+});
+
+test('a second click on "Add book" while the new book opens adds nothing', async ({ page }) => {
+  const title = `E2E book ${run} once`;
+  await enrolledStaff(page);
+  await page.goto('/admin/books/new');
+  await page.getByLabel('Title', { exact: true }).fill(title);
+  // A slow connection: the new book's page takes a while to arrive after it is saved.
+  await page.route(/\/admin\/books\/[0-9a-f-]{36}/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  const add = page.getByRole('button', { name: /^(Add book|Saving…)$/ });
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/v1/admin/catalog/works') && r.status() === 201);
+  await add.click();
+  await saved;
+  await add.click({ force: true, timeout: 1_000 }).catch(() => {});
+  await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}$/, { timeout: 10_000 });
+  await page.unrouteAll();
+  await page.goto(`/admin/books?q=${encodeURIComponent(title)}`);
+  await expect(page.getByRole('status')).toHaveText(`1 book matching “${title}”`);
+});

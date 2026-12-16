@@ -1,8 +1,8 @@
-import { formatPKR } from '@rp/shared';
 import type { AdminWorkList } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { inputClass } from '@/components/admin/fields';
+import { EditionPrice } from '@/components/admin/books/edition-price';
 import { EditionStatus } from '@/components/admin/books/edition-status';
 import { buttonVariants } from '@/components/ui/button';
 import { bookEditHref, booksApiPath, booksHref, parseBooksQuery } from '@/lib/admin-books';
@@ -162,14 +162,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="hidden px-3 py-2.5 tabular-nums md:table-cell">{e.isbn13 ?? '—'}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
-                      {e.salePricePaisa != null ? (
-                        <>
-                          <span className="font-semibold">{formatPKR(e.salePricePaisa)}</span>{' '}
-                          <s className="text-faint">{formatPKR(e.pricePaisa)}</s>
-                        </>
-                      ) : (
-                        formatPKR(e.pricePaisa)
-                      )}
+                      <EditionPrice edition={e} />
                     </td>
                     <td className="hidden px-3 py-2.5 text-right tabular-nums sm:table-cell">{e.stockQty}</td>
                     <td className="px-3 py-2.5 sm:px-4">

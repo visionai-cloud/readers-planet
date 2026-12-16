@@ -1,8 +1,10 @@
-import type { AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
+import type { AdminCategory, AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
 import { describe, expect, it } from 'vitest';
 import {
   booksApiPath,
   booksHref,
+  categoryLabel,
+  editionFieldErrors,
   editionFromForm,
   editionState,
   editionToForm,
@@ -292,5 +294,75 @@ describe('languageOptions', () => {
     expect(options[0]).toEqual({ code: 'en', name: 'English' });
     expect(options).toContainEqual({ code: 'ur', name: 'Urdu' });
     expect(languageOptions('pa-Arab').at(-1)).toEqual({ code: 'pa-Arab', name: 'Punjabi (Arabic)' });
+  });
+});
+
+describe('after the first review', () => {
+  it('ignores a wait typed for "ordered in" once the edition is kept in stock instead', () => {
+    const form = { ...editionToForm(edition()), supply: 'STOCKED' as const, etaDays: '2 weeks' };
+    expect(editionFromForm(form)).toMatchObject({ ok: true, data: { etaDays: null } });
+    expect(editionFromForm({ ...form, supply: 'ON_ORDER' })).toMatchObject({
+      ok: false,
+      errors: { etaDays: 'Enter a whole number' },
+    });
+  });
+
+  it('asks for a main category before other categories, instead of dropping them', () => {
+    const form = { ...workToForm(undefined), title: 'Mindset', otherCategories: [K2] };
+    expect(workFromForm(form)).toEqual({
+      ok: false,
+      errors: { primaryCategory: 'Choose a main category first' },
+    });
+  });
+
+  it("puts the API's edition errors on the form's own fields (price, sale price, publisher)", () => {
+    expect(
+      editionFieldErrors({
+        pricePaisa: 'Too high',
+        salePricePaisa: 'The sale price must be below the normal price',
+        publisherId: 'Publisher not found',
+        isbn13: 'Another edition has this ISBN',
+      }),
+    ).toEqual({
+      price: 'Too high',
+      salePrice: 'The sale price must be below the normal price',
+      publisher: 'Publisher not found',
+      isbn13: 'Another edition has this ISBN',
+    });
+  });
+
+  it('calls stock low only where the stock filter does: kept-in-stock editions', () => {
+    expect(editionState(edition({ stockQty: 3, supply: 'ON_ORDER' }))).toEqual({ label: '3 in stock', tone: 'ok' });
+    expect(editionState(edition({ stockQty: 3, supply: 'PREORDER' }))).toEqual({ label: '3 in stock', tone: 'ok' });
+    expect(editionState(edition({ stockQty: 3, supply: 'STOCKED' }))).toEqual({ label: 'Low: 3 left', tone: 'warn' });
+  });
+});
+
+describe('categoryLabel', () => {
+  const cat = (id: string, name: string, parentId: string | null, isActive = true): AdminCategory => ({
+    id,
+    parentId,
+    path: id,
+    name,
+    nameUr: null,
+    depth: 0,
+    isActive,
+  });
+  const tree = [cat('a', 'Fiction', null), cat('b', 'Classics', 'a'), cat('c', 'Old', 'b', false)];
+  const byId = new Map(tree.map((c) => [c.id, c]));
+
+  it('names a category by its trail, and says when the store hides it', () => {
+    expect(categoryLabel(tree[0]!, byId)).toBe('Fiction');
+    expect(categoryLabel(tree[1]!, byId)).toBe('Fiction › Classics');
+    expect(categoryLabel(tree[2]!, byId)).toBe('Fiction › Classics › Old (hidden)');
+  });
+
+  it('stops at a missing parent or a loop instead of failing', () => {
+    expect(categoryLabel(cat('x', 'Orphan', 'gone'), byId)).toBe('Orphan');
+    const loop = new Map([
+      ['p', cat('p', 'P', 'q')],
+      ['q', cat('q', 'Q', 'p')],
+    ]);
+    expect(categoryLabel(loop.get('p')!, loop)).toBe('Q › P');
   });
 });

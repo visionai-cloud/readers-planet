@@ -14,6 +14,7 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /admin-books/ },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testIgnore: /admin-books/ },
     // Adds a book to the store: runs after the rest, whose book counts it would otherwise change, one test at a time.
+    // If any of those fail, this is skipped and the run is already red. Alone: `--project catalog-editing --no-deps`.
     {
       name: 'catalog-editing',
       use: { ...devices['Desktop Chrome'] },

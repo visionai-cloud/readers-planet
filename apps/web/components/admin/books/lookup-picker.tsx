@@ -17,14 +17,11 @@ export function LookupPicker({
   kind,
   label,
   onPick,
-  exclude = [],
 }: {
   kind: 'contributors' | 'publishers';
   /** "Add a person", "Publisher". */
   label: string;
   onPick: (item: AdminLookupItem) => void;
-  /** Ids already chosen, left out of the results. */
-  exclude?: string[];
 }) {
   const id = useId();
   const [q, setQ] = useState('');
@@ -64,7 +61,6 @@ export function LookupPicker({
   };
 
   const current = searching && found?.q === term ? found.items : undefined;
-  const items = current?.filter((i) => !exclude.includes(i.id));
   const exact = current?.some((i) => i.name.toLowerCase() === term.toLowerCase());
   const noun = kind === 'contributors' ? 'person' : 'publisher';
 
@@ -92,14 +88,14 @@ export function LookupPicker({
         {current === null && (
           <p className="text-sm font-semibold text-bad">Searching failed. Check your connection and type again.</p>
         )}
-        {items && items.length === 0 && !exact && (
+        {current && current.length === 0 && !exact && (
           <p className="text-sm text-ink-3">
             No {noun} matches “{term}”.
           </p>
         )}
-        {items && items.length > 0 && (
+        {current && current.length > 0 && (
           <ul className="flex flex-col overflow-hidden rounded-[10px] border border-line-strong" aria-label="Matches">
-            {items.map((item) => (
+            {current.map((item) => (
               <li key={item.id} className="border-b border-line last:border-b-0">
                 <button
                   type="button"
