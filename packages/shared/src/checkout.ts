@@ -192,9 +192,13 @@ export const trackRequestSchema = z
   .object({
     number: z.string().transform((v, ctx) => {
       // Dashes of any kind (phone keyboards autocorrect to an en dash), spaces and # are ignored.
-      const digits = /^(?:rp)?[\s#\-\u2010-\u2015]*(\d{1,12})$/i.exec(v.trim());
-      if (!digits) ctx.addIssue({ code: 'custom', message: 'Enter the order number, like RP-10532' });
-      return digits ? Number(digits[1]) : 0;
+      const digits = /^(?:rp)?[\s#\-\u2010-\u2015]*(\d{1,10})$/i.exec(v.trim());
+      const number = digits ? Number(digits[1]) : 0;
+      // Order numbers are 32-bit integers in the database.
+      if (!number || number > 2_147_483_647) {
+        ctx.addIssue({ code: 'custom', message: 'Enter the order number, like RP-10532' });
+      }
+      return number;
     }),
     phone: z.string().transform((v, ctx) => {
       const phone = normalizePakistaniMobile(v);
@@ -226,6 +230,9 @@ export function maskedPhone(e164: string): string {
   const local = '0' + e164.slice(3);
   return `${local.slice(0, 4)} •••• ${local.slice(-3)}`;
 }
+
+/** The name we greet a customer by: the first word of the name they gave. */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
 
 /** `RP-10532`. */
 export const orderLabel = (number: number) => `RP-${number}`;

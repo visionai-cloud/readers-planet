@@ -138,8 +138,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   progress (`TrackedOrder`): first name, city and area, the books, the total, and `progress` (placed, confirmed,
   shipped with courier and tracking number, delivered, cancelled). Less than the order page shows, since a number and
   phone could be guessed. A wrong number or phone is the same `404`. Misses are limited to 30 per client address
-  (an IPv6 /64 counts as one) and 5 per order number in 15 minutes, then `429 TOO_MANY_ATTEMPTS`. Each lookup is
-  counted before it runs (so lookups sent together can't slip through), and a correct one isn't counted.
+  (an IPv6 /64 counts as one) and 10 per phone number in 15 minutes, then `429 TOO_MANY_ATTEMPTS`: never per order
+  number, which would let anyone lock an order's owner out. Counts are kept in the database (`RateLimit`, keys
+  `track:…`), so restarts don't reset them; each lookup is counted before it runs, and a correct one is given back.
 - `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked, with its `progress`), only with the secret from
   their link (stored as a SHA-256 hash); `404` otherwise.
 

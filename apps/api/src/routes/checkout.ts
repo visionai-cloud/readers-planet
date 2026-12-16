@@ -12,7 +12,8 @@ import { z } from 'zod';
 import type { CategoryCache } from '../catalog/categories';
 import { customerOrder, placeOrder, quoteCart, trackOrder } from '../checkout/checkout';
 import { ApiProblem } from '../errors';
-import { addressKey, AttemptLimiter } from '../limiter';
+import { countAttempt, giveBack } from '../attempts';
+import { addressKey } from '../client-address';
 
 /**
  * The cart and checkout under /api/v1: no sign-in (guest checkout). Answers are never cached: they carry today's
@@ -36,22 +37,22 @@ export const checkoutRoutes: FastifyPluginAsync<{
   app.post('/orders', { schema: { body: orderRequestSchema } }, async (request, reply) => {
     const { visible } = await categories.get();
     const { created, order } = await placeOrder(db, visible, request.body as OrderRequest, {
-      clientIp: request.ip,
+      clientIp: addressKey(request.ip),
       secret,
     });
     return reply.status(created ? 201 : 200).send(order);
   });
 
-  // Order numbers run in sequence, so a number and phone could be guessed. Misses are limited per client address
-  // (generously: mobile networks put many customers behind one) and per order number (from any address). Each lookup
-  // is counted before it runs, so lookups sent together can't all slip through; a correct one is given back.
-  const byAddress = new AttemptLimiter({ max: 30, windowMs: 15 * 60 * 1000 });
-  const byOrder = new AttemptLimiter({ max: 5, windowMs: 15 * 60 * 1000 });
+  // Order numbers run in sequence, so with a customer's phone their orders could be found by trying numbers. Misses are
+  // limited per client address (generously: mobile networks put many customers behind one) and per phone number,
+  // counted in the database. Never per order number: anyone could then lock an order's owner out. A lookup is counted
+  // before it runs and given back when it matches, so customers sharing an address don't use up each other's tries.
+  const WINDOW = 15 * 60 * 1000;
   app.post('/orders/track', { schema: { body: trackRequestSchema } }, async (request) => {
     const { number, phone } = request.body as TrackRequest;
-    const address = `ip:${addressKey(request.ip)}`;
-    const target = `order:${number}`;
-    if (byAddress.blocked(address) || byOrder.blocked(target) || !byAddress.take(address) || !byOrder.take(target)) {
+    const keys = [`track:ip:${addressKey(request.ip)}`, `track:phone:${phone}`];
+    const [byAddress, byPhone] = await Promise.all(keys.map((k) => countAttempt(db, k, WINDOW)));
+    if (byAddress! > 30 || byPhone! > 10) {
       throw new ApiProblem(
         429,
         'TOO_MANY_ATTEMPTS',
@@ -66,8 +67,7 @@ export const checkoutRoutes: FastifyPluginAsync<{
         'No order matches that number and phone. Check both against your order confirmation.',
       );
     }
-    byAddress.giveBack(address);
-    byOrder.giveBack(target);
+    await Promise.all(keys.map((k) => giveBack(db, k)));
     return order;
   });
 

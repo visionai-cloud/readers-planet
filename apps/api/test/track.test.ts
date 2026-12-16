@@ -147,7 +147,6 @@ describe('tracking an order', () => {
     for (const [number, phone] of [
       [String(placed.number + 1), '0300 1234567'],
       [String(placed.number), '0300 7654321'],
-      ['RP-99999999999', '0300 1234567'],
     ]) {
       const res = await track(number!, phone!);
       expect(res.statusCode).toBe(404);
@@ -160,6 +159,12 @@ describe('tracking an order', () => {
     }
     const bad = await track('abc', 'not a phone');
     expect(bad.statusCode).toBe(400);
+    // Longer than any order number: a field error, not "no order matches".
+    const huge = await track('RP-99999999999', '0300 1234567');
+    expect(huge.statusCode).toBe(400);
+    expect(huge.json().error.issues).toEqual([
+      { path: 'body.number', message: 'Enter the order number, like RP-10532' },
+    ]);
   });
 
   it('slows down guessing from one address, even when the guesses are sent together', async () => {
@@ -167,7 +172,8 @@ describe('tracking an order', () => {
       app.inject({
         method: 'POST',
         url: '/api/v1/orders/track',
-        payload: { number: String(20_000 + n), phone: '0300 1234567' },
+        // A different phone each time, so only the address limit applies.
+        payload: { number: String(20_000 + n), phone: `0311 00000${String(n).padStart(2, '0')}` },
         remoteAddress: '10.5.5.5',
       }),
     );
@@ -190,11 +196,31 @@ describe('tracking an order', () => {
     }
   });
 
-  it('stops guesses at one order’s phone number after 5 misses, from any address', async () => {
-    for (let i = 0; i < 5; i++) expect((await track(String(placed.number), `0300 00000${i}0`)).statusCode).toBe(404);
-    const blocked = await track(String(placed.number), '0300 1234567');
+  it('never lets strangers lock an order’s owner out: misses on an order number from many addresses', async () => {
+    for (let i = 0; i < 20; i++)
+      expect((await track(String(placed.number), `0300 00000${String(i).padStart(2, '0')}`)).statusCode).toBe(404);
+    expect((await track(String(placed.number), '0300 1234567')).statusCode).toBe(200);
+  });
+
+  it('stops scanning order numbers with one phone after 10 misses, from any address', async () => {
+    for (let i = 0; i < 10; i++) expect((await track(String(30_000 + i), '0321 7654321')).statusCode).toBe(404);
+    const blocked = await track(String(30_100), '0321 7654321');
     expect(blocked.statusCode).toBe(429);
     expect(blocked.json()).toMatchObject({ error: { code: 'TOO_MANY_ATTEMPTS' } });
+  });
+
+  it('keeps its counts in the database: a restart (or a second API process) doesn’t reset them', async () => {
+    const from = (target: FastifyInstance, n: number) =>
+      target.inject({
+        method: 'POST',
+        url: '/api/v1/orders/track',
+        payload: { number: String(40_000 + n), phone: `0333 00000${String(n % 100).padStart(2, '0')}` },
+        remoteAddress: '10.7.7.7',
+      });
+    for (let i = 0; i < 30; i++) expect((await from(app, i)).statusCode).toBe(404);
+    const restarted = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
+    expect((await from(restarted, 31)).statusCode).toBe(429);
+    await restarted.close();
   });
 
   it('works the same for a signed-in customer or staff member', async () => {

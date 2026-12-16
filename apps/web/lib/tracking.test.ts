@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { progressSteps } from './tracking';
+import { orderHeadline, progressSteps } from './tracking';
 
 const at = (h: number) => `2026-12-17T0${h}:00:00.000Z`;
 const base = {
@@ -31,6 +31,14 @@ describe('progressSteps', () => {
     });
   });
 
+  it('says on which number we’ll call, where the page may show it', () => {
+    const steps = progressSteps(
+      { status: 'PENDING_CONFIRMATION', paymentMethod: 'COD', progress: base },
+      { phone: '0300 •••• 567' },
+    );
+    expect(steps[1]!.detail).toBe('We’ll call or WhatsApp you on 0300 •••• 567 to confirm before we ship');
+  });
+
   it('names the courier and the tracking number once it ships, and the day it arrived', () => {
     const shipped = { ...base, confirmedAt: at(5), shippedAt: at(6), courier: 'TCS', trackingNo: '7712345' };
     expect(progressSteps({ status: 'CONFIRMED', paymentMethod: 'COD', progress: shipped }).slice(1)).toEqual([
@@ -57,5 +65,17 @@ describe('progressSteps', () => {
         state: 'cancelled',
       },
     ]);
+  });
+});
+
+describe('orderHeadline', () => {
+  it('says where the order is in one line, agreeing with the steps below it', () => {
+    const headline = (status: Parameters<typeof orderHeadline>[0]['status'], over: object = {}) =>
+      orderHeadline({ status, paymentMethod: 'COD', progress: { ...base, ...over } });
+    expect(headline('PENDING_CONFIRMATION')).toBe('Waiting for us to confirm it with you');
+    expect(headline('CONFIRMED', { confirmedAt: at(5) })).toBe('Confirmed: we’re packing your books');
+    expect(headline('CONFIRMED', { confirmedAt: at(5), shippedAt: at(6), courier: 'TCS' })).toBe('With the courier');
+    expect(headline('COMPLETED', { deliveredAt: at(7) })).toBe('Delivered');
+    expect(headline('CANCELLED', { cancelledAt: at(7) })).toBe('Cancelled');
   });
 });

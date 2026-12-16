@@ -1,5 +1,5 @@
 import { formatPKR } from '@rp/shared';
-import { orderLabel } from '@rp/shared/checkout';
+import { firstName, orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,7 +7,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { OrderProgress } from '@/components/store/checkout/order-progress';
 import { getCustomerOrder } from '@/lib/api';
 import type { SearchParams } from '@/lib/listing';
-import { progressSteps } from '@/lib/tracking';
+import { orderHeadline, progressSteps } from '@/lib/tracking';
 
 // The link carries the order's secret: keep it out of search engines and out of the Referer sent to other sites.
 export const metadata: Metadata = {
@@ -18,13 +18,6 @@ export const metadata: Metadata = {
 
 type Props = { params: Promise<{ number: string }>; searchParams: Promise<SearchParams> };
 
-const STATUS = {
-  PENDING_CONFIRMATION: 'Waiting for us to confirm it with you',
-  CONFIRMED: 'Confirmed: we’re packing your books',
-  CANCELLED: 'Cancelled',
-  COMPLETED: 'Delivered',
-} as const;
-
 /** The order page a customer reaches from checkout (and later from the link we send them). */
 export default async function OrderPage({ params, searchParams }: Props) {
   const number = Number((await params).number);
@@ -32,39 +25,28 @@ export default async function OrderPage({ params, searchParams }: Props) {
   if (!Number.isInteger(number) || number < 1 || typeof t !== 'string' || !t) notFound();
   const order = await getCustomerOrder(number, t);
   if (!order) notFound();
-  const firstName = order.customerName.split(' ')[0];
   const pending = order.status === 'PENDING_CONFIRMATION';
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 lg:px-8">
       <div className="flex flex-col gap-2">
         <h1 className="font-serif text-3xl leading-tight font-bold text-balance">
-          {pending ? `Thank you, ${firstName}. Your order is placed.` : `Order ${orderLabel(order.number)}`}
+          {pending
+            ? `Thank you, ${firstName(order.customerName)}. Your order is placed.`
+            : `Order ${orderLabel(order.number)}`}
         </h1>
         <p className="text-ink-2">
           Order <strong translate="no">{orderLabel(order.number)}</strong> · Cash on delivery ·{' '}
           <strong className="tabular-nums">{formatPKR(order.totalPaisa)}</strong>
         </p>
-        <p className="font-semibold">{STATUS[order.status]}</p>
+        <p className="font-semibold">{orderHeadline(order)}</p>
       </div>
-
-      {pending && (
-        <section className="rounded-xl border-[1.5px] border-marigold bg-marigold-soft p-5" aria-labelledby="next">
-          <h2 id="next" className="font-bold">
-            One step left: we confirm it with you
-          </h2>
-          <p className="mt-1 text-ink-2">
-            We’ll call or WhatsApp you on <span className="tabular-nums">{order.phone}</span> before we ship. Keep your
-            phone close; you pay the rider when the books arrive.
-          </p>
-        </section>
-      )}
 
       <section aria-labelledby="where" className="flex flex-col gap-3">
         <h2 id="where" className="font-serif text-xl font-bold">
           Where your order is
         </h2>
-        <OrderProgress steps={progressSteps(order)} />
+        <OrderProgress steps={progressSteps(order, { phone: order.phone })} />
       </section>
 
       <section aria-labelledby="items" className="flex flex-col gap-3">

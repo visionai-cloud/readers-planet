@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   deliveryFee,
+  firstName,
   orderRequestSchema,
   quoteRequestSchema,
   trackRequestSchema,
@@ -135,6 +136,18 @@ describe('the track request', () => {
     expect(number('RP–10532')).toBe(10532); // an en dash, from phone keyboards' autocorrect
     expect(number('#10532')).toBe(10532);
     expect(number('10532')).toBe(10532);
+  });
+
+  it('refuses a number longer than any order number, as a field error', () => {
+    const result = trackRequestSchema.safeParse({ number: '923001234567', phone: '0300 1234567' });
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ['number', 'Enter the order number, like RP-10532'],
+    ]);
+  });
+
+  it('gives a first name the same way everywhere', () => {
+    expect(firstName('  Hamza   Ali ')).toBe('Hamza');
+    expect(firstName('Madonna')).toBe('Madonna');
   });
 
   it('says what is wrong with each field', () => {

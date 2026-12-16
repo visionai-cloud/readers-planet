@@ -19,11 +19,24 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
 });
 const time = (iso: string) => TIME.format(new Date(iso));
 
-export function progressSteps(order: {
+type Tracked = {
   status: CustomerOrder['status'];
   paymentMethod: CustomerOrder['paymentMethod'];
   progress: OrderProgress;
-}): ProgressStep[] {
+};
+
+/** Where the order is, in one line, agreeing with its steps. */
+export function orderHeadline(order: Tracked): string {
+  const p = order.progress;
+  if (order.status === 'CANCELLED') return 'Cancelled';
+  if (p.deliveredAt || order.status === 'COMPLETED') return 'Delivered';
+  if (p.shippedAt) return 'With the courier';
+  if (p.confirmedAt) return 'Confirmed: we’re packing your books';
+  return 'Waiting for us to confirm it with you';
+}
+
+/** The steps; `phone` (masked) names the number we'll call, where the page may show it. */
+export function progressSteps(order: Tracked, { phone }: { phone?: string } = {}): ProgressStep[] {
   const p = order.progress;
   const placed: ProgressStep = { label: 'Order placed', detail: time(p.placedAt), state: 'done' };
   if (order.status === 'CANCELLED') {
@@ -50,7 +63,9 @@ export function progressSteps(order: {
     placed,
     {
       label: 'Confirmed with you',
-      detail: p.confirmedAt ? time(p.confirmedAt) : 'We’ll call or WhatsApp you to confirm before we ship',
+      detail: p.confirmedAt
+        ? time(p.confirmedAt)
+        : `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`,
       state: state(!!p.confirmedAt, !p.confirmedAt),
     },
     {

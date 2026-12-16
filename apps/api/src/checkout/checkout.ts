@@ -5,6 +5,7 @@ import { formatPKR } from '@rp/shared';
 import {
   cityKey,
   DEFAULT_BOOK_WEIGHT_GRAMS,
+  firstName,
   deliveryFee,
   maskedPhone,
   zoneFor,
@@ -322,7 +323,7 @@ export async function trackOrder(db: PrismaClient, number: number, phone: string
   return {
     number: order.number,
     status: order.status,
-    firstName: order.customerName.split(/\s+/)[0]!,
+    firstName: firstName(order.customerName),
     city: order.shipCity,
     area: order.shipArea,
     paymentMethod: order.paymentMethod,
