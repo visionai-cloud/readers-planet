@@ -173,6 +173,52 @@ export interface CustomerOrder {
   shippingPaisa: number;
   discountPaisa: number;
   totalPaisa: number;
+  progress: OrderProgress;
+}
+
+/** Where an order has got to, for its customer: each step's time (ISO 8601), or null until it happens. */
+export interface OrderProgress {
+  placedAt: string;
+  confirmedAt: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  courier: string | null;
+  trackingNo: string | null;
+}
+
+/** POST /api/v1/orders/track: an order number as customers write it (`RP-10532`, `10532`) and its phone. */
+export const trackRequestSchema = z
+  .object({
+    number: z.string().transform((v, ctx) => {
+      // Dashes of any kind (phone keyboards autocorrect to an en dash), spaces and # are ignored.
+      const digits = /^(?:rp)?[\s#\-\u2010-\u2015]*(\d{1,12})$/i.exec(v.trim());
+      if (!digits) ctx.addIssue({ code: 'custom', message: 'Enter the order number, like RP-10532' });
+      return digits ? Number(digits[1]) : 0;
+    }),
+    phone: z.string().transform((v, ctx) => {
+      const phone = normalizePakistaniMobile(v);
+      if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter the mobile number you ordered with' });
+      return phone ?? '';
+    }),
+  })
+  .strict();
+export type TrackRequest = z.infer<typeof trackRequestSchema>;
+
+/**
+ * POST /api/v1/orders/track: an order found by its number and phone. Less than the order page shows (that link is a
+ * secret; a number and phone could be guessed): first name, city and area, the books and the total.
+ */
+export interface TrackedOrder {
+  number: number;
+  status: CustomerOrder['status'];
+  firstName: string;
+  city: string;
+  area: string;
+  paymentMethod: CustomerOrder['paymentMethod'];
+  items: { title: string; formatLabel: string; quantity: number }[];
+  totalPaisa: number;
+  progress: OrderProgress;
 }
 
 /** A customer's number as shown on screens that anyone holding the link could see: `0300 •••• 567`. */

@@ -4,8 +4,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/button';
+import { OrderProgress } from '@/components/store/checkout/order-progress';
 import { getCustomerOrder } from '@/lib/api';
 import type { SearchParams } from '@/lib/listing';
+import { progressSteps } from '@/lib/tracking';
 
 // The link carries the order's secret: keep it out of search engines and out of the Referer sent to other sites.
 export const metadata: Metadata = {
@@ -58,6 +60,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </section>
       )}
 
+      <section aria-labelledby="where" className="flex flex-col gap-3">
+        <h2 id="where" className="font-serif text-xl font-bold">
+          Where your order is
+        </h2>
+        <OrderProgress steps={progressSteps(order)} />
+      </section>
+
       <section aria-labelledby="items" className="flex flex-col gap-3">
         <h2 id="items" className="font-serif text-xl font-bold">
           Your books
@@ -103,7 +112,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </p>
       </section>
 
-      <p className="text-sm text-ink-3">Keep this page’s link to check your order later.</p>
+      <p className="text-sm text-ink-3">
+        Keep this page’s link to check your order later, or track it any time with its number and your phone on{' '}
+        <Link href="/track" className="underline underline-offset-4">
+          Track your order
+        </Link>
+        .
+      </p>
       <Link href="/books" className={buttonVariants({ variant: 'outline', className: 'self-start' })}>
         Keep shopping
       </Link>

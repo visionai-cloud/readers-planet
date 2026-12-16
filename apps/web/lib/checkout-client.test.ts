@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchQuote, submitOrder } from './checkout-client';
+import { fetchQuote, submitOrder, trackOrder } from './checkout-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -60,6 +60,43 @@ describe('submitOrder', () => {
     ).resolves.toMatchObject({
       ok: false,
       message: 'Something went wrong on our side. Your order wasn’t placed. Try again in a moment.',
+    });
+  });
+});
+
+describe('trackOrder', () => {
+  it('gives the order, or what to check, or that there were too many tries', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { number: 10001 }));
+    await expect(trackOrder('RP-10001', '0300 1234567', fetchImpl)).resolves.toEqual({
+      ok: true,
+      order: { number: 10001 },
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/orders/track');
+    expect(JSON.parse(String(init.body))).toEqual({ number: 'RP-10001', phone: '0300 1234567' });
+
+    const miss = json(404, { error: { code: 'NOT_FOUND', message: 'No order matches that number and phone.' } });
+    await expect(trackOrder('1', '0300 1234567', async () => miss)).resolves.toEqual({
+      ok: false,
+      message: 'No order matches that number and phone.',
+      errors: {},
+    });
+    const invalid = json(400, {
+      error: { issues: [{ path: 'body.phone', message: 'Enter the mobile number you ordered with' }] },
+    });
+    await expect(trackOrder('1', 'x', async () => invalid)).resolves.toEqual({
+      ok: false,
+      message: 'Check the highlighted fields.',
+      errors: { phone: 'Enter the mobile number you ordered with' },
+    });
+    await expect(
+      trackOrder('1', 'x', async () => {
+        throw new TypeError('offline');
+      }),
+    ).resolves.toEqual({
+      ok: false,
+      message: 'The shop can’t be reached. Check your connection and try again.',
+      errors: {},
     });
   });
 });
