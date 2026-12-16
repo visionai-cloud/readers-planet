@@ -41,6 +41,8 @@ describe('workInputSchema', () => {
     const bad = (input: object) => workInputSchema.safeParse({ title: 'T', originalLanguage: 'en', ...input });
     expect(bad({ title: ' ' }).success).toBe(false);
     expect(bad({ originalLanguage: 'English' }).success).toBe(false);
+    // The column holds 8 characters.
+    expect(bad({ originalLanguage: 'pa-Arab-PK' }).success).toBe(false);
     expect(bad({ slug: 'Not A Slug' }).success).toBe(false);
     expect(bad({ categories: { primary: ID, others: [ID] } }).error?.issues[0]?.path).toEqual(['categories', 'others']);
     expect(

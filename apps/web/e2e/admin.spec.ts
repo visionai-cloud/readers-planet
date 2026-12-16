@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
+import { DATABASE_URL, sql } from './db';
 import { totp } from './totp';
 
 // Staff sign-in, end to end against the real API. Desktop only: sign-in is limited to 5 attempts a minute per address,
 // and both viewports here share one (the counters are cleared before each test, below).
 test.skip(({ isMobile }) => isMobile, 'Desktop only (shared sign-in rate limit)');
 
-const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgresql://rp:rp@localhost:56432/readers_planet';
 const PASSWORD = 'e2e staff password long';
 
 /** A new staff account for this run, made with the real script (as an owner would). */
@@ -25,14 +25,7 @@ function createStaff(): string {
  * Sign-in is limited to 5 attempts a minute per address, and every test here signs in from the same one; a rerun or a
  * CI retry within the minute would be refused. Clear the counters first (the API's own tests cover the limit itself).
  */
-test.beforeEach(() => {
-  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
-    cwd: new URL('../../..', import.meta.url),
-    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
-    input: 'DELETE FROM "RateLimit";',
-    stdio: 'pipe',
-  });
-});
+test.beforeEach(() => sql('DELETE FROM "RateLimit";'));
 
 async function signInWithPassword(page: Page, email: string) {
   await page.goto('/admin/sign-in');
@@ -113,15 +106,6 @@ async function enrolledStaff(page: Page) {
   return { email, key, backupCodes };
 }
 
-/** Runs SQL against the e2e database (test set-up only). */
-const sql = (statement: string) =>
-  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
-    cwd: new URL('../../..', import.meta.url),
-    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
-    input: statement,
-    stdio: 'pipe',
-  });
-
 test('a link into the admin returns to that page after signing in', async ({ page }) => {
   const { email, key } = await enrolledStaff(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -147,12 +131,9 @@ test('in-app navigation is checked too, not only full page loads', async ({ page
 test('the renewed session cookie reaches the browser when an admin page loads', async ({ page }) => {
   const { email } = await enrolledStaff(page);
   // An hour and a minute into the session: Better Auth renews it on the next check.
-  execFileSync('pnpm', ['--filter', '@rp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
-    cwd: new URL('../../..', import.meta.url),
-    env: { ...process.env, DIRECT_URL: DATABASE_URL, DATABASE_URL },
-    input: `UPDATE "Session" SET "expiresAt" = now() + interval '10 hours 59 minutes' WHERE "userId" = (SELECT id FROM "User" WHERE email = '${email}');`,
-    stdio: 'pipe',
-  });
+  sql(
+    `UPDATE "Session" SET "expiresAt" = now() + interval '10 hours 59 minutes' WHERE "userId" = (SELECT id FROM "User" WHERE email = '${email}');`,
+  );
   const res = await page.goto('/admin');
   expect((await res!.headerValues('set-cookie')).some((c) => c.startsWith('rp.session_token='))).toBe(true);
 });

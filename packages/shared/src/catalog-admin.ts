@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { BOOK_FORMATS, CONTRIBUTOR_ROLES, SLUG_PATTERN, SUPPLIES } from './catalog';
 import { normalizeIsbn } from './isbn';
 
-/** BCP 47 language tag as stored on works and editions: `en`, `ur`, `pa-Arab`. */
+/** BCP 47 language tag as stored on works and editions (`en`, `ur`, `pa-Arab`), in the column's 8 characters. */
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const language = z.string().max(8).regex(LANGUAGE);
 const uuid = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 /** Optional text: trimmed, and a blank value means "not set" (stored as null). */
@@ -50,7 +51,7 @@ const workFields = {
   titleUr: optionalText(300),
   /** Web address; made from the title when not given. */
   slug: z.string().regex(SLUG_PATTERN).max(120).optional(),
-  originalLanguage: z.string().regex(LANGUAGE),
+  originalLanguage: language,
   description: optionalText(10_000),
   isActive: z.boolean(),
   /** In display order: the first author is the one on cards. Replaces the whole list. */
@@ -71,7 +72,7 @@ export const workPatchSchema = z.object(workFields).partial().strict();
 const editionFields = {
   titleAsPrinted: text(300),
   titleAsPrintedUr: optionalText(300),
-  languageCode: z.string().regex(LANGUAGE),
+  languageCode: language,
   format: z.enum(BOOK_FORMATS),
   publisherId: uuid.nullable(),
   /** ISBN-10 or -13, hyphens allowed; stored as ISBN-13 digits. Blank: none (some local editions have none). */

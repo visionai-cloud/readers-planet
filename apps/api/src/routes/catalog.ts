@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
 import { getContributor, suggestContributors } from '../catalog/contributors';
-import { getWork } from '../catalog/work';
+import { getWork, movedWork } from '../catalog/work';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
 const CACHE = 'public, max-age=60';
@@ -56,7 +56,16 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       const { slug } = request.params as { slug: string };
       const { visible } = await categories.get();
       const work = await getWork(db, slug, visible);
-      if (!work) return notFound(reply, `Book ${slug} not found`);
+      if (!work) {
+        // An old address (staff changed the book's slug): send browsers and search engines to the new one for good.
+        const moved = await movedWork(db, slug, visible);
+        if (!moved) return notFound(reply, `Book ${slug} not found`);
+        return reply
+          .status(301)
+          .header('location', `/api/v1/works/${moved}`)
+          .header('cache-control', CACHE)
+          .send({ error: { code: 'MOVED', message: `Book ${slug} is now at ${moved}`, slug: moved } });
+      }
       return reply.header('cache-control', CACHE).send(work);
     },
   );

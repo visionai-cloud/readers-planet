@@ -1,5 +1,5 @@
-import type { Prisma, PrismaClient } from '@rp/db';
-import { normalizeIsbn, slugify } from '@rp/shared';
+import { Prisma, type PrismaClient } from '@rp/db';
+import { searchTerm, slugify } from '@rp/shared';
 import {
   saleProblem,
   type AdminEdition,
@@ -12,6 +12,9 @@ import {
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
+import { contributorMatch, contributorScore } from './search';
+
+const { sql, empty } = Prisma;
 
 // The admin catalog: staff create and edit books (works) and their editions. Nothing is deleted: a book or edition is
 // hidden instead (orders keep pointing at editions). Every rule the database enforces is checked here first, so staff
@@ -21,17 +24,36 @@ const conflict = (field: string, message: string) =>
   new ApiProblem(409, 'CONFLICT', message, [{ path: `body.${field}`, message }]);
 const invalid = (field: string, message: string) =>
   new ApiProblem(400, 'VALIDATION_FAILED', 'Some fields are invalid.', [{ path: `body.${field}`, message }]);
-const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
+export const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
 
 /** YYYY-MM-DD to a date-only value, and back. */
 const toDate = (day: string | null | undefined) => (day == null ? day : new Date(`${day}T00:00:00Z`));
 const fromDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
-/** `base`, or `base-2`, `base-3`… whichever is free. `taken` lists the slugs starting with `base`. */
-async function freeSlug(base: string, taken: (prefix: string) => Promise<{ slug: string }[]>) {
-  const used = new Set((await taken(base)).map((r) => r.slug));
-  if (!used.has(base)) return base;
-  for (let n = 2; ; n++) if (!used.has(`${base}-${n}`)) return `${base}-${n}`;
+/**
+ * `base`, or `base-N` with N one past the highest number in use: one query, whatever the table holds. Slugs are
+ * [a-z0-9-], so `base` needs no escaping in the pattern. For books, old addresses (WorkSlug) count as taken.
+ */
+async function freeSlug(db: PrismaClient, table: 'Work' | 'Contributor' | 'Publisher', base: string) {
+  const slugs =
+    table === 'Work'
+      ? sql`(SELECT slug FROM "Work" UNION ALL SELECT slug FROM "WorkSlug")`
+      : sql`(SELECT slug FROM ${Prisma.raw(`"${table}"`)})`;
+  const pattern = `^${base}-([0-9]{1,9})$`; // 9 digits fit an int
+  const [row] = await db.$queryRaw<{ exact: boolean | null; n: number | null }[]>`
+    SELECT bool_or(s.slug = ${base}) AS exact, max(substring(s.slug from ${pattern})::int) AS n
+    FROM ${slugs} AS s WHERE s.slug = ${base} OR s.slug ~ ${pattern}`;
+  if (!row?.exact) return base;
+  return `${base}-${Math.max(row.n ?? 1, 1) + 1}`;
+}
+
+/** The book that has, or had, this web address. */
+async function slugOwner(db: PrismaClient, slug: string) {
+  const [current, old] = await Promise.all([
+    db.work.findUnique({ where: { slug }, select: { id: true } }),
+    db.workSlug.findUnique({ where: { slug }, select: { workId: true } }),
+  ]);
+  return current?.id ?? old?.workId ?? null;
 }
 
 const editionInclude = { publisher: { select: { id: true, name: true } } } as const;
@@ -153,15 +175,9 @@ async function replaceLinks(tx: Tx, workId: string, input: Pick<WorkPatch, 'cont
 }
 
 export async function createWork(db: PrismaClient, input: WorkInput): Promise<AdminWork> {
-  await checkReferences(db, input);
-  let slug = input.slug;
-  if (slug) {
-    if (await db.work.findUnique({ where: { slug } })) throw conflict('slug', 'Another book has this web address');
-  } else {
-    slug = await freeSlug(slugify(input.title) || 'book', (prefix) =>
-      db.work.findMany({ where: { slug: { startsWith: prefix } }, select: { slug: true } }),
-    );
-  }
+  const [, owner] = await Promise.all([checkReferences(db, input), input.slug ? slugOwner(db, input.slug) : null]);
+  if (owner) throw conflict('slug', 'Another book has, or had, this web address');
+  const slug = input.slug ?? (await freeSlug(db, 'Work', slugify(input.title) || 'book'));
   const id = await db.$transaction(async (tx) => {
     const work = await tx.work.create({
       data: {
@@ -180,14 +196,24 @@ export async function createWork(db: PrismaClient, input: WorkInput): Promise<Ad
 }
 
 export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch): Promise<AdminWork> {
-  if (!(await db.work.findUnique({ where: { id }, select: { id: true } }))) throw notFound('Book');
-  await checkReferences(db, patch);
-  if (patch.slug) {
-    const owner = await db.work.findUnique({ where: { slug: patch.slug }, select: { id: true } });
-    if (owner && owner.id !== id) throw conflict('slug', 'Another book has this web address');
-  }
+  const [current, , owner] = await Promise.all([
+    db.work.findUnique({ where: { id }, select: { slug: true } }),
+    checkReferences(db, patch),
+    patch.slug ? slugOwner(db, patch.slug) : null,
+  ]);
+  if (!current) throw notFound('Book');
+  if (owner && owner !== id) throw conflict('slug', 'Another book has, or had, this web address');
   const { contributors, categories, ...fields } = patch;
   await db.$transaction(async (tx) => {
+    if (patch.slug && patch.slug !== current.slug) {
+      // The old address keeps working (a 301 to the new one); going back to an old address takes it out of the list.
+      await tx.workSlug.upsert({
+        where: { slug: current.slug },
+        create: { slug: current.slug, workId: id },
+        update: {},
+      });
+      await tx.workSlug.deleteMany({ where: { slug: patch.slug, workId: id } });
+    }
     await tx.work.update({ where: { id }, data: fields });
     await replaceLinks(tx, id, { contributors, categories });
   });
@@ -220,8 +246,11 @@ function editionData<T extends EditionPatch>({ publishedOn, releaseDate, ...rest
 
 /** A new edition of a book. A book's first edition is its default; a new default replaces the old one. */
 export async function createEdition(db: PrismaClient, workId: string, input: EditionInput): Promise<AdminEdition> {
-  if (!(await db.work.findUnique({ where: { id: workId }, select: { id: true } }))) throw notFound('Book');
-  await checkEditionReferences(db, input);
+  const [work] = await Promise.all([
+    db.work.findUnique({ where: { id: workId }, select: { id: true } }),
+    checkEditionReferences(db, input),
+  ]);
+  if (!work) throw notFound('Book');
   const edition = await db.$transaction(async (tx) => {
     const isFirst = (await tx.edition.count({ where: { workId } })) === 0;
     const isDefault = input.isDefault || isFirst;
@@ -233,14 +262,20 @@ export async function createEdition(db: PrismaClient, workId: string, input: Edi
 
 /** A change to an edition. A sale price is checked against the price after the change. */
 export async function updateEdition(db: PrismaClient, id: string, patch: EditionPatch): Promise<AdminEdition> {
-  const current = await db.edition.findUnique({ where: { id } });
+  const [current] = await Promise.all([
+    db.edition.findUnique({ where: { id } }),
+    checkEditionReferences(db, patch, id),
+  ]);
   if (!current) throw notFound('Edition');
+  // A book keeps one default edition: it moves by making another the default, never by unticking this one.
+  if (patch.isDefault === false && current.isDefault) {
+    throw invalid('isDefault', 'Make another edition the default instead');
+  }
   const problem = saleProblem({
     pricePaisa: patch.pricePaisa ?? current.pricePaisa,
     salePricePaisa: patch.salePricePaisa !== undefined ? patch.salePricePaisa : current.salePricePaisa,
   });
   if (problem) throw invalid('salePricePaisa', problem);
-  await checkEditionReferences(db, patch, id);
   const edition = await db.$transaction(async (tx) => {
     if (patch.isDefault) {
       await tx.edition.updateMany({
@@ -253,24 +288,34 @@ export async function updateEdition(db: PrismaClient, id: string, patch: Edition
   return toAdminEdition(edition);
 }
 
+/**
+ * Books matching staff's search, hidden ones included: title or printed title (English, or Urdu folded as the store's
+ * search folds it), an author's name or other spelling, or an ISBN in any form (hidden editions too). The store's search
+ * (search.ts) skips hidden editions; staff need them.
+ */
+async function searchAdminWorks(db: PrismaClient, q: string): Promise<string[]> {
+  const s = searchTerm(q);
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT w.id FROM "Work" w WHERE w.title ILIKE ${s.contains} OR app.urdu_fold(w."titleUr") ILIKE ${s.contains}
+    UNION
+    SELECT e."workId" FROM "Edition" e
+    WHERE e."titleAsPrinted" ILIKE ${s.contains} OR app.urdu_fold(e."titleAsPrintedUr") ILIKE ${s.contains}
+      ${s.isbn ? sql`OR e."isbn13" = ${s.isbn}` : empty}
+    UNION
+    SELECT wc."workId" FROM "WorkContributor" wc
+    WHERE wc."contributorId" IN (SELECT c.id FROM "Contributor" c WHERE ${contributorMatch(s)})`;
+  return rows.map((r) => r.id);
+}
+
 /** Staff's book list: every book, hidden ones included, newest first; search by title, author or ISBN. */
 export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Promise<AdminWorkList> {
   const stockedActive = { isActive: true, supply: 'STOCKED' as const };
-  const isbn = q.q ? normalizeIsbn(q.q) : null;
+  const ids = q.q ? await searchAdminWorks(db, q.q) : null;
   const where: Prisma.WorkWhereInput = {
     ...(q.status === 'active' ? { isActive: true } : q.status === 'hidden' ? { isActive: false } : {}),
     ...(q.stock === 'out' ? { editions: { some: { ...stockedActive, stockQty: 0 } } } : {}),
     ...(q.stock === 'low' ? { editions: { some: { ...stockedActive, stockQty: { gte: 1, lte: 5 } } } } : {}),
-    ...(q.q
-      ? {
-          OR: [
-            { title: { contains: q.q, mode: 'insensitive' } },
-            { titleUr: { contains: q.q } },
-            { contributors: { some: { contributor: { name: { contains: q.q, mode: 'insensitive' } } } } },
-            ...(isbn ? [{ editions: { some: { isbn13: isbn } } }] : []),
-          ],
-        }
-      : {}),
+    ...(ids ? { id: { in: ids } } : {}),
   };
   const [total, works] = await Promise.all([
     db.work.count({ where }),
@@ -313,44 +358,37 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
   };
 }
 
-/** A LIKE pattern matching `text` anywhere, with its own % and _ taken literally. */
-const contains = (text: string) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
-/** People whose name, Urdu name or other spelling contains `q`, for the editor's picker. */
+/** People matching `q` by name, Urdu name or other spelling (folded, typo-tolerant, as the store's search), closest first. */
 export async function findContributors(db: PrismaClient, q: string) {
-  const pattern = contains(q);
+  const s = searchTerm(q);
   return db.$queryRaw<{ id: string; slug: string; name: string; nameUr: string | null }[]>`
-    SELECT id, slug, name, "nameUr" FROM "Contributor"
-    WHERE name ILIKE ${pattern} OR "nameUr" ILIKE ${pattern}
-      OR EXISTS (SELECT 1 FROM unnest(aliases) AS alias WHERE alias ILIKE ${pattern})
-    ORDER BY name LIMIT 20`;
+    SELECT c.id, c.slug, c.name, c."nameUr" FROM "Contributor" c
+    WHERE ${contributorMatch(s)}
+    ORDER BY ${contributorScore(s)} DESC, c.name LIMIT 20`;
 }
 
 export async function createContributor(
   db: PrismaClient,
   input: { name: string; nameUr?: string | null; aliases?: string[] },
 ) {
-  const slug = await freeSlug(slugify(input.name) || 'person', (prefix) =>
-    db.contributor.findMany({ where: { slug: { startsWith: prefix } }, select: { slug: true } }),
-  );
+  const slug = await freeSlug(db, 'Contributor', slugify(input.name) || 'person');
   return db.contributor.create({
     data: { slug, name: input.name, nameUr: input.nameUr ?? null, aliases: input.aliases ?? [] },
     select: { id: true, slug: true, name: true, nameUr: true },
   });
 }
 
-export const findPublishers = (db: PrismaClient, q: string) =>
-  db.publisher.findMany({
-    where: { OR: [{ name: { contains: q, mode: 'insensitive' } }, { nameUr: { contains: q } }] },
-    orderBy: { name: 'asc' },
-    take: 20,
-    select: { id: true, slug: true, name: true, nameUr: true },
-  });
+/** Publishers whose name (or folded Urdu name) contains `q`; % and _ are taken literally. */
+export function findPublishers(db: PrismaClient, q: string) {
+  const s = searchTerm(q);
+  return db.$queryRaw<{ id: string; slug: string; name: string; nameUr: string | null }[]>`
+    SELECT id, slug, name, "nameUr" FROM "Publisher"
+    WHERE name ILIKE ${s.contains} OR app.urdu_fold("nameUr") ILIKE ${s.contains}
+    ORDER BY name LIMIT 20`;
+}
 
 export async function createPublisher(db: PrismaClient, input: { name: string; nameUr?: string | null }) {
-  const slug = await freeSlug(slugify(input.name) || 'publisher', (prefix) =>
-    db.publisher.findMany({ where: { slug: { startsWith: prefix } }, select: { slug: true } }),
-  );
+  const slug = await freeSlug(db, 'Publisher', slugify(input.name) || 'publisher');
   return db.publisher.create({
     data: { slug, name: input.name, nameUr: input.nameUr ?? null },
     select: { id: true, slug: true, name: true, nameUr: true },

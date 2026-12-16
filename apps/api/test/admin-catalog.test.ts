@@ -308,3 +308,85 @@ describe('the staff book list', () => {
     expect(page.items.map((i: { title: string }) => i.title)).toEqual(['One']);
   });
 });
+
+describe('every admin catalog route', () => {
+  const ID = '01936b2e-8f2a-7c3d-9e4f-5a6b7c8d9e0f';
+  const routes: ['GET' | 'POST' | 'PATCH', string, object?][] = [
+    ['GET', `${A}/works`],
+    ['GET', `${A}/works/${ID}`],
+    ['POST', `${A}/works`, { title: 'X', originalLanguage: 'en' }],
+    ['PATCH', `${A}/works/${ID}`, { title: 'X' }],
+    [
+      'POST',
+      `${A}/works/${ID}/editions`,
+      { titleAsPrinted: 'X', languageCode: 'en', format: 'PAPERBACK', publisherId: null, pricePaisa: 1 },
+    ],
+    ['PATCH', `${A}/editions/${ID}`, { stockQty: 1 }],
+    ['GET', `${A}/contributors?q=x`],
+    ['POST', `${A}/contributors`, { name: 'X' }],
+    ['GET', `${A}/publishers?q=x`],
+    ['POST', `${A}/publishers`, { name: 'X' }],
+    ['GET', `${A}/categories`],
+  ];
+
+  it.each(routes)('%s %s needs a session (401) and a staff account (403)', async (method, url, body) => {
+    expect((await browserFor(app)(method, url, body)).statusCode).toBe(401);
+    const email = `shopper-${method}-${url.length}-${Math.random()}@example.test`;
+    await createUserWithPassword(db, { email, name: 'S', password: PASSWORD, role: 'CUSTOMER' });
+    const shopper = browserFor(app);
+    await shopper('POST', '/api/auth/sign-in/email', { email, password: PASSWORD });
+    expect((await shopper(method, url, body)).statusCode).toBe(403);
+  });
+});
+
+describe('after the second look', () => {
+  it('refuses unticking the only default edition, rather than leaving a book with none', async () => {
+    const { edition: ed } = await bookWithEdition();
+    const res = await staff('PATCH', `${A}/editions/${ed.id}`, { isDefault: false });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.issues[0]).toMatchObject({ path: 'body.isDefault' });
+  });
+
+  it('finds people however their Urdu name is typed, and takes % and _ literally', async () => {
+    await db.contributor.create({ data: { slug: 'umera-ahmed', name: 'Umera Ahmed', nameUr: 'عمیرہ احمد' } });
+    // Arabic-keyboard yeh (ي) and heh (ه) for the Urdu ی and ہ.
+    const found = (await staff('GET', `${A}/contributors?q=${encodeURIComponent('عميره')}`)).json();
+    expect(found.items.map((c: { name: string }) => c.name)).toEqual(['Umera Ahmed']);
+    expect((await staff('GET', `${A}/publishers?q=%25`)).json().items).toEqual([]);
+    await bookWithEdition();
+    expect((await staff('GET', `${A}/works?q=${encodeURIComponent('100%')}`)).json().total).toBe(0);
+  });
+
+  it('finds a book by the ISBN of a hidden edition', async () => {
+    const { work, edition: ed } = await bookWithEdition();
+    await staff('PATCH', `${A}/editions/${ed.id}`, { isbn13: '9780735211292', isActive: false });
+    const ids = (await staff('GET', `${A}/works?q=0735211299`)).json().items.map((i: { id: string }) => i.id);
+    expect(ids).toEqual([work.id]);
+  });
+
+  it('numbers web addresses past the highest one in use, ignoring others that merely share the start', async () => {
+    for (const slug of ['book', 'book-2', 'book-7', 'bookkeeping']) {
+      await db.work.create({ data: { slug, title: slug, originalLanguage: 'en' } });
+    }
+    expect((await newBook({ title: 'پیر کامل', originalLanguage: 'ur' })).json().slug).toBe('book-8');
+    await db.work.deleteMany({ where: { slug: 'book' } });
+    expect((await newBook({ title: 'پیر کامل', originalLanguage: 'ur' })).json().slug).toBe('book');
+  });
+
+  it('keeps a changed web address working: the old one redirects, and no other book can take it', async () => {
+    const { work } = await bookWithEdition();
+    const renamed = await staff('PATCH', `${A}/works/${work.id}`, { slug: 'atomic-habits-revised' });
+    expect(renamed.json().slug).toBe('atomic-habits-revised');
+
+    const old = await browserFor(app)('GET', `/api/v1/works/${work.slug}`);
+    expect(old.statusCode).toBe(301);
+    expect(old.headers.location).toBe('/api/v1/works/atomic-habits-revised');
+    expect(old.json()).toMatchObject({ error: { code: 'MOVED', slug: 'atomic-habits-revised' } });
+
+    const other = await newBook({ title: 'Other', slug: work.slug });
+    expect(other.statusCode).toBe(409);
+    // The book itself may go back to its old address.
+    expect((await staff('PATCH', `${A}/works/${work.id}`, { slug: work.slug })).json().slug).toBe(work.slug);
+    expect((await browserFor(app)('GET', `/api/v1/works/${work.slug}`)).statusCode).toBe(200);
+  });
+});

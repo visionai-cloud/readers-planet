@@ -69,11 +69,23 @@ model Work {
   contributors WorkContributor[]
   categories   WorkCategory[]
   series       SeriesWork[]
+  oldSlugs     WorkSlug[]
 
   @@index([originalWorkId])
   // Trigram indexes for search (migration 20261215120000_search_trigram); declared so Prisma keeps them. The
   // migration creates them with extensions.gin_trgm_ops; Prisma reads the operator class back unqualified.
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Work_title_trgm_idx")
+}
+
+/// A web address a book used to have. The old address redirects (301) to the book's current one, and no other book
+/// can take it, so shared and indexed links keep working after a rename.
+model WorkSlug {
+  slug      String   @id
+  workId    String   @db.Uuid
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([workId])
 }
 
 model Edition {

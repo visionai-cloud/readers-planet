@@ -25,11 +25,11 @@ import {
   findContributors,
   findPublishers,
   getAdminWork,
+  notFound,
   listAdminWorks,
   updateEdition,
   updateWork,
 } from '../catalog/admin';
-import { ApiProblem } from '../errors';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -48,7 +48,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient }> = asyn
 
   app.get('/works/:id', { schema: { params: idParams } }, async (request) => {
     const work = await getAdminWork(db, (request.params as Id).id);
-    if (!work) throw new ApiProblem(404, 'NOT_FOUND', 'Book not found');
+    if (!work) throw notFound('Book');
     return work;
   });
 

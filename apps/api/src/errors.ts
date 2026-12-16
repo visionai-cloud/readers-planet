@@ -1,3 +1,4 @@
+import { Prisma } from '@rp/db';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 
@@ -33,6 +34,20 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
     return reply
       .status(400)
       .send({ error: { code: 'VALIDATION_FAILED', message: 'Some fields are invalid.', issues } });
+  }
+  // The database's own rules, when a save got past a route's checks (two saves racing for one value, say).
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002') {
+      return reply.status(409).send({
+        error: { code: 'CONFLICT', message: 'Someone saved the same value just now. Check and try again.' },
+      });
+    }
+    // Too long for its column, a reference that doesn't exist, a check constraint.
+    if (['P2000', 'P2003', 'P2004'].includes(error.code)) {
+      return reply
+        .status(400)
+        .send({ error: { code: 'VALIDATION_FAILED', message: 'The database refused this change. Check the values.' } });
+    }
   }
   const status = error.statusCode ?? 500;
   if (status >= 500) {

@@ -1,17 +1,21 @@
 import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
-import { notFound, unstable_rethrow } from 'next/navigation';
+import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
 import { apiUrl } from './api-url';
 import { browsableCategories } from './categories';
 import { queryString, type ListingFilter } from './routes';
 
-/** A non-2xx answer from the API, with its error code (docs/API.md: `{ error: { code, message } }`). */
+/**
+ * A non-2xx answer from the API, with its error code (docs/API.md: `{ error: { code, message } }`). A 301 `MOVED`
+ * (a renamed book) carries the new slug.
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly slug?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -39,12 +43,22 @@ export async function apiGet<T>(
   const res = await fetchImpl(apiUrl(path, { server: true }), {
     headers: { accept: 'application/json' },
     next: { revalidate, tags: ['catalog'] },
+    // A moved book's 301 comes back as an error with the new slug, so the page redirects too rather than
+    // showing the book under its old address.
+    redirect: 'manual',
     // Internal network: anything slower than this is an outage, and the page should say so rather than hang.
     signal: AbortSignal.timeout(5_000),
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-    throw new ApiError(res.status, body?.error?.code ?? `HTTP_${res.status}`, body?.error?.message ?? res.statusText);
+    const body = (await res.json().catch(() => null)) as {
+      error?: { code?: string; message?: string; slug?: string };
+    } | null;
+    throw new ApiError(
+      res.status,
+      body?.error?.code ?? `HTTP_${res.status}`,
+      body?.error?.message ?? res.statusText,
+      body?.error?.slug,
+    );
   }
   return (await res.json()) as T;
 }
@@ -66,12 +80,17 @@ export interface WorksQuery extends ListingFilter {
 
 export const worksPath = (q: WorksQuery) => `v1/works${queryString(q)}`;
 
-/** The API's 404 (an unknown or hidden category, a page past the end) as the site's 404 page. */
-export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
+/**
+ * The API's 404 (an unknown or hidden category, a page past the end) as the site's 404 page; with `movedTo`, its
+ * 301 `MOVED` (a book staff renamed) as a permanent redirect to the new address.
+ */
+export async function orNotFound<T>(promise: Promise<T>, movedTo?: (slug: string) => string): Promise<T> {
   try {
     return await promise;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
+    if (error instanceof ApiError && error.code === 'MOVED' && error.slug && movedTo)
+      permanentRedirect(movedTo(error.slug));
     throw error;
   }
 }

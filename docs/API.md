@@ -2,6 +2,9 @@
 
 Base path `/api`. Errors always look like `{ "error": { "code", "message", "issues"? } }`; `issues` lists failing
 fields on `400 VALIDATION_FAILED`. Prices are integer paisa. Request and response types: `packages/shared`.
+A change the database itself refuses after the route's own checks passed (two saves racing for the same ISBN, say) is
+`409 CONFLICT` for a duplicate value and `400 VALIDATION_FAILED` for a value too long, a missing reference or a broken
+rule; any other database failure is `500` without the database's message.
 
 ## Health
 
@@ -53,18 +56,23 @@ Request schemas: `@rp/shared/catalog-admin`. Money is integer paisa. Nothing is 
 counts follow at once; other storefront pages follow within a minute (their own cache).
 
 - `GET /works?q=&status=all|active|hidden&stock=any|low|out&page=&pageSize=`: every book, hidden ones included, newest
-  first: `{ items, total, page, pageSize, pageCount }`. `q` matches the title (English or Urdu), an author's name, or an
-  ISBN in any form. `stock=low` is an active stocked edition with 1–5 copies, `out` one with none.
+  first: `{ items, total, page, pageSize, pageCount }`. `q` matches the title or an edition's printed title (English, or
+  Urdu folded as the store's search folds it), an author's name or other spelling, or an ISBN in any form, hidden
+  editions included. `%` and `_` are matched literally. `stock=low` is an active stocked edition with 1–5 copies, `out` one with none.
 - `GET /works/:id`: one book for the editor: fields, `contributors` (in order, with roles), `categories`
   (`{ primary, others }`) and every edition, hidden ones included.
 - `POST /works` (201) and `PATCH /works/:id`: the book's fields. `contributors` and `categories` replace the whole list
-  when sent. A web address (`slug`) is made from the title when not given (`atomic-habits`, then `atomic-habits-2`…);
-  one that another book has is `409 CONFLICT`. A book with no category stays out of the store.
+  when sent. A web address (`slug`) is made from the title when not given (`atomic-habits`, or one past the highest
+  number in use: `atomic-habits-2`…). One that another book has, or had, is `409 CONFLICT`. Changing a book's address
+  keeps the old one as a permanent redirect (below); going back to one of its own old addresses is allowed. A book with
+  no category stays out of the store.
 - `POST /works/:id/editions` (201) and `PATCH /editions/:id`: an edition. ISBN-10 or -13, hyphens allowed, stored as
   ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
-  first edition is its default; making another the default unsets the old one.
+  first edition is its default; making another the default unsets the old one. A book always has a default: unticking
+  it on the default edition is `400` (make another edition the default instead).
 - `GET /contributors?q=`, `POST /contributors` (201); `GET /publishers?q=`, `POST /publishers` (201): finding and adding
-  people (by name, Urdu name or other spelling) and publishers for the editor.
+  people (by name, Urdu name or other spelling, matched as the store's search matches them, closest first) and
+  publishers (by name or Urdu name) for the editor. Up to 20 each.
 - `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name).
 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
@@ -141,4 +149,6 @@ categories, breadcrumb, series }`. `editions` are all active editions (buyable f
 cheapest), each with
 publisher, details, price, availability and edition-level contributors (such as the translator). `original` and
 `translations` link a translation and its original. `404` when the book is unknown, inactive, has no active edition,
-or is only in hidden categories.
+or is only in hidden categories. A book's old address (staff changed it) is `301` with `Location:
+/api/v1/works/<new slug>` and `{ error: { code: 'MOVED', message, slug } }`; the store's book page redirects
+permanently (308) to the new address.
