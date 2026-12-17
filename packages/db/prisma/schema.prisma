@@ -142,8 +142,19 @@ model Contributor {
 
   works    WorkContributor[]
   editions EditionContributor[]
+  oldSlugs ContributorSlug[]
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Contributor_name_trgm_idx")
+}
+
+/// A person's earlier web addresses: their page redirects from these to the current one.
+model ContributorSlug {
+  slug          String      @id
+  contributorId String      @db.Uuid
+  contributor   Contributor @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([contributorId])
 }
 
 model WorkContributor {
@@ -224,9 +235,21 @@ model Category {
   createdAt DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt DateTime   @updatedAt @db.Timestamptz(3)
 
-  works WorkCategory[]
+  works    WorkCategory[]
+  oldPaths CategoryPath[]
 
   @@index([parentId])
+}
+
+/// A category's earlier addresses (renamed or moved, or under a parent that was): they redirect to the current one.
+/// A category given one of these addresses later takes it over.
+model CategoryPath {
+  path       String   @id
+  categoryId String   @db.Uuid
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([categoryId])
 }
 
 /// A work can be listed in several categories. Exactly one primary category drives the breadcrumb

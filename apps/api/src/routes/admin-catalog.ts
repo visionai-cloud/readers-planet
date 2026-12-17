@@ -1,19 +1,27 @@
 import type { PrismaClient } from '@rp/db';
 import {
   adminWorksQuerySchema,
+  categoryInputSchema,
   COVER_MEDIA_TYPES,
   COVER_TOO_LARGE,
   contributorInputSchema,
+  contributorPatchSchema,
+  directoryQuerySchema,
   editionInputSchema,
   editionPatchSchema,
   lookupQuerySchema,
   MAX_COVER_BYTES,
   publisherInputSchema,
+  publisherPatchSchema,
   workInputSchema,
   workPatchSchema,
   type AdminWorksQuery,
+  type CategoryInput,
+  type ContributorPatch,
+  type DirectoryQuery,
   type EditionInput,
   type EditionPatch,
+  type PublisherPatch,
   type WorkInput,
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
@@ -21,7 +29,6 @@ import { MAX_IMPORT_BYTES } from '@rp/shared/catalog-import';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
-  allCategories,
   createContributor,
   createEdition,
   createPublisher,
@@ -35,6 +42,20 @@ import {
   updateWork,
 } from '../catalog/admin';
 import { importCatalog } from '../catalog/import';
+import {
+  adminCategories,
+  createCategory,
+  deleteCategory,
+  deleteContributor,
+  deletePublisher,
+  getContributorForStaff,
+  getPublisherForStaff,
+  listContributors,
+  listPublishers,
+  updateCategory,
+  updateContributor,
+  updatePublisher,
+} from '../catalog/taxonomy';
 import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
 import { ApiProblem } from '../errors';
 
@@ -124,7 +145,59 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
     reply.status(201).send(await createPublisher(db, request.body as z.infer<typeof publisherInputSchema>)),
   );
 
-  app.get('/categories', async () => ({ categories: await allCategories(db) }));
+  // The admin's lists of people and publishers, and each one's editor (catalog/taxonomy.ts).
+  app.get('/contributors/list', { schema: { querystring: directoryQuerySchema } }, async (request) =>
+    listContributors(db, request.query as DirectoryQuery),
+  );
+  app.get('/contributors/:id', { schema: { params: idParams } }, async (request) => {
+    const person = await getContributorForStaff(db, (request.params as Id).id);
+    if (!person) throw notFound('Person');
+    return person;
+  });
+  app.patch('/contributors/:id', { schema: { params: idParams, body: contributorPatchSchema } }, async (request) => {
+    const person = await updateContributor(db, (request.params as Id).id, request.body as ContributorPatch);
+    changed();
+    return person;
+  });
+  app.delete('/contributors/:id', { schema: { params: idParams } }, async (request) => {
+    await deleteContributor(db, (request.params as Id).id);
+    return { ok: true };
+  });
+
+  app.get('/publishers/list', { schema: { querystring: directoryQuerySchema } }, async (request) =>
+    listPublishers(db, request.query as DirectoryQuery),
+  );
+  app.get('/publishers/:id', { schema: { params: idParams } }, async (request) => {
+    const publisher = await getPublisherForStaff(db, (request.params as Id).id);
+    if (!publisher) throw notFound('Publisher');
+    return publisher;
+  });
+  app.patch('/publishers/:id', { schema: { params: idParams, body: publisherPatchSchema } }, async (request) => {
+    const publisher = await updatePublisher(db, (request.params as Id).id, request.body as PublisherPatch);
+    changed();
+    return publisher;
+  });
+  app.delete('/publishers/:id', { schema: { params: idParams } }, async (request) => {
+    await deletePublisher(db, (request.params as Id).id);
+    return { ok: true };
+  });
+
+  app.get('/categories', async () => ({ categories: await adminCategories(db) }));
+  app.post('/categories', { schema: { body: categoryInputSchema } }, async (request, reply) => {
+    const category = await createCategory(db, request.body as CategoryInput);
+    changed();
+    return reply.status(201).send(category);
+  });
+  app.patch('/categories/:id', { schema: { params: idParams, body: categoryInputSchema } }, async (request) => {
+    const category = await updateCategory(db, (request.params as Id).id, request.body as CategoryInput);
+    changed();
+    return category;
+  });
+  app.delete('/categories/:id', { schema: { params: idParams } }, async (request) => {
+    await deleteCategory(db, (request.params as Id).id);
+    changed();
+    return { ok: true };
+  });
 };
 
 /**

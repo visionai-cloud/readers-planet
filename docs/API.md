@@ -105,7 +105,23 @@ counts follow at once; other storefront pages follow within a minute (their own 
 - `GET /contributors?q=`, `POST /contributors` (201); `GET /publishers?q=`, `POST /publishers` (201): finding and adding
   people (by name, Urdu name or other spelling, matched as the store's search matches them, closest first) and
   publishers (by name or Urdu name) for the editor. Up to 20 each.
-- `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name).
+- `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name),
+  each with its `slug`, `sortOrder` and `workCount` (books listed in it, not below it).
+- `POST /categories` (201) and `PATCH /categories/:id` (`categoryInputSchema`: `name`, `nameUr?`, `slug?`, `parentId`,
+  `sortOrder`, `isActive`): without a slug, one is made from the name, numbered if its parent already has it (`classics-2`; `category` for an
+  Urdu-only name), or kept on an edit. A new parent
+  or slug moves the category and everything inside it; their old paths are kept (`CategoryPath`) and redirect. A
+  category can't go under itself or anything inside it (`400`), nor deeper than 6 levels (`MAX_CATEGORY_LEVELS`,
+  `400`), nor onto a path another category has (`409`); it can take over a path a moved category left behind.
+  `DELETE /categories/:id`: only when nothing is under it and no book is listed in it (`409 IN_USE` otherwise).
+- `GET /contributors/list?q=&page=` and `GET /publishers/list?q=&page=`: everyone, alphabetically (or matching `q`,
+  people closest first), 50 a page: `{ items, total, page, pageCount }`. People carry `bio`, `aliases` and
+  `workCount` (books crediting them, on the book or an edition, any role); publishers carry `editionCount`.
+- `GET`, `PATCH` and `DELETE /contributors/:id` (`contributorPatchSchema`: `name`, `nameUr?`, `slug?`, `bio?`,
+  `aliases`) and `/publishers/:id` (`publisherPatchSchema`: `name`, `nameUr?`, `slug?`). A person's new slug keeps the
+  old one (`ContributorSlug`): their old page redirects, and no new person is given it. Publishers keep no old slugs
+  (they have no page; a changed slug changes the store's `?publisher=` filter). A slug another has is `409`. Delete only
+  what nothing uses: a person no book or edition credits, a publisher no edition names (`409 IN_USE` otherwise).
 - `PUT /editions/:id/cover`: the edition's front cover. The body is the image itself, sent as `image/jpeg`,
   `image/png`, `image/webp` or `application/octet-stream` (other types `415`). Its real type is read from its bytes,
   whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,
@@ -199,7 +215,7 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 | Param | Example | Meaning |
 |---|---|---|
 | `q` | `atomic habits` | Search (2–100 characters): English or Urdu title, author name or spelling, publisher, ISBN (with or without hyphens). Tolerates typos |
-| `category` | `fiction/classics` | Category path; includes everything under it. Unknown or hidden → `404` |
+| `category` | `fiction/classics` | Category path; includes everything under it. Unknown or hidden → `404`; a path staff moved → `301 MOVED` with the new path in `slug`, the other parameters kept (the store redirects) |
 | `author` | `james-clear` | Author slug (AUTHOR role only; translators, editors and foreword writers don't count) |
 | `language` | `en,ur,pa-Arab` | Edition language codes (BCP 47) |
 | `format` | `PAPERBACK,HARDCOVER` | Edition formats |
@@ -246,7 +262,9 @@ stays cheap per keystroke.
 An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, series }`. `series` lists every series their books
 belong to, each with all its visible books in reading order (`{ position, slug, title, titleUr }`). Their books:
 `GET /api/v1/works?author=<slug>`. Only the AUTHOR role counts: `404` when unknown, or when they have no visible book
-as author (translators, editors and foreword writers don't have author pages).
+as author (translators, editors and foreword writers don't have author pages). An old slug (staff changed it) is
+`301` with `{ error: { code: 'MOVED', message, slug } }` when the new one has a page (else `404`); the store's author
+page redirects permanently. The store's own cache (60 s) can show a renamed page at its old address for up to a minute.
 
 ### `GET /api/v1/works/:slug`
 

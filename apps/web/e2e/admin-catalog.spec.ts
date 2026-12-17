@@ -1,0 +1,93 @@
+import { expect, test } from './fixtures';
+import { sql } from './db';
+import { watchForErrors } from './errors';
+import { enrolledStaff } from './staff';
+
+// Categories and people in the admin, end to end: staff give a category and an author new addresses, and the store's
+// old addresses redirect to the new ones. A category with a book can't be deleted. It runs after the store's other
+// tests (playwright.config.ts) on a shelf, a writer and a book of its own, and removes them.
+
+test.describe.configure({ mode: 'serial' });
+
+const run = `${Date.now()}`;
+const shelf = `e2e-shelf-${run}`;
+const writer = `e2e-writer-${run}`;
+
+const cleanUp = () =>
+  sql(`DELETE FROM "Edition" WHERE "workId" IN (SELECT id FROM "Work" WHERE title LIKE 'E2E shelf book %');
+       DELETE FROM "Work" WHERE title LIKE 'E2E shelf book %';
+       DELETE FROM "Contributor" WHERE name LIKE 'E2E writer %';
+       DELETE FROM "Category" WHERE name LIKE 'E2E shelf %';`);
+
+test.beforeAll(() => {
+  cleanUp();
+  sql(`INSERT INTO "Category" (id, slug, path, depth, name, "updatedAt")
+         VALUES (gen_random_uuid(), '${shelf}', '${shelf}', 0, 'E2E shelf ${run}', now());
+       INSERT INTO "Contributor" (id, slug, name, "updatedAt")
+         VALUES (gen_random_uuid(), '${writer}', 'E2E writer ${run}', now());
+       INSERT INTO "Work" (id, slug, title, "originalLanguage", "updatedAt")
+         VALUES (gen_random_uuid(), 'e2e-shelf-book-${run}', 'E2E shelf book ${run}', 'en', now());
+       INSERT INTO "WorkCategory" ("workId", "categoryId", "isPrimary")
+         SELECT w.id, c.id, true FROM "Work" w, "Category" c WHERE w.slug = 'e2e-shelf-book-${run}' AND c.path = '${shelf}';
+       INSERT INTO "WorkContributor" ("workId", "contributorId", role)
+         SELECT w.id, c.id, 'AUTHOR' FROM "Work" w, "Contributor" c WHERE w.slug = 'e2e-shelf-book-${run}' AND c.slug = '${writer}';
+       INSERT INTO "Edition" (id, "workId", "titleAsPrinted", "languageCode", format, "pricePaisa", "stockQty", "isDefault", "updatedAt")
+         SELECT gen_random_uuid(), w.id, w.title, 'en', 'PAPERBACK', 100000, 5, true, now() FROM "Work" w
+         WHERE w.slug = 'e2e-shelf-book-${run}';`);
+});
+test.afterAll(cleanUp);
+
+// The author's test goes first: the category page lists the book, and the store would prefetch its author link,
+// caching the author's page at the old address for the store's minute (the redirect follows after that).
+test('an author given a new page address keeps the old one working', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto('/admin/authors');
+  await page.getByRole('search').getByLabel('Search').fill(`E2E writer ${run}`);
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: `E2E writer ${run}` }).click();
+  await expect(page.getByText('Credited on 1 book')).toBeVisible();
+
+  await page.getByLabel('Other spellings (optional)').fill('E. Writer');
+  await page.getByLabel('Page address').fill(`${writer}-new`);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toHaveText(
+    'Saved. Their old address now leads here.',
+  );
+
+  await page.goto(`/authors/${writer}`);
+  await expect(page).toHaveURL(`/authors/${writer}-new`);
+  await expect(page.getByRole('heading', { level: 1, name: `E2E writer ${run}` })).toBeVisible();
+});
+
+test('a category given a new address keeps its old one working, and can’t be deleted while it has books', async ({
+  page,
+}) => {
+  const errors = watchForErrors(page);
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Categories' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Categories');
+  await page
+    .getByRole('list', { name: 'Categories' })
+    .getByRole('link', { name: `E2E shelf ${run}` })
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`E2E shelf ${run}`);
+
+  await page.getByLabel('Address', { exact: true }).fill(`${shelf}-moved`);
+  await expect(page.getByText(`/categories/${shelf}-moved. Changing it moves the category`)).toBeVisible();
+  await page.getByRole('button', { name: 'Save category' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toHaveText(
+    'Saved. Its old address now leads here.',
+  );
+
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Delete category' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'book' })).toHaveText(
+    `E2E shelf ${run} has 1 book in it. Move it to another category first.`,
+  );
+  expect(errors.filter((e) => !e.startsWith('409 '))).toEqual([]);
+
+  // The store: the old address goes to the new one.
+  await page.goto(`/categories/${shelf}?sort=title`);
+  await expect(page).toHaveURL(`/categories/${shelf}-moved?sort=title`);
+  await expect(page.getByRole('heading', { level: 1, name: `E2E shelf ${run}` })).toBeVisible();
+});

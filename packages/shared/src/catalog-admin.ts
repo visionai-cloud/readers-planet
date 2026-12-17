@@ -139,6 +139,60 @@ export const contributorInputSchema = z
 /** POST /api/v1/admin/catalog/publishers */
 export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
 
+/** A web address part staff may type (`literary-fiction`): lower case letters, digits and single hyphens. */
+const slugField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(80)
+  .regex(SLUG_PATTERN, 'Use lower-case letters, digits and hyphens, like literary-fiction')
+  .optional();
+
+/**
+ * POST and PATCH /api/v1/admin/catalog/categories. Without a slug, one is made from the name. Changing the slug or
+ * the parent moves the category, and everything under it, to a new address; the old addresses redirect.
+ */
+export const categoryInputSchema = z
+  .object({
+    name: text(100),
+    nameUr: optionalText(100),
+    slug: slugField,
+    parentId: uuid.nullable(),
+    sortOrder: z
+      .number({ error: 'Enter a whole number, like 0 or 10' })
+      .int('Enter a whole number, like 0 or 10')
+      .min(0, 'Enter 0 or more')
+      .max(9999, 'Enter at most 9999')
+      .default(0),
+    isActive: z.boolean().default(true),
+  })
+  .strict();
+
+/** PATCH /api/v1/admin/catalog/contributors/:id. A new slug moves their page; the old address redirects. */
+export const contributorPatchSchema = z
+  .object({
+    name: text(200),
+    nameUr: optionalText(200),
+    slug: slugField,
+    bio: optionalText(5000),
+    aliases: z.array(text(200)).max(20),
+  })
+  .strict();
+
+/** PATCH /api/v1/admin/catalog/publishers/:id. */
+export const publisherPatchSchema = z.object({ name: text(200), nameUr: optionalText(200), slug: slugField }).strict();
+
+/** GET …/contributors/list and …/publishers/list: everyone, or those matching `q`, a page at a time. */
+export const directoryQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+});
+
+export type CategoryInput = z.infer<typeof categoryInputSchema>;
+export type ContributorPatch = z.infer<typeof contributorPatchSchema>;
+export type PublisherPatch = z.infer<typeof publisherPatchSchema>;
+export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
+
 /** Cover images: the public `covers` bucket's own limits, checked by the admin before uploading and by the API. */
 export const COVER_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -257,6 +311,32 @@ export interface AdminCategory {
   /** 0 for a top-level category. */
   depth: number;
   isActive: boolean;
+  /** The last part of the path. */
+  slug: string;
+  sortOrder: number;
+  /** Books listed in this category itself (not those below it). */
+  workCount: number;
+}
+
+/** A person, in the admin's list and editor (…/contributors/list, …/contributors/:id). */
+export interface AdminContributor extends AdminLookupItem {
+  bio: string | null;
+  aliases: string[];
+  /** Books and editions crediting them, in any role. */
+  workCount: number;
+}
+
+/** A publisher, in the admin's list and editor (…/publishers/list, …/publishers/:id). */
+export interface AdminPublisher extends AdminLookupItem {
+  editionCount: number;
+}
+
+/** A page of the admin's lists of people or publishers, alphabetical (50 a page). */
+export interface AdminDirectory<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageCount: number;
 }
 
 /** A person or publisher from the editor's lookups (GET …/contributors?q=, …/publishers?q=), or just added. */

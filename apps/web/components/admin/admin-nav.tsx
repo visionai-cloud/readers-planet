@@ -7,6 +7,9 @@ const LINKS = [
   { href: '/admin', label: 'Home' },
   { href: '/admin/orders', label: 'Orders' },
   { href: '/admin/books', label: 'Books and editions' },
+  { href: '/admin/categories', label: 'Categories' },
+  { href: '/admin/authors', label: 'Authors' },
+  { href: '/admin/publishers', label: 'Publishers' },
   { href: '/admin/delivery-zones', label: 'Delivery zones' },
   { href: '/admin/bank-accounts', label: 'Bank accounts' },
 ];

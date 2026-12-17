@@ -71,6 +71,8 @@ export const AVAILABILITY_FILTERS = ['in_stock', 'on_order', 'preorder', 'out_of
 
 /** URL slugs: lowercase letters and digits in hyphen-separated groups (see slugify()). */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Category levels the store serves (`/categories/a/b/c/d/e/f`); staff can't add or move categories deeper. */
+export const MAX_CATEGORY_LEVELS = 6;
 
 // Response shapes of the public catalog API (docs/API.md). The API's own functions are typed with these, so the
 // storefront and the API can't drift apart without a type error.

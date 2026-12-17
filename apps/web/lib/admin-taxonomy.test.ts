@@ -1,0 +1,76 @@
+import type { AdminCategory } from '@rp/shared/catalog-admin';
+import { describe, expect, it } from 'vitest';
+import {
+  aliasesFromText,
+  categoryAddress,
+  directoryApiPath,
+  directoryHref,
+  parentOptions,
+  parseDirectoryQuery,
+} from './admin-taxonomy';
+
+const cat = (id: string, path: string, name: string, over: Partial<AdminCategory> = {}): AdminCategory => ({
+  id,
+  parentId: null,
+  path,
+  slug: path.split('/').at(-1)!,
+  name,
+  nameUr: null,
+  depth: path.split('/').length - 1,
+  isActive: true,
+  sortOrder: 0,
+  workCount: 0,
+  ...over,
+});
+const tree = [
+  cat('f', 'fiction', 'Fiction'),
+  cat('c', 'fiction/classics', 'Classics', { parentId: 'f' }),
+  cat('r', 'fiction/classics/russian', 'Russian', { parentId: 'c' }),
+  cat('p', 'poetry', 'Poetry', { isActive: false }),
+  cat('d6', 'a/b/c/d/e/f', 'Level 6', { depth: 5 }),
+];
+
+describe('parentOptions', () => {
+  it('offers the top level and every category with room under it, indented, marking hidden ones', () => {
+    expect(parentOptions(tree).map((o) => o.label)).toEqual([
+      'Top level (no parent)',
+      'Fiction',
+      '— Classics',
+      '— — Russian',
+      'Poetry (hidden)',
+    ]);
+  });
+
+  it('leaves out the category itself and everything inside it, and categories already 6 levels deep', () => {
+    const options = parentOptions(tree, tree[1]);
+    expect(options.map((o) => o.value)).toEqual(['', 'f', 'p']);
+  });
+});
+
+describe('categoryAddress', () => {
+  it('shows the address a category will have, from its parent and address part', () => {
+    expect(categoryAddress(tree, 'c', 'urdu-classics')).toBe('/categories/fiction/classics/urdu-classics');
+    expect(categoryAddress(tree, '', 'kids')).toBe('/categories/kids');
+    expect(categoryAddress(tree, '', '')).toBeNull();
+  });
+});
+
+describe('aliasesFromText', () => {
+  it('takes one spelling a line, trimmed, without blanks or repeats', () => {
+    expect(aliasesFromText(' J. Clear \n\nJames  Clear\nJ. Clear\n')).toEqual(['J. Clear', 'James  Clear']);
+  });
+});
+
+describe('directory queries', () => {
+  it('read the search and page from the address bar, falling back on bad values', () => {
+    expect(parseDirectoryQuery({ q: ' tolstoy ', page: '2' })).toEqual({ q: 'tolstoy', page: 2 });
+    expect(parseDirectoryQuery({ q: '', page: 'x' })).toEqual({ page: 1 });
+    expect(parseDirectoryQuery({ q: ['a', 'b'] })).toEqual({ page: 1 });
+  });
+
+  it('link to a page of the list, and ask the API for it', () => {
+    expect(directoryHref('/admin/authors', { q: 'leo t', page: 2 })).toBe('/admin/authors?q=leo+t&page=2');
+    expect(directoryHref('/admin/authors', { page: 1 })).toBe('/admin/authors');
+    expect(directoryApiPath('contributors', { q: 'leo', page: 1 })).toBe('v1/admin/catalog/contributors/list?q=leo');
+  });
+});
