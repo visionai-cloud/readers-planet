@@ -215,16 +215,17 @@ export async function placeOrder(
 
         const quote = await quoteCart(tx, visible, { items: req.items, city: req.city });
         if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
-        const bankTransfer = (await tx.bankAccount.count({ where: { isActive: true } })) > 0;
+        // Asked only when the order depends on it.
+        const bankTransfer = async () => (await tx.bankAccount.count({ where: { isActive: true } })) > 0;
         if (req.paymentMethod === 'COD' && !quote.delivery!.codAllowed) {
           throw new ApiProblem(
             409,
             'CART_CHANGED',
             `Cash on delivery isn’t available in ${quote.delivery!.city} yet.` +
-              (bankTransfer ? ' Pay by bank transfer instead.' : ''),
+              ((await bankTransfer()) ? ' Pay by bank transfer instead.' : ''),
           );
         }
-        if (req.paymentMethod === 'BANK_TRANSFER' && !bankTransfer) {
+        if (req.paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
           throw new ApiProblem(409, 'CART_CHANGED', 'Bank transfer isn’t available right now.');
         }
         if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
@@ -374,20 +375,20 @@ export async function orderByLink(db: PrismaClient, number: number, token: strin
   return timingSafeEqual(given, Buffer.from(order.accessTokenHash, 'hex')) ? order.id : null;
 }
 
-/** The order as its customer sees it, only with the secret from their link; null otherwise (a plain 404). */
-export async function customerOrder(db: PrismaClient, number: number, token: string): Promise<CustomerOrder | null> {
-  const id = await orderByLink(db, number, token);
-  if (!id) return null;
+/** The order as its customer sees it. Callers check the link first (orderByLink). */
+export async function customerOrder(db: PrismaClient, id: string): Promise<CustomerOrder> {
   const order = await db.order.findUniqueOrThrow({
     where: { id },
     include: {
       items: { orderBy: { id: 'asc' } },
       ...progressInclude,
-      payments: { where: { receiptPath: { not: null } }, orderBy: { updatedAt: 'desc' }, take: 1 },
+      payments: { where: { receiptPath: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
       events: { where: { type: 'payment_rejected' }, orderBy: { createdAt: 'desc' }, take: 1 },
     },
   });
-  const receipt = order.payments[0];
+  // The receipt waiting or accepted (at most one), else the newest rejected or replaced one. Not by time alone: a
+  // receipt and the one it replaces can share a millisecond.
+  const receipt = order.payments.find((p) => p.status !== 'FAILED') ?? order.payments[0];
   const rejection = order.events[0];
   // A rejection counts until a newer receipt is sent.
   const rejected = rejection && (!receipt || receipt.status === 'FAILED') ? rejection.message : null;

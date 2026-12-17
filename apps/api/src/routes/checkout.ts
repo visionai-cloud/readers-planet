@@ -101,7 +101,7 @@ export const checkoutRoutes: FastifyPluginAsync<{
         const id = await orderByLink(db, number, token);
         if (!id) throw new ApiProblem(404, 'NOT_FOUND', 'Order not found');
         await takeReceipt(db, receipts, id, Buffer.isBuffer(request.body) ? request.body : null);
-        return (await customerOrder(db, number, token))!;
+        return customerOrder(db, id);
       },
     );
   });
@@ -114,9 +114,9 @@ export const checkoutRoutes: FastifyPluginAsync<{
     async (request, reply) => {
       const { number } = request.params as { number: number };
       const { token } = request.query as { token: string };
-      const order = await customerOrder(db, number, token);
-      if (!order) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Order not found' } });
-      return order;
+      const id = await orderByLink(db, number, token);
+      if (!id) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Order not found' } });
+      return customerOrder(db, id);
     },
   );
 };

@@ -87,3 +87,6 @@ export const unavailableReceiptStore: ReceiptStore = {
     throw new ApiProblem(503, 'RECEIPTS_UNAVAILABLE', 'Receipts can’t be shown: storage isn’t set up on this server.');
   },
 };
+
+/** A stored file's extension for its kind (read from its bytes): `jpg` for JPEG, else the kind itself. */
+export const fileExtension = (kind: string) => (kind === 'jpeg' ? 'jpg' : kind);

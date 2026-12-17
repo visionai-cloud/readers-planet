@@ -3,17 +3,13 @@ import type { AdminBankAccount, BankAccountInput, PublicBankAccount } from '@rp/
 import { countAttempt } from '../attempts';
 import { imageKind } from '../catalog/covers';
 import { ApiProblem } from '../errors';
-import { contentHash, type ReceiptStore } from '../storage';
+import { contentHash, fileExtension, type ReceiptStore } from '../storage';
 
 // Paying by bank transfer: the shop's accounts, the customer's receipt, and staff checking it.
 
 export type ReceiptKind = 'jpeg' | 'png' | 'webp' | 'pdf';
-export const RECEIPT_TYPES: Record<ReceiptKind, string> = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  pdf: 'application/pdf',
-};
+/** One of RECEIPT_MEDIA_TYPES (@rp/shared/payments), the types the private bucket takes. */
+const mediaType = (kind: ReceiptKind) => (kind === 'pdf' ? 'application/pdf' : `image/${kind}`);
 
 /** A receipt's type from its first bytes: a photo (as covers read them) or a PDF; null for anything else. */
 export function receiptKind(file: Buffer): ReceiptKind | null {
@@ -100,8 +96,8 @@ export async function takeReceipt(
   if (order.status !== 'PENDING_CONFIRMATION' || !['UNPAID', 'AWAITING_VERIFICATION'].includes(order.paymentStatus)) {
     throw new ApiProblem(409, 'ORDER_CHANGED', 'This order’s payment is already received, or the order is closed.');
   }
-  const receiptPath = `orders/${order.number}/${contentHash(file)}.${kind === 'jpeg' ? 'jpg' : kind}`;
-  await store.put(receiptPath, file, RECEIPT_TYPES[kind]);
+  const receiptPath = `orders/${order.number}/${contentHash(file)}.${fileExtension(kind)}`;
+  await store.put(receiptPath, file, mediaType(kind));
   await db.$transaction(async (tx) => {
     // Only while the payment still waits: staff may have just marked it received.
     const moved = await tx.order.updateMany({
