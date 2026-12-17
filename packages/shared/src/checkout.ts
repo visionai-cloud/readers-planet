@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type { Availability, BookFormat } from './catalog';
 import { MAX_CART_LINES, MAX_QUANTITY } from './cart';
+import type { PublicBankAccount } from './payments';
 import { normalizePakistaniMobile } from './phone';
 
 export { MAX_CART_LINES, MAX_QUANTITY };
@@ -54,8 +55,8 @@ export const orderRequestSchema = z
     line1: required(200, 'Enter the house, street and block'),
     landmark: optional(200),
     note: optional(500),
-    // Online payments arrive in Phase 4.
-    paymentMethod: z.literal('COD'),
+    // JazzCash and Easypaisa arrive with their merchant accounts.
+    paymentMethod: z.enum(['COD', 'BANK_TRANSFER']),
     /** The total the customer was shown: the order is refused if it differs now (a price or fee changed). */
     expectedTotalPaisa: z.number().int().min(0).optional(),
   })
@@ -159,6 +160,9 @@ export interface PlacedOrder {
 }
 
 /** GET /api/v1/orders/:number?token=: the order, as its customer sees it. */
+export type PaymentMethod = 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
+export type PaymentStatus = 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+
 export interface CustomerOrder {
   number: number;
   status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
@@ -166,7 +170,12 @@ export interface CustomerOrder {
   customerName: string;
   /** Shown masked (`0300 •••• 567`). */
   phone: string;
-  paymentMethod: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  /** Bank transfer: when the latest receipt was sent, and why the last one was rejected (if it was, since). */
+  payment: { receiptSentAt: string | null; lastRejection: string | null };
+  /** Where to pay: the shop's accounts, for a bank-transfer order not paid yet (empty otherwise). */
+  bankAccounts: PublicBankAccount[];
   address: { city: string; area: string; line1: string; landmark: string | null };
   items: { title: string; formatLabel: string; quantity: number; unitPricePaisa: number; lineTotalPaisa: number }[];
   subtotalPaisa: number;
@@ -220,6 +229,7 @@ export interface TrackedOrder {
   city: string;
   area: string;
   paymentMethod: CustomerOrder['paymentMethod'];
+  paymentStatus: CustomerOrder['paymentStatus'];
   items: { title: string; formatLabel: string; quantity: number }[];
   totalPaisa: number;
   progress: OrderProgress;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchQuote, submitOrder, trackOrder } from './checkout-client';
+import { fetchPaymentMethods, fetchQuote, submitOrder, trackOrder, uploadReceipt } from './checkout-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -98,5 +98,38 @@ describe('trackOrder', () => {
       message: 'The shop can’t be reached. Check your connection and try again.',
       errors: {},
     });
+  });
+});
+
+describe('fetchPaymentMethods', () => {
+  it('gives the shop’s bank accounts, or none when it can’t be reached (cash on delivery still works)', async () => {
+    await expect(fetchPaymentMethods(async () => json(200, { bankAccounts: [{ id: 'b1' }] }))).resolves.toEqual({
+      bankAccounts: [{ id: 'b1' }],
+    });
+    await expect(fetchPaymentMethods(async () => json(500, {}))).resolves.toEqual({ bankAccounts: [] });
+  });
+});
+
+describe('uploadReceipt', () => {
+  it('sends the file itself with the order’s link, and says what went wrong in the shop’s words', async () => {
+    const fetchImpl = vi.fn(async () => json(200, { number: 10001 }));
+    const file = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+    await expect(uploadReceipt(10001, 'tok en', file, fetchImpl)).resolves.toEqual({ ok: true });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/v1/orders/10001/receipt?token=tok+en');
+    expect(init.body).toBe(file);
+    expect(new Headers(init.headers).get('content-type')).toBe('image/jpeg');
+
+    const refused = async () => json(400, { error: { code: 'NOT_A_RECEIPT', message: 'This file isn’t a photo.' } });
+    await expect(uploadReceipt(10001, 't', file, refused)).resolves.toEqual({
+      ok: false,
+      message: 'This file isn’t a photo.',
+    });
+    const unknown = new Blob([new Uint8Array([1])]);
+    const sent = vi.fn(async () => json(200, {}));
+    await uploadReceipt(10001, 't', unknown, sent);
+    expect(new Headers((sent.mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('content-type')).toBe(
+      'application/octet-stream',
+    );
   });
 });

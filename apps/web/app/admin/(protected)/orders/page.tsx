@@ -15,6 +15,8 @@ export const metadata: Metadata = { title: 'Orders' };
 
 const TABS: { view: OrderView; label: string; count?: keyof AdminOrderList['counts'] }[] = [
   { view: 'to-confirm', label: 'To confirm', count: 'toConfirm' },
+  { view: 'to-verify', label: 'To verify', count: 'toVerify' },
+  { view: 'awaiting-payment', label: 'Awaiting payment', count: 'awaitingPayment' },
   { view: 'to-ship', label: 'To ship', count: 'toShip' },
   { view: 'shipped', label: 'Shipped', count: 'shipped' },
   { view: 'all', label: 'All orders' },
@@ -22,6 +24,8 @@ const TABS: { view: OrderView; label: string; count?: keyof AdminOrderList['coun
 
 const EMPTY: Record<OrderView, string> = {
   'to-confirm': 'No orders waiting to be confirmed.',
+  'to-verify': 'No bank transfer receipts waiting to be checked.',
+  'awaiting-payment': 'No bank transfer orders waiting for their payment.',
   'to-ship': 'No confirmed orders waiting to ship.',
   shipped: 'No orders with the courier.',
   all: 'No orders yet.',

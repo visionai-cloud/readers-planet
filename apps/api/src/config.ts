@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AuthSettings } from './auth';
 import { supabaseCoverStore, type CoverStore } from './catalog/covers';
+import { supabaseReceiptStore, type ReceiptStore } from './storage';
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -71,4 +72,10 @@ export const authSettings = (config: Config): AuthSettings => ({
 export const coverStore = (config: Config): CoverStore | undefined =>
   config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
     ? supabaseCoverStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
+    : undefined;
+
+/** Receipt storage for buildApp: the private `receipts` bucket when Supabase is configured, else none (503). */
+export const receiptStore = (config: Config): ReceiptStore | undefined =>
+  config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
+    ? supabaseReceiptStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
     : undefined;

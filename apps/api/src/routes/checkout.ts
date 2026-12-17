@@ -10,7 +10,10 @@ import {
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { CategoryCache } from '../catalog/categories';
-import { customerOrder, placeOrder, quoteCart, trackOrder } from '../checkout/checkout';
+import { MAX_RECEIPT_BYTES, RECEIPT_MEDIA_TYPES, RECEIPT_TOO_LARGE } from '@rp/shared/payments';
+import { customerOrder, orderByLink, placeOrder, quoteCart, trackOrder } from '../checkout/checkout';
+import { activeBankAccounts, takeReceipt } from '../payments/payments';
+import { unavailableReceiptStore, type ReceiptStore } from '../storage';
 import { ApiProblem } from '../errors';
 import { countAttempt, giveBack } from '../attempts';
 import { addressKey } from '../client-address';
@@ -19,12 +22,16 @@ import { addressKey } from '../client-address';
  * The cart and checkout under /api/v1: no sign-in (guest checkout). Answers are never cached: they carry today's
  * prices and stock, or a customer's order.
  */
+const orderParams = z.object({ number: z.coerce.number().int().min(1).max(2_000_000_000) });
+const tokenQuery = z.object({ token: z.string().min(1).max(100) });
+
 export const checkoutRoutes: FastifyPluginAsync<{
   db: PrismaClient;
   categories: CategoryCache;
   /** Signs order links (the app's auth secret). */
   secret: string;
-}> = async (app, { db, categories, secret }) => {
+  receipts?: ReceiptStore;
+}> = async (app, { db, categories, secret, receipts = unavailableReceiptStore }) => {
   app.addHook('onSend', async (_request, reply) => {
     reply.header('cache-control', 'no-store');
   });
@@ -71,20 +78,45 @@ export const checkoutRoutes: FastifyPluginAsync<{
     return order;
   });
 
+  // How customers can pay: bank transfer is offered while the shop has an active account.
+  app.get('/payment-methods', async () => ({ bankAccounts: await activeBankAccounts(db) }));
+
+  app.register(async (scope) => {
+    // Receipts (photos or PDFs) in this scope only; the other routes take JSON alone.
+    scope.addContentTypeParser(
+      [...RECEIPT_MEDIA_TYPES, 'application/octet-stream'],
+      { parseAs: 'buffer' },
+      (_r, body, done) => done(null, body),
+    );
+    scope.post(
+      '/orders/:number/receipt',
+      {
+        schema: { params: orderParams, querystring: tokenQuery },
+        bodyLimit: MAX_RECEIPT_BYTES,
+        config: { tooLargeMessage: RECEIPT_TOO_LARGE },
+      },
+      async (request) => {
+        const { number } = request.params as { number: number };
+        const { token } = request.query as { token: string };
+        const id = await orderByLink(db, number, token);
+        if (!id) throw new ApiProblem(404, 'NOT_FOUND', 'Order not found');
+        await takeReceipt(db, receipts, id, Buffer.isBuffer(request.body) ? request.body : null);
+        return customerOrder(db, id);
+      },
+    );
+  });
+
   app.get(
     '/orders/:number',
     {
-      schema: {
-        params: z.object({ number: z.coerce.number().int().min(1).max(2_000_000_000) }),
-        querystring: z.object({ token: z.string().min(1).max(100) }),
-      },
+      schema: { params: orderParams, querystring: tokenQuery },
     },
     async (request, reply) => {
       const { number } = request.params as { number: number };
       const { token } = request.query as { token: string };
-      const order = await customerOrder(db, number, token);
-      if (!order) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Order not found' } });
-      return order;
+      const id = await orderByLink(db, number, token);
+      if (!id) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Order not found' } });
+      return customerOrder(db, id);
     },
   );
 };

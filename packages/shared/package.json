@@ -12,7 +12,8 @@
     "./catalog-admin": "./src/catalog-admin.ts",
     "./catalog-import": "./src/catalog-import.ts",
     "./checkout": "./src/checkout.ts",
-    "./edition": "./src/edition.ts"
+    "./edition": "./src/edition.ts",
+    "./payments": "./src/payments.ts"
   },
   "scripts": {
     "lint": "eslint .",

@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import type { COVER_MEDIA_TYPES } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
+import { contentHash, fileExtension, supabaseBucket } from '../storage';
 
 // Book covers in Supabase Storage's public `covers` bucket (5 MB, JPEG/PNG/WebP). The API uploads with the server key;
 // browsers never hold it. The web app shows covers from the bucket's public URL (COVERS_BASE_URL).
@@ -26,8 +26,8 @@ export function imageKind(file: Buffer): ImageKind | null {
  * Cloudflare, Next's image optimiser) can keep showing the old one.
  */
 export function coverPathFor(editionId: string, file: Buffer, kind: ImageKind): string {
-  const hash = createHash('sha256').update(file).digest('hex').slice(0, 16);
-  return `editions/${editionId}/${hash}.${kind === 'jpeg' ? 'jpg' : kind}`;
+  const hash = contentHash(file);
+  return `editions/${editionId}/${hash}.${fileExtension(kind)}`;
 }
 
 export interface CoverStore {
@@ -35,7 +35,7 @@ export interface CoverStore {
   remove(path: string): Promise<void>;
 }
 
-/** Uploads through Supabase Storage's REST API with the service-role key (server only). */
+/** The public `covers` bucket (see storage.ts). */
 export function supabaseCoverStore({
   url,
   serviceKey,
@@ -47,36 +47,10 @@ export function supabaseCoverStore({
   bucket?: string;
   fetchImpl?: typeof fetch;
 }): CoverStore {
-  const base = url.replace(/\/+$/, '');
-  return {
-    async put(path, body, contentType) {
-      const res = await fetchImpl(`${base}/storage/v1/object/${bucket}/${path}`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${serviceKey}`,
-          apikey: serviceKey,
-          'content-type': contentType,
-          'x-upsert': 'true',
-          // The path changes with the image, so a stored file never changes; but a removed one should stop being
-          // served soon (caches, Next's image optimiser follow this), so a day rather than a year.
-          'cache-control': 'max-age=86400',
-        },
-        // A view of the same bytes (fetch's types don't take a Buffer), not a copy.
-        body: new Uint8Array(body.buffer, body.byteOffset, body.byteLength),
-        signal: AbortSignal.timeout(30_000),
-      });
-      // Storage's answer can quote the request; only the status goes in the error (and the log).
-      if (!res.ok) throw new Error(`Cover upload failed: Storage answered ${res.status}`);
-    },
-    async remove(path) {
-      const res = await fetchImpl(`${base}/storage/v1/object/${bucket}/${path}`, {
-        method: 'DELETE',
-        headers: { authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (!res.ok) throw new Error(`Cover removal failed: Storage answered ${res.status}`);
-    },
-  };
+  // The path changes with the image, so a stored file never changes; but a removed one should stop being served soon
+  // (caches, Next's image optimiser follow this), so a day rather than a year.
+  const { put, remove } = supabaseBucket({ url, serviceKey, bucket, cacheControl: 'max-age=86400', fetchImpl });
+  return { put, remove };
 }
 
 /** Where storage isn't configured (tests, a local API without the Supabase key): uploads say so. */

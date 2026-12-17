@@ -554,6 +554,20 @@ model Shipment {
   @@index([orderId])
 }
 
+/// The shop's accounts for bank transfer, shown to customers who pay that way. Set by staff.
+model BankAccount {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  accountTitle  String
+  bankName      String
+  accountNumber String
+  /// Without spaces, upper case.
+  iban          String?
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+}
+
 model ShippingZone {
   id            String   @id @default(uuid(7)) @db.Uuid
   name          String   @unique

@@ -1,7 +1,7 @@
 // Staff's side of orders: the order's states and actions, request schemas, and the admin API's answers. Server side
 // and admin pages only (it imports zod).
 import { z } from 'zod';
-import { cityKey, orderLabel } from './checkout';
+import { cityKey, orderLabel, type PaymentMethod, type PaymentStatus } from './checkout';
 import { formatPKR } from './money';
 
 export const ORDER_STATUSES = ['PENDING_CONFIRMATION', 'CONFIRMED', 'CANCELLED', 'COMPLETED'] as const;
@@ -14,14 +14,28 @@ export const FULFILMENT_STATUSES = [
 ] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
-export type OrderAction = 'confirm' | 'cancel' | 'ship' | 'deliver';
+export type OrderAction =
+  'confirm' | 'verify-payment' | 'reject-payment' | 'cancel' | 'ship' | 'deliver' | 'mark-refunded';
+export type { PaymentMethod, PaymentStatus } from './checkout';
 
 /**
- * What staff can do to an order now: confirm it with the customer, ship it, mark it delivered (cash collected); and
- * cancel it any time before it ships.
+ * What staff can do to an order now. Cash on delivery: confirm it with the customer. Bank transfer: once the customer
+ * has sent a receipt, mark the payment received (which confirms the order) or reject the receipt. Then ship it, and
+ * mark it delivered; cancel any time before it ships.
  */
-export function allowedActions(order: { status: OrderStatus; fulfilmentStatus: FulfilmentStatus }): OrderAction[] {
-  if (order.status === 'PENDING_CONFIRMATION') return ['confirm', 'cancel'];
+export function allowedActions(order: {
+  status: OrderStatus;
+  fulfilmentStatus: FulfilmentStatus;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
+}): OrderAction[] {
+  // A paid order that was cancelled: the money goes back to the customer.
+  if (order.status === 'CANCELLED') return order.paymentStatus === 'PAID' ? ['mark-refunded'] : [];
+  if (order.status === 'PENDING_CONFIRMATION') {
+    if ((order.paymentMethod ?? 'COD') === 'COD') return ['confirm', 'cancel'];
+    // A receipt waiting is settled first (received or rejected): the money may have arrived.
+    return order.paymentStatus === 'AWAITING_VERIFICATION' ? ['verify-payment', 'reject-payment'] : ['cancel'];
+  }
   if (order.status !== 'CONFIRMED') return [];
   if (order.fulfilmentStatus === 'UNFULFILLED') return ['ship', 'cancel'];
   if (order.fulfilmentStatus === 'SHIPPED') return ['deliver'];
@@ -34,8 +48,8 @@ export function whatsappConfirmHref(order: {
   customerName: string;
   number: number;
   totalPaisa: number;
-  paymentMethod?: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
-  paymentStatus?: AdminOrder['paymentStatus'];
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: PaymentStatus;
 }): string {
   // Only what is true: "paid" once the payment is in, never before.
   const payment =
@@ -51,7 +65,7 @@ export function whatsappConfirmHref(order: {
 }
 
 /** The order lists staff work from. */
-export const ORDER_VIEWS = ['to-confirm', 'to-ship', 'shipped', 'all'] as const;
+export const ORDER_VIEWS = ['to-confirm', 'to-verify', 'awaiting-payment', 'to-ship', 'shipped', 'all'] as const;
 export type OrderView = (typeof ORDER_VIEWS)[number];
 
 /** GET /api/v1/admin/orders */
@@ -81,6 +95,11 @@ export const shipSchema = z
     courier: z.string().trim().min(1, 'Enter the courier').max(60),
     trackingNo: optionalText(60),
   })
+  .strict();
+/** The receipt staff opened: a newer one sent meanwhile makes the step "changed". */
+export const verifyPaymentSchema = z.object({ paymentId: z.uuid() }).strict();
+export const rejectPaymentSchema = z
+  .object({ paymentId: z.uuid(), reason: z.string().trim().min(1, 'Say why, so the customer can fix it').max(300) })
   .strict();
 export const noteSchema = z.object({ message: z.string().trim().min(1, 'Write the note').max(1000) }).strict();
 
@@ -130,6 +149,8 @@ export interface AdminOrderSummary {
   itemCount: number;
   status: OrderStatus;
   fulfilmentStatus: FulfilmentStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
 }
 
 export interface AdminOrderList {
@@ -138,15 +159,15 @@ export interface AdminOrderList {
   page: number;
   pageCount: number;
   /** Orders waiting in each working list (for the tabs and the admin's home). */
-  counts: { toConfirm: number; toShip: number; shipped: number };
+  counts: { toConfirm: number; toVerify: number; awaitingPayment: number; toShip: number; shipped: number };
 }
 
 export interface AdminOrder extends AdminOrderSummary {
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;
-  paymentMethod: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
-  paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   subtotalPaisa: number;
   shippingPaisa: number;
   discountPaisa: number;
@@ -165,6 +186,15 @@ export interface AdminOrder extends AdminOrderSummary {
     stockTaken: number;
   }[];
   shipments: { id: string; courier: string; trackingNo: string | null; status: string; bookedAt: string }[];
+  /** Payments and receipts, oldest first. A receipt opens through GET /admin/payments/:id/receipt. */
+  payments: {
+    id: string;
+    method: PaymentMethod;
+    status: 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
+    amountPaisa: number;
+    createdAt: string;
+    hasReceipt: boolean;
+  }[];
   /** Newest first. */
   events: { id: string; type: string; message: string | null; by: string | null; at: string }[];
   actions: OrderAction[];

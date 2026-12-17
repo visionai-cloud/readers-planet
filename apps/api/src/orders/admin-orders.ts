@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { normalizePakistaniMobile } from '@rp/shared';
+import { formatPKR, normalizePakistaniMobile } from '@rp/shared';
 import {
   allowedActions,
   type AdminOrder,
@@ -22,7 +22,17 @@ const CHANGED = () => new ApiProblem(409, 'ORDER_CHANGED', 'This order changed s
 const NOT_FOUND = () => new ApiProblem(404, 'NOT_FOUND', 'Order not found');
 
 const VIEWS: Record<AdminOrdersQuery['view'], { where: Prisma.OrderWhereInput; oldestFirst: boolean }> = {
-  'to-confirm': { where: { status: 'PENDING_CONFIRMATION' }, oldestFirst: true },
+  // Cash on delivery: call the customer. Bank transfer: check the receipt.
+  'to-confirm': { where: { status: 'PENDING_CONFIRMATION', paymentMethod: 'COD' }, oldestFirst: true },
+  // Bank transfer not paid yet (never sent, or the receipt rejected): their stock is held.
+  'awaiting-payment': {
+    where: { status: 'PENDING_CONFIRMATION', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'UNPAID' },
+    oldestFirst: true,
+  },
+  'to-verify': {
+    where: { status: 'PENDING_CONFIRMATION', paymentStatus: 'AWAITING_VERIFICATION' },
+    oldestFirst: true,
+  },
   'to-ship': { where: { status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' }, oldestFirst: true },
   shipped: { where: { status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' }, oldestFirst: true },
   all: { where: {}, oldestFirst: false },
@@ -46,12 +56,18 @@ function search(q: string): Prisma.OrderWhereInput {
 
 /** How many orders wait in each working list, in one pass over the orders still in progress. */
 export async function orderCounts(db: PrismaClient): Promise<AdminOrderList['counts']> {
-  const [row] = await db.$queryRaw<{ toConfirm: number; toShip: number; shipped: number }[]>`
-    SELECT count(*) FILTER (WHERE status = 'PENDING_CONFIRMATION')::int AS "toConfirm",
+  const [row] = await db.$queryRaw<
+    { toConfirm: number; toVerify: number; awaitingPayment: number; toShip: number; shipped: number }[]
+  >`
+    SELECT count(*) FILTER (WHERE status = 'PENDING_CONFIRMATION' AND "paymentMethod" = 'COD')::int AS "toConfirm",
+           count(*) FILTER (WHERE status = 'PENDING_CONFIRMATION' AND "paymentStatus" = 'AWAITING_VERIFICATION')::int
+             AS "toVerify",
+           count(*) FILTER (WHERE status = 'PENDING_CONFIRMATION' AND "paymentMethod" = 'BANK_TRANSFER'
+             AND "paymentStatus" = 'UNPAID')::int AS "awaitingPayment",
            count(*) FILTER (WHERE status = 'CONFIRMED' AND "fulfilmentStatus" = 'UNFULFILLED')::int AS "toShip",
            count(*) FILTER (WHERE status = 'CONFIRMED' AND "fulfilmentStatus" = 'SHIPPED')::int AS "shipped"
     FROM "Order" WHERE status IN ('PENDING_CONFIRMATION', 'CONFIRMED')`;
-  return row ?? { toConfirm: 0, toShip: 0, shipped: 0 };
+  return row ?? { toConfirm: 0, toVerify: 0, awaitingPayment: 0, toShip: 0, shipped: 0 };
 }
 
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
@@ -80,6 +96,8 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
       itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
       status: o.status,
       fulfilmentStatus: o.fulfilmentStatus,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
     })),
     total,
     page: q.page,
@@ -94,6 +112,7 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
     include: {
       items: { orderBy: { id: 'asc' } },
       shipments: { orderBy: { bookedAt: 'asc' } },
+      payments: { orderBy: { createdAt: 'asc' } },
       events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
     },
   });
@@ -144,6 +163,14 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
       status: s.status,
       bookedAt: s.bookedAt.toISOString(),
     })),
+    payments: o.payments.map((p) => ({
+      id: p.id,
+      method: p.method,
+      status: p.status,
+      amountPaisa: p.amountPaisa,
+      createdAt: p.createdAt.toISOString(),
+      hasReceipt: p.receiptPath != null,
+    })),
     events: o.events.map((e) => ({
       id: e.id,
       type: e.type,
@@ -183,19 +210,91 @@ export const confirmOrder = (db: PrismaClient, id: string, staffId: string, note
   step(
     db,
     id,
-    { status: 'PENDING_CONFIRMATION' },
+    { status: 'PENDING_CONFIRMATION', paymentMethod: 'COD' },
     { status: 'CONFIRMED', confirmedAt: new Date() },
     { type: 'confirmed', message: note, actorUserId: staffId },
   );
 
-/** Cancels an order that hasn't shipped, and puts back the copies it took from the shelf. */
-export const cancelOrder = (db: PrismaClient, id: string, staffId: string, reason: string) =>
+/**
+ * The receipt staff opened (`paymentId`) still waits: it moves to `status`, or the order changed (a newer receipt came
+ * in, or a colleague acted first) and nothing is saved.
+ */
+async function settleReceipt(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  paymentId: string,
+  data: Prisma.PaymentUpdateManyMutationInput,
+) {
+  const { count } = await tx.payment.updateMany({ where: { id: paymentId, orderId, status: 'PENDING' }, data });
+  if (!count) throw CHANGED();
+}
+
+/** The transfer arrived: the payment is received and the order confirmed, in one step. */
+export const verifyPayment = (db: PrismaClient, id: string, staffId: string, paymentId: string) =>
   step(
     db,
     id,
-    { status: { in: ['PENDING_CONFIRMATION', 'CONFIRMED'] }, fulfilmentStatus: 'UNFULFILLED' },
+    { status: 'PENDING_CONFIRMATION', paymentMethod: 'BANK_TRANSFER', paymentStatus: 'AWAITING_VERIFICATION' },
+    { status: 'CONFIRMED', confirmedAt: new Date(), paymentStatus: 'PAID' },
+    { type: 'payment_verified', message: 'Payment received', actorUserId: staffId },
+    (tx) =>
+      settleReceipt(tx, id, paymentId, { status: 'SUCCEEDED', verifiedByUserId: staffId, verifiedAt: new Date() }),
+  );
+
+/** The receipt doesn't match a payment: the customer is told why and can send another. */
+export const rejectPayment = (db: PrismaClient, id: string, staffId: string, paymentId: string, reason: string) =>
+  step(
+    db,
+    id,
+    { status: 'PENDING_CONFIRMATION', paymentStatus: 'AWAITING_VERIFICATION' },
+    { paymentStatus: 'UNPAID' },
+    { type: 'payment_rejected', message: reason, actorUserId: staffId },
+    (tx) => settleReceipt(tx, id, paymentId, { status: 'FAILED' }),
+  );
+
+/** The money of a paid, cancelled order went back to the customer. */
+export const markRefunded = (db: PrismaClient, id: string, staffId: string) =>
+  step(
+    db,
+    id,
+    { status: 'CANCELLED', paymentStatus: 'PAID' },
+    { paymentStatus: 'REFUNDED' },
+    { type: 'refunded', message: null, actorUserId: staffId },
+    async (tx) => {
+      await tx.payment.updateMany({ where: { orderId: id, status: 'SUCCEEDED' }, data: { status: 'REFUNDED' } });
+    },
+  );
+
+/**
+ * Cancels an order that hasn't shipped, and puts back the copies it took from the shelf. A paid order is noted as
+ * owing a refund (staff then mark it refunded); the cancel only goes through if the payment hasn't changed meanwhile.
+ */
+export async function cancelOrder(db: PrismaClient, id: string, staffId: string, reason: string) {
+  const order = await db.order.findUnique({ where: { id }, select: { paymentStatus: true, totalPaisa: true } });
+  if (!order) throw NOT_FOUND();
+  // The transfer may have arrived: a cancel now would leave it unrecorded, with no refund owed.
+  if (order.paymentStatus === 'AWAITING_VERIFICATION') {
+    throw new ApiProblem(
+      409,
+      'RECEIPT_WAITING',
+      'A receipt is waiting to be checked. Mark the payment received or reject the receipt first.',
+    );
+  }
+  const paid = order.paymentStatus === 'PAID';
+  await step(
+    db,
+    id,
+    {
+      status: { in: ['PENDING_CONFIRMATION', 'CONFIRMED'] },
+      fulfilmentStatus: 'UNFULFILLED',
+      paymentStatus: order.paymentStatus,
+    },
     { status: 'CANCELLED', cancelledAt: new Date() },
-    { type: 'cancelled', message: reason, actorUserId: staffId },
+    {
+      type: 'cancelled',
+      message: paid ? `${reason} · Refund owed: ${formatPKR(order.totalPaisa)}` : reason,
+      actorUserId: staffId,
+    },
     async (tx) => {
       // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
       const items = await tx.orderItem.findMany({
@@ -207,6 +306,7 @@ export const cancelOrder = (db: PrismaClient, id: string, staffId: string, reaso
       }
     },
   );
+}
 
 /** Hands a confirmed order to the courier: one shipment for every line, carrying the cash to collect. */
 export async function shipOrder(

@@ -1,4 +1,5 @@
 import type { CheckoutQuote, OrderRequest, PlacedOrder, TrackedOrder } from '@rp/shared/checkout';
+import { RECEIPT_MEDIA_TYPES, type PaymentMethods } from '@rp/shared/payments';
 import type { CartItem } from './cart';
 
 /** Today's prices, stock and (for a city) delivery for the cart; null when the shop can't be reached. */
@@ -89,5 +90,43 @@ export async function trackOrder(
     };
   } catch {
     return { ok: false, message: 'The shop can’t be reached. Check your connection and try again.', errors: {} };
+  }
+}
+
+/** How customers can pay now; no bank accounts when the shop can't be reached (cash on delivery still works). */
+export async function fetchPaymentMethods(fetchImpl: typeof fetch = fetch): Promise<PaymentMethods> {
+  try {
+    const res = await fetchImpl('/api/v1/payment-methods', { headers: { accept: 'application/json' } });
+    return res.ok ? ((await res.json()) as PaymentMethods) : { bankAccounts: [] };
+  } catch {
+    return { bankAccounts: [] };
+  }
+}
+
+/** Sends a bank-transfer receipt with the order's link. A file of unknown type goes as bytes: the API reads it. */
+export async function uploadReceipt(
+  number: number,
+  token: string,
+  file: Blob,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const type = (RECEIPT_MEDIA_TYPES as readonly string[]).includes(file.type) ? file.type : 'application/octet-stream';
+  try {
+    const res = await fetchImpl(`/api/v1/orders/${number}/receipt?${new URLSearchParams({ token })}`, {
+      method: 'POST',
+      headers: { 'content-type': type, accept: 'application/json' },
+      body: file,
+    });
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    return {
+      ok: false,
+      message:
+        res.status < 500 && body?.error?.message
+          ? body.error.message
+          : 'The receipt couldn’t be sent. Try again in a moment.',
+    };
+  } catch {
+    return { ok: false, message: 'The shop can’t be reached. Check your connection and try again.' };
   }
 }

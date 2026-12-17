@@ -1,6 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { allowedActions, shipSchema, whatsappConfirmHref, zoneInputSchema } from './admin-orders';
 
+describe('allowedActions for bank transfer', () => {
+  const bank = (
+    paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID',
+    status: 'PENDING_CONFIRMATION' | 'CONFIRMED',
+  ) => allowedActions({ status, fulfilmentStatus: 'UNFULFILLED', paymentMethod: 'BANK_TRANSFER', paymentStatus });
+
+  it('waits for the receipt, then lets staff mark the payment received (which confirms it) or reject the receipt', () => {
+    expect(bank('UNPAID', 'PENDING_CONFIRMATION')).toEqual(['cancel']);
+    // Not cancelled while a receipt waits: the money may have arrived, so staff settle the receipt first.
+    expect(bank('AWAITING_VERIFICATION', 'PENDING_CONFIRMATION')).toEqual(['verify-payment', 'reject-payment']);
+    expect(bank('PAID', 'CONFIRMED')).toEqual(['ship', 'cancel']);
+    // Cancelled after it was paid: a refund is owed.
+    expect(
+      allowedActions({
+        status: 'CANCELLED',
+        fulfilmentStatus: 'UNFULFILLED',
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus: 'PAID',
+      }),
+    ).toEqual(['mark-refunded']);
+  });
+});
+
 describe('allowedActions', () => {
   it('follows an order from confirmation to delivery, with cancelling possible until it ships', () => {
     expect(allowedActions({ status: 'PENDING_CONFIRMATION', fulfilmentStatus: 'UNFULFILLED' })).toEqual([
