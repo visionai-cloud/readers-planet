@@ -18,6 +18,19 @@ test('home page shows the shelves from the catalog, without errors, out of searc
   expect(errors).toEqual([]);
 });
 
+test('the home page fits the phone’s width: the shelves scroll, the page doesn’t', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 2, name: 'New releases' })).toBeVisible();
+  // A wider page makes phones zoom out and lets the whole page slide sideways. Text for screen readers inside a
+  // shelf (a sale price's "was") once escaped the shelf and widened it.
+  const { pageWidth, screenWidth } = await page.evaluate(() => ({
+    pageWidth: document.documentElement.scrollWidth,
+    screenWidth: document.documentElement.clientWidth,
+  }));
+  expect(pageWidth).toBe(screenWidth);
+  expect(await page.evaluate(() => window.innerWidth)).toBe(page.viewportSize()!.width);
+});
+
 test('a book card shows its sale price, discount, edition and stock', async ({ page }) => {
   await page.goto('/');
   const card = page
