@@ -190,9 +190,10 @@ export function ListingView({
             <ListingResults>
               {data.items.length > 0 ? (
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:gap-x-6 lg:gap-y-9">
-                  {data.items.map((book) => (
+                  {data.items.map((book, i) => (
                     <li key={book.slug} className="min-w-0">
-                      <BookCard book={book} />
+                      {/* The first row on a phone (two covers) is in the first screen: load those at once. */}
+                      <BookCard book={book} eager={i < 2} />
                     </li>
                   ))}
                 </ul>

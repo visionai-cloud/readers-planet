@@ -10,9 +10,12 @@ const run = Date.now();
 const bank = `E2E Bank ${run}`;
 
 const cleanUp = () =>
-  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i."stockTaken"
-         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
-         WHERE i."editionId" = e.id AND o."customerName" LIKE 'E2E bank shopper%';
+  // The copies each of this test's orders took, added up per edition first: an UPDATE … FROM applies one matching row
+  // per edition, so two orders for the same book would give back only one's. Cancelled orders gave theirs back already.
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E bank shopper%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
        DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%';
        DELETE FROM "BankAccount" WHERE "bankName" LIKE 'E2E Bank%';`);

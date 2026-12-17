@@ -19,7 +19,9 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       </a>
       <StoreStrip whatsapp={whatsapp} />
       <SiteHeader categories={categories} />
-      <main id="main" tabIndex={-1}>
+      {/* At least a screen tall, so the footer starts below the first screen: pages that fill in after loading (the
+          cart and checkout read the shopper's cart in the browser) don't push it down while it's in view. */}
+      <main id="main" tabIndex={-1} className="min-h-svh">
         {children}
       </main>
       <SiteFooter categories={categories} whatsapp={whatsapp} />

@@ -11,10 +11,10 @@ import { BookCover } from './book-cover';
 const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
 
 /**
- * A book in a shelf or listing: cover on its shelf line, title, authors, edition, price and stock. Add to cart joins
- * the card with the cart (Phase 3).
+ * A book in a shelf or listing: cover on its shelf line, title, authors, edition, price and stock. `eager` for cards in
+ * the first screen of a list: their covers load at once, with high priority (the page's largest paint), not lazily.
  */
-export function BookCard({ book }: { book: WorkCard }) {
+export function BookCard({ book, eager = false }: { book: WorkCard; eager?: boolean }) {
   const href = bookHref(book.slug);
   const { edition } = book;
   const { price } = edition;
@@ -31,6 +31,7 @@ export function BookCard({ book }: { book: WorkCard }) {
           author={book.authors[0]?.name}
           coverPath={edition.coverPath}
           sizes="(min-width: 1024px) 190px, 128px"
+          eager={eager}
         />
       </Link>
       <div
