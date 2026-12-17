@@ -37,7 +37,7 @@ export default async function BooksPage({ searchParams }: Props) {
       />
       <ListingView
         basePath="/books"
-        title={TITLE}
+        title={listing.sale ? 'High discounts' : TITLE}
         trail={TRAIL}
         listing={listing}
         data={data}

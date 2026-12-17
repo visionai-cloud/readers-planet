@@ -92,6 +92,7 @@ describe('GET /api/v1/works', () => {
       titleUr: null,
       authors: [{ slug: 'james-clear', name: 'James Clear' }],
       editionCount: 3,
+      rating: null,
       edition: {
         id: fx.editions.e1.id,
         format: 'PAPERBACK',
@@ -207,6 +208,12 @@ describe('GET /api/v1/works', () => {
     const { body } = await get('/api/v1/works?category=fiction&pageSize=2&page=2');
     expect(slugs(body)).toEqual(['atomic-habits']);
     expect(body).toMatchObject({ total: 3, page: 2, pageSize: 2, pageCount: 2 });
+  });
+
+  it('lists only books on sale, below their normal price, with sale=true (the High discounts link)', async () => {
+    const { body } = await get('/api/v1/works?sale=true');
+    expect(slugs(body)).toEqual(['atomic-habits']);
+    expect((await get('/api/v1/works?sale=maybe')).status).toBe(400);
   });
 
   it('rejects invalid queries and unknown categories', async () => {

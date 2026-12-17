@@ -7,7 +7,7 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
-import { getContributor, hasAuthorPage, suggestContributors } from '../catalog/contributors';
+import { getContributor, hasAuthorPage, listAuthors, suggestContributors } from '../catalog/contributors';
 import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
 import { movedContributor } from '../catalog/taxonomy';
 import { getWork, movedWork } from '../catalog/work';
@@ -145,6 +145,15 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       return reply.header('cache-control', CACHE).send(body);
     },
   );
+
+  app.get('/contributors', async (_request, reply) => {
+    const { visible } = await categories.get();
+    const authors = await listAuthors(
+      db,
+      visible.map((c) => c.id),
+    );
+    return reply.header('cache-control', CACHE).send({ authors });
+  });
 
   app.get(
     '/contributors/:slug',

@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice, type ContributorRole, type WorkDetail } from '@rp/shared/catalog';
+import { availabilityOf, effectivePrice, goodreadsOf, type ContributorRole, type WorkDetail } from '@rp/shared/catalog';
 import { breadcrumbOf, type VisibleCategory } from './categories';
 import { visibleWork } from './visibility';
 
@@ -84,6 +84,7 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
     title: w.title,
     titleUr: w.titleUr,
     description: w.description,
+    rating: goodreadsOf(w),
     originalLanguage: w.originalLanguage,
     contributors: w.contributors.map(person),
     editions: [...w.editions].sort(byDisplayOrder).map((e) => ({

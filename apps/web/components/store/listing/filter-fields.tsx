@@ -1,4 +1,5 @@
 import { paisaToRupees } from '@rp/shared';
+import { ChevronDownIcon } from 'lucide-react';
 import type { FacetValue, WorkList } from '@rp/shared/catalog';
 import { formatLabel, languageName } from '@/lib/edition';
 import type { Listing } from '@/lib/listing';
@@ -26,28 +27,60 @@ function options(facet: FacetValue[], selected: string[], label: (value: string)
   }));
 }
 
+/** Options shown before "Show all": the rest stay in the form, folded away. */
+const SHOWN = 8;
+
+function Choice({ o, name }: { o: Option; name: string }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] lg:min-h-9 lg:text-sm">
+      <input
+        type="checkbox"
+        name={name}
+        value={o.value}
+        defaultChecked={o.checked}
+        className="size-5 shrink-0 accent-ink lg:size-[18px]"
+      />
+      <span className="min-w-0 flex-1">{o.label}</span>
+      <span className="text-[13px] text-ink-3 tabular-nums">{count.format(o.count)}</span>
+    </label>
+  );
+}
+
+/**
+ * One filter, folded open under its name (native details: no script needed). A long list shows its first few, ticked
+ * ones first, and folds the rest under "Show all".
+ */
 function Facet({ title, name, options }: { title: string; name: string; options: Option[] }) {
   if (options.length === 0) return null;
+  const ordered = [...options.filter((o) => o.checked), ...options.filter((o) => !o.checked)];
+  const shown = ordered.slice(0, SHOWN);
+  const rest = ordered.slice(SHOWN);
   return (
-    <fieldset className="flex flex-col border-b border-line py-4">
-      <legend className="float-left w-full pb-1.5 text-[15px] font-bold">{title}</legend>
-      {options.map((o) => (
-        <label
-          key={o.value}
-          className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] lg:min-h-9 lg:text-sm"
-        >
-          <input
-            type="checkbox"
-            name={name}
-            value={o.value}
-            defaultChecked={o.checked}
-            className="size-5 shrink-0 accent-ink lg:size-[18px]"
-          />
-          <span className="min-w-0 flex-1">{o.label}</span>
-          <span className="text-[13px] text-ink-3 tabular-nums">{count.format(o.count)}</span>
-        </label>
-      ))}
-    </fieldset>
+    <details open className="group/facet border-b border-line">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-bold [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDownIcon
+          aria-hidden
+          className="size-[18px] text-ink-3 transition-transform group-open/facet:rotate-180"
+        />
+      </summary>
+      <fieldset className="flex flex-col pb-4">
+        <legend className="sr-only">{title}</legend>
+        {shown.map((o) => (
+          <Choice key={o.value} o={o} name={name} />
+        ))}
+        {rest.length > 0 && (
+          <details className="group/more">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold underline underline-offset-2 group-open/more:hidden [&::-webkit-details-marker]:hidden">
+              Show all {options.length}
+            </summary>
+            {rest.map((o) => (
+              <Choice key={o.value} o={o} name={name} />
+            ))}
+          </details>
+        )}
+      </fieldset>
+    </details>
   );
 }
 
@@ -73,6 +106,7 @@ export function FilterFields({
     <>
       {listing.q && <input type="hidden" name="q" value={listing.q} />}
       {listing.sort && <input type="hidden" name="sort" value={listing.sort} />}
+      {listing.sale && <input type="hidden" name="sale" value="true" />}
       <Facet
         title="Availability"
         name="availability"

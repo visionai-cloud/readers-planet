@@ -18,7 +18,7 @@ createServer((req, res) => {
   if (req.method === 'GET' && url === '/health') return send(200, { ok: true });
   if (req.method === 'GET' && url === '/stored') return send(200, [...stored.keys()]);
   // A signed link (no key: the link itself is the permission).
-  const signedFile = /^\/storage\/v1\/object\/sign\/(\w+)\/([^?]+)\?token=fake$/.exec(url);
+  const signedFile = /^\/storage\/v1\/object\/sign\/([\w-]+)\/([^?]+)\?token=fake$/.exec(url);
   if (req.method === 'GET' && signedFile) {
     const file = stored.get(`${signedFile[1]}/${signedFile[2]}`);
     if (!file) return send(404, { message: 'not found' });
@@ -26,11 +26,11 @@ createServer((req, res) => {
     return res.end(file.body);
   }
   if (req.headers.authorization !== `Bearer ${KEY}`) return send(403, { message: 'invalid key' });
-  const sign = /^\/storage\/v1\/object\/sign\/(\w+)\/(.+)$/.exec(url);
+  const sign = /^\/storage\/v1\/object\/sign\/([\w-]+)\/(.+)$/.exec(url);
   if (req.method === 'POST' && sign) {
     return send(200, { signedURL: `/object/sign/${sign[1]}/${sign[2]}?token=fake` });
   }
-  const object = /^\/storage\/v1\/object\/(\w+)\/(.+)$/.exec(url);
+  const object = /^\/storage\/v1\/object\/([\w-]+)\/(.+)$/.exec(url);
   if (!object) return send(404, { message: 'not found' });
   const [, bucket, path] = object;
   if (req.method === 'DELETE') {

@@ -11,20 +11,26 @@ test.describe.configure({ mode: 'serial' });
 const phone = `03${String(Date.now()).slice(-9)}`;
 
 const cleanUp = () =>
-  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i.quantity
-         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
-         WHERE i."editionId" = e.id AND e.supply = 'STOCKED' AND o."customerName" LIKE 'E2E shopper%';
+  // The copies each of this test's orders took, added up per edition first: an UPDATE … FROM applies one matching row
+  // per edition, so two orders for the same book would give back only one's. Cancelled orders gave theirs back already.
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E shopper%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E shopper%';`);
 test.afterAll(cleanUp);
 
 test('a shopper adds a book, checks out with cash on delivery, and sees the order', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto('/books/atomic-habits');
-  await page.getByRole('button', { name: 'Add to cart' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Added.' })).toContainText('Atomic Habits in your cart');
-  await expect(page.getByRole('link', { name: 'Cart, 1 book' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  // The design's "Added to your cart" sheet, with the way to the cart.
+  const added = page.getByRole('dialog', { name: 'Added to your cart' });
+  await expect(added).toContainText('Atomic Habits');
 
-  await page.getByRole('link', { name: 'View cart (1)' }).click();
+  // The sheet is modal: its own link carries the count (the header's is behind it).
+  await added.getByRole('link', { name: 'View cart (1)' }).click();
+  await expect(page.getByRole('link', { name: 'Cart, 1 book' })).toBeVisible();
   await expect(page).toHaveURL('/cart');
   const line = page.getByRole('list', { name: 'Books in your cart' }).getByRole('listitem');
   await expect(line).toContainText('Atomic Habits');
@@ -70,11 +76,11 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await expect(page).toHaveURL('/track');
   await page.getByLabel('Order number').fill(`RP-${number}`);
   await page.getByLabel('Mobile number').fill(phone);
-  await page.getByRole('button', { name: 'Track order' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: `RP-${number} for E2E` })).toBeFocused();
-  await expect(page.getByText('To Gulberg III, Lahore')).toBeVisible();
+  await page.getByRole('button', { name: 'Find my order' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: `Order RP-${number}` })).toBeFocused();
+  await expect(page.getByText(/^For E2E, to Gulberg III, Lahore/)).toBeVisible();
   await page.getByLabel('Mobile number').fill('0300 0000000');
-  await page.getByRole('button', { name: 'Track order' }).click();
+  await page.getByRole('button', { name: 'Find my order' }).click();
   // In the form: Next's route announcer is an alert too.
   await expect(page.locator('form').getByRole('alert')).toHaveText(
     'No order matches that number and phone. Check both against your order confirmation.',

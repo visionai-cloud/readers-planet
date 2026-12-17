@@ -9,7 +9,7 @@ test('home page shows the shelves from the catalog, without errors, out of searc
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Books delivered across Pakistan. Pay when they arrive.',
   );
-  for (const shelf of ['New releases', 'Bestsellers', 'Urdu books']) {
+  for (const shelf of ['New releases', 'Bestsellers', 'Urdu literature']) {
     await expect(page.getByRole('heading', { level: 2, name: shelf })).toBeVisible();
   }
   // The sample catalog has no pre-orders, so the Coming soon shelf is left out rather than shown empty.
@@ -53,10 +53,10 @@ test('a book card shows its sale price, discount, edition and stock', async ({ p
 
 test('the Urdu shelf shows Urdu titles in Urdu script', async ({ page }) => {
   await page.goto('/');
-  const shelf = page.getByRole('region', { name: 'Urdu books' });
+  const shelf = page.getByRole('region', { name: 'Urdu literature' });
   await expect(shelf.getByRole('link', { name: 'Peer-e-Kamil' })).toBeVisible();
   await expect(shelf.locator('[lang="ur"]').first()).toBeAttached();
-  await expect(shelf.getByRole('link', { name: 'View all Urdu books', exact: true })).toHaveAttribute(
+  await expect(shelf.getByRole('link', { name: 'View all Urdu literature', exact: true })).toHaveAttribute(
     'href',
     '/books?language=ur',
   );
@@ -71,7 +71,7 @@ test('the category menu opens a category, then lists its subcategories', async (
 
   const back = menu.getByRole('button', { name: 'All categories' });
   await expect(back).toBeFocused();
-  await expect(menu.getByRole('link', { name: /^All Fiction/ })).toHaveAttribute('href', '/categories/fiction');
+  await expect(menu.getByRole('link', { name: /^All fiction/ })).toHaveAttribute('href', '/categories/fiction');
   await expect(menu.getByRole('link', { name: /^Pakistani writing in English/ })).toHaveAttribute(
     'href',
     '/categories/fiction/pakistani-writing-in-english',
@@ -121,7 +121,7 @@ test('search sends the words to the search page', async ({ page }) => {
 
 test('WhatsApp opens a chat with the configured number', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Chat with us on WhatsApp' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
     'href',
     /^https:\/\/wa\.me\/923001234567\?text=Hi%20Readers%20Planet/,
   );

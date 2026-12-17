@@ -71,6 +71,22 @@ export async function orderCounts(db: PrismaClient): Promise<AdminOrderList['cou
   return row ?? { toConfirm: 0, toVerify: 0, awaitingPayment: 0, toShip: 0, shipped: 0 };
 }
 
+/** An order as the admin's lists show it. */
+export const orderSummary = (o: Prisma.OrderGetPayload<{ include: { items: { select: { quantity: true } } } }>) => ({
+  id: o.id,
+  number: o.number,
+  placedAt: o.placedAt.toISOString(),
+  customerName: o.customerName,
+  phone: o.phone,
+  city: o.shipCity,
+  totalPaisa: o.totalPaisa,
+  itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
+  status: o.status,
+  fulfilmentStatus: o.fulfilmentStatus,
+  paymentMethod: o.paymentMethod,
+  paymentStatus: o.paymentStatus,
+});
+
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
   const view = VIEWS[q.view];
   const where: Prisma.OrderWhereInput = { ...view.where, ...(q.q ? search(q.q) : {}) };
@@ -86,20 +102,7 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
     orderCounts(db),
   ]);
   return {
-    items: rows.map((o) => ({
-      id: o.id,
-      number: o.number,
-      placedAt: o.placedAt.toISOString(),
-      customerName: o.customerName,
-      phone: o.phone,
-      city: o.shipCity,
-      totalPaisa: o.totalPaisa,
-      itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
-      status: o.status,
-      fulfilmentStatus: o.fulfilmentStatus,
-      paymentMethod: o.paymentMethod,
-      paymentStatus: o.paymentStatus,
-    })),
+    items: rows.map(orderSummary),
     total,
     page: q.page,
     pageCount: Math.ceil(total / PAGE_SIZE),

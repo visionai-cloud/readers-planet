@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkStoreConfig, storeConfig, whatsappHref } from './store';
+import { checkStoreConfig, storeConfig, whatsappHref, whatsappText } from './store';
 
 describe('storeConfig', () => {
   it('has no WhatsApp number until one is configured', () => {
@@ -31,6 +31,16 @@ describe('whatsappHref', () => {
   it('opens a chat with the message filled in', () => {
     expect(whatsappHref('+923001234567', 'Hi Readers Planet, I have a question: ')).toBe(
       'https://wa.me/923001234567?text=Hi%20Readers%20Planet%2C%20I%20have%20a%20question%3A%20',
+    );
+  });
+});
+
+describe('whatsappText', () => {
+  it('starts the message about what the page shows, or as a general question', () => {
+    expect(whatsappText()).toBe('Hi Readers Planet, I have a question: ');
+    expect(whatsappText('  ')).toBe('Hi Readers Planet, I have a question: ');
+    expect(whatsappText('I have a question about Home Fire by Kamila Shamsie')).toBe(
+      'Hi Readers Planet, I have a question about Home Fire by Kamila Shamsie: ',
     );
   });
 });

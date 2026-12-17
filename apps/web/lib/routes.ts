@@ -6,6 +6,11 @@ export const bookHref = (slug: string) => `/books/${encodeURIComponent(slug)}`;
 export const authorHref = (slug: string) => `/authors/${encodeURIComponent(slug)}`;
 export const categoryHref = (path: string) => `/categories/${path.split('/').map(encodeURIComponent).join('/')}`;
 export const searchHref = (q: string) => `/search?${new URLSearchParams({ q })}`;
+export const helpHref = (slug: string) => `/help/${encodeURIComponent(slug)}`;
+export const CATEGORIES_HREF = '/categories';
+export const AUTHORS_HREF = '/authors';
+export const REQUEST_BOOK_HREF = '/request-a-book';
+export const PRINT_HREF = '/print';
 
 /**
  * Listing filters: the parameters of GET /api/v1/works, typed from @rp/shared so the storefront can't send a value the
@@ -16,6 +21,8 @@ export interface ListingFilter {
   language?: string[];
   format?: BookFormat[];
   availability?: (typeof AVAILABILITY_FILTERS)[number][];
+  /** Only books on sale (the "High discounts" link). */
+  sale?: boolean;
 }
 
 /** A query string with only the parameters that are set; lists comma-separated, as the API reads them. */
@@ -32,3 +39,6 @@ export function queryString(params: object): string {
 
 /** The all-books listing (the shelves' "View all"), with only the filters that are set. */
 export const booksHref = (filter: ListingFilter = {}) => `/books${queryString(filter)}`;
+
+/** Books on sale: the "High discounts" link. */
+export const SALE_HREF = booksHref({ sale: true });

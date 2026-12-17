@@ -1,0 +1,150 @@
+# Design vs store: checklist
+
+The store is to match the design (`design/`): customer mobile (`design/customer/m-*.html`), customer desktop
+(`design/customer/desktop/*.html`) and admin (`design/admin/*.html`). This list comes from comparing each page side by
+side at 390 px (design left, store right), on 2026-12-17. Ticked items are built on `feat/design-match`.
+
+**Status, 2026-12-18.** Built: the shell (strip, header, back bars, menu, footer, WhatsApp pill), home, book page, cart,
+checkout, track, author header, All categories, Request a book, help pages, print on demand (calculator, upload, job
+page, admin jobs and rates), the admin shell (sidebar, top bar) and dashboard, the orders list's columns, and the admin
+screens for store details, help pages and book requests. Still open (below, unticked): the search screen's full-screen
+suggestions, the category page's sticky bar and load-more, the
+author facet, and the admin's books list, book editor and settings
+layouts, which work but are less dense than the design.
+
+Owner's decisions (2026-12-17):
+- **Customer accounts:** deferred. Sign in, account orders, saved addresses, wishlist and "Save for later" stay out, and
+  the header shows Track order instead.
+- **Print on demand:** build now.
+- **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
+  link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The
+  design's own reviews ("What readers say", verified buyers, write a review) are not built.
+- **Help pages:** written and published by staff in the admin. A page and its links appear only once published.
+- **Still out:** JazzCash and Easypaisa (waiting for merchant accounts), and automatic WhatsApp messages.
+
+Anything in [brackets] in the design is a fact still to come from the client. The store shows it only once staff
+enter it, and never makes it up.
+
+## Shell (every page)
+
+- [x] Top strip: "Track order" link on the right.
+- [x] Header: logo beside Menu. Cart labelled "Cart", with a count badge and the label "Cart, N items". No Sign in.
+- [ ] Compact back bar on the book, author, search, cart, checkout and track pages: back arrow, page title, search,
+      cart.
+- [x] Menu:
+  - primary button
+  - "All …" rows in lower case, as in the design
+  - links below the categories: Authors A–Z, Print on demand (tagged New), Request a book, Track your order
+- [x] Footer: the help footer.
+  - **Links:** About us, Contact us, Delivery and charges, Payment methods, Track your order, Returns and refunds,
+    Cancel an order, Request a book, Print on demand, FAQ, Privacy policy, Terms and conditions, Careers. Each shows
+    only once it exists or is published.
+  - **Bottom lines:** WhatsApp and hours; how you can pay (live methods only); © year, legal name, NTN (client facts).
+- [x] WhatsApp button: a message for the page (book, cart, order, category, search, author).
+
+## Home
+
+- [x] Category chips: "Bestsellers" first and highlighted, then categories.
+- [x] Hero:
+  - copy: "We confirm every order by phone or WhatsApp before it ships."
+  - a second button, "Request a book"
+- [x] Book cards:
+  - Add to cart on each card, labelled by stock state: Order now, Pre-order, Notify me
+  - discount beside the price
+  - Goodreads stars when entered
+- [x] Print on demand teaser: "Print your own book, from one copy" and "Work out a price".
+- [x] Promises: Cash on delivery; Across Pakistan with the real free-delivery amount; Returns (once the returns page is
+      published); WhatsApp help with its number and hours.
+- [ ] ~~"What readers say"~~: replaced by Goodreads ratings (decision above).
+
+## Search
+
+- [ ] Suggestions as a full screen, with a Back arrow.
+- [ ] Each suggestion row shows the edition, Urdu title, stock and highlighted matches.
+- [ ] A help line under the suggestions.
+- [ ] "See all results" as a button.
+- [ ] Popular searches: needs search-term data. Later.
+
+## Category, filters, author
+
+- [ ] Category:
+  - the count under the title
+  - a sticky Filter/Sort bar
+  - "Sort:" prefix on the sort control
+  - applied-filter chips styled as in the design
+  - a "See all" subcategories chip
+  - "Show more books" load-more instead of numbered pages
+- [x] Filter sheet: facets fold open and shut; the design's order; price ranges with counts; an Author facet.
+- [ ] Author page:
+  - initials avatar, Urdu name, books and editions count
+  - bio clamped to three lines
+  - "Series in order" rows with Urdu title, language and price
+  - an "All books" heading with quick-filter chips
+  - Readers also like
+
+## Book page
+
+- [x] Breadcrumb as in the design. Edition tag "English · Paperback".
+- [x] Quantity stepper beside Add to cart. Button label by stock state; Notify me for out of stock.
+- [x] Delivery box: COD; free delivery over the real amount; the delivery fee and days for a city, with "change city".
+- [x] Editions:
+  - "Other editions N", with covers and a "This one" tag
+  - translations listed as editions, with the translator
+  - the hint line
+- [x] About this book: clamped to four lines with Read more; the details box inside it.
+- [x] Goodreads stars and a "Read reviews on Goodreads" link.
+- [ ] More by the author (shelf). Readers also bought: needs order data.
+- [x] A sticky buy bar once Add to cart scrolls away.
+- [x] Added to cart:
+  - the button shows "✓ Added"
+  - the cart count bumps
+  - a bottom sheet with the line, progress to free delivery, and Checkout
+- [ ] Cover gallery and Look inside: need sample-page images. Later.
+
+## Cart
+
+- [x] Title with the count.
+- [x] Lines grouped by "Ships in …" and "On order".
+- [ ] Remove in red, with Undo.
+- [x] Total row; sticky bar with the total and Checkout.
+- [x] Payment line lists the live methods (cash on delivery, bank transfer).
+- [x] Progress bar to free delivery.
+- [ ] Discount code box: needs coupons (the model exists).
+- [ ] "Send the in-stock books first": needs split shipments. Later.
+- [ ] You might also like: needs recommendations. Later.
+
+## Checkout
+
+- [x] Back bar with "Secure".
+- [x] A collapsible order summary at the top.
+- [x] Numbered steps 1–3.
+- [x] Sticky Place order bar.
+- [ ] Copy: field labels and hints, delivery note, payment option texts, note placeholder.
+- [ ] Gift wrap (the column exists; the fee is a client fact).
+- [ ] Terms line, once the terms and returns pages are published.
+
+## Order placed and track
+
+- [ ] Order placed: a tick; "What happens next" steps; "Track this order" and "Keep shopping" buttons.
+- [ ] Track:
+  - a "Find my order" button
+  - result title "Order RP-…" with a status tag
+  - "Placed [date]" in the summary line
+  - a tracking-number box with a courier link (courier URLs are client facts)
+  - an "Ask about this order on WhatsApp" button
+- [ ] Packages split into shipments, and Out for delivery: need split shipments. Later.
+
+## Print on demand (new)
+
+- [x] Service page, price calculator, PDF upload, print status (customer).
+- [x] Print jobs and print rates (admin).
+
+## Help pages and Request a book (new)
+
+- [x] Help pages editable in the admin, shown once published.
+- [x] Request a book: a customer form, and the requests in the admin.
+
+## Desktop and admin
+
+- [ ] Compare the 30 desktop screens with the store at desktop width.
+- [ ] Compare the 18 admin screens with the admin.

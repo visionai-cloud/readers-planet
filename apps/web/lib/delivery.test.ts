@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryDays, zonePlaces, zoneRate } from './delivery';
+import { deliveryDays, freeDelivery, zonePlaces, zoneRate } from './delivery';
 
 const zone = { firstKgPaisa: 15_000, extraKgPaisa: 5_000, freeOverPaisa: null as number | null };
 
@@ -26,5 +26,19 @@ describe('deliveryDays', () => {
     expect(deliveryDays(1, 2)).toBe('1–2 days');
     expect(deliveryDays(1, 1)).toBe('1 day');
     expect(deliveryDays(3, 3)).toBe('3 days');
+  });
+});
+
+describe('freeDelivery', () => {
+  const zone = (freeOverPaisa: number | null) => ({ freeOverPaisa });
+
+  it('promises free delivery everywhere only when every zone has it, at the highest threshold', () => {
+    expect(freeDelivery([zone(300_000), zone(500_000)])).toEqual({ overPaisa: 500_000, everywhere: true });
+  });
+
+  it('says "in some cities" when a zone has none, and nothing when none do', () => {
+    expect(freeDelivery([zone(300_000), zone(null)])).toEqual({ overPaisa: 300_000, everywhere: false });
+    expect(freeDelivery([zone(null)])).toBeNull();
+    expect(freeDelivery([])).toBeNull();
   });
 });

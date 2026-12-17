@@ -14,6 +14,7 @@ import { bookHref } from '@/lib/routes';
 import { stockStatus } from '@/lib/stock';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
+import { useBuybar } from '@/components/store/use-buybar';
 import { useQuote } from './use-quote';
 
 const DOT = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' } as const;
@@ -21,7 +22,20 @@ const DOT = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' } as 
 /** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
 export function CartView() {
   const { cart, ready, update } = useCart();
-  const { quote, retry, removed } = useQuote(cart, ready, update);
+  const { quote: current, latest, retry, removed } = useQuote(cart, ready, update);
+  // While a change is re-priced, the last prices stay on screen (marked as updating), so the page doesn't jump and
+  // the button just pressed keeps focus; quantities show the cart's own.
+  const updating = current === undefined && latest != null;
+  const quote = updating
+    ? {
+        ...latest,
+        lines: latest.lines
+          .filter((l) => cart.some((c) => c.editionId === l.editionId))
+          .map((l) => ({ ...l, quantity: cart.find((c) => c.editionId === l.editionId)!.quantity })),
+      }
+    : current;
+  // The total and Checkout bar shows on phones once the cart has books.
+  useBuybar(ready && cart.length > 0 && !!quote);
 
   if (!ready || (cart.length > 0 && quote === undefined)) {
     return <p className="py-10 text-ink-2">Loading your cart…</p>;
@@ -59,50 +73,118 @@ export function CartView() {
     );
   }
   const books = quote!.lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
-  const blocked = quote!.problems.length > 0;
+  const blocked = updating || quote!.problems.length > 0;
+  const groups = GROUPS.map((g) => ({ ...g, lines: quote!.lines.filter((l) => groupOf(l) === g.key) })).filter(
+    (g) => g.lines.length > 0,
+  );
+  const free = quote!.freeOverPaisa;
+  const checkout = blocked ? (
+    <Button disabled className="min-w-[190px]">
+      Checkout
+    </Button>
+  ) : (
+    <Link href="/checkout" className={buttonVariants({ className: 'min-w-[190px]' })}>
+      Checkout
+    </Link>
+  );
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
-      {removedNote && <div className="lg:col-span-2">{removedNote}</div>}
-      <ul
-        className="flex flex-col border-y border-line bg-surface lg:rounded-xl lg:border"
-        aria-label="Books in your cart"
-      >
-        {quote!.lines.map((line) => (
-          <CartLine
-            key={line.editionId}
-            line={line}
-            onQuantity={(q) => update((c) => setQuantity(c, line.editionId, q))}
-            onRemove={() => update((c) => removeFromCart(c, line.editionId))}
-          />
+    <div className="grid gap-6 pb-20 lg:grid-cols-[1fr_360px] lg:items-start lg:gap-8 lg:pb-0">
+      <div className="flex min-w-0 flex-col gap-4">
+        {removedNote}
+        {free != null && (
+          <div className="flex flex-col gap-1.5">
+            {quote!.subtotalPaisa >= free ? (
+              <p className="text-[15px] font-semibold text-ok-ink">Your order has free delivery.</p>
+            ) : (
+              <p className="text-[15px]">
+                Add <strong>{formatPKR(free - quote!.subtotalPaisa)}</strong> more for free delivery
+              </p>
+            )}
+            <div aria-hidden className="h-2 overflow-hidden rounded bg-soft">
+              <i
+                className="block h-full rounded bg-ok"
+                style={{ width: `${Math.min(100, Math.round((quote!.subtotalPaisa / free) * 100))}%` }}
+              />
+            </div>
+          </div>
+        )}
+        {groups.map((g) => (
+          <section key={g.key} aria-label={g.title} className="flex flex-col">
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <h2 className="text-[15px] font-bold">{g.title}</h2>
+              <span className={cn('inline-flex h-6 items-center rounded-md px-2 text-xs font-bold', g.tag)}>
+                {g.count(g.lines.reduce((n, l) => n + l.quantity, 0))}
+              </span>
+            </div>
+            <ul
+              aria-label={`Books in your cart: ${g.title.toLowerCase()}`}
+              className="-mx-4 flex flex-col border-y border-line bg-surface lg:mx-0 lg:rounded-xl lg:border"
+            >
+              {g.lines.map((line) => (
+                <CartLine
+                  key={line.editionId}
+                  line={line}
+                  onQuantity={(q) => update((c) => setQuantity(c, line.editionId, q))}
+                  onRemove={() => update((c) => removeFromCart(c, line.editionId))}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
-      <aside className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5" aria-label="Order summary">
-        <p className="flex justify-between gap-4">
-          <span>Subtotal ({books === 1 ? '1 book' : `${books} books`})</span>
-          <span className="font-semibold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</span>
+      </div>
+      <aside
+        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-6"
+        aria-label="Order summary"
+      >
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
+          <dt>Subtotal ({books === 1 ? '1 book' : `${books} books`})</dt>
+          <dd className="text-right font-semibold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
+          <dt className="text-ink-2">Delivery</dt>
+          <dd className="text-right text-ink-3">Worked out at checkout</dd>
+          <dt className="text-lg font-extrabold">Total</dt>
+          <dd className="text-right text-lg font-extrabold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
+        </dl>
+        <p role="status" className="text-sm text-ink-3 empty:hidden">
+          {updating ? 'Updating prices…' : ''}
         </p>
-        <p className="flex justify-between gap-4 text-ink-2">
-          <span>Delivery</span>
-          <span>Worked out at checkout</span>
-        </p>
-        {blocked && (
+        {!updating && blocked && (
           <p role="alert" className="text-sm font-semibold text-bad">
             {quote!.problems[0]} Change or remove the books marked above.
           </p>
         )}
-        {blocked ? (
-          <Button disabled>Checkout</Button>
-        ) : (
-          <Link href="/checkout" className={buttonVariants()}>
-            Checkout
-          </Link>
-        )}
+        <div className="hidden lg:contents">{checkout}</div>
         <p className="text-sm text-ink-3">Pay by cash on delivery. We confirm every order by phone or WhatsApp.</p>
       </aside>
+      {/* Phones: the total and Checkout stay at the foot of the screen. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
+        <p className="min-w-0 flex-1">
+          <span className="block text-[13px] text-ink-3">Total</span>
+          <strong className="text-lg tabular-nums">{formatPKR(quote!.subtotalPaisa)}</strong>
+        </p>
+        {checkout}
+      </div>
     </div>
   );
 }
+
+type GroupKey = 'ready' | 'order' | 'pre' | 'problem';
+const groupOf = (l: QuoteLine): GroupKey =>
+  l.problem
+    ? 'problem'
+    : l.availability.state === 'on_order'
+      ? 'order'
+      : l.availability.state === 'preorder'
+        ? 'pre'
+        : 'ready';
+const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
+/** The cart's books by when they can ship (design: m-cart.html). */
+const GROUPS: { key: GroupKey; title: string; tag: string; count: (n: number) => string }[] = [
+  { key: 'ready', title: 'In stock', tag: 'bg-ok-soft text-ok-ink', count: (n) => `${n} in stock` },
+  { key: 'order', title: 'On order', tag: 'bg-marigold-soft text-marigold-ink', count: (n) => plural(n, 'book') },
+  { key: 'pre', title: 'Pre-order', tag: 'bg-soft text-ink-2', count: (n) => plural(n, 'book') },
+  { key: 'problem', title: 'Can’t be ordered as it is', tag: 'bg-bad-soft text-bad', count: (n) => plural(n, 'book') },
+];
 
 function CartLine({
   line,
@@ -150,24 +232,25 @@ function CartLine({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className="size-11 aria-disabled:opacity-40"
                 aria-label={`One fewer ${line.title}`}
-                disabled={line.quantity <= 1}
-                onClick={() => onQuantity(line.quantity - 1)}
+                aria-disabled={line.quantity <= 1}
+                onClick={() => line.quantity > 1 && onQuantity(line.quantity - 1)}
               >
                 <MinusIcon aria-hidden />
               </Button>
-              <span className="min-w-8 text-center font-semibold tabular-nums" aria-label={`Quantity ${line.quantity}`}>
+              <span aria-live="polite" className="min-w-8 text-center font-semibold tabular-nums">
                 {line.quantity}
+                <span className="sr-only"> {line.quantity === 1 ? 'copy' : 'copies'}</span>
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-11"
+                className="size-11 aria-disabled:opacity-40"
                 aria-label={`One more ${line.title}`}
-                disabled={line.quantity >= max}
-                onClick={() => onQuantity(line.quantity + 1)}
+                aria-disabled={line.quantity >= max}
+                onClick={() => line.quantity < max && onQuantity(line.quantity + 1)}
               >
                 <PlusIcon aria-hidden />
               </Button>

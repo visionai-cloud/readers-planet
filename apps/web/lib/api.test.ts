@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, getCustomerOrder, optional, orNotFound, worksPath } from './api';
+import { ApiError, apiGet, getCustomerOrder, NO_STORE_CONTENT, optional, orNotFound, worksPath } from './api';
 
 const requestTime = async () => {};
 const json = (status: number, body: unknown) =>
@@ -122,5 +122,13 @@ describe('getCustomerOrder', () => {
     await expect(
       getCustomerOrder(10001, 't', { fetchImpl: async () => json(500, { error: { code: 'INTERNAL' } }), requestTime }),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('NO_STORE_CONTENT', () => {
+  it('has every store detail unset and no pages, so nothing unconfirmed is shown when the API fails', () => {
+    expect(NO_STORE_CONTENT.pages).toEqual([]);
+    expect(Object.values(NO_STORE_CONTENT.settings).every((v) => v === null)).toBe(true);
+    expect(Object.keys(NO_STORE_CONTENT.settings)).toContain('returnDays');
   });
 });

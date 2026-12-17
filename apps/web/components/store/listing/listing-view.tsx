@@ -2,6 +2,8 @@ import type { WorkListResponse } from '@rp/shared/catalog';
 import { ChevronLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
+import { cn } from '@/lib/utils';
 import { BookCard } from '@/components/store/book-card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { buttonVariants } from '@/components/ui/button';
@@ -17,6 +19,8 @@ import { Pagination } from './pagination';
 import { SortForm } from './sort-form';
 
 const count = new Intl.NumberFormat('en');
+/** Decorative book spines for the shelf tiles, in the covers' own palette. */
+const SPINES = ['#1f3a5f', '#e9c46a', '#2e5e4e', '#c8553d', '#3d2c4e', '#d4a373', '#264653', '#8c2f39'];
 const books = (n: number) => `${count.format(n)} ${n === 1 ? 'book' : 'books'}`;
 
 /** Links to narrower listings: a category's subcategories, or the top categories on All books. */
@@ -36,6 +40,12 @@ interface ListingViewProps {
   nav: ListingNav;
   /** Shown under the title: an author's bio and series. */
   intro?: ReactNode;
+  /** Drawn beside the title, before it (an author's initials). */
+  badge?: ReactNode;
+  /** The breadcrumb on phones, when it differs (an author page: none, its back bar says where it leads). */
+  phoneTrail?: { name: string; path: string }[];
+  /** What a WhatsApp question from this listing is about ("I'm looking for a book in Fiction"). */
+  topic?: string;
   /** What an empty listing says when no filter is set (filters have their own message). */
   empty?: { title: string; description: string; action: { label: string; href: string } };
 }
@@ -59,6 +69,9 @@ export function ListingView({
   data,
   nav,
   intro,
+  badge,
+  phoneTrail,
+  topic,
   empty = DEFAULT_EMPTY,
 }: ListingViewProps) {
   const total = data.total ?? 0;
@@ -70,21 +83,51 @@ export function ListingView({
 
   return (
     <ListingPendingProvider>
+      {topic && <WhatsAppTopic topic={topic} />}
       <div className="mx-auto max-w-[1280px] px-4 pt-3 pb-4 lg:px-8 lg:pt-6">
-        <Breadcrumbs trail={trail} />
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-1">
-          <h1 className="font-serif text-[28px] leading-tight font-bold tracking-tight lg:text-[40px]">{title}</h1>
-          {titleUr && (
-            <span lang="ur" dir="rtl" className="font-urdu text-xl text-ink-3 lg:text-2xl">
-              {titleUr}
-            </span>
-          )}
-          <p aria-live="polite" className="text-[15px] text-ink-3">
-            {books(total)}
-          </p>
+        <Breadcrumbs trail={trail} phoneTrail={phoneTrail} />
+        <div className={cn('flex items-center gap-4 pt-1', badge && 'max-lg:pt-4')}>
+          {badge}
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-0.5">
+            <h1 className="font-serif text-[28px] leading-tight font-bold tracking-tight lg:text-[40px]">{title}</h1>
+            {titleUr && (
+              <span lang="ur" dir="rtl" className="font-urdu text-xl text-ink-3 lg:text-2xl">
+                {titleUr}
+              </span>
+            )}
+            <p aria-live="polite" className={cn('text-[15px] text-ink-3', badge && 'max-lg:basis-full')}>
+              {books(total)}
+            </p>
+          </div>
         </div>
 
         {intro}
+
+        {nav.items.length > 0 && (
+          <nav aria-label="Shelves in this category" className="mt-5 hidden lg:block">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2.5">
+              {nav.items.map((c, i) => (
+                <li key={c.href}>
+                  <Link
+                    href={c.href}
+                    className="relative flex min-h-[72px] items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 hover:border-ink"
+                  >
+                    <span
+                      aria-hidden
+                      className="h-12 w-8 shrink-0 rounded-[2px_4px_4px_2px] shadow-[inset_3px_0_0_rgba(0,0,0,0.16)]"
+                      style={{ background: SPINES[i % SPINES.length] }}
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm leading-tight font-bold">{c.name}</span>
+                      <span className="text-xs text-ink-3">{books(c.count)}</span>
+                    </span>
+                    <LinkPending />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         {nav.items.length > 0 && (
           <nav aria-label="Narrow by category" className="-mx-4 mt-3 lg:hidden">
@@ -190,9 +233,10 @@ export function ListingView({
             <ListingResults>
               {data.items.length > 0 ? (
                 <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:gap-x-6 lg:gap-y-9">
-                  {data.items.map((book) => (
+                  {data.items.map((book, i) => (
                     <li key={book.slug} className="min-w-0">
-                      <BookCard book={book} />
+                      {/* The first row on a phone (two covers) is in the first screen: load those at once. */}
+                      <BookCard book={book} eager={i < 2} />
                     </li>
                   ))}
                 </ul>

@@ -2,6 +2,7 @@
 
 import { formatPKR } from '@rp/shared';
 import { cityKey, orderRequestSchema, type CheckoutQuote } from '@rp/shared/checkout';
+import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -9,9 +10,10 @@ import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/com
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { fetchPaymentMethods, submitOrder } from '@/lib/checkout-client';
+import { deliveryDays } from '@/lib/delivery';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
-import { deliveryDays } from '@/lib/delivery';
+import { useBuybar } from '@/components/store/use-buybar';
 import { useQuote } from './use-quote';
 
 const OTHER = 'other';
@@ -82,6 +84,8 @@ export function CheckoutView() {
     error: errors[key],
   });
 
+  // The Place order bar shows on phones while the form does.
+  useBuybar(!placed && !(ready && cart.length === 0));
   if (placed) return <p className="py-10 text-ink-2">Opening your order…</p>;
   if (ready && cart.length === 0) {
     return (
@@ -141,9 +145,35 @@ export function CheckoutView() {
     focusFirstError(formRef);
   };
 
+  const submitDisabled =
+    pending || pricing || !quote || quote.lines.every((l) => l.problem) || (!codAvailable && !bankAvailable);
+
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 pb-20 lg:pb-0">
+        {quote && (
+          <details className="group rounded-xl border border-line bg-surface lg:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 [&::-webkit-details-marker]:hidden">
+              <strong>Order summary</strong>
+              <span className="text-sm text-ink-3">{bookCount(quote)}</span>
+              <ChevronDownIcon aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
+              <strong className="ml-auto tabular-nums">
+                {quote.delivery ? formatPKR(quote.totalPaisa) : `${formatPKR(quote.subtotalPaisa)} + delivery`}
+              </strong>
+            </summary>
+            <ul className="flex flex-col gap-1.5 border-t border-line px-4 py-3 text-sm">
+              {quote.lines.map((l) => (
+                <li key={l.editionId} className="flex justify-between gap-3">
+                  <span className="min-w-0">
+                    {l.title}
+                    {l.quantity > 1 && ` × ${l.quantity}`}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{formatPKR(l.unitPricePaisa * l.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <p className="text-sm text-ink-2">You’re checking out as a guest.</p>
         {removed > 0 && (
           <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
@@ -151,7 +181,7 @@ export function CheckoutView() {
             {removed === 1 ? 'it' : 'them'} out. Check your order summary.
           </p>
         )}
-        <FormSection title="Your details">
+        <FormSection title="Your details" step={1} className={FLAT_ON_PHONES}>
           <TextField
             {...field('phone')}
             label="Mobile number"
@@ -172,7 +202,7 @@ export function CheckoutView() {
           />
         </FormSection>
 
-        <FormSection title="Delivery address">
+        <FormSection title="Delivery address" step={2} className={FLAT_ON_PHONES}>
           <SelectField
             id="cityChoice"
             label="City"
@@ -205,9 +235,19 @@ export function CheckoutView() {
             hint="Helps the rider find you."
             maxLength={200}
           />
+          {quote?.delivery && !pricing && (
+            <p aria-live="polite" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+              <strong>
+                Delivery to {quote.delivery.city}:{' '}
+                {quote.delivery.feePaisa === 0 ? 'free' : formatPKR(quote.delivery.feePaisa)}
+              </strong>
+              <br />
+              Books in stock usually arrive in {deliveryDays(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)}.
+            </p>
+          )}
         </FormSection>
 
-        <FormSection title="Payment">
+        <FormSection title="Payment" step={3} className={FLAT_ON_PHONES}>
           <fieldset className="flex flex-col gap-3">
             <legend className="sr-only">Payment method</legend>
             <PaymentOption
@@ -241,14 +281,28 @@ export function CheckoutView() {
         </FormSection>
       </div>
 
+      {/* Phones: how they pay, the total and Place order stay at the foot of the screen. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
+        <p className="min-w-0 flex-1">
+          <span className="block text-[13px] text-ink-3">
+            {method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
+          </span>
+          <strong className="text-lg tabular-nums">
+            {quote
+              ? quote.delivery
+                ? formatPKR(quote.totalPaisa)
+                : `${formatPKR(quote.subtotalPaisa)} + delivery`
+              : '…'}
+          </strong>
+        </p>
+        <Button type="submit" disabled={submitDisabled} className="min-w-[150px]">
+          {pending ? 'Placing…' : 'Place order'}
+        </Button>
+      </div>
+
       <Summary quote={quote} city={quotedCity} retry={retry}>
         <SaveStatus error={error} saved={null} />
-        <Button
-          type="submit"
-          disabled={
-            pending || pricing || !quote || quote.lines.every((l) => l.problem) || (!codAvailable && !bankAvailable)
-          }
-        >
+        <Button type="submit" disabled={submitDisabled}>
           {pending
             ? 'Placing your order…'
             : pricing
@@ -391,3 +445,11 @@ function PaymentOption({
     </label>
   );
 }
+
+/** Checkout's sections on phones: one flat column, as in the design (m-checkout.html), not boxed. */
+const FLAT_ON_PHONES = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0';
+
+const bookCount = (quote: CheckoutQuote) => {
+  const n = quote.lines.reduce((sum, l) => sum + (l.problem ? 0 : l.quantity), 0);
+  return n === 1 ? '1 book' : `${n} books`;
+};

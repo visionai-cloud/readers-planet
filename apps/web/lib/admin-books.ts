@@ -164,6 +164,9 @@ export interface WorkForm {
   /** Category id, or blank for none yet. */
   primaryCategory: string;
   otherCategories: string[];
+  /** As Goodreads shows them: `4.27` and `48,210`; both blank for none. */
+  goodreadsRating: string;
+  goodreadsCount: string;
 }
 
 export function workToForm(work: AdminWork | undefined): WorkForm {
@@ -177,7 +180,35 @@ export function workToForm(work: AdminWork | undefined): WorkForm {
     contributors: work?.contributors.map(({ id, name, role }) => ({ id, name, role })) ?? [],
     primaryCategory: work?.categories.primary?.id ?? '',
     otherCategories: work?.categories.others.map((c) => c.id) ?? [],
+    goodreadsRating: work?.goodreads ? (work.goodreads.rating / 100).toFixed(2) : '',
+    goodreadsCount: work?.goodreads ? String(work.goodreads.count) : '',
   };
+}
+
+/** `4.27` → 427 hundredths, read from the digits (no floats); null when it isn't a rating from 0 to 5. */
+function hundredths(text: string): number | null {
+  const m = /^(\d)(?:\.(\d{1,2}))?$/.exec(text.trim());
+  if (!m) return null;
+  const value = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  return value <= 500 ? value : null;
+}
+
+function goodreadsFromForm(
+  form: WorkForm,
+): { ok: true; goodreads: { rating: number; count: number } | null } | { ok: false; errors: Record<string, string> } {
+  const rating = form.goodreadsRating.trim();
+  const count = form.goodreadsCount.replace(/[,\s]/g, '');
+  if (!rating && !count) return { ok: true, goodreads: null };
+  const errors: Record<string, string> = {};
+  const value = hundredths(rating);
+  if (rating && value == null)
+    errors.goodreadsRating = 'Enter the rating as Goodreads shows it, from 0 to 5, like 4.27';
+  if (!rating) errors.goodreadsRating = 'Enter the rating, or clear the number of ratings too';
+  if (!count) errors.goodreadsCount = 'Enter how many ratings, or clear the rating too';
+  else if (!/^\d{1,9}$/.test(count) || Number(count) < 1) errors.goodreadsCount = 'Enter how many ratings, like 48,210';
+  return Object.keys(errors).length
+    ? { ok: false, errors }
+    : { ok: true, goodreads: { rating: value!, count: Number(count) } };
 }
 
 const WORK_MESSAGES: Record<string, string> = {
@@ -198,6 +229,8 @@ export function workFromForm(form: WorkForm): FormResult<WorkInput> {
   if (!form.primaryCategory && form.otherCategories.length) {
     return { ok: false, errors: { primaryCategory: 'Choose a main category first' } };
   }
+  const rated = goodreadsFromForm(form);
+  if (!rated.ok) return rated;
   const slug = form.slug.trim();
   const parsed = workInputSchema.safeParse({
     title: form.title,
@@ -210,6 +243,7 @@ export function workFromForm(form: WorkForm): FormResult<WorkInput> {
     categories: form.primaryCategory
       ? { primary: form.primaryCategory, others: form.otherCategories.filter((id) => id !== form.primaryCategory) }
       : null,
+    goodreads: rated.goodreads,
   });
   if (parsed.success) return { ok: true, data: parsed.data };
   return { ok: false, errors: issuesToErrors(parsed.error.issues, WORK_MESSAGES, {}) };

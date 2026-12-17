@@ -22,3 +22,16 @@ export const zonePlaces = (zone: Pick<Zone, 'cities'>, zoneCount: number) =>
 /** `1–2 days`, `1 day`. */
 export const deliveryDays = (min: number, max: number) =>
   min === max ? `${min} day${min === 1 ? '' : 's'}` : `${min}–${max} days`;
+
+/**
+ * What the store may promise about free delivery before it knows the city: over the highest threshold when every zone
+ * has one (true wherever the shopper is), else the lowest "in some cities"; null when no zone has free delivery.
+ */
+export function freeDelivery(
+  zones: { freeOverPaisa: number | null }[],
+): { overPaisa: number; everywhere: boolean } | null {
+  const thresholds = zones.map((z) => z.freeOverPaisa).filter((t): t is number => t != null);
+  if (thresholds.length === 0) return null;
+  const everywhere = thresholds.length === zones.length;
+  return { overPaisa: everywhere ? Math.max(...thresholds) : Math.min(...thresholds), everywhere };
+}

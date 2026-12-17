@@ -3,9 +3,11 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@rp/db';
 import type { Auth } from '../auth';
 import type { CoverStore } from '../catalog/covers';
-import type { ReceiptStore } from '../storage';
+import type { PrintFileStore, ReceiptStore } from '../storage';
 import { adminCatalogRoutes } from './admin-catalog';
+import { adminContentRoutes } from './admin-content';
 import { adminOrderRoutes } from './admin-orders';
+import { adminPrintRoutes } from './admin-print';
 
 export interface Staff {
   id: string;
@@ -61,10 +63,13 @@ export const adminRoutes: FastifyPluginAsync<{
   db: PrismaClient;
   covers?: CoverStore;
   receipts?: ReceiptStore;
-}> = async (app, { db, covers, receipts }) => {
+  printFiles?: PrintFileStore;
+}> = async (app, { db, covers, receipts, printFiles }) => {
   app.addHook('onRequest', app.requireStaff);
   app.register(adminCatalogRoutes, { prefix: '/catalog', db, covers });
   app.register(adminOrderRoutes, { db, receipts });
+  app.register(adminContentRoutes, { db });
+  app.register(adminPrintRoutes, { db, files: printFiles });
 
   /** Who is signed in: the admin shell's header, and the sign-in page's check. */
   app.get('/me', async (request) => request.staff);

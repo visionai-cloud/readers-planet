@@ -32,6 +32,8 @@ export interface Listing {
   /** Paisa; the URL shows rupees. */
   priceMin?: number;
   priceMax?: number;
+  /** Only books on sale. */
+  sale?: true;
   page: number;
 }
 
@@ -80,6 +82,7 @@ export function readListing(sp: SearchParams, { search = false } = {}): Listing 
   if (min != null && max != null && min > max) [min, max] = [max, min];
   if (min != null) listing.priceMin = min;
   if (max != null) listing.priceMax = max;
+  if (one(sp.sale) === 'true') listing.sale = true;
   return listing;
 }
 
@@ -104,6 +107,7 @@ export function listingParams(l: Listing): Record<string, string | undefined> {
     publisher: l.publisher.join(','),
     priceMin: rupees(l.priceMin),
     priceMax: rupees(l.priceMax),
+    sale: l.sale ? 'true' : undefined,
   };
 }
 
@@ -129,15 +133,16 @@ export const filterCount = (l: Listing) =>
   l.availability.length +
   l.publisher.length +
   (l.priceMin != null ? 1 : 0) +
-  (l.priceMax != null ? 1 : 0);
+  (l.priceMax != null ? 1 : 0) +
+  (l.sale ? 1 : 0);
 
 export const hasFilters = (l: Listing) => filterCount(l) > 0;
 
 type ListFilter = 'language' | 'format' | 'availability' | 'publisher';
 
 /** The listing without one filter value (or a price bound), back on page 1: the target of an applied-filter chip. */
-export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax', value?: string): Listing {
-  if (key === 'priceMin' || key === 'priceMax') return { ...l, [key]: undefined, page: 1 };
+export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax' | 'sale', value?: string): Listing {
+  if (key === 'priceMin' || key === 'priceMax' || key === 'sale') return { ...l, [key]: undefined, page: 1 };
   return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1 };
 }
 

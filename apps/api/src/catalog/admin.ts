@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from '@rp/db';
 import { searchTerm, slugify, type SearchTerm } from '@rp/shared';
+import { goodreadsOf } from '@rp/shared/catalog';
 import {
   saleProblem,
   type AdminEdition,
@@ -117,6 +118,7 @@ export async function getAdminWork(db: PrismaClient, id: string): Promise<AdminW
     originalLanguage: w.originalLanguage,
     description: w.description,
     isActive: w.isActive,
+    goodreads: goodreadsOf(w),
     createdAt: w.createdAt.toISOString(),
     updatedAt: w.updatedAt.toISOString(),
     contributors: w.contributors.map((c) => ({
@@ -191,6 +193,8 @@ export async function createWork(db: PrismaClient, input: WorkInput): Promise<Ad
         originalLanguage: input.originalLanguage,
         description: input.description ?? null,
         isActive: input.isActive,
+        goodreadsRating: input.goodreads?.rating ?? null,
+        goodreadsCount: input.goodreads?.count ?? null,
       },
     });
     await replaceLinks(tx, work.id, input);
@@ -207,7 +211,7 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
   ]);
   if (!current) throw notFound('Book');
   if (owner && owner !== id) throw conflict('slug', 'Another book has, or had, this web address');
-  const { contributors, categories, ...fields } = patch;
+  const { contributors, categories, goodreads, ...fields } = patch;
   await db.$transaction(async (tx) => {
     if (patch.slug && patch.slug !== current.slug) {
       // The old address keeps working (a 301 to the new one); going back to an old address takes it out of the list.
@@ -218,7 +222,15 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
       });
       await tx.workSlug.deleteMany({ where: { slug: patch.slug, workId: id } });
     }
-    await tx.work.update({ where: { id }, data: fields });
+    await tx.work.update({
+      where: { id },
+      data: {
+        ...fields,
+        ...(goodreads !== undefined
+          ? { goodreadsRating: goodreads?.rating ?? null, goodreadsCount: goodreads?.count ?? null }
+          : {}),
+      },
+    });
     await replaceLinks(tx, id, { contributors, categories });
   });
   return (await getAdminWork(db, id))!;

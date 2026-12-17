@@ -1,6 +1,15 @@
 import type { WorkDetail } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { bookJsonLd, credits, editionDetails, metaDescription, pickEdition, versionLabel } from './book';
+import {
+  bookJsonLd,
+  credits,
+  editionChoices,
+  editionDetails,
+  editionRows,
+  metaDescription,
+  pickEdition,
+  versionLabel,
+} from './book';
 
 type Edition = WorkDetail['editions'][number];
 const edition = (over: Partial<Edition> = {}): Edition => ({
@@ -29,6 +38,7 @@ const work = (over: Partial<WorkDetail> = {}): WorkDetail => ({
   title: 'Atomic Habits',
   titleUr: null,
   description: 'Small habits, big results.',
+  rating: null,
   originalLanguage: 'en',
   contributors: [{ slug: 'james-clear', name: 'James Clear', role: 'AUTHOR' }],
   editions: [edition(), edition({ id: 'e2', isDefault: false, price: { pricePaisa: 89_500 } })],
@@ -210,5 +220,94 @@ describe('metaDescription', () => {
     expect(Array.from(out).length).toBeLessThanOrEqual(155);
     const urdu = 'کتاب '.repeat(60);
     expect(metaDescription(urdu, fallback)).toMatch(/^(کتاب )+کتاب…$/u);
+  });
+});
+
+describe('editions of a book and its translations', () => {
+  const urdu = {
+    slug: 'atomic-habits-urdu',
+    title: 'Atomic Habits (Urdu)',
+    titleUr: 'ایٹمی عادتیں',
+    originalLanguage: 'en',
+    relationType: 'TRANSLATION' as const,
+    editions: [
+      {
+        id: 'u1',
+        format: 'PAPERBACK' as const,
+        languageCode: 'ur',
+        publisher: { slug: 'up', name: 'Urdu Publisher' },
+        price: { pricePaisa: 85_000 },
+        availability: { state: 'in_stock' as const, canBuy: true },
+      },
+      {
+        id: 'u2',
+        format: 'HARDCOVER' as const,
+        languageCode: 'ur',
+        publisher: null,
+        price: { pricePaisa: 145_000 },
+        availability: { state: 'out_of_stock' as const, canBuy: false },
+      },
+    ],
+  };
+  const w = work({
+    editions: [
+      edition(),
+      edition({
+        id: 'e2',
+        isDefault: false,
+        publisher: { slug: 'b', name: 'Publisher B' },
+        price: { pricePaisa: 89_500 },
+        contributors: [{ slug: 't', name: 'A Translator', role: 'TRANSLATOR' }],
+      }),
+      edition({
+        id: 'e3',
+        isDefault: false,
+        format: 'HARDCOVER',
+        price: { pricePaisa: 320_000 },
+        availability: { state: 'on_order', canBuy: true },
+      }),
+    ],
+    translations: [urdu],
+  });
+
+  it('lists the book’s editions, then its translations’ editions, each linking to its own page', () => {
+    const rows = editionRows(w, w.editions[1]!);
+    expect(rows.map((r) => [r.label, r.href, r.current])).toEqual([
+      ['English, paperback', '/books/atomic-habits', false],
+      ['English, paperback', '/books/atomic-habits?edition=e2', true],
+      ['English, hardcover', '/books/atomic-habits?edition=e3', false],
+      ['Urdu translation, paperback', '/books/atomic-habits-urdu', false],
+      ['Urdu translation, hardcover', '/books/atomic-habits-urdu?edition=u2', false],
+    ]);
+    expect(rows[1]).toMatchObject({ publisher: 'Publisher B', translator: 'A Translator', year: '2018' });
+    expect(rows[3]).toMatchObject({ titleUr: 'ایٹمی عادتیں', publisher: 'Urdu Publisher' });
+  });
+
+  it('offers language, format and publisher, each choice keeping the others where it can', () => {
+    const { languages, formats, publishers } = editionChoices(w, w.editions[0]!);
+    expect(languages).toEqual([
+      { label: 'English', note: 'Original', href: '/books/atomic-habits', current: true },
+      { label: 'Urdu', note: 'Translation, from Rs 850', href: '/books/atomic-habits-urdu', current: false },
+    ]);
+    expect(formats).toEqual([
+      { label: 'Paperback', note: 'From Rs 895', href: '/books/atomic-habits', current: true },
+      { label: 'Hardcover', note: 'Rs 3,200, on order', href: '/books/atomic-habits?edition=e3', current: false },
+    ]);
+    expect(publishers).toEqual([
+      { label: 'Sample Publisher A', note: 'Rs 1,095, in stock', href: '/books/atomic-habits', current: true },
+      { label: 'Publisher B', note: 'Rs 895, in stock', href: '/books/atomic-habits?edition=e2', current: false },
+    ]);
+  });
+
+  it('on a translation, offers the original language first', () => {
+    const t = work({
+      slug: 'atomic-habits-urdu',
+      original: { slug: 'atomic-habits', title: 'Atomic Habits', titleUr: null, originalLanguage: 'en' },
+      editions: [edition({ languageCode: 'ur' })],
+    });
+    expect(editionChoices(t, t.editions[0]!).languages).toEqual([
+      { label: 'English', note: 'Original', href: '/books/atomic-habits', current: false },
+      { label: 'Urdu', note: 'Translation', href: '/books/atomic-habits-urdu', current: true },
+    ]);
   });
 });

@@ -10,18 +10,20 @@ interface ShelfProps {
   id: string;
   title: string;
   titleUr?: string;
+  /** A line beside the title on desktop ("What readers ordered most…"). */
+  note?: string;
   /** The full listing ("View all"). */
   href: string;
   books: WorkCard[];
 }
 
 /** A homepage shelf: a swipeable row on phones, a row of six on desktop. Renders nothing when it has no books. */
-export function Shelf({ id, title, titleUr, href, books }: ShelfProps) {
+export function Shelf({ id, title, titleUr, note, href, books }: ShelfProps) {
   if (books.length === 0) return null;
   return (
     <section aria-labelledby={id} className="pt-7 lg:mx-auto lg:max-w-[1280px] lg:px-8 lg:pt-14">
       <div className="flex items-baseline justify-between gap-3 px-4 pb-3 lg:px-0 lg:pb-5">
-        <div className="flex min-w-0 items-baseline gap-2.5 lg:gap-4">
+        <div className="flex min-w-0 items-baseline gap-2.5 lg:flex-wrap lg:gap-x-4 lg:gap-y-1.5">
           <h2 id={id} className="font-serif text-[22px] font-semibold tracking-tight lg:text-[28px]">
             {title}
           </h2>
@@ -30,10 +32,11 @@ export function Shelf({ id, title, titleUr, href, books }: ShelfProps) {
               {titleUr}
             </span>
           )}
+          {note && <span className="hidden text-[15px] text-ink-3 lg:inline">{note}</span>}
         </div>
         <Link
           href={href}
-          className="relative inline-flex min-h-11 shrink-0 items-center font-bold hover:underline lg:text-[15px]"
+          className="relative inline-flex min-h-11 shrink-0 items-center font-bold underline underline-offset-2 hover:decoration-2 lg:text-[15px] lg:font-semibold"
         >
           View all<span className="sr-only"> {title}</span>
           <LinkPending />

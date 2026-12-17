@@ -1,6 +1,6 @@
 import { createPrismaClient } from '@rp/db';
 import { resetTables } from '@rp/db/testing';
-import type { AdminOrder, AdminOrderList, AdminZone } from '@rp/shared/admin-orders';
+import type { AdminDashboard, AdminOrder, AdminOrderList, AdminZone } from '@rp/shared/admin-orders';
 import type { PlacedOrder } from '@rp/shared/checkout';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -95,6 +95,7 @@ describe('every admin orders route', () => {
     const routes: [string, string, object?][] = [
       ['GET', `${A}/orders`],
       ['GET', `${A}/orders/counts`],
+      ['GET', `${A}/dashboard`],
       ['GET', `${A}/orders/${order.id}`],
       ['POST', `${A}/orders/${order.id}/confirm`, {}],
       ['POST', `${A}/orders/${order.id}/cancel`, { reason: 'x' }],
@@ -176,6 +177,44 @@ describe('the order lists', () => {
       toShip: 0,
       shipped: 0,
     });
+  });
+});
+
+describe('the dashboard', () => {
+  it('sums today’s orders and the last 14 days, without cancelled ones, and lists books running low', async () => {
+    const empty = (await staff('GET', `${A}/dashboard`)).json() as AdminDashboard;
+    expect(empty.today).toEqual({ orders: 0, salesPaisa: 0 });
+    expect(empty.averageOrderPaisa).toBeNull();
+    expect(empty.daily).toHaveLength(14);
+    expect(empty.lowStock).toEqual([]);
+
+    const first = await shopperOrder();
+    await shopperOrder([{ editionId: stocked.id, quantity: 1 }]);
+    const cancelled = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await staff('POST', `${A}/orders/${cancelled.id}/cancel`, { reason: 'Customer changed their mind' });
+    await staff('POST', `${A}/orders/${first.id}/confirm`, {});
+
+    const d = (await staff('GET', `${A}/dashboard`)).json() as AdminDashboard;
+    const totals = await db.order.findMany({ where: { status: { not: 'CANCELLED' } }, select: { totalPaisa: true } });
+    const sales = totals.reduce((n, o) => n + o.totalPaisa, 0);
+    expect(d.today).toEqual({ orders: 2, salesPaisa: sales });
+    // In whole rupees: the average of two orders can fall between them.
+    expect(d.averageOrderPaisa).toBe(Math.round(sales / 2 / 100) * 100);
+    expect(d.daily.at(-1)).toMatchObject({ cod: 2, online: 0 });
+    expect(d.daily.slice(0, -1).every((day) => day.cod === 0 && day.online === 0)).toBe(true);
+    // 5 copies, 3 held by the two orders: 2 left; 2 sold this week (the confirmed order only).
+    expect(d.lowStock).toEqual([
+      expect.objectContaining({
+        editionId: stocked.id,
+        title: 'Mindset',
+        label: 'Paperback, English',
+        stockQty: 2,
+        sold7: 2,
+      }),
+    ]);
+    expect(d.latest.map((o) => o.number)).toEqual(
+      (await db.order.findMany({ orderBy: { number: 'desc' }, select: { number: true } })).map((o) => o.number),
+    );
   });
 });
 

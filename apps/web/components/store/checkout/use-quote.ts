@@ -7,7 +7,8 @@ import { fetchQuote } from '@/lib/checkout-client';
 
 /**
  * Today's prices for the cart (and delivery for `city`), fetched again whenever either changes. `quote` is undefined
- * while loading and null when the shop can't be reached; a quote for an older cart is never shown as current. Books
+ * while loading and null when the shop can't be reached; a quote for an older cart is never shown as current (`latest`
+ * is the last one, for a page to keep on screen, marked as updating, while the new one loads). Books
  * the shop no longer sells are taken out of the cart, and counted in `removed` so the page can say so.
  */
 export function useQuote(
@@ -40,6 +41,7 @@ export function useQuote(
   }, [key, ready, attempt]);
   return {
     quote: state?.key === key ? state.quote : undefined,
+    latest: state?.quote,
     removed,
     retry: () => setAttempt((n) => n + 1),
   };

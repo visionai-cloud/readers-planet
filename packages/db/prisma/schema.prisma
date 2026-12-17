@@ -61,6 +61,10 @@ model Work {
   originalWork     Work?         @relation("Derived", fields: [originalWorkId], references: [id], onDelete: SetNull)
   derivedWorks     Work[]        @relation("Derived")
   relationType     WorkRelation?
+  /// The book's average rating on Goodreads in hundredths (4.27 → 427), typed by staff from its Goodreads page.
+  goodreadsRating  Int?
+  /// How many ratings that average is from, on Goodreads.
+  goodreadsCount   Int?
   isActive         Boolean       @default(true)
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
@@ -634,4 +638,141 @@ model Coupon {
   updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
 
   orders Order[]
+}
+
+// ─── Store content ──────────────────────────────────────────────────────────
+
+/// Store details staff set in the admin (footer, help, legal lines). One row (id 1). A detail left blank isn't shown.
+model StoreSettings {
+  id           Int      @id @default(1)
+  legalName    String?
+  ntn          String?
+  supportEmail String?
+  address      String?
+  /// Like "Mon–Sat, 10 am – 7 pm".
+  supportHours String?
+  /// Days a customer has to return a book, for the promise on the home page; the returns page has the terms.
+  returnDays   Int?
+  instagram    String?
+  facebook     String?
+  tiktok       String?
+  youtube      String?
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// A help or policy page (about, returns, terms…) that staff write in the admin. Shown, and linked, once published.
+model HelpPage {
+  /// One of the store's known pages (HELP_PAGES in @rp/shared/content), e.g. "returns".
+  slug        String   @id
+  title       String
+  /// Plain text: blank lines between paragraphs, "## " headings, "- " list items, **bold**, [links](https://…).
+  body        String
+  isPublished Boolean  @default(false)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum BookRequestStatus {
+  NEW
+  FOUND
+  UNAVAILABLE
+}
+
+/// A book a customer asked for that the store doesn't have. Staff look for it and reply as the customer chose.
+model BookRequest {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  title     String
+  author    String?
+  isbn      String?
+  /// any, en, ur, or ur-translation (an Urdu translation of an English book).
+  language  String            @default("any")
+  /// any, paperback, hardcover, or old (an old or out-of-print copy).
+  format    String            @default("any")
+  copies    Int               @default(1)
+  /// E.164, e.g. +923001234567.
+  phone     String
+  /// whatsapp, sms or email.
+  replyBy   String            @default("whatsapp")
+  email     String?
+  note      String?
+  status    BookRequestStatus @default(NEW)
+  staffNote String?
+  clientIp  String?
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+  @@index([clientIp, createdAt])
+}
+
+/// Print on demand: whether it is open, and its rates (validated by printRatesSchema in @rp/shared/print). One row.
+model PrintSettings {
+  id        Int      @id @default(1)
+  isOpen    Boolean  @default(false)
+  /// Paisa per page by inside and paper, size multipliers, binding and finish prices, page limits, discounts.
+  rates     Json?
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum PrintJobStatus {
+  /// Files sent, waiting for staff to check them.
+  RECEIVED
+  /// Staff asked the customer for a new file (`message` says why).
+  NEEDS_FIX
+  /// Files checked and a proof sent: the customer pays the final price before printing.
+  AWAITING_PAYMENT
+  PRINTING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+/// A customer's book to print. Its link (number + secret) lets the customer see it and send files.
+model PrintJob {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  /// Shown as "PJ-" + number.
+  number          Int            @unique @default(autoincrement())
+  /// Made once per request form: a repeated submit returns this job instead of making another.
+  requestId       String         @unique @db.Uuid
+  accessTokenHash String         @db.Char(64)
+  title           String
+  customerName    String
+  /// E.164.
+  phone           String
+  email           String?
+  city            String
+  area            String
+  line1           String
+  note            String?
+  pages           Int
+  /// A5, 6x9, B5, A4.
+  size            String
+  /// paperback, hardcover, spiral.
+  binding         String
+  /// bw, std, prem.
+  interior        String
+  /// 70w, 80w, 80c.
+  paper           String
+  /// matte, gloss.
+  finish          String
+  copies          Int
+  /// The calculator's price when the customer sent the job.
+  quotedPaisa     Int
+  /// The price staff set once the files are checked; null until then.
+  finalPaisa      Int?
+  status          PrintJobStatus @default(RECEIVED)
+  /// What staff tell the customer on the job's page (a file to fix, the courier and tracking number).
+  message         String?
+  /// For staff only.
+  staffNote       String?
+  interiorPath    String?
+  coverPath       String?
+  paidAt          DateTime?      @db.Timestamptz(3)
+  clientIp        String?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+  @@index([clientIp, createdAt])
 }

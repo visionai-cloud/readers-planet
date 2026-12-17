@@ -11,9 +11,12 @@ test.describe.configure({ mode: 'serial' });
 const run = Date.now();
 
 const cleanUp = () =>
-  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i."stockTaken"
-         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
-         WHERE i."editionId" = e.id AND o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E admin order%';
+  // The copies each of this test's orders took, added up per edition first: an UPDATE … FROM applies one matching row
+  // per edition, so two orders for the same book would give back only one's. Cancelled orders gave theirs back already.
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E admin order%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
        DELETE FROM "Shipment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E admin order%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E admin order%';
        DELETE FROM "ShippingZone" WHERE name LIKE 'E2E zone%';`);
@@ -45,7 +48,7 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   await enrolledStaff(page);
   await expect(page.getByRole('list', { name: 'Waiting for you' })).toContainText('to confirm by phone');
 
-  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Orders' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'COD confirmation' }).click();
   await expect(page.getByRole('link', { name: 'To confirm', exact: false })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: `RP-${number}` }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`RP-${number}`);
@@ -89,7 +92,7 @@ test('staff cancel an order with a reason, and find orders by number', async ({ 
   const number = await placeOrder(page.request, 'E2E admin order two', 2);
   await enrolledStaff(page);
   await page.goto('/admin/orders');
-  await page.getByLabel('Search').fill(`RP-${number}`);
+  await page.getByLabel('Search', { exact: true }).fill(`RP-${number}`);
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: `RP-${number}` }).click();
 

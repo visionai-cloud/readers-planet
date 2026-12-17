@@ -1,5 +1,7 @@
 // Pure catalog rules shared by the API and the storefront. No zod here: the browser bundle imports this file.
 // The request schema lives in catalog-query.ts (server side).
+// Types only from content.ts (which imports zod): erased in the build, so the browser bundle stays zod-free.
+import type { GoodreadsRating } from './content';
 
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
 export const BOOK_FORMATS = ['PAPERBACK', 'HARDCOVER', 'BOARD_BOOK', 'SPIRAL', 'BOX_SET', 'OTHER'] as const;
@@ -93,6 +95,8 @@ export interface WorkCard {
   titleUr: string | null;
   authors: { slug: string; name: string }[];
   editionCount: number;
+  /** On Goodreads, typed by staff; null for none. */
+  rating: GoodreadsRating | null;
   edition: {
     id: string;
     format: BookFormat;
@@ -163,6 +167,8 @@ export interface WorkDetail {
   title: string;
   titleUr: string | null;
   description: string | null;
+  /** On Goodreads, typed by staff; null for none. */
+  rating: GoodreadsRating | null;
   originalLanguage: string | null;
   contributors: Credit[];
   editions: {
@@ -242,3 +248,10 @@ export interface SitemapIndexResponse {
 export interface SitemapWorksResponse {
   items: { slug: string; updatedAt: string }[];
 }
+
+/** A book's Goodreads rating from its two columns, or null when staff haven't entered one. */
+export const goodreadsOf = (w: {
+  goodreadsRating: number | null;
+  goodreadsCount: number | null;
+}): GoodreadsRating | null =>
+  w.goodreadsRating != null && w.goodreadsCount != null ? { rating: w.goodreadsRating, count: w.goodreadsCount } : null;

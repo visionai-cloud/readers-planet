@@ -42,7 +42,7 @@ test.afterAll(cleanUp);
 test('an author given a new page address keeps the old one working', async ({ page }) => {
   await enrolledStaff(page);
   await page.goto('/admin/authors');
-  await page.getByRole('search').getByLabel('Search').fill(`E2E writer ${run}`);
+  await page.getByRole('search').getByLabel('Search', { exact: true }).fill(`E2E writer ${run}`);
   await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: `E2E writer ${run}` }).click();
   await expect(page.getByText('Credited on 1 book')).toBeVisible();

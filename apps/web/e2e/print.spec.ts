@@ -1,0 +1,112 @@
+import { expect, test } from './fixtures';
+import { sql } from './db';
+import { enrolledStaff } from './staff';
+
+// Print on demand, end to end: staff set the rates and open it, a customer prices a book and sends the PDF, staff
+// check it and ask for payment, and the customer's page shows the final price. It opens print on demand (links appear
+// across the store), so it runs with the other tests that change the store, and closes it again after.
+
+test.describe.configure({ mode: 'serial' });
+
+const cleanUp = () =>
+  sql(`DELETE FROM "PrintJob" WHERE "customerName" LIKE 'E2E print customer%';
+       DELETE FROM "PrintSettings";`);
+test.beforeAll(cleanUp);
+test.afterAll(cleanUp);
+
+let jobUrl = '';
+
+test('staff set the print rates and open print on demand', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Print rates' }).click();
+  const set = (label: string, value: string) => page.getByLabel(label, { exact: true }).fill(value);
+  // Price per page by inside and paper; blank where that paper isn't offered.
+  const pages: [string, string, string, string][] = [
+    ['Black and white', '1.60', '1.90', '2.10'],
+    ['Standard colour', '6', '6.50', ''],
+    ['Premium colour', '', '11', ''],
+  ];
+  for (const [inside, ...prices] of pages) {
+    for (const [i, paper] of ['70 gsm white', '80 gsm white', '80 gsm cream'].entries()) {
+      await set(`${inside}, ${paper}`, prices[i]!);
+    }
+  }
+  for (const [size, x] of [
+    ['A5', '1'],
+    ['6 × 9 in', '1.08'],
+    ['B5', '1.25'],
+    ['A4', '1.7'],
+  ] as const) {
+    await set(size, x);
+  }
+  for (const [binding, price, fewest, most] of [
+    ['Paperback', '150', '24', '800'],
+    ['Hardcover', '550', '48', '800'],
+    ['Spiral', '180', '24', '300'],
+  ] as const) {
+    await set(`${binding} (Rs)`, price);
+    await set(`${binding}: fewest pages`, fewest);
+    await set(`${binding}: most pages`, most);
+  }
+  await set('Matte cover (Rs)', '30');
+  await set('Gloss cover (Rs)', '20');
+  await set('Discount 1: from copies', '10');
+  await set('Discount 1: percent off', '10');
+  await page.getByLabel('Show print on demand in the store').check();
+  await page.getByRole('button', { name: 'Save rates' }).click();
+  await expect(page.getByRole('status')).toHaveText(/Saved\. Customers see these prices/);
+});
+
+test('a customer prices a book and sends the PDF', async ({ page }) => {
+  // Store pages follow staff changes within a minute, their cache (docs/API.md): wait for print on demand to open.
+  test.setTimeout(150_000);
+  await expect
+    .poll(async () => (await page.request.get('/print')).status(), { timeout: 90_000, intervals: [5_000] })
+    .toBe(200);
+  await page.goto('/print');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Print your book, from a single copy');
+  // 200 pages, A5, paperback, black and white on 80 gsm, matte: Rs 380 printing + Rs 180 binding and cover.
+  const book = page.getByRole('region', { name: 'Your book' });
+  await expect(book).toContainText('Rs 560');
+  await page.getByLabel('Copies').fill('10');
+  await page.getByLabel('Copies').press('Enter');
+  await expect(book).toContainText('Quantity discount (10%)');
+  await expect(book).toContainText('Rs 5,040');
+
+  await page.getByLabel('Book title').fill('E2E Novel');
+  await page.getByLabel('Inside pages (PDF)').setInputFiles({
+    name: 'novel.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n'),
+  });
+  await page.getByLabel('Full name').fill('E2E print customer');
+  await page.getByLabel('Mobile number').fill('0300 7654321');
+  await page.getByLabel('City').fill('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 7, Street 9');
+  await page.getByRole('button', { name: 'Send for checking' }).click();
+
+  await expect(page).toHaveURL(/\/print\/jobs\/\d+\?t=/);
+  jobUrl = page.url();
+  await expect(page.getByText('Checking your files', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Inside pages: received · Cover: not sent yet/)).toBeVisible();
+  await expect(page.getByText(/^Rs 5,040 from the calculator/)).toBeVisible();
+});
+
+test('staff check the job and ask for payment; the customer sees the final price', async ({ page }) => {
+  await enrolledStaff(page);
+  await page
+    .getByRole('navigation', { name: 'Admin' })
+    .getByRole('link', { name: /Print jobs/ })
+    .click();
+  await page.getByRole('link', { name: /E2E Novel/ }).click();
+  await page.getByLabel('Final price (Rs)').fill('5,300');
+  await page.getByLabel('Message for the customer').fill('Proof photo sent on WhatsApp. Delivery included.');
+  await page.getByRole('button', { name: 'Send for payment' }).click();
+  await expect(page.getByRole('status')).toHaveText('Moved to ready to pay.');
+
+  await page.goto(jobUrl);
+  await expect(page.getByText('Ready to pay', { exact: true })).toBeVisible();
+  await expect(page.getByText('Proof photo sent on WhatsApp. Delivery included.')).toBeVisible();
+  await expect(page.getByText('Rs 5,300', { exact: true })).toBeVisible();
+});

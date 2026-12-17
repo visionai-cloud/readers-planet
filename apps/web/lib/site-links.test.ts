@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { footerLinks, helpLink } from './site-links';
+
+describe('footerLinks', () => {
+  it('links only the store’s own pages until staff publish help pages', () => {
+    const { phone, columns } = footerLinks([], { print: true });
+    expect(phone.map((l) => l.label)).toEqual([
+      'Delivery and charges',
+      'Track your order',
+      'Request a book',
+      'Print on demand',
+    ]);
+    expect(columns.map((c) => c.title)).toEqual(['Shop', 'Help', 'Services']);
+  });
+
+  it('leaves print on demand out until it is open', () => {
+    const { phone, columns } = footerLinks([], { print: false });
+    expect(phone.map((l) => l.label)).not.toContain('Print on demand');
+    expect(columns.find((c) => c.title === 'Services')?.links).toEqual([
+      { label: 'Request a book', href: '/request-a-book' },
+    ]);
+  });
+
+  it('adds each published page where the design puts it, under the title staff gave it', () => {
+    const { phone, columns } = footerLinks(
+      [
+        { slug: 'about', title: 'About us' },
+        { slug: 'returns', title: 'Returns and refunds' },
+        { slug: 'privacy', title: 'Privacy policy' },
+      ],
+      { print: true },
+    );
+    expect(phone.slice(0, 2)).toEqual([
+      { label: 'About us', href: '/help/about' },
+      { label: 'Delivery and charges', href: '/delivery' },
+    ]);
+    expect(phone.map((l) => l.label)).toContain('Returns and refunds');
+    const legal = columns.find((c) => c.title === 'Legal');
+    expect(legal?.links).toEqual([
+      { label: 'Privacy policy', href: '/help/privacy' },
+      { label: 'Refund policy', href: '/help/returns' },
+    ]);
+    expect(columns.find((c) => c.title === 'About')?.links).toEqual([{ label: 'About us', href: '/help/about' }]);
+  });
+});
+
+describe('helpLink', () => {
+  it('points Help at the FAQ, else the contact page, else nowhere', () => {
+    expect(helpLink([])).toBeNull();
+    expect(helpLink([{ slug: 'contact', title: 'Contact us' }])).toBe('/help/contact');
+    expect(
+      helpLink([
+        { slug: 'contact', title: 'Contact us' },
+        { slug: 'faq', title: 'FAQ' },
+      ]),
+    ).toBe('/help/faq');
+  });
+});

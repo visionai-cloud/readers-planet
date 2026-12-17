@@ -90,3 +90,23 @@ export const unavailableReceiptStore: ReceiptStore = {
 
 /** A stored file's extension for its kind (read from its bytes): `jpg` for JPEG, else the kind itself. */
 export const fileExtension = (kind: string) => (kind === 'jpeg' ? 'jpg' : kind);
+
+/** Customers' print files (interior PDF and cover), in the private `print-files` bucket. */
+export type PrintFileStore = Pick<Bucket, 'put' | 'signedUrl'>;
+
+export const supabasePrintFileStore = (opts: { url: string; serviceKey: string; fetchImpl?: typeof fetch }) =>
+  supabaseBucket({ ...opts, bucket: 'print-files' });
+
+/** Where storage isn't configured: print files can't be taken or shown, and say so. */
+export const unavailablePrintFileStore: PrintFileStore = {
+  async put() {
+    throw new ApiProblem(
+      503,
+      'PRINT_FILES_UNAVAILABLE',
+      'File upload isn’t set up on this server. Send your files on WhatsApp.',
+    );
+  },
+  async signedUrl() {
+    throw new ApiProblem(503, 'PRINT_FILES_UNAVAILABLE', 'Files can’t be shown: storage isn’t set up on this server.');
+  },
+};

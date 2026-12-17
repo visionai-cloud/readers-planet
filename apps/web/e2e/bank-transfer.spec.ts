@@ -10,9 +10,12 @@ const run = Date.now();
 const bank = `E2E Bank ${run}`;
 
 const cleanUp = () =>
-  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + i."stockTaken"
-         FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
-         WHERE i."editionId" = e.id AND o."customerName" LIKE 'E2E bank shopper%';
+  // The copies each of this test's orders took, added up per edition first: an UPDATE … FROM applies one matching row
+  // per edition, so two orders for the same book would give back only one's. Cancelled orders gave theirs back already.
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E bank shopper%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
        DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%';
        DELETE FROM "BankAccount" WHERE "bankName" LIKE 'E2E Bank%';`);
@@ -35,7 +38,7 @@ test('staff add the shop’s bank account', async ({ page }) => {
 
 test('a shopper pays by bank transfer and sends the receipt', async ({ page }) => {
   await page.goto('/books/atomic-habits');
-  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
   await page.goto('/checkout');
   await page.getByLabel('Mobile number').fill(`03${String(run).slice(-9)}`);
   await page.getByLabel('Full name').fill('E2E bank shopper');
@@ -90,7 +93,7 @@ test('a bank account hidden during checkout stops being offered, and the shopper
   page,
 }) => {
   await page.goto('/books/atomic-habits');
-  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
   await page.goto('/checkout');
   await page.getByLabel('Mobile number').fill(`03${String(run + 1).slice(-9)}`);
   await page.getByLabel('Full name').fill('E2E bank shopper, hidden account');

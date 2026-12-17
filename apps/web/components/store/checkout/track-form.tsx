@@ -3,10 +3,12 @@
 import { formatPKR } from '@rp/shared';
 import { orderLabel, type TrackedOrder } from '@rp/shared/checkout';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
+import { SaveStatus, TextField } from '@/components/forms/fields';
+import { focusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { trackOrder } from '@/lib/checkout-client';
-import { progressSteps } from '@/lib/tracking';
+import { orderHeadline, progressSteps } from '@/lib/tracking';
+import { cn } from '@/lib/utils';
 import { OrderProgress } from './order-progress';
 
 /** Find an order by its number and phone, and show where it is. */
@@ -16,6 +18,7 @@ export function TrackForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const result = useRef<HTMLHeadingElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   // The order found takes focus once it is on the page (not in the next frame, which can come before React renders it).
   useEffect(() => {
     if (order) result.current?.focus();
@@ -33,6 +36,7 @@ export function TrackForm() {
       setOrder(null);
       setError(res.message);
       setErrors(res.errors);
+      focusFirstError(formRef);
       return;
     }
     setErrors({});
@@ -41,38 +45,40 @@ export function TrackForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={submit} noValidate>
-        <FormSection title="Find your order">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              id="number"
-              error={errors.number}
-              label="Order number"
-              hint="On your order page, like RP-10532."
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={20}
-              required
-            />
-            <TextField
-              id="phone"
-              error={errors.phone}
-              label="Mobile number"
-              hint="The one you ordered with."
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel-national"
-              maxLength={20}
-              required
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={pending}>
-              {pending ? 'Finding your order…' : 'Track order'}
-            </Button>
-            <SaveStatus error={error} saved={null} />
-          </div>
-        </FormSection>
+      <form
+        ref={formRef}
+        onSubmit={submit}
+        noValidate
+        aria-label="Find your order"
+        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:p-6"
+      >
+        <div className="grid grid-cols-2 gap-2 sm:gap-5">
+          <TextField
+            id="number"
+            error={errors.number}
+            label="Order number"
+            placeholder="RP-10532"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={20}
+            required
+          />
+          <TextField
+            id="phone"
+            error={errors.phone}
+            label="Mobile number"
+            placeholder="0300 1234567"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel-national"
+            maxLength={20}
+            required
+          />
+        </div>
+        <Button type="submit" variant="dark" disabled={pending} className="w-full sm:w-auto sm:self-start sm:px-8">
+          {pending ? 'Finding your order…' : 'Find my order'}
+        </Button>
+        <SaveStatus error={error} saved={null} />
       </form>
 
       {order && (
@@ -80,12 +86,24 @@ export function TrackForm() {
           aria-labelledby="tracked"
           className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
         >
-          <h2 id="tracked" ref={result} tabIndex={-1} className="font-serif text-xl font-bold">
-            <span translate="no">{orderLabel(order.number)}</span> for {order.firstName}
-          </h2>
-          <p className="text-ink-2">
-            To {order.area}, {order.city} · {formatPKR(order.totalPaisa)}
-            {order.paymentMethod === 'COD' ? ', paid on delivery' : ''}
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <h2 id="tracked" ref={result} tabIndex={-1} className="font-serif text-2xl font-bold">
+              Order <span translate="no">{orderLabel(order.number)}</span>
+            </h2>
+            <span
+              className={cn(
+                'inline-flex h-6 items-center rounded-md px-2 text-xs font-bold',
+                order.status === 'CANCELLED' ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok-ink',
+              )}
+            >
+              {orderHeadline(order)}
+            </span>
+          </div>
+          <p className="text-sm text-ink-3">
+            For {order.firstName}, to {order.area}, {order.city} ·{' '}
+            {order.paymentMethod === 'COD'
+              ? `Cash on delivery · ${formatPKR(order.totalPaisa)} to pay the rider`
+              : `Bank transfer · ${formatPKR(order.totalPaisa)}`}
           </p>
           <OrderProgress steps={progressSteps(order)} />
           <ul className="flex flex-col gap-1 border-t border-line pt-4 text-sm">

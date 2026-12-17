@@ -2,6 +2,7 @@
 // it imports zod. The storefront uses catalog.ts.
 import { z } from 'zod';
 import { BOOK_FORMATS, CONTRIBUTOR_ROLES, SLUG_PATTERN, SUPPLIES } from './catalog';
+import type { GoodreadsRating } from './content';
 import { normalizeIsbn } from './isbn';
 
 /** BCP 47 language tag as stored on works and editions (`en`, `ur`, `pa-Arab`), in the column's 8 characters. */
@@ -62,12 +63,22 @@ const workFields = {
   contributors: contributorsField,
   /** The primary category gives the breadcrumb; null means none yet (the book stays out of the store). */
   categories: categoriesField,
+  /**
+   * The book's Goodreads rating, typed by staff from its Goodreads page: the average in hundredths (4.27 is 427) and
+   * how many ratings it is from. Null for none.
+   */
+  goodreads: z
+    .object({
+      rating: z.number().int().min(0).max(500, 'Goodreads ratings go up to 5'),
+      count: z.number().int().min(1, 'Enter how many ratings').max(100_000_000),
+    })
+    .nullable(),
 };
 
 /** POST /api/v1/admin/catalog/works */
 export const workInputSchema = z
   .object({ ...workFields, isActive: workFields.isActive.default(true) })
-  .partial({ titleUr: true, description: true, contributors: true, categories: true })
+  .partial({ titleUr: true, description: true, contributors: true, categories: true, goodreads: true })
   .strict();
 
 /** PATCH /api/v1/admin/catalog/works/:id: any subset of the fields. */
@@ -280,6 +291,8 @@ export interface AdminWork {
   originalLanguage: string;
   description: string | null;
   isActive: boolean;
+  /** Typed by staff from Goodreads; null for none. */
+  goodreads: GoodreadsRating | null;
   createdAt: string;
   updatedAt: string;
   contributors: { id: string; slug: string; name: string; role: (typeof CONTRIBUTOR_ROLES)[number] }[];

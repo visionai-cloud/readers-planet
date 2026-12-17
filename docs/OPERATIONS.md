@@ -87,7 +87,8 @@ Content-Security-Policy, it must allow `static.cloudflareinsights.com` and `clou
 | VPS | The hosting provider's automatic backups or snapshots | Per provider | Often about 20% of the server's price |
 
 **Not yet covered:**
-- Storage files: book covers and bank receipts in Supabase Storage. The database backups don't include them.
+- Storage files: book covers, bank receipts and print files in Supabase Storage. The database backups don't include
+  them. Create the private `print-files` bucket (like `receipts`) before opening print on demand.
 - Receipts are payment records. Copying the `receipts` bucket off Supabase comes with the deploy work.
 
 **Nightly copy:** cron on the VPS, at 03:00 Pakistan time, using the Postgres 17 image (which has `pg_dump`):
@@ -108,6 +109,46 @@ pg_restore --no-owner --no-privileges --clean --if-exists --exit-on-error \
 
 **Tested on 2026-12-17:** a local backup was restored into a fresh database. It matched the source in orders, books,
 all 82 indexes, the search functions, the pg_trgm extension and the migration history.
+
+## Page speed (Lighthouse)
+
+Budget for catalog pages on mobile (CLAUDE.md): largest paint under 2.5 s, layout shift under 0.1, main thread
+blocked under 200 ms, under 1 MB transferred. Measure again on staging, through Cloudflare, from Pakistan, before
+launch: the numbers below are local.
+
+**2026-12-17, local.**
+- **Method:** Lighthouse 13.6.0, default mobile emulation (simulated slow 4G, 4× CPU slowdown), one run per page,
+  headless Chrome for Testing.
+- **Setup:** the production build (standalone) with 36 books and a 45–50 KB cover on every edition, served by a local
+  file server.
+- **HTTP/1.1 vs HTTP/2:** the local server speaks HTTP/1.1; the paint times with HTTP/2 were measured through Caddy
+  with TLS, as Cloudflare will serve the site.
+- **Caveat:** another project's tests loaded the machine during the later runs, inflating main-thread blocking. The
+  blocking figures below come from the first, quiet run.
+
+| Page | Performance | Accessibility | Best practices | Largest paint, HTTP/2 | Layout shift | Main thread blocked | Transferred |
+|---|---|---|---|---|---|---|---|
+| Home | 93 | 100 | 100 | 1.2 s | 0 | 116–165 ms | 580 KB |
+| All books | 90 | 100 | 100 | 2.7 s | 0 | 114 ms | 416 KB |
+| Category | 92 | 100 | 100 | 2.5 s | 0 | 118 ms | 311 KB |
+| Book | 86 | 100 | 100 | 3.5 s | 0 | 207 ms | 479 KB |
+| Search | 93 | 100 | 100 | 2.4 s | 0 | 119 ms | 310 KB |
+| Author | 91 | 100 | 100 | 2.5 s | 0 | 114 ms | 406 KB |
+| Cart, checkout, delivery, track | 90–98 | 100 | 100 | 0.7–0.8 s | 0 | 114–178 ms | 284–323 KB |
+
+SEO is 63–69 only because every page is `noindex` until launch (`ALLOW_INDEXING`); nothing else is flagged.
+
+**Fixed in this pass:**
+- Checkout's layout shift (0.435), and the cart's (0.067): the footer moved when the cart filled in.
+- A missing icon (a console 404 on every page).
+- The first covers of listing pages loading lazily.
+
+**Still over budget:**
+- **A book page that shows Urdu text** downloads the Nastaliq font (161 KB), which costs about 0.6 s of largest paint
+  on slow 4G, even when the Urdu text is a link further down (an English book's Urdu translation).
+- **Options** (a design decision): load Nastaliq only for Urdu that is in view, or accept the cost for the design
+  system's Urdu typeface.
+- **Every page** carries about 116 KB of React and Next.js and about 70 KB of the store's own browser code.
 
 ## Load testing
 

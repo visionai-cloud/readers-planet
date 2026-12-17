@@ -258,6 +258,27 @@ describe('GET /api/v1/search/suggest', () => {
   });
 });
 
+describe('GET /api/v1/contributors (Authors A–Z)', () => {
+  it('lists each author with a visible book once, by name, with their book count; not foreword writers', async () => {
+    const atomic = await db.work.findUniqueOrThrow({ where: { slug: 'atomic-habits' } });
+    const writer = await db.contributor.create({ data: { slug: 'foreword-writer-az', name: 'Aaron Foreword' } });
+    await db.workContributor.create({ data: { workId: atomic.id, contributorId: writer.id, role: 'FOREWORD' } });
+    try {
+      const { status, body, headers } = await get('/api/v1/contributors');
+      expect(status).toBe(200);
+      expect(headers['cache-control']).toBe('public, max-age=60');
+      const authors = body.authors as { slug: string; name: string; workCount: number }[];
+      expect(authors.map((a) => a.slug)).not.toContain('foreword-writer-az');
+      expect(authors.find((a) => a.slug === 'james-clear')).toMatchObject({ name: 'James Clear', workCount: 2 });
+      const names = authors.map((a) => a.name.toLowerCase());
+      expect(names).toEqual([...names].sort());
+    } finally {
+      await db.workContributor.deleteMany({ where: { contributorId: writer.id } });
+      await db.contributor.delete({ where: { id: writer.id } });
+    }
+  });
+});
+
 describe('GET /api/v1/contributors/:slug', () => {
   it('treats only the AUTHOR role as an author: foreword writers get no page, suggestion or author filter', async () => {
     const atomic = await db.work.findUniqueOrThrow({ where: { slug: 'atomic-habits' } });

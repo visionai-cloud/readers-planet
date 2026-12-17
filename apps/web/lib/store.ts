@@ -32,5 +32,13 @@ export function checkStoreConfig(env: Env = process.env): void {
 export const whatsappHref = (number: string, text: string) =>
   `https://wa.me/${number.replace(/^\+/, '')}?text=${encodeURIComponent(text)}`;
 
-/** The first words of every WhatsApp message started from the site. */
-export const WHATSAPP_GREETING = 'Hi Readers Planet, I have a question: ';
+/**
+ * The first words of a WhatsApp message started from the site: about what the shopper is looking at when the page
+ * names it ("I have a question about Home Fire by Kamila Shamsie"), else a general question.
+ */
+export const whatsappText = (topic?: string | null) => `Hi Readers Planet, ${topic?.trim() || 'I have a question'}: `;
+
+export const WHATSAPP_GREETING = whatsappText();
+
+/** A page names what a WhatsApp question would be about with `<span hidden data-whatsapp-topic="…" />`. */
+export const WHATSAPP_TOPIC = 'data-whatsapp-topic';

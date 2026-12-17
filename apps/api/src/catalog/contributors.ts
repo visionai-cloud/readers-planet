@@ -84,3 +84,16 @@ export async function hasAuthorPage(db: PrismaClient, slug: string, visibleCateg
       WHERE c.slug = ${slug} AND ${visibleWork('w', visibleCategoryIds)}) AS ok`;
   return row?.ok ?? false;
 }
+
+/** Every author with a visible book (the AUTHOR role), by name, with their number of visible books: Authors A–Z. */
+export async function listAuthors(db: PrismaClient, visibleCategoryIds: string[]) {
+  return db.$queryRaw<{ slug: string; name: string; nameUr: string | null; workCount: number }[]>`
+    SELECT c.slug, c.name, c."nameUr", count(DISTINCT w.id)::int AS "workCount"
+    FROM "Contributor" c
+    JOIN "WorkContributor" wc ON wc."contributorId" = c.id AND wc.role = 'AUTHOR'
+    JOIN "Work" w ON w.id = wc."workId"
+    WHERE ${visibleWork('w', visibleCategoryIds)}
+    GROUP BY c.id
+    ORDER BY lower(c.name), c.slug
+    LIMIT 5000`;
+}

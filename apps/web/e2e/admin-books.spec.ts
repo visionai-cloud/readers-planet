@@ -201,7 +201,7 @@ test('staff import books from a spreadsheet: checked first, and only saved witho
   await expect(page.getByText('Saved: 1 new book')).toBeVisible();
 
   await page.getByRole('link', { name: 'Go to books and editions' }).click();
-  await page.getByLabel('Search').fill(title);
+  await page.getByLabel('Search', { exact: true }).fill(title);
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('Rs 999');

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deliveryBadge,
   eventLabel,
-  orderStatus,
   ordersHref,
+  orderStatus,
   orderTime,
   parseOrdersQuery,
+  paymentBadge,
   shelfLabel,
   zoneFromForm,
   zoneToForm,
@@ -136,6 +138,37 @@ describe('the delivery zone form', () => {
         etaMin: 'Enter a whole number of days',
         name: 'Name the zone',
       },
+    });
+  });
+});
+
+describe('paymentBadge and deliveryBadge', () => {
+  it('say where the money is: to collect on delivery, paid ahead, a receipt to check', () => {
+    const o = { status: 'PENDING_CONFIRMATION', paymentMethod: 'COD', paymentStatus: 'UNPAID' } as const;
+    expect(paymentBadge(o)).toEqual({ method: 'COD', label: 'To collect', tone: 'warn' });
+    expect(paymentBadge({ ...o, paymentStatus: 'PAID' })).toMatchObject({ label: 'Collected', tone: 'ok' });
+    expect(paymentBadge({ ...o, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'AWAITING_VERIFICATION' })).toEqual({
+      method: 'Bank transfer',
+      label: 'Receipt sent',
+      tone: 'info',
+    });
+    expect(paymentBadge({ ...o, status: 'CANCELLED' })).toMatchObject({ label: 'Not paid' });
+  });
+
+  it('say where the parcel is', () => {
+    expect(deliveryBadge({ status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' })).toEqual({
+      label: 'To pack',
+      tone: 'warn',
+    });
+    expect(deliveryBadge({ status: 'PENDING_CONFIRMATION', fulfilmentStatus: 'UNFULFILLED' })).toMatchObject({
+      label: 'Waiting',
+    });
+    expect(deliveryBadge({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' })).toMatchObject({
+      label: 'With courier',
+    });
+    expect(deliveryBadge({ status: 'COMPLETED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' })).toMatchObject({
+      label: 'Returned',
+      tone: 'bad',
     });
   });
 });
