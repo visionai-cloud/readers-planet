@@ -24,3 +24,24 @@ describe('BookCover', () => {
     expect(cover(false)).toMatch(/loading="lazy"/);
   });
 });
+
+describe('BookCover without an image', () => {
+  it('keeps card-size title text, and shrinks it only on covers under 100 px wide (cart thumbnails)', () => {
+    const html = renderToStaticMarkup(
+      <BookCover
+        slug="home-fire"
+        title="The Reluctant Fundamentalist"
+        titleUr={null}
+        author="Mohsin Hamid"
+        coverPath={null}
+        sizes="64px"
+      />,
+    );
+    const title = /<span class="([^"]*font-serif[^"]*)">The Reluctant Fundamentalist<\/span>/.exec(html)?.[1] ?? '';
+    expect(title).toContain('text-[15px]');
+    expect(title).toMatch(/@max-\[100px\]:text-\[clamp\(/);
+    // Whole words: a word only breaks when it can't fit a line at all.
+    expect(title).toContain('break-words');
+    expect(title).not.toContain('overflow-wrap:anywhere');
+  });
+});

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { fetchPaymentMethods, submitOrder } from '@/lib/checkout-client';
+import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
@@ -145,8 +145,11 @@ export function CheckoutView() {
     focusFirstError(formRef);
   };
 
-  const submitDisabled =
-    pending || pricing || !quote || quote.lines.every((l) => l.problem) || (!codAvailable && !bankAvailable);
+  const submitDisabled = pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
+  // Why Place order waits, said beside it on phones (the full list is in the summary, far below).
+  const waitReason = !pricing && quote && quote.problems.length > 0 ? quote.problems[0]! : null;
+  // A city with no delivery: said at the City field too, where it was chosen.
+  const cityProblem = !pricing && quote && quotedCity && !quote.delivery ? (quote.problems.at(-1) ?? null) : null;
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
@@ -155,6 +158,7 @@ export function CheckoutView() {
           <details className="group rounded-xl border border-line bg-surface lg:hidden">
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 [&::-webkit-details-marker]:hidden">
               <strong>Order summary</strong>
+              {quote.problems.length > 0 && <span className="sr-only">: {quote.problems[0]}</span>}
               <span className="text-sm text-ink-3">{bookCount(quote)}</span>
               <ChevronDownIcon aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
               <strong className="ml-auto tabular-nums">
@@ -208,7 +212,7 @@ export function CheckoutView() {
             label="City"
             value={form.cityChoice}
             onChange={set('cityChoice')}
-            error={form.cityChoice === OTHER ? undefined : errors.city}
+            error={form.cityChoice === OTHER ? undefined : (errors.city ?? cityProblem ?? undefined)}
             autoComplete="address-level2"
             options={[
               { value: '', label: cities ? 'Choose your city' : 'Loading cities…' },
@@ -222,7 +226,7 @@ export function CheckoutView() {
               label="Your city"
               value={form.otherCity}
               onChange={set('otherCity')}
-              error={errors.city}
+              error={errors.city ?? cityProblem ?? undefined}
               autoComplete="address-level2"
               maxLength={60}
             />
@@ -284,9 +288,13 @@ export function CheckoutView() {
       {/* Phones: how they pay, the total and Place order stay at the foot of the screen. */}
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
         <p className="min-w-0 flex-1">
-          <span className="block text-[13px] text-ink-3">
-            {method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
-          </span>
+          {waitReason ? (
+            <span className="block text-[13px] leading-snug font-semibold text-bad">{waitReason}</span>
+          ) : (
+            <span className="block text-[13px] text-ink-3">
+              {method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
+            </span>
+          )}
           <strong className="text-lg tabular-nums">
             {quote
               ? quote.delivery

@@ -130,3 +130,10 @@ export async function uploadReceipt(
     return { ok: false, message: 'The shop can’t be reached. Check your connection and try again.' };
   }
 }
+
+/**
+ * Whether the order can't be placed as the cart and city are: no prices yet, or any problem in the quote (a book out
+ * of stock, a city with no delivery). The API refuses the order then, so Place order waits until it is fixed.
+ */
+export const orderBlocked = (quote: Pick<CheckoutQuote, 'problems'> | null | undefined) =>
+  !quote || quote.problems.length > 0;

@@ -1,5 +1,13 @@
+import type { CheckoutQuote } from '@rp/shared/checkout';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchPaymentMethods, fetchQuote, submitOrder, trackOrder, uploadReceipt } from './checkout-client';
+import {
+  fetchPaymentMethods,
+  fetchQuote,
+  orderBlocked,
+  submitOrder,
+  trackOrder,
+  uploadReceipt,
+} from './checkout-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -131,5 +139,27 @@ describe('uploadReceipt', () => {
     expect(new Headers((sent.mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('content-type')).toBe(
       'application/octet-stream',
     );
+  });
+});
+
+describe('orderBlocked', () => {
+  // As the API sends it: one book fine, one out of stock, and the cart-wide problem.
+  const mixed: Pick<CheckoutQuote, 'problems' | 'lines'> = {
+    problems: ['Some books in your cart can’t be ordered as they are.'],
+    lines: [
+      { problem: null, problemCode: null },
+      { problem: 'Out of stock', problemCode: 'OUT_OF_STOCK' },
+    ] as CheckoutQuote['lines'],
+  };
+
+  it('blocks Place order when any book can’t be ordered, not only when all can’t (the API refuses either way)', () => {
+    expect(orderBlocked(mixed)).toBe(true);
+    expect(orderBlocked({ problems: ['We don’t deliver to Gilgit yet.'] })).toBe(true);
+    expect(orderBlocked({ problems: [] })).toBe(false);
+  });
+
+  it('blocks while there are no prices yet', () => {
+    expect(orderBlocked(null)).toBe(true);
+    expect(orderBlocked(undefined)).toBe(true);
   });
 });

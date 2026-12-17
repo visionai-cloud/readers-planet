@@ -44,10 +44,17 @@ test('choosing another edition shows its price, and stays the same page for sear
   await expect(page).toHaveURL(/\/books\/atomic-habits\?edition=/);
   await expect(editions.getByRole('link', { name: /Sample Publisher B/ })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('Rs 895', { exact: true }).first()).toBeVisible();
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    'http://localhost:3000/books/atomic-habits',
-  );
+  // Search engines read the HTML the server sends: one canonical link, to the book's own address.
+  const html = await (await page.request.get(page.url())).text();
+  expect(html.match(/<link rel="canonical"[^>]*>/g)).toEqual([
+    '<link rel="canonical" href="http://localhost:3000/books/atomic-habits"/>',
+  ]);
+  // In the browser after choosing (Next may keep the previous page's identical tag a moment), every one agrees.
+  for (const href of await page
+    .locator('link[rel="canonical"]')
+    .evaluateAll((ls) => ls.map((l) => l.getAttribute('href')))) {
+    expect(href).toBe('http://localhost:3000/books/atomic-habits');
+  }
 });
 
 test('the book page describes the book and its offer for search engines', async ({ page }) => {
