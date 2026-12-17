@@ -1,12 +1,12 @@
 import { formatPKR } from '@rp/shared';
 import { orderLabel } from '@rp/shared/checkout';
-import type { AdminDashboard, AdminOrderList } from '@rp/shared/admin-orders';
+import type { AdminDashboard } from '@rp/shared/admin-orders';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { StaffBookRequest } from '@/components/admin/content/request-row';
 import { OrderStatusLabel } from '@/components/admin/orders/order-status';
 import { bookEditHref } from '@/lib/admin-books';
-import { adminGet, currentStaff } from '@/lib/admin-session';
+import { adminGet, currentStaff, getWaitingCounts } from '@/lib/admin-session';
 import { optional } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -26,7 +26,7 @@ const greeting = () => {
 export default async function AdminHome() {
   const [{ staff }, counts, data, requests] = await Promise.all([
     currentStaff(),
-    optional(adminGet<AdminOrderList['counts']>('v1/admin/orders/counts'), 'order counts'),
+    optional(getWaitingCounts(), 'what is waiting'),
     optional(adminGet<AdminDashboard>('v1/admin/dashboard'), 'the dashboard'),
     optional(
       adminGet<{ items: StaffBookRequest[]; counts: { NEW: number } }>('v1/admin/book-requests?status=NEW'),
@@ -92,7 +92,11 @@ export default async function AdminHome() {
         <>
           <ul aria-label="Figures" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Figure label="Orders today" value={count.format(data.today.orders)} />
-            <Figure label="Sales today" value={formatPKR(data.today.salesPaisa)} />
+            <Figure
+              label="Ordered today"
+              value={formatPKR(data.today.salesPaisa)}
+              note="Before confirmation and payment"
+            />
             <Figure
               label="Average order"
               value={data.averageOrderPaisa == null ? '—' : formatPKR(data.averageOrderPaisa)}
@@ -338,7 +342,7 @@ function Legend() {
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden className="size-2.5 rounded-sm bg-marigold" />
-        Paid ahead
+        Bank transfer
       </span>
     </span>
   );
@@ -371,7 +375,7 @@ function Chart({ daily }: { daily: AdminDashboard['daily'] }) {
             <tr>
               <th>Day</th>
               <th>Cash on delivery</th>
-              <th>Paid ahead</th>
+              <th>Bank transfer</th>
             </tr>
           </thead>
           <tbody>

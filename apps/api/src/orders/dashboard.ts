@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@rp/db';
 import type { AdminDashboard } from '@rp/shared/admin-orders';
 import { editionLabel } from '@rp/shared/edition';
-import { listOrders } from './admin-orders';
+import { orderCounts, orderSummary } from './admin-orders';
 
 // The admin's home: today's orders and sales, the last two weeks, books running low, and the newest orders. Days are
 // Pakistan days, whatever time zone the server runs in. Cancelled orders never count.
@@ -54,7 +54,11 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
       WHERE e."isActive" AND w."isActive" AND e.supply = 'STOCKED' AND e."stockQty" <= ${LOW_STOCK}
       ORDER BY sold7 DESC, e."stockQty" ASC, w.title
       LIMIT 6`,
-    listOrders(db, { view: 'all', page: 1 }),
+    db.order.findMany({
+      orderBy: { placedAt: 'desc' },
+      take: LATEST,
+      include: { items: { select: { quantity: true } } },
+    }),
   ]);
   const t = totals[0]!;
   return {
@@ -66,6 +70,19 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
       ...e,
       label: editionLabel(format as Parameters<typeof editionLabel>[0], languageCode),
     })),
-    latest: latest.items.slice(0, LATEST),
+    latest: latest.map(orderSummary),
   };
+}
+
+/**
+ * What waits for staff, for the admin's sidebar and home: the order queues, new book requests, and print jobs whose
+ * files have arrived to be checked (a job whose upload never came isn't staff's to check yet).
+ */
+export async function waitingCounts(db: PrismaClient) {
+  const [orders, newRequests, printToCheck] = await Promise.all([
+    orderCounts(db),
+    db.bookRequest.count({ where: { status: 'NEW' } }),
+    db.printJob.count({ where: { status: 'RECEIVED', interiorPath: { not: null } } }),
+  ]);
+  return { ...orders, newRequests, printToCheck };
 }

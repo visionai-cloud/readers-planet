@@ -29,6 +29,7 @@ import {
   type EditionRow,
 } from '@/lib/book';
 import { coverUrl } from '@/lib/covers';
+import { freeDelivery } from '@/lib/delivery';
 import { editionLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
 import { authorHref, bookHref, booksHref, categoryHref, helpHref } from '@/lib/routes';
@@ -121,7 +122,7 @@ export default async function BookPage(props: Props) {
         `please tell me when ${work.title}${author ? ` by ${author.name}` : ''} (${label}) is back in stock`,
       ),
     );
-  const freeOver = zones?.flatMap((z) => (z.freeOverPaisa == null ? [] : [z.freeOverPaisa])).sort((a, b) => a - b)[0];
+  const free = zones ? freeDelivery(zones) : null;
   const returnsDays = content.settings.returnDays;
   const returns =
     returnsDays != null && content.pages.some((p) => p.slug === 'returns')
@@ -302,7 +303,7 @@ export default async function BookPage(props: Props) {
                 Ask about this book on WhatsApp
               </a>
             )}
-            <DeliveryBox editionId={edition.id} freeOverPaisa={freeOver ?? null} returns={returns} />
+            <DeliveryBox editionId={edition.id} free={free} returns={returns} />
           </div>
         </div>
 

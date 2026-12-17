@@ -171,7 +171,12 @@ export async function takePrintFile(
   await store.put(path, file, type === 'pdf' ? 'application/pdf' : `image/${type}`);
   const moved = await db.printJob.updateMany({
     where: { id, status: { in: ['RECEIVED', 'NEEDS_FIX'] } },
-    data: { [kind === 'interior' ? 'interiorPath' : 'coverPath']: path, status: 'RECEIVED' },
+    data: {
+      [kind === 'interior' ? 'interiorPath' : 'coverPath']: path,
+      status: 'RECEIVED',
+      // A file sent to fix what staff asked about: the request no longer applies.
+      ...(job.status === 'NEEDS_FIX' ? { message: null } : {}),
+    },
   });
   if (!moved.count) {
     throw new ApiProblem(409, 'PRINT_JOB_CHANGED', 'This job’s files are checked already. Message us to change them.');

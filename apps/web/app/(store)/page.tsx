@@ -19,6 +19,7 @@ import {
   type WorksQuery,
 } from '@/lib/api';
 import { categoryCount, popularCategories } from '@/lib/categories';
+import { freeDelivery } from '@/lib/delivery';
 import {
   booksHref,
   CATEGORIES_HREF,
@@ -94,8 +95,7 @@ export default async function HomePage() {
   const shelves = SHELVES.map((s, i) => ({ ...s, books: loaded[i] ?? [] }));
   const [first, ...rest] = shelves;
   const { whatsapp } = storeConfig();
-  // The lowest free-delivery threshold any zone has: "free over Rs X" holds somewhere, never a promise for every city.
-  const freeOver = zones?.flatMap((z) => (z.freeOverPaisa == null ? [] : [z.freeOverPaisa])).sort((a, b) => a - b)[0];
+  const free = zones ? freeDelivery(zones) : null;
   const returnsPublished = content.pages.some((p) => p.slug === 'returns');
 
   return (
@@ -114,7 +114,7 @@ export default async function HomePage() {
       <Promises
         whatsapp={whatsapp}
         settings={content.settings}
-        freeOverPaisa={freeOver}
+        free={free}
         returns={returnsPublished && content.settings.returnDays != null}
       />
     </>
@@ -318,12 +318,12 @@ function PrintTeaser() {
 function Promises({
   whatsapp,
   settings,
-  freeOverPaisa,
+  free,
   returns,
 }: {
   whatsapp: string | null;
   settings: StoreSettings;
-  freeOverPaisa: number | undefined;
+  free: { overPaisa: number; everywhere: boolean } | null;
   returns: boolean;
 }) {
   return (
@@ -335,8 +335,11 @@ function Promises({
         </Assurance>
         <Assurance icon={TruckIcon} title={<Responsive phone="Across Pakistan" desktop="Delivery across Pakistan" />}>
           <span className="hidden lg:inline">Fee shown by city at checkout. </span>
-          {freeOverPaisa != null ? (
-            <>Free delivery over {formatPKR(freeOverPaisa)}.</>
+          {free ? (
+            <>
+              Free delivery over {formatPKR(free.overPaisa)}
+              {free.everywhere ? '' : ' in some cities'}.
+            </>
           ) : (
             <span className="lg:hidden">Fee shown by city at checkout.</span>
           )}

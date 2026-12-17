@@ -102,3 +102,29 @@ export function ratesFromForm(
   }
   return { ok: true, rates: parsed.data };
 }
+
+/**
+ * A print job's PATCH from the job page's form. The price goes only when staff typed one (the calculator's quote is
+ * never saved as final by accident, and asking for payment without one is the API's to refuse). On a move, the last
+ * stage's message is dropped unless staff wrote a new one, so "fix your cover" doesn't linger on a later stage.
+ */
+export function jobUpdate(
+  job: { status: string; message: string | null },
+  status: string,
+  form: { price: string; message: string; staffNote: string },
+): { ok: true; body: Record<string, unknown> } | { ok: false; errors: Record<string, string> } {
+  const price = form.price.trim();
+  const finalPaisa = price ? parseRupeesToPaisa(price) : undefined;
+  if (finalPaisa === null) return { ok: false, errors: { finalPaisa: 'Rupees, like 5,600' } };
+  const message = form.message.trim();
+  const moving = status !== job.status;
+  return {
+    ok: true,
+    body: {
+      status,
+      ...(finalPaisa != null ? { finalPaisa } : {}),
+      message: moving && message === (job.message ?? '') ? null : message || null,
+      staffNote: form.staffNote,
+    },
+  };
+}

@@ -1,7 +1,8 @@
 import { formatPakistaniMobile } from '@rp/shared';
-import { HELP_PAGES } from '@rp/shared/content';
+import { HELP_PAGES, helpPageOf } from '@rp/shared/content';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { HelpBody } from '@/components/store/help-body';
 import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { getHelpPage, getStoreContent, orNotFound } from '@/lib/api';
@@ -25,8 +26,15 @@ const updated = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Karachi',
 });
 
+/** A page the store has a place for, or the 404 page (any other address, however long, never reaches the API). */
+async function load(params: Props['params']) {
+  const { slug } = await params;
+  if (!helpPageOf(slug)) notFound();
+  return orNotFound(getHelpPage(slug));
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = await orNotFound(getHelpPage((await params).slug));
+  const page = await load(params);
   return { title: page.title, alternates: { canonical: new URL(helpHref(page.slug), siteUrl()).toString() } };
 }
 
@@ -35,8 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * on desktop, then how to ask about it.
  */
 export default async function HelpPage({ params }: Props) {
-  const { slug } = await params;
-  const [page, { settings, pages }] = await Promise.all([orNotFound(getHelpPage(slug)), getStoreContent()]);
+  const [page, { settings, pages }] = await Promise.all([load(params), getStoreContent()]);
   const { whatsapp } = storeConfig();
   const published = new Map(pages.map((p) => [p.slug, p.title]));
   const trail = [

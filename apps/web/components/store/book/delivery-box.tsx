@@ -32,11 +32,12 @@ const saveCity = (city: string) => {
  */
 export function DeliveryBox({
   editionId,
-  freeOverPaisa,
+  free: anywhere,
   returns,
 }: {
   editionId: string;
-  freeOverPaisa: number | null;
+  /** Before a city is chosen: what may be promised anywhere (lib/delivery.ts freeDelivery). */
+  free: { overPaisa: number; everywhere: boolean } | null;
   returns: { days: number; href: string } | null;
 }) {
   const id = useId();
@@ -76,14 +77,21 @@ export function DeliveryBox({
 
   const delivery = quote?.delivery;
   const cod = delivery ? delivery.codAllowed : true;
-  const free = delivery?.freeOverPaisa ?? freeOverPaisa;
+  // With a city, its own zone's threshold or none; before one, only what holds (or "in some cities").
+  const freeNote = delivery
+    ? delivery.freeOverPaisa != null
+      ? ` · free delivery over ${formatPKR(delivery.freeOverPaisa)}`
+      : ''
+    : anywhere
+      ? ` · free delivery over ${formatPKR(anywhere.overPaisa)}${anywhere.everywhere ? '' : ' in some cities'}`
+      : '';
 
   return (
     <div className="flex flex-col gap-1.5 rounded-[10px] bg-soft px-3.5 py-3 text-sm lg:gap-2 lg:border lg:border-line lg:bg-surface lg:p-4 lg:text-[15px]">
       <p>
         <strong>{cod ? 'Cash on delivery' : 'Pay by bank transfer'}</strong>
         {cod ? ' available' : ` in ${delivery!.city}`}
-        {free != null && ` · free delivery over ${formatPKR(free)}`}
+        {freeNote}
       </p>
       {/* Reserves the city row's height on phones before the cities load, so nothing below moves. */}
       <div aria-live="polite" className="min-h-6">

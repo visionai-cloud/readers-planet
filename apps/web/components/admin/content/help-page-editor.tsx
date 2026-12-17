@@ -23,8 +23,9 @@ type Form = { title: string; body: string; isPublished: boolean };
 export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const initial = { title: page.title, body: page.body, isPublished: page.isPublished };
-  const [form, setForm] = useState<Form>(initial);
+  // What was last saved: compared with the form for the unsaved-changes guard, updated on save.
+  const [initial, setInitial] = useState<Form>({ title: page.title, body: page.body, isPublished: page.isPublished });
+  const [form, setForm] = useState<Form>(() => ({ title: page.title, body: page.body, isPublished: page.isPublished }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -60,7 +61,9 @@ export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
       return;
     }
     setErrors({});
-    setForm({ title: res.data.title, body: res.data.body, isPublished: res.data.isPublished });
+    const savedPage = { title: res.data.title, body: res.data.body, isPublished: res.data.isPublished };
+    setForm(savedPage);
+    setInitial(savedPage);
     setSaved(res.data.isPublished ? 'Saved. Shoppers see this within a minute.' : 'Saved as a draft.');
     router.refresh();
   };

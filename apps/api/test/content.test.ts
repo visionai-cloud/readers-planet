@@ -99,6 +99,8 @@ describe('help pages', () => {
     const res = await staff('PUT', `${A}/pages/anything`, { title: 'X', body: 'Y', isPublished: true });
     expect(res.statusCode).toBe(404);
     expect((await app.inject({ url: '/api/v1/pages/anything' })).statusCode).toBe(404);
+    // However long the address: a 404, never a 400 (the store turns only 404s into its not-found page).
+    expect((await app.inject({ url: `/api/v1/pages/${'a'.repeat(70)}` })).statusCode).toBe(404);
   });
 });
 

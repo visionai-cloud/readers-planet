@@ -20,7 +20,9 @@ export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRa
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  useUnsavedWarning((JSON.stringify(form) !== JSON.stringify(ratesToForm(rates)) || open !== isOpen) && !pending);
+  // What was last saved, updated on save: leaving right after saving isn't mistaken for unsaved changes.
+  const [savedState, setSavedState] = useState(() => ({ form: ratesToForm(rates), open: isOpen }));
+  useUnsavedWarning((JSON.stringify(form) !== JSON.stringify(savedState.form) || open !== savedState.open) && !pending);
   const cell = (key: string, label: string, hint?: string) => (
     <TextField
       id={key}
@@ -53,6 +55,7 @@ export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRa
     const res = await adminApi('PUT', 'print/settings', { isOpen: open, rates: read.rates });
     setPending(false);
     if (!res.ok) return setError(res.message);
+    setSavedState({ form, open });
     setSaved(open ? 'Saved. Customers see these prices within a minute.' : 'Saved. Print on demand stays closed.');
     router.refresh();
   };

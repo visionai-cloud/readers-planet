@@ -90,7 +90,11 @@ export default async function PrintJobsPage({ searchParams }: { searchParams: Pr
                     {j.spec.copies} × {j.spec.pages} pp, {j.spec.size}, {j.spec.binding}
                   </span>
                   <span className="font-bold tabular-nums">{formatPKR(j.finalPaisa ?? j.quotedPaisa)}</span>
-                  <Badge tone={TONE[j.status]}>{PRINT_STATUS_LABELS[j.status]}</Badge>
+                  {j.status === 'RECEIVED' && !j.files.interior ? (
+                    <Badge tone="neutral">No file yet</Badge>
+                  ) : (
+                    <Badge tone={TONE[j.status]}>{PRINT_STATUS_LABELS[j.status]}</Badge>
+                  )}
                 </Link>
               </li>
             ))}

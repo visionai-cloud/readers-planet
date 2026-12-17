@@ -147,7 +147,8 @@ describe('staff working a print job', () => {
     expect((await patch({ status: 'NEEDS_FIX', message: 'The cover is missing.' })).statusCode).toBe(200);
     // A new file sends it back to be checked.
     await send(number, token, 'cover', PDF);
-    expect((await db.printJob.findUniqueOrThrow({ where: { id } })).status).toBe('RECEIVED');
+    // Back to checking, and the fix request no longer shows on the customer's page.
+    expect(await db.printJob.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'RECEIVED', message: null });
 
     expect((await patch({ status: 'AWAITING_PAYMENT', message: null })).statusCode).toBe(400);
     expect(
@@ -171,10 +172,30 @@ describe('staff working a print job', () => {
   });
 });
 
+describe('the admin’s waiting counts', () => {
+  it('count print jobs to check only once a file has arrived', async () => {
+    await open();
+    await job();
+    const { number, token } = (await job({ title: 'With a file' })).json() as { number: number; token: string };
+    await send(number, token, 'interior', PDF);
+    const counts = (await staff('GET', `${A}/counts`)).json();
+    expect(counts).toEqual({
+      toConfirm: 0,
+      toVerify: 0,
+      awaitingPayment: 0,
+      toShip: 0,
+      shipped: 0,
+      newRequests: 0,
+      printToCheck: 1,
+    });
+  });
+});
+
 describe('admin print routes', () => {
   it('need a session (401) and a staff account (403)', async () => {
     const id = '0190f1e6-7b5c-7cc0-8000-000000000099';
     const routes: [Parameters<Browser>[0], string, object?][] = [
+      ['GET', `${A}/counts`],
       ['GET', `${A}/print/settings`],
       ['PUT', `${A}/print/settings`, { isOpen: false, rates: null }],
       ['GET', `${A}/print/jobs`],

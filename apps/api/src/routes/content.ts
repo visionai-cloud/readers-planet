@@ -1,7 +1,6 @@
 import type { PrismaClient } from '@rp/db';
 import { bookRequestSchema } from '@rp/shared/content';
 import type { FastifyPluginAsync } from 'fastify';
-import { z } from 'zod';
 import { addressKey } from '../client-address';
 import { publishedPage, storeContent, takeBookRequest } from '../content/content';
 
@@ -14,7 +13,8 @@ export const contentRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (ap
     reply.header('cache-control', 'public, max-age=60').send(await storeContent(db)),
   );
 
-  app.get('/pages/:slug', { schema: { params: z.object({ slug: z.string().max(60) }) } }, async (request, reply) => {
+  // Any address: one that isn't a published page is a 404 (publishedPage only knows the store's own slugs).
+  app.get('/pages/:slug', async (request, reply) => {
     const page = await publishedPage(db, (request.params as { slug: string }).slug);
     if (!page) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Page not found' } });
     return reply.header('cache-control', 'public, max-age=60').send(page);

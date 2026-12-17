@@ -1,6 +1,6 @@
 'use client';
 
-import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { formatPKR, paisaToRupees } from '@rp/shared';
 import { PRINT_MOVES, PRINT_STATUS_LABELS, type AdminPrintJob, type PrintStatus } from '@rp/shared/print';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -8,6 +8,7 @@ import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms
 import { useUnsavedWarning } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { jobUpdate } from '@/lib/admin-print';
 
 /** What staff call each move (the customer sees PRINT_STATUS_LABELS). */
 const MOVE: Record<PrintStatus, string> = {
@@ -23,9 +24,8 @@ const MOVE: Record<PrintStatus, string> = {
 /** Moves the job on, with the final price and the message the customer reads on the job's page. */
 export function JobActions({ job }: { job: AdminPrintJob }) {
   const router = useRouter();
-  const [price, setPrice] = useState(
-    job.finalPaisa != null ? paisaToRupees(job.finalPaisa) : paisaToRupees(job.quotedPaisa),
-  );
+  // Blank until staff set it: the calculator's quote is shown as a hint, never saved as final by itself.
+  const [price, setPrice] = useState(job.finalPaisa != null ? paisaToRupees(job.finalPaisa) : '');
   const [message, setMessage] = useState(job.message ?? '');
   const [staffNote, setStaffNote] = useState(job.staffNote ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -36,15 +36,15 @@ export function JobActions({ job }: { job: AdminPrintJob }) {
 
   const send = async (status: PrintStatus) => {
     if (status === 'CANCELLED' && !window.confirm(`Cancel ${job.title}? The customer sees it cancelled.`)) return;
-    const finalPaisa = parseRupeesToPaisa(price);
-    if (finalPaisa == null) {
-      setErrors({ finalPaisa: 'Rupees, like 5,600' });
+    const update = jobUpdate(job, status, { price, message, staffNote });
+    if (!update.ok) {
+      setErrors(update.errors);
       document.getElementById('finalPaisa')?.focus();
       return;
     }
     setPending(true);
     setError(null);
-    const res = await adminApi('PATCH', `print/jobs/${job.id}`, { status, finalPaisa, message, staffNote });
+    const res = await adminApi('PATCH', `print/jobs/${job.id}`, update.body);
     setPending(false);
     if (!res.ok) {
       setErrors(res.errors);
@@ -60,7 +60,7 @@ export function JobActions({ job }: { job: AdminPrintJob }) {
       <TextField
         id="finalPaisa"
         label="Final price (Rs)"
-        hint="With delivery. The calculator said the amount shown until you change it."
+        hint={`With delivery. The calculator said ${formatPKR(job.quotedPaisa)}. Needed to ask for payment.`}
         inputMode="decimal"
         value={price}
         onChange={(e) => setPrice(e.target.value)}
@@ -71,7 +71,7 @@ export function JobActions({ job }: { job: AdminPrintJob }) {
       <TextArea
         id="message"
         label="Message for the customer"
-        hint="Shown on their job page: what to fix, or the courier and tracking number."
+        hint="Shown on their job page: what to fix, or the courier and tracking number. A move clears it unless you write a new one."
         rows={3}
         value={message}
         onChange={(e) => setMessage(e.target.value)}

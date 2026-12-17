@@ -164,13 +164,14 @@ export interface AdminOrderList {
 
 /** GET /api/v1/admin/dashboard: how the shop is doing, for the admin's home. Cancelled orders never count. */
 export interface AdminDashboard {
-  /** Orders placed today (Pakistan time), and what they come to. */
+  /** Orders placed today (Pakistan time), and what they come to: not cancelled, but not all confirmed or paid yet. */
   today: { orders: number; salesPaisa: number };
   /** The average order over the last 30 days; null with none. */
   averageOrderPaisa: number | null;
   /** Of the orders sent in the last 30 days, the share the courier brought back (percent, one decimal); null with none. */
   returnedPercent: number | null;
-  /** Orders placed on each of the last 14 days, oldest first: cash on delivery, and paid ahead. */
+  /** Orders placed on each of the last 14 days, oldest first, by how they pay: cash on delivery, or ahead (bank
+   * transfer, later the wallets), whether or not the money has arrived yet. */
   daily: { date: string; cod: number; online: number }[];
   /** Stocked editions down to 3 copies or fewer, the best sellers first. */
   lowStock: { editionId: string; workId: string; title: string; label: string; stockQty: number; sold7: number }[];

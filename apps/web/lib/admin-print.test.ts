@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ratesFromForm, ratesToForm } from './admin-print';
+import { jobUpdate, ratesFromForm, ratesToForm } from './admin-print';
 
 const filled = () => {
   const f = ratesToForm(null);
@@ -51,5 +51,42 @@ describe('the print rates form', () => {
       ok: false,
       errors: { 'min.spiral': 'The fewest pages must be no more than the most' },
     });
+  });
+});
+
+describe('jobUpdate', () => {
+  const job = {
+    status: 'RECEIVED',
+    finalPaisa: null,
+    quotedPaisa: 56_000,
+    message: 'Your cover is too low resolution',
+  } as const;
+  const form = { price: '', message: job.message, staffNote: 'Called her' };
+
+  it('saves notes without setting a price staff never typed', () => {
+    expect(jobUpdate(job, 'RECEIVED', form)).toEqual({
+      ok: true,
+      body: { status: 'RECEIVED', message: job.message, staffNote: 'Called her' },
+    });
+  });
+
+  it('sends the price only when one is typed, so asking for payment without one is refused by the API', () => {
+    expect(jobUpdate(job, 'AWAITING_PAYMENT', { ...form, price: '5,300' })).toMatchObject({
+      ok: true,
+      body: { finalPaisa: 530_000 },
+    });
+    expect(jobUpdate(job, 'AWAITING_PAYMENT', form)).toMatchObject({ ok: true, body: { status: 'AWAITING_PAYMENT' } });
+    expect('finalPaisa' in (jobUpdate(job, 'AWAITING_PAYMENT', form) as { body: object }).body).toBe(false);
+    expect(jobUpdate(job, 'AWAITING_PAYMENT', { ...form, price: 'lots' })).toEqual({
+      ok: false,
+      errors: { finalPaisa: 'Rupees, like 5,600' },
+    });
+  });
+
+  it('on a move, drops the last stage’s message unless staff wrote a new one', () => {
+    expect(jobUpdate(job, 'AWAITING_PAYMENT', { ...form, price: '5,300' })).toMatchObject({ body: { message: null } });
+    expect(
+      jobUpdate(job, 'AWAITING_PAYMENT', { ...form, price: '5,300', message: 'Proof sent on WhatsApp' }),
+    ).toMatchObject({ body: { message: 'Proof sent on WhatsApp' } });
   });
 });

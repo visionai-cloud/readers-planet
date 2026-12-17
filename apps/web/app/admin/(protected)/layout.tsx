@@ -1,4 +1,3 @@
-import type { AdminOrderList } from '@rp/shared/admin-orders';
 import { ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
@@ -6,7 +5,7 @@ import { AdminMenu, AdminSidebar } from '@/components/admin/admin-nav';
 import { SignOutButton } from '@/components/admin/sign-out-button';
 import { Forbidden, Unavailable } from '@/components/admin/status-pages';
 import type { AdminCounts } from '@/lib/admin-nav';
-import { adminGet, currentStaff } from '@/lib/admin-session';
+import { currentStaff, getWaitingCounts } from '@/lib/admin-session';
 import { optional } from '@/lib/api';
 
 const today = new Intl.DateTimeFormat('en-GB', {
@@ -17,18 +16,7 @@ const today = new Intl.DateTimeFormat('en-GB', {
 });
 
 /** What is waiting, for the sidebar's counts; none when the API can't say (the links still work). */
-async function waiting(): Promise<AdminCounts | null> {
-  const [orders, requests, print] = await Promise.all([
-    optional(adminGet<AdminOrderList['counts']>('v1/admin/orders/counts'), 'order counts'),
-    optional(
-      adminGet<{ counts: Record<'NEW' | 'FOUND' | 'UNAVAILABLE', number> }>('v1/admin/book-requests?status=NEW'),
-      'book request counts',
-    ),
-    optional(adminGet<{ counts: Record<string, number> }>('v1/admin/print/jobs?status=RECEIVED'), 'print job counts'),
-  ]);
-  if (!orders) return null;
-  return { ...orders, newRequests: requests?.counts.NEW ?? 0, printToCheck: print?.counts.RECEIVED ?? 0 };
-}
+const waiting = (): Promise<AdminCounts | null> => optional(getWaitingCounts(), 'what is waiting');
 
 /**
  * Every admin page: the API's answer for this request (sign-in, set-up, staff only), then the admin's frame (design:

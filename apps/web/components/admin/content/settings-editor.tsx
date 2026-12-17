@@ -25,7 +25,10 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(settings));
+  // What was last saved: the page's own copy until the refreshed page arrives, so leaving right after saving isn't
+  // mistaken for unsaved changes.
+  const [lastSaved, setLastSaved] = useState<Form>(() => toForm(settings));
+  const dirty = JSON.stringify(form) !== JSON.stringify(lastSaved);
   useUnsavedWarning(dirty && !pending);
 
   const field = (key: keyof Form) => ({
@@ -66,6 +69,7 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
     }
     setErrors({});
     setForm(toForm(res.data));
+    setLastSaved(toForm(res.data));
     setSaved('Saved. The store shows these within a minute.');
     router.refresh();
   };
