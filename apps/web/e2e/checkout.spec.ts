@@ -92,3 +92,39 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   const res = await page.goto(`${url.pathname}?t=wrong`);
   expect(res?.status()).toBe(404);
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('a cart that can’t be ordered says so beside Place order, which waits until it is fixed', async ({ page }) => {
+    // The sample catalog keeps 2 copies of Home Fire: 3 can't be ordered.
+    await page.goto('/books/home-fire');
+    await page.getByRole('button', { name: 'One more copy' }).click();
+    await page.getByRole('button', { name: 'One more copy' }).click();
+    await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Added to your cart' })
+      .getByRole('link', { name: /View cart/ })
+      .click();
+
+    const line = page.getByRole('list', { name: /Books in your cart/ }).getByRole('listitem');
+    await expect(line).toContainText('Only 2 left');
+    await expect(page.getByRole('button', { name: 'Checkout' }).last()).toBeDisabled();
+
+    await page.goto('/checkout');
+    // The fixed bar's button comes first; the summary's own is at the end of the page.
+    const placeOrder = page.getByRole('button', { name: 'Place order', exact: true });
+    const bar = placeOrder.first();
+    await expect(placeOrder).toHaveCount(2);
+    await expect(placeOrder.nth(0)).toBeDisabled();
+    await expect(placeOrder.nth(1)).toBeDisabled();
+    // The reason sits in the bar at the foot of the screen, next to the button.
+    await expect(bar.locator('..')).toContainText('Some books in your cart can’t be ordered as they are.');
+
+    // Fixed in the cart: Place order works again.
+    await page.goto('/cart');
+    await page.getByRole('button', { name: 'Change to 2' }).click();
+    await page.goto('/checkout');
+    await expect(page.getByRole('button', { name: 'Place order', exact: true }).first()).toBeEnabled();
+  });
+});

@@ -1,3 +1,4 @@
+import type { CheckoutQuote } from '@rp/shared/checkout';
 import { describe, expect, it, vi } from 'vitest';
 import {
   fetchPaymentMethods,
@@ -142,11 +143,22 @@ describe('uploadReceipt', () => {
 });
 
 describe('orderBlocked', () => {
-  const quote = (problems: string[]) => ({ problems, lines: [{ problem: null }, { problem: null }] }) as never;
+  // As the API sends it: one book fine, one out of stock, and the cart-wide problem.
+  const mixed: Pick<CheckoutQuote, 'problems' | 'lines'> = {
+    problems: ['Some books in your cart can’t be ordered as they are.'],
+    lines: [
+      { problem: null, problemCode: null },
+      { problem: 'Out of stock', problemCode: 'OUT_OF_STOCK' },
+    ] as CheckoutQuote['lines'],
+  };
 
-  it('blocks Place order while the quote has any problem, as the API refuses the order then', () => {
-    expect(orderBlocked(quote([]))).toBe(false);
-    expect(orderBlocked(quote(['Some books in your cart can’t be ordered as they are.']))).toBe(true);
+  it('blocks Place order when any book can’t be ordered, not only when all can’t (the API refuses either way)', () => {
+    expect(orderBlocked(mixed)).toBe(true);
+    expect(orderBlocked({ problems: ['We don’t deliver to Gilgit yet.'] })).toBe(true);
+    expect(orderBlocked({ problems: [] })).toBe(false);
+  });
+
+  it('blocks while there are no prices yet', () => {
     expect(orderBlocked(null)).toBe(true);
     expect(orderBlocked(undefined)).toBe(true);
   });

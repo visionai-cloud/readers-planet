@@ -15,6 +15,7 @@ import { stockStatus } from '@/lib/stock';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
+import { orderBlocked } from '@/lib/checkout-client';
 import { useQuote } from './use-quote';
 
 const DOT = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' } as const;
@@ -73,7 +74,7 @@ export function CartView() {
     );
   }
   const books = quote!.lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
-  const blocked = updating || quote!.problems.length > 0;
+  const blocked = updating || orderBlocked(quote);
   const groups = GROUPS.map((g) => ({ ...g, lines: quote!.lines.filter((l) => groupOf(l) === g.key) })).filter(
     (g) => g.lines.length > 0,
   );
@@ -186,7 +187,8 @@ const GROUPS: { key: GroupKey; title: string; tag: string; count: (n: number) =>
   { key: 'problem', title: 'Can’t be ordered as it is', tag: 'bg-bad-soft text-bad', count: (n) => plural(n, 'book') },
 ];
 
-function CartLine({
+/** One book in the cart (exported for its tests). */
+export function CartLine({
   line,
   onQuantity,
   onRemove,
@@ -220,12 +222,18 @@ function CartLine({
         <p className="text-sm text-ink-3">
           {[line.authors.join(', '), editionLabel(line.format, line.languageCode)].filter(Boolean).join(' · ')}
         </p>
-        <p className="flex items-center gap-2 text-sm">
+        {/* A book that can't be bought has its stock line in red: the mark the cart's message points to. */}
+        <p
+          className={cn(
+            'flex items-center gap-2 text-sm',
+            line.problemCode === 'OUT_OF_STOCK' && 'font-semibold text-bad',
+          )}
+        >
           <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stock.tone])} />
           {stock.label}
         </p>
-        {/* The problem, unless it only repeats the stock line above ("Out of stock"). */}
-        {line.problem && line.problem !== stock.label && (
+        {/* Other problems ("Only 2 left") on their own line; out of stock is already said above. */}
+        {line.problem && line.problemCode !== 'OUT_OF_STOCK' && (
           <p className="text-sm font-semibold text-bad">{line.problem}</p>
         )}
         <div className="flex flex-wrap items-center gap-3 pt-1">

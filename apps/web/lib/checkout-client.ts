@@ -135,4 +135,5 @@ export async function uploadReceipt(
  * Whether the order can't be placed as the cart and city are: no prices yet, or any problem in the quote (a book out
  * of stock, a city with no delivery). The API refuses the order then, so Place order waits until it is fixed.
  */
-export const orderBlocked = (quote: CheckoutQuote | null | undefined) => !quote || quote.problems.length > 0;
+export const orderBlocked = (quote: Pick<CheckoutQuote, 'problems'> | null | undefined) =>
+  !quote || quote.problems.length > 0;
