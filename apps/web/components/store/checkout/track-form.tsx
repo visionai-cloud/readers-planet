@@ -2,7 +2,7 @@
 
 import { formatPKR } from '@rp/shared';
 import { orderLabel, type TrackedOrder } from '@rp/shared/checkout';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { trackOrder } from '@/lib/checkout-client';
@@ -16,6 +16,10 @@ export function TrackForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const result = useRef<HTMLHeadingElement>(null);
+  // The order found takes focus once it is on the page (not in the next frame, which can come before React renders it).
+  useEffect(() => {
+    if (order) result.current?.focus();
+  }, [order]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,7 +37,6 @@ export function TrackForm() {
     }
     setErrors({});
     setOrder(res.order);
-    requestAnimationFrame(() => result.current?.focus());
   };
 
   return (

@@ -311,6 +311,13 @@ export async function placeOrder(
 
 const progressInclude = {
   shipments: { orderBy: { bookedAt: 'asc' as const }, take: 1 },
+  // What the customer is told about payment: the latest rejected receipt, and whether the worker cancelled the
+  // order for not being paid in time.
+  events: {
+    where: { type: { in: ['payment_rejected', 'expired'] } },
+    orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
+    select: { type: true, message: true },
+  },
 } satisfies Prisma.OrderInclude;
 
 /** Where an order has got to, from its own times and its shipment. */
@@ -323,18 +330,14 @@ function progressOf(order: {
   confirmedAt: Date | null;
   cancelledAt: Date | null;
   shipments: { courier: string; trackingNo: string | null; bookedAt: Date; deliveredAt: Date | null }[];
+  events: { type: string }[];
 }): OrderProgress {
   const shipment = order.shipments[0];
   const unpaidTransfer = order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus === 'UNPAID';
   return {
     payBy: unpaidTransfer && order.status === 'PENDING_CONFIRMATION' ? (order.payBy?.toISOString() ?? null) : null,
-    // Cancelled once its time to pay had passed, still unpaid: by the worker, or by staff after the deadline.
-    notPaidInTime:
-      order.status === 'CANCELLED' &&
-      unpaidTransfer &&
-      !!order.payBy &&
-      !!order.cancelledAt &&
-      order.cancelledAt >= order.payBy,
+    // Cancelled by the worker: the transfer didn't arrive in time (staff cancel for their own reasons).
+    notPaidInTime: order.status === 'CANCELLED' && order.events.some((e) => e.type === 'expired'),
     placedAt: order.placedAt.toISOString(),
     confirmedAt: order.confirmedAt?.toISOString() ?? null,
     shippedAt: shipment?.bookedAt.toISOString() ?? null,
@@ -383,13 +386,12 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
       items: { orderBy: { id: 'asc' } },
       ...progressInclude,
       payments: { where: { receiptPath: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
-      events: { where: { type: 'payment_rejected' }, orderBy: { createdAt: 'desc' }, take: 1 },
     },
   });
   // The receipt waiting or accepted (at most one), else the newest rejected or replaced one. Not by time alone: a
   // receipt and the one it replaces can share a millisecond.
   const receipt = order.payments.find((p) => p.status !== 'FAILED') ?? order.payments[0];
-  const rejection = order.events[0];
+  const rejection = order.events.find((e) => e.type === 'payment_rejected');
   // A rejection counts until a newer receipt is sent.
   const rejected = rejection && (!receipt || receipt.status === 'FAILED') ? rejection.message : null;
   const waitingForPayment = order.paymentMethod === 'BANK_TRANSFER' && order.paymentStatus !== 'PAID';
