@@ -2,6 +2,7 @@ import type { PrismaClient } from '@rp/db';
 import { searchTerm } from '@rp/shared';
 import { SLUG_PATTERN, type ListingCategory, type SearchSuggestions, type WorkListResponse } from '@rp/shared/catalog';
 import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
+import type { DeliveryZones } from '@rp/shared/checkout';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
@@ -39,6 +40,24 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       return reply.header('cache-control', SITEMAP_CACHE).send(await sitemapWorks(db, visible, page));
     },
   );
+
+  // Delivery rates by zone, as staff set them: the delivery page.
+  app.get('/delivery-zones', async (_request, reply) => {
+    const zones = await db.shippingZone.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: {
+        name: true,
+        cities: true,
+        firstKgPaisa: true,
+        extraKgPaisa: true,
+        freeOverPaisa: true,
+        codAllowed: true,
+        etaMinDays: true,
+        etaMaxDays: true,
+      },
+    });
+    return reply.header('cache-control', CACHE).send({ zones } satisfies DeliveryZones);
+  });
 
   app.get('/categories', async (_request, reply) => {
     const { visible, counts } = await categories.get();

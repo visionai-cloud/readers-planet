@@ -53,6 +53,11 @@ ENV ALLOW_INDEXING=${ALLOW_INDEXING}
 # The covers bucket's public URL, baked into the web build (next.config.ts); setting it at runtime has no effect.
 ARG COVERS_BASE_URL=
 ENV COVERS_BASE_URL=${COVERS_BASE_URL}
+# Error tracking in the browser (Sentry), baked into the build like the covers URL; unset, no Sentry code is loaded.
+# The server side reads SENTRY_DSN at runtime.
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT=production
+ENV NEXT_PUBLIC_SENTRY_DSN=${NEXT_PUBLIC_SENTRY_DSN} NEXT_PUBLIC_SENTRY_ENVIRONMENT=${NEXT_PUBLIC_SENTRY_ENVIRONMENT}
 RUN mkdir -p apps/web/public && pnpm turbo run build --filter=@rp/web
 
 FROM ${NODE_IMAGE} AS web

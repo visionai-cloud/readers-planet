@@ -21,12 +21,17 @@ export interface JobsOptions {
   poolMax?: number;
   /** Set false in tests, which send jobs themselves. */
   schedule?: boolean;
+  /** Sends a failed job's error on (Sentry, when configured). */
+  reportError?: (error: unknown, job: string) => void;
 }
 
 /** Starts the job queue and its workers. Stop it with `boss.stop()` before the database client disconnects. */
-export async function startJobs({ db, connectionString, log, poolMax = 2, schedule = true }: JobsOptions) {
+export async function startJobs({ db, connectionString, log, poolMax = 2, schedule = true, reportError }: JobsOptions) {
   const boss = new PgBoss({ connectionString, schema: 'pgboss', max: poolMax, application_name: 'rp-worker' });
-  boss.on('error', (error) => log.error({ err: error }, 'job queue error'));
+  boss.on('error', (error) => {
+    log.error({ err: error }, 'job queue error');
+    reportError?.(error, 'queue');
+  });
   boss.on('warning', (warning) => log.warn({ warning }, 'job queue warning'));
   await boss.start();
 
@@ -40,6 +45,7 @@ export async function startJobs({ db, connectionString, log, poolMax = 2, schedu
     } catch (error) {
       // pg-boss records the failure in its tables and retries; say so where people look.
       log.error({ err: error, job: EXPIRE_UNPAID_ORDERS }, 'job failed');
+      reportError?.(error, EXPIRE_UNPAID_ORDERS);
       throw error;
     }
   });

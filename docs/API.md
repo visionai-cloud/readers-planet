@@ -179,6 +179,12 @@ updatedAt }] }`, 10,000 books a page (`SITEMAP_PAGE_SIZE`) by slug; `updatedAt` 
 active editions' changes. Same visibility rule as the pages: visible books, visible categories with at least one
 visible book, and authors (AUTHOR role) of a visible book. `cache-control: public, max-age=3600`.
 
+### `GET /api/v1/delivery-zones`
+
+The delivery rates staff set (admin: Delivery zones), for the delivery page: `{ zones: [{ name, cities, firstKgPaisa,
+extraKgPaisa, freeOverPaisa, codAllowed, etaMinDays, etaMaxDays }] }` in their order. A zone with no cities covers
+every city no other zone lists. Checkout prices a parcel the same way. `cache-control: public, max-age=60`.
+
 ### `GET /api/v1/categories`
 
 The active category tree. Each node: `{ path, name, nameUr, workCount, children }`. `workCount` counts visible books

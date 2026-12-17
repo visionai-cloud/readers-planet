@@ -13,7 +13,8 @@
     "./catalog-import": "./src/catalog-import.ts",
     "./checkout": "./src/checkout.ts",
     "./edition": "./src/edition.ts",
-    "./payments": "./src/payments.ts"
+    "./payments": "./src/payments.ts",
+    "./telemetry": "./src/telemetry.ts"
   },
   "scripts": {
     "lint": "eslint .",

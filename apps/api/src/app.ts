@@ -1,9 +1,9 @@
 import type { PrismaClient } from '@rp/db';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { ZodType } from 'zod';
 import { createAuth, type AuthSettings } from './auth';
-import { errorHandler, notFoundHandler } from './errors';
-import { redactSecrets } from './redact';
+import { errorHandler, notFoundHandler, type ReportError } from './errors';
+import { redactSecrets } from '@rp/shared/telemetry';
 import { categoryCache, type CategoryCache } from './catalog/categories';
 import type { CoverStore } from './catalog/covers';
 import type { ReceiptStore } from './storage';
@@ -27,6 +27,8 @@ export interface AppDeps {
   covers?: CoverStore;
   /** Where bank-transfer receipts go (config: receiptStore). Without one, receipts answer 503. */
   receipts?: ReceiptStore;
+  /** Sends server errors on (Sentry, when configured: see sentry.ts). */
+  reportError?: ReportError;
 }
 
 /** Builds the API without starting it, so tests can call it with app.inject(). */
@@ -39,6 +41,7 @@ export function buildApp({
   covers,
   receipts,
   logStream,
+  reportError,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     trustProxy,
@@ -66,7 +69,7 @@ export function buildApp({
       : { error: Object.assign(new Error('validation'), { cause: result.error }) };
   });
   app.setSerializerCompiler(() => (data) => JSON.stringify(data));
-  app.setErrorHandler(errorHandler);
+  app.setErrorHandler<FastifyError>((error, request, reply) => errorHandler(error, request, reply, reportError));
   app.setNotFoundHandler(notFoundHandler);
 
   app.register(healthRoutes, { prefix: '/api', db, version });

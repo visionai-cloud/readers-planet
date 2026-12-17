@@ -39,7 +39,9 @@ export function Shelf({ id, title, titleUr, href, books }: ShelfProps) {
           <LinkPending />
         </Link>
       </div>
-      <ul className="flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:grid lg:grid-cols-6 lg:gap-x-6 lg:gap-y-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+      {/* `relative` keeps the cards' screen-reader text (positioned) inside the scroll box: outside it, that text
+          widened the page on phones. */}
+      <ul className="relative flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:grid lg:grid-cols-6 lg:gap-x-6 lg:gap-y-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
         {books.map((book, i) => (
           <li
             key={book.slug}

@@ -126,6 +126,21 @@ export interface QuoteLine {
   problemCode: 'OUT_OF_STOCK' | 'TOO_MANY' | null;
 }
 
+/** GET /api/v1/delivery-zones: the delivery rates staff set, for the delivery page. */
+export interface DeliveryZones {
+  zones: {
+    name: string;
+    /** Empty: everywhere no other zone lists. */
+    cities: string[];
+    firstKgPaisa: number;
+    extraKgPaisa: number;
+    freeOverPaisa: number | null;
+    codAllowed: boolean;
+    etaMinDays: number;
+    etaMaxDays: number;
+  }[];
+}
+
 export interface QuoteDelivery {
   city: string;
   feePaisa: number;

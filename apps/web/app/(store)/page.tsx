@@ -59,7 +59,7 @@ export default async function HomePage() {
     <>
       {categories.length > 0 && (
         <nav aria-label="Popular categories" className="pt-3.5 lg:hidden">
-          <ul className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ul className="relative flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {categories.map((c) => (
               <li key={c.path} className="shrink-0">
                 <Link

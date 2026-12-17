@@ -88,7 +88,7 @@ export function ListingView({
 
         {nav.items.length > 0 && (
           <nav aria-label="Narrow by category" className="-mx-4 mt-3 lg:hidden">
-            <ul className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ul className="relative flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {nav.items.map((c) => (
                 <li key={c.href} className="shrink-0">
                   <Link

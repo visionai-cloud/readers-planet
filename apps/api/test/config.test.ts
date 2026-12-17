@@ -15,6 +15,7 @@ describe('loadConfig', () => {
       BETTER_AUTH_SECRET: expect.any(String),
       SITE_URL: 'http://localhost:3000',
       TRUST_PROXY: false,
+      SENTRY_ENVIRONMENT: 'development',
     });
   });
 
@@ -109,12 +110,31 @@ describe('loadConfig', () => {
     expect(coverStore(loadConfig({ ...db, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' }))).toBeUndefined();
   });
 
+  it('reads error tracking settings for the API and the worker: off without a DSN, a bad one refused', () => {
+    expect(loadConfig({ DATABASE_URL, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+    const dsn = 'https://abc123@o1.ingest.de.sentry.io/456';
+    expect(loadConfig({ DATABASE_URL, SENTRY_DSN: dsn, SENTRY_ENVIRONMENT: 'staging' })).toMatchObject({
+      SENTRY_DSN: dsn,
+      SENTRY_ENVIRONMENT: 'staging',
+    });
+    expect(
+      loadConfig({ DATABASE_URL, NODE_ENV: 'production', BETTER_AUTH_SECRET: 'x'.repeat(40), SITE_URL: 'https://a.pk' })
+        .SENTRY_ENVIRONMENT,
+    ).toBe('production');
+    expect(() => loadConfig({ DATABASE_URL, SENTRY_DSN: 'not a dsn' })).toThrow(/SENTRY_DSN/);
+    expect(loadWorkerConfig({ DATABASE_URL, SENTRY_DSN: dsn })).toMatchObject({
+      SENTRY_DSN: dsn,
+      SENTRY_ENVIRONMENT: 'development',
+    });
+  });
+
   it('asks the worker only for the database, even in production, and reports problems the same way', () => {
     expect(loadWorkerConfig({ DATABASE_URL, NODE_ENV: 'production' })).toEqual({
       NODE_ENV: 'production',
       LOG_LEVEL: 'info',
       DATABASE_URL,
       DB_POOL_MAX: 3,
+      SENTRY_ENVIRONMENT: 'production',
     });
     expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).toThrow(/^Invalid environment:\n {2}DATABASE_URL/);
     expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).not.toThrow(/mysql/);
