@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authSettings, coverStore, loadConfig } from '../src/config';
+import { authSettings, coverStore, loadConfig, loadWorkerConfig } from '../src/config';
 
 const DATABASE_URL = 'postgresql://app:s3cret-password@db.internal:5432/readers_planet';
 
@@ -107,5 +107,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...db, SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40) })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
     // Compose passes unset variables as empty strings: the same as not set.
     expect(coverStore(loadConfig({ ...db, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' }))).toBeUndefined();
+  });
+
+  it('asks the worker only for the database, even in production, and reports problems the same way', () => {
+    expect(loadWorkerConfig({ DATABASE_URL, NODE_ENV: 'production' })).toEqual({
+      NODE_ENV: 'production',
+      LOG_LEVEL: 'info',
+      DATABASE_URL,
+      DB_POOL_MAX: 3,
+    });
+    expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).toThrow(/^Invalid environment:\n {2}DATABASE_URL/);
+    expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).not.toThrow(/mysql/);
   });
 });

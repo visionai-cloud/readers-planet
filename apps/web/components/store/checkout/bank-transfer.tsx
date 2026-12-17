@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { uploadReceipt } from '@/lib/checkout-client';
+import { payByLabel } from '@/lib/tracking';
 import { cn } from '@/lib/utils';
 
 /**
@@ -20,6 +21,7 @@ export function BankTransfer({
   accounts,
   receiptSentAt,
   lastRejection,
+  payBy,
 }: {
   number: number;
   token: string;
@@ -27,6 +29,8 @@ export function BankTransfer({
   accounts: PublicBankAccount[];
   receiptSentAt: string | null;
   lastRejection: string | null;
+  /** The time to pay by while unpaid; the order is cancelled after it. */
+  payBy: string | null;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -63,6 +67,12 @@ export function BankTransfer({
         Transfer <strong className="tabular-nums">{formatPKR(totalPaisa)}</strong> and write{' '}
         <strong translate="no">{orderLabel(number)}</strong> as the reference, so we can find it.
       </p>
+      {payBy && (
+        <p>
+          Send the receipt by <strong>{payByLabel(payBy)}</strong>. After that the order is cancelled and the books go
+          back on sale.
+        </p>
+      )}
       {accounts.length === 0 && (
         <p className="rounded-[10px] bg-surface px-3.5 py-3 text-sm">
           Our bank details are being updated. Message us on WhatsApp with your order number for them, then send the

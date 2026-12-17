@@ -54,12 +54,14 @@ const Config = Env.superRefine((env, ctx) => {
 export type Config = z.infer<typeof Config>;
 
 /** Validates the environment once at startup. Errors name the variables but never echo their values. */
-export function loadConfig(env: Record<string, string | undefined>): Config {
-  const result = Config.safeParse(env);
+function parseEnv<S extends z.ZodType>(schema: S, env: Record<string, string | undefined>): z.infer<S> {
+  const result = schema.safeParse(env);
   if (result.success) return result.data;
   const problems = result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
   throw new Error(`Invalid environment:\n  ${problems.join('\n  ')}`);
 }
+
+export const loadConfig = (env: Record<string, string | undefined>): Config => parseEnv(Config, env);
 
 /** Sign-in settings for buildApp. Cookies are Secure when the site is served over https, whatever NODE_ENV says. */
 export const authSettings = (config: Config): AuthSettings => ({
@@ -67,6 +69,16 @@ export const authSettings = (config: Config): AuthSettings => ({
   siteUrl: config.SITE_URL,
   secureCookies: new URL(config.SITE_URL).protocol === 'https:',
 });
+
+/** The worker needs only the database; it has no sign-in, site or storage settings to check. */
+const WorkerConfig = Env.pick({ NODE_ENV: true, LOG_LEVEL: true, DATABASE_URL: true }).extend({
+  /** Connections the worker's Prisma client may hold (pg-boss holds two more). */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
+});
+
+export type WorkerConfig = z.infer<typeof WorkerConfig>;
+
+export const loadWorkerConfig = (env: Record<string, string | undefined>): WorkerConfig => parseEnv(WorkerConfig, env);
 
 /** Cover storage for buildApp: Supabase Storage when configured, else none (uploads answer 503). */
 export const coverStore = (config: Config): CoverStore | undefined =>

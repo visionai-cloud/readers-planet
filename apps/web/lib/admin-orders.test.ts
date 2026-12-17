@@ -86,6 +86,7 @@ describe('eventLabel', () => {
     expect(eventLabel('payment_verified')).toBe('Payment received');
     expect(eventLabel('payment_rejected')).toBe('Receipt rejected');
     expect(eventLabel('refunded')).toBe('Refunded');
+    expect(eventLabel('expired')).toBe('Cancelled: not paid in time');
     expect(eventLabel('something-new')).toBe('something-new');
   });
 });

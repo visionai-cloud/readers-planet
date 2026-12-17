@@ -101,6 +101,8 @@ describe('tracking an order', () => {
         totalPaisa: 115_000,
         progress: {
           placedAt: expect.any(String),
+          payBy: null,
+          notPaidInTime: false,
           confirmedAt: null,
           shippedAt: null,
           deliveredAt: null,

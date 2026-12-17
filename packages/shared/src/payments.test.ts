@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bankAccountInputSchema, receiptProblem } from './payments';
+import { bankAccountInputSchema, payDeadline, PAY_WITHIN_HOURS, receiptProblem } from './payments';
 
 describe('a bank account', () => {
   const account = {
@@ -42,5 +42,18 @@ describe('receiptProblem', () => {
     expect(receiptProblem({ type: 'image/png', size: 6 * 1024 * 1024 })).toBe(
       'The receipt can be up to 5 MB. Take a screenshot of it instead.',
     );
+  });
+});
+
+describe('payDeadline', () => {
+  const placed = new Date('2026-12-17T10:00:00.000Z');
+
+  it('gives the customer 48 hours to pay', () => {
+    expect(PAY_WITHIN_HOURS).toBe(48);
+    expect(payDeadline(placed)).toEqual(new Date('2026-12-19T10:00:00.000Z'));
+  });
+
+  it('counts from a rejected receipt the same way, giving the full time again', () => {
+    expect(payDeadline(new Date('2026-12-18T09:30:00.000Z'))).toEqual(new Date('2026-12-20T09:30:00.000Z'));
   });
 });

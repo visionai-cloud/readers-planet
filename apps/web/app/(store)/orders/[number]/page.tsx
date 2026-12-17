@@ -58,6 +58,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           accounts={order.bankAccounts}
           receiptSentAt={order.payment.receiptSentAt}
           lastRejection={order.payment.lastRejection}
+          payBy={order.progress.payBy}
         />
       )}
 

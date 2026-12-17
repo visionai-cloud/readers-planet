@@ -167,6 +167,12 @@ export default async function OrderPage({ params }: Props) {
                 {PAYMENT[order.paymentMethod]} · <span className="tabular-nums">{formatPKR(order.totalPaisa)}</span> ·
                 reference <span translate="no">{orderLabel(order.number)}</span>
               </p>
+              {order.status === 'PENDING_CONFIRMATION' && order.paymentStatus === 'UNPAID' && order.payBy && (
+                <p className="text-ink-2">
+                  Cancelled automatically, and its stock put back, if not paid by{' '}
+                  <span className="font-semibold text-ink">{orderTime(order.payBy)}</span>.
+                </p>
+              )}
               {order.payments.length === 0 ? (
                 <p className="text-ink-2">No receipt yet: the customer sends it from their order page.</p>
               ) : (

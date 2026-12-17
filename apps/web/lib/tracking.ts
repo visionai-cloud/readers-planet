@@ -18,6 +18,18 @@ const TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Karachi',
 });
 const time = (iso: string) => TIME.format(new Date(iso));
+const DEADLINE = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Karachi',
+});
+
+/** A time to pay by, with its weekday: `Sat 19 Dec, 9:00 am`. */
+export const payByLabel = (iso: string) => DEADLINE.format(new Date(iso)).replace(/^(\w+),? /, '$1 ');
 
 type Tracked = {
   status: CustomerOrder['status'];
@@ -29,7 +41,9 @@ type Tracked = {
 /** Where the order is, in one line, agreeing with its steps. */
 export function orderHeadline(order: Tracked): string {
   const p = order.progress;
-  if (order.status === 'CANCELLED') return 'Cancelled';
+  if (order.status === 'CANCELLED') {
+    return p.notPaidInTime ? 'Cancelled: payment not received in time' : 'Cancelled';
+  }
   if (p.deliveredAt || order.status === 'COMPLETED') return 'Delivered';
   if (p.shippedAt) return 'With the courier';
   if (p.confirmedAt)
@@ -60,7 +74,12 @@ export function progressSteps(
       ...(p.confirmedAt ? [{ label: confirmLabel, detail: time(p.confirmedAt), state: 'done' as const }] : []),
       {
         label: 'Cancelled',
-        detail: [p.cancelledAt && time(p.cancelledAt), 'Message us on WhatsApp if you didn’t expect this']
+        detail: [
+          p.cancelledAt && time(p.cancelledAt),
+          p.notPaidInTime
+            ? 'We didn’t receive your bank transfer in time, so the books went back on sale'
+            : 'Message us on WhatsApp if you didn’t expect this',
+        ]
           .filter(Boolean)
           .join(' · '),
         state: 'cancelled',
@@ -83,9 +102,7 @@ export function progressSteps(
             ? time(p.confirmedAt)
             : order.paymentStatus === 'AWAITING_VERIFICATION'
               ? 'We’re checking your receipt'
-              : takesReceipt
-                ? 'Send your bank transfer receipt from this page'
-                : 'Send your bank transfer receipt from the order link you got at checkout',
+              : `Send your bank transfer receipt ${takesReceipt ? 'from this page' : 'from the order link you got at checkout'}${p.payBy ? ` by ${payByLabel(p.payBy)}` : ''}`,
           state: state(!!p.confirmedAt, !p.confirmedAt),
         }
       : {

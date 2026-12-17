@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { orderHeadline, progressSteps } from './tracking';
+import { orderHeadline, payByLabel, progressSteps } from './tracking';
 
 const at = (h: number) => `2026-12-17T0${h}:00:00.000Z`;
 const base = {
   placedAt: at(4),
+  payBy: null,
+  notPaidInTime: false,
   confirmedAt: null,
   shippedAt: null,
   deliveredAt: null,
@@ -115,6 +117,30 @@ describe('a bank-transfer order', () => {
     expect(orderHeadline(bank('UNPAID'))).toBe('Waiting for your bank transfer');
     expect(orderHeadline(bank('AWAITING_VERIFICATION'))).toBe('We’re checking your receipt');
     expect(orderHeadline(bank('PAID', { confirmedAt: at(5) }))).toBe('Paid: we’re packing your books');
+  });
+
+  it('says by when to pay, in Pakistan time', () => {
+    const due = bank('UNPAID', { payBy: '2026-12-19T04:00:00.000Z' });
+    expect(payByLabel('2026-12-19T04:00:00.000Z')).toBe('Sat 19 Dec, 9:00 am');
+    expect(progressSteps(due, { takesReceipt: true })[1]!.detail).toBe(
+      'Send your bank transfer receipt from this page by Sat 19 Dec, 9:00 am',
+    );
+    expect(progressSteps(due)[1]!.detail).toBe(
+      'Send your bank transfer receipt from the order link you got at checkout by Sat 19 Dec, 9:00 am',
+    );
+  });
+
+  it('says why it was cancelled when the transfer didn’t arrive in time', () => {
+    const expired = {
+      ...bank('UNPAID', { cancelledAt: at(6), notPaidInTime: true }),
+      status: 'CANCELLED' as const,
+    };
+    expect(orderHeadline(expired)).toBe('Cancelled: payment not received in time');
+    expect(progressSteps(expired).at(-1)).toEqual({
+      label: 'Cancelled',
+      detail: '17 Dec, 11:00 am · We didn’t receive your bank transfer in time, so the books went back on sale',
+      state: 'cancelled',
+    });
   });
 
   it('shows a paid order that was then cancelled as paid, so the customer knows a refund is due', () => {

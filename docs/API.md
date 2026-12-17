@@ -59,7 +59,8 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   `10532`), a phone number in any form (or its last digits), or part of a name.
 - `GET /orders/counts`: `{ toConfirm, toVerify, awaitingPayment, toShip, shipped }` alone (the admin's home).
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
-  shipments, the timeline (newest first, with who did what), and `actions` allowed now.
+  shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), and
+  `actions` allowed now.
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
   `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
   to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
@@ -70,7 +71,7 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `POST /orders/:id/verify-payment` (`{ paymentId }`, the receipt staff opened): the payment is received and the order
   confirmed in one step; a newer receipt sent meanwhile makes it `409 ORDER_CHANGED`. `POST /orders/:id/reject-payment`
   (`{ paymentId, reason }`): the receipt doesn't match; the customer sees the reason on
-  their order page and can send another. `GET /payments/:id/receipt`: `302` to a 5-minute link to the receipt in the
+  their order page and can send another within a fresh 48 hours. `GET /payments/:id/receipt`: `302` to a 5-minute link to the receipt in the
   private bucket. `POST /orders/:id/mark-refunded`: a paid order that was cancelled (its timeline notes the refund
   owed) had its money sent back.
 - `GET /bank-accounts`, `POST /bank-accounts` (201), `PATCH /bank-accounts/:id`, `DELETE /bank-accounts/:id`: the
@@ -165,6 +166,10 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   `track:…`), so restarts don't reset them; each lookup is counted before it runs, and a correct one is given back.
 - `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked, with its `progress`), only with the secret from
   their link (stored as a SHA-256 hash); `404` otherwise.
+- `progress` (on both) also has `payBy`: for a bank-transfer order not paid yet and not sent a receipt, the time to
+  pay by (48 hours from the order, or from a rejected receipt), else `null`; and `notPaidInTime`: the order was
+  cancelled because the transfer didn't arrive by then. The worker cancels such orders every 5 minutes (event type
+  `expired`, no staff member) and puts their stock back.
 
 ### `GET /api/v1/sitemap` and `GET /api/v1/sitemap/works?page=`
 
