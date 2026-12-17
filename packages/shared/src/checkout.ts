@@ -160,6 +160,9 @@ export interface PlacedOrder {
 }
 
 /** GET /api/v1/orders/:number?token=: the order, as its customer sees it. */
+export type PaymentMethod = 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
+export type PaymentStatus = 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+
 export interface CustomerOrder {
   number: number;
   status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
@@ -167,8 +170,8 @@ export interface CustomerOrder {
   customerName: string;
   /** Shown masked (`0300 •••• 567`). */
   phone: string;
-  paymentMethod: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
-  paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   /** Bank transfer: when the latest receipt was sent, and why the last one was rejected (if it was, since). */
   payment: { receiptSentAt: string | null; lastRejection: string | null };
   /** Where to pay: the shop's accounts, for a bank-transfer order not paid yet (empty otherwise). */

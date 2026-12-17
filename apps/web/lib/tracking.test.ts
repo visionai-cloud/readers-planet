@@ -89,11 +89,15 @@ describe('a bank-transfer order', () => {
   });
 
   it('waits for the transfer, then the check, then confirms with the payment', () => {
-    expect(progressSteps(bank('UNPAID'))[1]).toEqual({
+    // The order page takes the receipt; tracking by number and phone can't.
+    expect(progressSteps(bank('UNPAID'), { takesReceipt: true })[1]).toEqual({
       label: 'Payment received',
       detail: 'Send your bank transfer receipt from this page',
       state: 'current',
     });
+    expect(progressSteps(bank('UNPAID'))[1]!.detail).toBe(
+      'Send your bank transfer receipt from the order link you got at checkout',
+    );
     expect(progressSteps(bank('AWAITING_VERIFICATION'))[1]).toEqual({
       label: 'Payment received',
       detail: 'We’re checking your receipt',
@@ -111,5 +115,14 @@ describe('a bank-transfer order', () => {
     expect(orderHeadline(bank('UNPAID'))).toBe('Waiting for your bank transfer');
     expect(orderHeadline(bank('AWAITING_VERIFICATION'))).toBe('We’re checking your receipt');
     expect(orderHeadline(bank('PAID', { confirmedAt: at(5) }))).toBe('Paid: we’re packing your books');
+  });
+
+  it('shows a paid order that was then cancelled as paid, so the customer knows a refund is due', () => {
+    const cancelled = { ...bank('PAID', { confirmedAt: at(5), cancelledAt: at(6) }), status: 'CANCELLED' as const };
+    expect(progressSteps(cancelled)[1]).toEqual({
+      label: 'Payment received',
+      detail: '17 Dec, 10:00 am',
+      state: 'done',
+    });
   });
 });

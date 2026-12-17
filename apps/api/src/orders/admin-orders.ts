@@ -272,6 +272,14 @@ export const markRefunded = (db: PrismaClient, id: string, staffId: string) =>
 export async function cancelOrder(db: PrismaClient, id: string, staffId: string, reason: string) {
   const order = await db.order.findUnique({ where: { id }, select: { paymentStatus: true, totalPaisa: true } });
   if (!order) throw NOT_FOUND();
+  // The transfer may have arrived: a cancel now would leave it unrecorded, with no refund owed.
+  if (order.paymentStatus === 'AWAITING_VERIFICATION') {
+    throw new ApiProblem(
+      409,
+      'RECEIPT_WAITING',
+      'A receipt is waiting to be checked. Mark the payment received or reject the receipt first.',
+    );
+  }
   const paid = order.paymentStatus === 'PAID';
   await step(
     db,

@@ -42,14 +42,22 @@ export function orderHeadline(order: Tracked): string {
   return 'Waiting for us to confirm it with you';
 }
 
-/** The steps; `phone` (masked) names the number we'll call, where the page may show it. */
-export function progressSteps(order: Tracked, { phone }: { phone?: string } = {}): ProgressStep[] {
+/**
+ * The steps. `phone` (masked) names the number we'll call, where the page may show it; `takesReceipt` says the page
+ * itself takes a bank transfer receipt (the order page does; tracking by number and phone doesn't).
+ */
+export function progressSteps(
+  order: Tracked,
+  { phone, takesReceipt = false }: { phone?: string; takesReceipt?: boolean } = {},
+): ProgressStep[] {
   const p = order.progress;
   const placed: ProgressStep = { label: 'Order placed', detail: time(p.placedAt), state: 'done' };
+  // Cash on delivery: we confirm with the customer. Bank transfer: the payment received confirms the order.
+  const confirmLabel = order.paymentMethod === 'BANK_TRANSFER' ? 'Payment received' : 'Confirmed with you';
   if (order.status === 'CANCELLED') {
     return [
       placed,
-      ...(p.confirmedAt ? [{ label: 'Confirmed with you', detail: time(p.confirmedAt), state: 'done' as const }] : []),
+      ...(p.confirmedAt ? [{ label: confirmLabel, detail: time(p.confirmedAt), state: 'done' as const }] : []),
       {
         label: 'Cancelled',
         detail: [p.cancelledAt && time(p.cancelledAt), 'Message us on WhatsApp if you didn’t expect this']
@@ -68,19 +76,20 @@ export function progressSteps(order: Tracked, { phone }: { phone?: string } = {}
     done ? 'done' : current ? 'current' : 'upcoming';
   return [
     placed,
-    // Cash on delivery: we confirm with the customer. Bank transfer: the payment received confirms the order.
     order.paymentMethod === 'BANK_TRANSFER'
       ? {
-          label: 'Payment received',
+          label: confirmLabel,
           detail: p.confirmedAt
             ? time(p.confirmedAt)
             : order.paymentStatus === 'AWAITING_VERIFICATION'
               ? 'We’re checking your receipt'
-              : 'Send your bank transfer receipt from this page',
+              : takesReceipt
+                ? 'Send your bank transfer receipt from this page'
+                : 'Send your bank transfer receipt from the order link you got at checkout',
           state: state(!!p.confirmedAt, !p.confirmedAt),
         }
       : {
-          label: 'Confirmed with you',
+          label: confirmLabel,
           detail: p.confirmedAt
             ? time(p.confirmedAt)
             : `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`,

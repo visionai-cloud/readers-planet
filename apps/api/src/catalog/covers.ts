@@ -1,6 +1,6 @@
 import type { COVER_MEDIA_TYPES } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
-import { contentHash, supabaseBucket } from '../storage';
+import { contentHash, fileExtension, supabaseBucket } from '../storage';
 
 // Book covers in Supabase Storage's public `covers` bucket (5 MB, JPEG/PNG/WebP). The API uploads with the server key;
 // browsers never hold it. The web app shows covers from the bucket's public URL (COVERS_BASE_URL).
@@ -27,7 +27,7 @@ export function imageKind(file: Buffer): ImageKind | null {
  */
 export function coverPathFor(editionId: string, file: Buffer, kind: ImageKind): string {
   const hash = contentHash(file);
-  return `editions/${editionId}/${hash}.${kind === 'jpeg' ? 'jpg' : kind}`;
+  return `editions/${editionId}/${hash}.${fileExtension(kind)}`;
 }
 
 export interface CoverStore {

@@ -4,7 +4,7 @@ import { formatPKR } from '@rp/shared';
 import { cityKey, orderRequestSchema, type CheckoutQuote } from '@rp/shared/checkout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -57,12 +57,15 @@ export function CheckoutView() {
   const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined);
   // How to pay: bank transfer while the shop has an account; cash on delivery unless the city's zone doesn't allow it.
   const [bankAvailable, setBankAvailable] = useState(false);
-  useEffect(() => {
-    void fetchPaymentMethods().then((m) => setBankAvailable(m.bankAccounts.length > 0));
-  }, []);
+  const loadPaymentMethods = useCallback(
+    () => void fetchPaymentMethods().then((m) => setBankAvailable(m.bankAccounts.length > 0)),
+    [],
+  );
+  useEffect(loadPaymentMethods, [loadPaymentMethods]);
   const codAvailable = quote?.delivery?.codAllowed ?? true;
   const [chosen, setChosen] = useState<'COD' | 'BANK_TRANSFER'>('COD');
-  const method = !codAvailable && bankAvailable ? 'BANK_TRANSFER' : chosen;
+  // What is offered decides first: a choice of bank transfer lapses if staff hide the last account meanwhile.
+  const method = !bankAvailable ? 'COD' : !codAvailable ? 'BANK_TRANSFER' : chosen;
   // The city typed or chosen isn't priced yet: the total shown would be the old city's.
   const pricing = cityKey(city) !== cityKey(quotedCity) || (!!quotedCity && quote === undefined);
   // The city list from the first quote stays put while delivery is re-priced.
@@ -131,7 +134,11 @@ export function CheckoutView() {
     setPending(false);
     setErrors(result.errors);
     setError(result.message);
-    if (result.cartChanged) retry();
+    // The cart, delivery or how to pay changed (staff may have hidden the last bank account): check them all again.
+    if (result.cartChanged) {
+      retry();
+      loadPaymentMethods();
+    }
     focusFirstError(formRef);
   };
 

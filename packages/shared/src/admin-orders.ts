@@ -1,7 +1,7 @@
 // Staff's side of orders: the order's states and actions, request schemas, and the admin API's answers. Server side
 // and admin pages only (it imports zod).
 import { z } from 'zod';
-import { cityKey, orderLabel } from './checkout';
+import { cityKey, orderLabel, type PaymentMethod, type PaymentStatus } from './checkout';
 import { formatPKR } from './money';
 
 export const ORDER_STATUSES = ['PENDING_CONFIRMATION', 'CONFIRMED', 'CANCELLED', 'COMPLETED'] as const;
@@ -16,8 +16,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
 export type OrderAction =
   'confirm' | 'verify-payment' | 'reject-payment' | 'cancel' | 'ship' | 'deliver' | 'mark-refunded';
-export type PaymentMethod = 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
-export type PaymentStatus = 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+export type { PaymentMethod, PaymentStatus } from './checkout';
 
 /**
  * What staff can do to an order now. Cash on delivery: confirm it with the customer. Bank transfer: once the customer
@@ -34,9 +33,8 @@ export function allowedActions(order: {
   if (order.status === 'CANCELLED') return order.paymentStatus === 'PAID' ? ['mark-refunded'] : [];
   if (order.status === 'PENDING_CONFIRMATION') {
     if ((order.paymentMethod ?? 'COD') === 'COD') return ['confirm', 'cancel'];
-    return order.paymentStatus === 'AWAITING_VERIFICATION'
-      ? ['verify-payment', 'reject-payment', 'cancel']
-      : ['cancel'];
+    // A receipt waiting is settled first (received or rejected): the money may have arrived.
+    return order.paymentStatus === 'AWAITING_VERIFICATION' ? ['verify-payment', 'reject-payment'] : ['cancel'];
   }
   if (order.status !== 'CONFIRMED') return [];
   if (order.fulfilmentStatus === 'UNFULFILLED') return ['ship', 'cancel'];
@@ -168,8 +166,8 @@ export interface AdminOrder extends AdminOrderSummary {
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;
-  paymentMethod: 'COD' | 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER';
-  paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   subtotalPaisa: number;
   shippingPaisa: number;
   discountPaisa: number;

@@ -65,7 +65,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         <h2 id="where" className="font-serif text-xl font-bold">
           Where your order is
         </h2>
-        <OrderProgress steps={progressSteps(order, { phone: order.phone })} />
+        <OrderProgress steps={progressSteps(order, { phone: order.phone, takesReceipt: true })} />
       </section>
 
       <section aria-labelledby="items" className="flex flex-col gap-3">

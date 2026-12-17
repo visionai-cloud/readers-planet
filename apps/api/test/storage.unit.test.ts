@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { receiptKind } from '../src/payments/payments';
-import { supabaseBucket } from '../src/storage';
+import { fileExtension, supabaseBucket } from '../src/storage';
 
 describe('receiptKind', () => {
   it('reads a photo or PDF from its first bytes, and nothing else', () => {
@@ -26,5 +26,11 @@ describe('supabaseBucket', () => {
     expect(url).toBe('https://abc.supabase.co/storage/v1/object/sign/receipts/orders/10001/abc.jpg');
     expect(JSON.parse(String(init.body))).toEqual({ expiresIn: 300 });
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer k');
+  });
+});
+
+describe('fileExtension', () => {
+  it('names a stored file by its kind, JPEG as .jpg', () => {
+    expect(['jpeg', 'png', 'webp', 'pdf'].map(fileExtension)).toEqual(['jpg', 'png', 'webp', 'pdf']);
   });
 });

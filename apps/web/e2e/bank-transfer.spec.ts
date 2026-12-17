@@ -81,3 +81,26 @@ test('staff open the receipt and mark the payment received, which confirms the o
   await expect(page.getByText('Paid: we’re packing your books')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pay by bank transfer' })).toHaveCount(0);
 });
+
+test('a bank account hidden during checkout stops being offered, and the shopper can pay on delivery', async ({
+  page,
+}) => {
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.goto('/checkout');
+  await page.getByLabel('Mobile number').fill(`03${String(run + 1).slice(-9)}`);
+  await page.getByLabel('Full name').fill('E2E bank shopper, hidden account');
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 12, Street 4');
+  await page.getByRole('radio', { name: /^Bank transfer/ }).check();
+  // Staff hide the shop's account while the shopper fills in the form.
+  await sql(`UPDATE "BankAccount" SET "isActive" = false WHERE "bankName" = '${bank}'`);
+
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page.getByText('Bank transfer isn’t available right now.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Bank transfer/ })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+});

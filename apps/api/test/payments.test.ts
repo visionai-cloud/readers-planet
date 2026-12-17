@@ -233,7 +233,7 @@ describe('staff checking a payment', () => {
     const o = await bankOrder();
     await upload(o);
     const detail = (await staff('GET', `${A}/orders/${o.id}`)).json() as AdminOrder;
-    expect(detail.actions).toEqual(['verify-payment', 'reject-payment', 'cancel']);
+    expect(detail.actions).toEqual(['verify-payment', 'reject-payment']);
     expect(detail.payments).toEqual([
       expect.objectContaining({ method: 'BANK_TRANSFER', status: 'PENDING', amountPaisa: 115_000, hasReceipt: true }),
     ]);
@@ -280,6 +280,21 @@ describe('staff checking a payment', () => {
 
     expect((await upload(o)).statusCode).toBe(200);
     expect((await customerView(o)).payment.lastRejection).toBeNull();
+  });
+
+  it('shows the receipt waiting, not one it replaced in the same millisecond', async () => {
+    await addAccount();
+    const o = await bankOrder();
+    await upload(o);
+    await staff('POST', `${A}/orders/${o.id}/reject-payment`, { paymentId: await waiting(o.id), reason: 'No match.' });
+    expect((await upload(o)).statusCode).toBe(200);
+    expect((await upload(o, PDF, 'application/pdf')).statusCode).toBe(200);
+    // The second receipt replaced the first in one transaction: give all three the same times, as can happen.
+    const at = new Date();
+    await db.payment.updateMany({ where: { orderId: o.id }, data: { createdAt: at, updatedAt: at } });
+
+    const view = await customerView(o);
+    expect(view.payment).toEqual({ receiptSentAt: at.toISOString(), lastRejection: null });
   });
 
   it('can’t mark a payment received twice, or before a receipt arrives', async () => {
@@ -364,6 +379,27 @@ describe('after the first review', () => {
     const list = (await staff('GET', `${A}/orders?view=awaiting-payment`)).json() as AdminOrderList;
     expect(list.items.map((i) => i.number)).toEqual([o.number]);
     expect(list.counts).toMatchObject({ awaitingPayment: 1, toVerify: 0 });
+  });
+
+  it('can’t be cancelled while a receipt waits to be checked, since the money may have arrived', async () => {
+    await addAccount();
+    const o = await bankOrder();
+    await upload(o);
+    const res = await staff('POST', `${A}/orders/${o.id}/cancel`, { reason: 'Customer asked' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: {
+        code: 'RECEIPT_WAITING',
+        message: 'A receipt is waiting to be checked. Mark the payment received or reject the receipt first.',
+      },
+    });
+    expect(await db.order.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({
+      status: 'PENDING_CONFIRMATION',
+      paymentStatus: 'AWAITING_VERIFICATION',
+    });
+    // Rejected, it can be cancelled.
+    await staff('POST', `${A}/orders/${o.id}/reject-payment`, { paymentId: await waiting(o.id), reason: 'No match.' });
+    expect((await staff('POST', `${A}/orders/${o.id}/cancel`, { reason: 'Customer asked' })).statusCode).toBe(200);
   });
 
   it('cancelling a paid order leaves a refund owed, until staff mark it refunded', async () => {

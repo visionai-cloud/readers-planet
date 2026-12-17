@@ -63,7 +63,9 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
   `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
   to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
-  which puts back the copies it took from the shelf. Each step is one conditional update: an order that has moved
+  which puts back the copies it took from the shelf. A bank-transfer order whose receipt waits to be checked can't be
+  cancelled (`409 RECEIPT_WAITING`): staff mark the payment received or reject the receipt first, since the money may
+  have arrived. Each step is one conditional update: an order that has moved
   since is `409 ORDER_CHANGED`, so two staff acting at once can't both move it, and stock goes back once.
 - `POST /orders/:id/verify-payment` (`{ paymentId }`, the receipt staff opened): the payment is received and the order
   confirmed in one step; a newer receipt sent meanwhile makes it `409 ORDER_CHANGED`. `POST /orders/:id/reject-payment`
