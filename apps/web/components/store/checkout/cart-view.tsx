@@ -224,7 +224,10 @@ function CartLine({
           <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stock.tone])} />
           {stock.label}
         </p>
-        {line.problem && <p className="text-sm font-semibold text-bad">{line.problem}</p>}
+        {/* The problem, unless it only repeats the stock line above ("Out of stock"). */}
+        {line.problem && line.problem !== stock.label && (
+          <p className="text-sm font-semibold text-bad">{line.problem}</p>
+        )}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {line.problemCode !== 'OUT_OF_STOCK' && (
             <div className="inline-flex h-11 items-center rounded-[10px] border-[1.5px] border-input">

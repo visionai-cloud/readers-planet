@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchPaymentMethods, fetchQuote, submitOrder, trackOrder, uploadReceipt } from './checkout-client';
+import {
+  fetchPaymentMethods,
+  fetchQuote,
+  orderBlocked,
+  submitOrder,
+  trackOrder,
+  uploadReceipt,
+} from './checkout-client';
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -131,5 +138,16 @@ describe('uploadReceipt', () => {
     expect(new Headers((sent.mock.calls[0] as unknown as [string, RequestInit])[1].headers).get('content-type')).toBe(
       'application/octet-stream',
     );
+  });
+});
+
+describe('orderBlocked', () => {
+  const quote = (problems: string[]) => ({ problems, lines: [{ problem: null }, { problem: null }] }) as never;
+
+  it('blocks Place order while the quote has any problem, as the API refuses the order then', () => {
+    expect(orderBlocked(quote([]))).toBe(false);
+    expect(orderBlocked(quote(['Some books in your cart can’t be ordered as they are.']))).toBe(true);
+    expect(orderBlocked(null)).toBe(true);
+    expect(orderBlocked(undefined)).toBe(true);
   });
 });

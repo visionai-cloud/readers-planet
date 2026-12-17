@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { fetchPaymentMethods, submitOrder } from '@/lib/checkout-client';
+import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
@@ -145,8 +145,7 @@ export function CheckoutView() {
     focusFirstError(formRef);
   };
 
-  const submitDisabled =
-    pending || pricing || !quote || quote.lines.every((l) => l.problem) || (!codAvailable && !bankAvailable);
+  const submitDisabled = pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">

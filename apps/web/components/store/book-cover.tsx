@@ -54,15 +54,17 @@ export function BookCover({ slug, title, titleUr, author, coverPath, sizes, bare
       style={{ backgroundColor: bg, color: fg }}
     >
       {titleUr ? (
-        <span lang="ur" dir="rtl" className="font-urdu text-[17px] leading-[1.9] @[170px]:text-[26px]">
+        <span lang="ur" dir="rtl" className="font-urdu text-[clamp(8px,12cqw,17px)] leading-[1.9] @[170px]:text-[26px]">
           {titleUr}
         </span>
       ) : (
-        <span className="font-serif text-[15px] leading-[1.15] font-semibold [overflow-wrap:anywhere] @[170px]:text-2xl">
+        // Sized by the cover's width (cqw), so a 48 px cart thumbnail doesn't split words letter by letter; a word too long
+        // for any line still breaks, with a hyphen where the browser can.
+        <span className="font-serif text-[clamp(6px,10cqw,15px)] leading-[1.15] font-semibold break-words hyphens-auto @[170px]:text-2xl">
           {title}
         </span>
       )}
-      {author && <span className="text-[10px] leading-tight @[170px]:text-[13px]">{author}</span>}
+      {author && <span className="text-[clamp(6px,7cqw,10px)] leading-tight @[170px]:text-[13px]">{author}</span>}
     </div>
   );
 }
