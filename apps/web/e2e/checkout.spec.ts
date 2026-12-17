@@ -97,10 +97,10 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
   test('a cart that can’t be ordered says so beside Place order, which waits until it is fixed', async ({ page }) => {
-    // The sample catalog keeps 2 copies of Home Fire: 3 can't be ordered.
+    // 10 copies, the most one order takes: more than the sample catalog keeps of Home Fire (4), whatever earlier runs
+    // have left.
     await page.goto('/books/home-fire');
-    await page.getByRole('button', { name: 'One more copy' }).click();
-    await page.getByRole('button', { name: 'One more copy' }).click();
+    for (let n = 1; n < 10; n++) await page.getByRole('button', { name: 'One more copy' }).click();
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
     await page
       .getByRole('dialog', { name: 'Added to your cart' })
@@ -108,7 +108,7 @@ test.describe('on a phone', () => {
       .click();
 
     const line = page.getByRole('list', { name: /Books in your cart/ }).getByRole('listitem');
-    await expect(line).toContainText('Only 2 left');
+    await expect(line).toContainText(/Only \d+ left/);
     await expect(page.getByRole('button', { name: 'Checkout' }).last()).toBeDisabled();
 
     await page.goto('/checkout');
@@ -123,7 +123,7 @@ test.describe('on a phone', () => {
 
     // Fixed in the cart: Place order works again.
     await page.goto('/cart');
-    await page.getByRole('button', { name: 'Change to 2' }).click();
+    await page.getByRole('button', { name: /^Change to \d+$/ }).click();
     await page.goto('/checkout');
     await expect(page.getByRole('button', { name: 'Place order', exact: true }).first()).toBeEnabled();
   });
