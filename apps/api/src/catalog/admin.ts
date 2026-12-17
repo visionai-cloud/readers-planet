@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { searchTerm, slugify } from '@rp/shared';
+import { searchTerm, slugify, type SearchTerm } from '@rp/shared';
 import {
   saleProblem,
   type AdminEdition,
@@ -22,9 +22,9 @@ type Tx = Prisma.TransactionClient;
 // hidden instead (orders keep pointing at editions). Every rule the database enforces is checked here first, so staff
 // get an answer naming the field rather than a database error.
 
-const conflict = (field: string, message: string) =>
+export const conflict = (field: string, message: string) =>
   new ApiProblem(409, 'CONFLICT', message, [{ path: `body.${field}`, message }]);
-const invalid = (field: string, message: string) =>
+export const invalid = (field: string, message: string) =>
   new ApiProblem(400, 'VALIDATION_FAILED', 'Some fields are invalid.', [{ path: `body.${field}`, message }]);
 export const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
 
@@ -32,15 +32,19 @@ export const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${wh
 const toDate = (day: string | null | undefined) => (day == null ? day : new Date(`${day}T00:00:00Z`));
 const fromDate = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
+/** Where each table's slugs are, old addresses included: a new book or person never takes one that redirects. */
+const SLUGS = {
+  Work: sql`(SELECT slug FROM "Work" UNION ALL SELECT slug FROM "WorkSlug")`,
+  Contributor: sql`(SELECT slug FROM "Contributor" UNION ALL SELECT slug FROM "ContributorSlug")`,
+  Publisher: sql`(SELECT slug FROM "Publisher")`,
+};
+
 /**
  * `base`, or `base-N` with N one past the highest number in use: one query, whatever the table holds. Slugs are
- * [a-z0-9-], so `base` needs no escaping in the pattern. For books, old addresses (WorkSlug) count as taken.
+ * [a-z0-9-], so `base` needs no escaping in the pattern.
  */
-export async function freeSlug(db: PrismaClient | Tx, table: 'Work' | 'Contributor' | 'Publisher', base: string) {
-  const slugs =
-    table === 'Work'
-      ? sql`(SELECT slug FROM "Work" UNION ALL SELECT slug FROM "WorkSlug")`
-      : sql`(SELECT slug FROM ${Prisma.raw(`"${table}"`)})`;
+export async function freeSlug(db: PrismaClient | Tx, table: keyof typeof SLUGS, base: string) {
+  const slugs = SLUGS[table];
   const pattern = `^${base}-([0-9]{1,9})$`; // 9 digits fit an int
   const [row] = await db.$queryRaw<{ exact: boolean | null; n: number | null }[]>`
     SELECT bool_or(s.slug = ${base}) AS exact, max(substring(s.slug from ${pattern})::int) AS n
@@ -380,12 +384,13 @@ export async function createContributor(
 
 /** Publishers whose name (or folded Urdu name) contains `q`; % and _ are taken literally. */
 export function findPublishers(db: PrismaClient, q: string) {
-  const s = searchTerm(q);
   return db.$queryRaw<{ id: string; slug: string; name: string; nameUr: string | null }[]>`
-    SELECT id, slug, name, "nameUr" FROM "Publisher"
-    WHERE name ILIKE ${s.contains} OR app.urdu_fold("nameUr") ILIKE ${s.contains}
-    ORDER BY name LIMIT 20`;
+    SELECT id, slug, name, "nameUr" FROM "Publisher" p WHERE ${publisherMatch(searchTerm(q))} ORDER BY name LIMIT 20`;
 }
+
+/** A publisher (alias `p`) whose name, or folded Urdu name, contains the search. */
+export const publisherMatch = (s: SearchTerm) =>
+  sql`(p.name ILIKE ${s.contains} OR app.urdu_fold(p."nameUr") ILIKE ${s.contains})`;
 
 export async function createPublisher(db: PrismaClient, input: { name: string; nameUr?: string | null }) {
   const slug = await freeSlug(db, 'Publisher', slugify(input.name) || 'publisher');
@@ -393,32 +398,4 @@ export async function createPublisher(db: PrismaClient, input: { name: string; n
     data: { slug, name: input.name, nameUr: input.nameUr ?? null },
     select: { id: true, slug: true, name: true, nameUr: true },
   });
-}
-
-/** Every category, hidden ones included, depth-first: siblings by sort order, then name. */
-export async function allCategories(db: PrismaClient) {
-  const all = await db.category.findMany({
-    select: {
-      id: true,
-      parentId: true,
-      path: true,
-      name: true,
-      nameUr: true,
-      depth: true,
-      isActive: true,
-      sortOrder: true,
-    },
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-  });
-  const children = new Map<string | null, typeof all>();
-  for (const c of all) children.set(c.parentId, [...(children.get(c.parentId) ?? []), c]);
-  const ordered: typeof all = [];
-  const walk = (parentId: string | null) => {
-    for (const c of children.get(parentId) ?? []) {
-      ordered.push(c);
-      walk(c.id);
-    }
-  };
-  walk(null);
-  return ordered.map(({ sortOrder: _, ...c }) => c);
 }

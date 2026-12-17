@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   adminWorksQuerySchema,
+  categoryInputSchema,
+  categoryPatchSchema,
+  contributorPatchSchema,
   editionInputSchema,
   editionPatchSchema,
+  publisherPatchSchema,
   saleProblem,
   workInputSchema,
   workPatchSchema,
@@ -142,5 +146,75 @@ describe('adminWorksQuerySchema', () => {
       page: 2,
       pageSize: 50,
     });
+  });
+});
+
+describe('categoryInputSchema', () => {
+  it('takes a category with defaults, and a typed address in lower case', () => {
+    expect(categoryInputSchema.parse({ name: ' Poetry ', parentId: null })).toEqual({
+      name: 'Poetry',
+      nameUr: undefined,
+      slug: undefined,
+      parentId: null,
+      sortOrder: 0,
+      isActive: true,
+    });
+    expect(categoryInputSchema.parse({ name: 'Poetry', parentId: null, slug: ' Urdu-Poetry ' }).slug).toBe(
+      'urdu-poetry',
+    );
+  });
+
+  it('refuses an address with spaces or symbols, saying what it takes', () => {
+    const result = categoryInputSchema.safeParse({ name: 'Poetry', parentId: null, slug: 'urdu poetry!' });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Use lower-case letters, digits and hyphens, like literary-fiction');
+  });
+});
+
+describe('categoryInputSchema order in menus', () => {
+  it('says a mistyped order is not a whole number, instead of taking it as 0', () => {
+    const result = categoryInputSchema.safeParse({ name: 'Poetry', parentId: null, sortOrder: Number('1o') });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('Enter a whole number, like 0 or 10');
+    expect(
+      categoryInputSchema.safeParse({ name: 'Poetry', parentId: null, sortOrder: 2.5 }).error?.issues[0]?.message,
+    ).toBe('Enter a whole number, like 0 or 10');
+  });
+});
+
+describe('the edit schemas', () => {
+  it('refuse a save that leaves out what it would otherwise wipe or reset', () => {
+    const missing = (r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) =>
+      r.error?.issues.map((i) => i.path[0]);
+    expect(missing(categoryPatchSchema.safeParse({ name: 'Poetry', parentId: null }))).toEqual([
+      'nameUr',
+      'sortOrder',
+      'isActive',
+    ]);
+    expect(missing(contributorPatchSchema.safeParse({ name: 'Leo Tolstoy', aliases: [] }))).toEqual(['nameUr', 'bio']);
+    expect(missing(publisherPatchSchema.safeParse({ name: 'Penguin' }))).toEqual(['nameUr']);
+    expect(
+      categoryPatchSchema.parse({ name: 'Poetry', nameUr: '', parentId: null, sortOrder: 2, isActive: false }),
+    ).toMatchObject({ nameUr: null, sortOrder: 2, isActive: false });
+  });
+});
+
+describe('contributorPatchSchema and publisherPatchSchema', () => {
+  it('take every editable field, a blank Urdu name or bio being none', () => {
+    expect(
+      contributorPatchSchema.parse({
+        name: 'James Clear',
+        nameUr: '',
+        bio: ' ',
+        aliases: ['J. Clear'],
+        slug: 'james-clear',
+      }),
+    ).toEqual({ name: 'James Clear', nameUr: null, bio: null, aliases: ['J. Clear'], slug: 'james-clear' });
+    expect(publisherPatchSchema.parse({ name: 'Sang-e-Meel', nameUr: 'سنگ میل' })).toEqual({
+      name: 'Sang-e-Meel',
+      nameUr: 'سنگ میل',
+      slug: undefined,
+    });
+    expect(publisherPatchSchema.safeParse({ name: 'X', extra: 1 }).success).toBe(false);
   });
 });

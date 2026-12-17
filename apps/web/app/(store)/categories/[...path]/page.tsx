@@ -1,8 +1,9 @@
+import { MAX_CATEGORY_LEVELS } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { getWorks, orNotFound } from '@/lib/api';
-import { listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
+import { listingHref, listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
 import { categoryHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
@@ -10,15 +11,17 @@ type Props = { params: Promise<{ path: string[] }>; searchParams: Promise<Search
 
 /** Category path segments, the same rule as the API's: anything else can't be a category. */
 const SEGMENT = /^[a-z0-9-]+$/;
-const MAX_DEPTH = 6;
 
 /** The category's listing (memoized per request, so metadata and page share one API call). 404 when unknown. */
 async function load({ params, searchParams }: Props) {
   const { path: segments } = await params;
-  if (segments.length > MAX_DEPTH || !segments.every((s) => SEGMENT.test(s))) notFound();
+  if (segments.length > MAX_CATEGORY_LEVELS || !segments.every((s) => SEGMENT.test(s))) notFound();
   const path = segments.join('/');
   const listing = readListing(await searchParams);
-  const data = await orNotFound(getWorks(listingQuery(listing, path)));
+  // A category staff renamed or moved: its old address redirects to the new one for good, page and filters kept.
+  const data = await orNotFound(getWorks(listingQuery(listing, path)), (now) =>
+    listingHref(categoryHref(now), listing),
+  );
   if (!data.category) notFound();
   return { path, listing, data, category: data.category };
 }

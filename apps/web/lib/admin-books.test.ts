@@ -349,6 +349,9 @@ describe('categoryLabel', () => {
     nameUr: null,
     depth: 0,
     isActive,
+    slug: id,
+    sortOrder: 0,
+    workCount: 0,
   });
   const tree = [cat('a', 'Fiction', null), cat('b', 'Classics', 'a'), cat('c', 'Old', 'b', false)];
   const byId = new Map(tree.map((c) => [c.id, c]));

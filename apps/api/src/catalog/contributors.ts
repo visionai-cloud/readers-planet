@@ -73,3 +73,14 @@ export async function suggestContributors(db: PrismaClient, s: SearchTerm, visib
       n."workCount" DESC, c.name
     LIMIT ${limit}`;
 }
+
+/** Whether the person at `slug` has a page on the store: a visible book with them as author (getContributor's rule). */
+export async function hasAuthorPage(db: PrismaClient, slug: string, visibleCategoryIds: string[]): Promise<boolean> {
+  const [row] = await db.$queryRaw<{ ok: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM "Contributor" c
+      JOIN "WorkContributor" wc ON wc."contributorId" = c.id AND wc.role = 'AUTHOR'
+      JOIN "Work" w ON w.id = wc."workId"
+      WHERE c.slug = ${slug} AND ${visibleWork('w', visibleCategoryIds)}) AS ok`;
+  return row?.ok ?? false;
+}

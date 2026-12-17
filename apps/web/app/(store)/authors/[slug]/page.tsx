@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { getContributor, getWorks, orNotFound } from '@/lib/api';
-import { listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
+import { listingHref, listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
 import { authorHref, bookHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
@@ -15,10 +15,12 @@ async function load({ params, searchParams }: Props) {
   const { slug } = await params;
   if (slug.length > 120 || !SLUG_PATTERN.test(slug)) notFound();
   const listing = readListing(await searchParams);
-  const [author, data] = await Promise.all([
-    orNotFound(getContributor(slug)),
-    orNotFound(getWorks({ ...listingQuery(listing), author: slug })),
-  ]);
+  // Both asked at once, the author's answer read first: at an old address (staff gave the author a new one) it
+  // redirects there for good, before the books' own 404 for that address can show the not-found page.
+  const books = getWorks({ ...listingQuery(listing), author: slug });
+  books.catch(() => {});
+  const author = await orNotFound(getContributor(slug), (now) => listingHref(authorHref(now), listing));
+  const data = await orNotFound(books);
   return { slug, listing, author, data };
 }
 

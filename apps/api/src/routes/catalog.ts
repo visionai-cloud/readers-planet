@@ -7,14 +7,26 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
-import { getContributor, suggestContributors } from '../catalog/contributors';
+import { getContributor, hasAuthorPage, suggestContributors } from '../catalog/contributors';
 import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
+import { movedContributor } from '../catalog/taxonomy';
 import { getWork, movedWork } from '../catalog/work';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
 const CACHE = 'public, max-age=60';
 const notFound = (reply: FastifyReply, message: string) =>
   reply.status(404).send({ error: { code: 'NOT_FOUND', message } });
+
+/**
+ * An old address (staff renamed or moved the page): 301 with the new one in `slug`, so the store redirects browsers
+ * and search engines there for good.
+ */
+const moved = (reply: FastifyReply, location: string, message: string, to: string) =>
+  reply
+    .status(301)
+    .header('location', location)
+    .header('cache-control', CACHE)
+    .send({ error: { code: 'MOVED', message, slug: to } });
 
 /**
  * Public, read-only catalog routes under /api/v1. Categories and their counts come from a 60-second in-process
@@ -66,9 +78,18 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
 
   app.get('/works', { schema: { querystring: listQuerySchema } }, async (request, reply) => {
     const q = request.query as ListQuery;
-    const { visible, counts } = await categories.get();
+    const { visible, counts, moved: oldPaths } = await categories.get();
     const current = q.category ? visible.find((c) => c.path === q.category) : undefined;
-    if (q.category && !current) return notFound(reply, `Category ${q.category} not found`);
+    if (q.category && !current) {
+      const now = oldPaths.get(q.category);
+      if (now && visible.some((c) => c.path === now)) {
+        // The same request at the new address: page, sort and filters kept.
+        const query = new URLSearchParams(request.url.split('?')[1] ?? '');
+        query.set('category', now);
+        return moved(reply, `/api/v1/works?${query}`, `Category ${q.category} is now at ${now}`, now);
+      }
+      return notFound(reply, `Category ${q.category} not found`);
+    }
 
     const result = await listWorks(db, q, current ? subtreeIds(visible, current.path) : visible.map((c) => c.id));
     // Past the last page is a missing page (404), so search engines never index empty category pages.
@@ -95,13 +116,9 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       const work = await getWork(db, slug, visible);
       if (!work) {
         // An old address (staff changed the book's slug): send browsers and search engines to the new one for good.
-        const moved = await movedWork(db, slug, visible);
-        if (!moved) return notFound(reply, `Book ${slug} not found`);
-        return reply
-          .status(301)
-          .header('location', `/api/v1/works/${moved}`)
-          .header('cache-control', CACHE)
-          .send({ error: { code: 'MOVED', message: `Book ${slug} is now at ${moved}`, slug: moved } });
+        const now = await movedWork(db, slug, visible);
+        if (!now) return notFound(reply, `Book ${slug} not found`);
+        return moved(reply, `/api/v1/works/${now}`, `Book ${slug} is now at ${now}`, now);
       }
       return reply.header('cache-control', CACHE).send(work);
     },
@@ -135,12 +152,16 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
     async (request, reply) => {
       const { slug } = request.params as { slug: string };
       const { visible } = await categories.get();
-      const person = await getContributor(
-        db,
-        slug,
-        visible.map((c) => c.id),
-      );
-      if (!person) return notFound(reply, `Author ${slug} not found`);
+      const visibleIds = visible.map((c) => c.id);
+      const person = await getContributor(db, slug, visibleIds);
+      if (!person) {
+        // Only to a page that exists: someone with no visible book as author has none, at either address.
+        const now = await movedContributor(db, slug);
+        if (now && (await hasAuthorPage(db, now, visibleIds))) {
+          return moved(reply, `/api/v1/contributors/${now}`, `Author ${slug} is now at ${now}`, now);
+        }
+        return notFound(reply, `Author ${slug} not found`);
+      }
       return reply.header('cache-control', CACHE).send(person);
     },
   );

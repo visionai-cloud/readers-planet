@@ -76,6 +76,7 @@ describe('categoryCache', () => {
           [{ id: '1', parentId: null, path: 'a', name: 'A', nameUr: null, sortOrder: 0, isActive: true }]
         ),
       },
+      categoryPath: { findMany: async () => [{ path: 'old-a', category: { path: 'a' } }] },
       $queryRaw: async () => (calls.counts++, [{ id: '1', n: 4 }]),
     };
     return { db: db as unknown as Parameters<typeof categoryCache>[0], calls };
@@ -89,6 +90,8 @@ describe('categoryCache', () => {
     await cache.get();
     expect(calls).toEqual({ categories: 1, counts: 1 });
     expect(first.counts.get('1')).toBe(4);
+    // Old addresses of moved categories, so an unknown path is answered from memory.
+    expect(first.moved.get('old-a')).toBe('a');
     now = 60_001;
     await cache.get();
     expect(calls).toEqual({ categories: 2, counts: 2 });
@@ -113,11 +116,12 @@ describe('categoryCache', () => {
           return [];
         },
       },
+      categoryPath: { findMany: async () => [] },
       $queryRaw: async () => [],
     } as unknown as Parameters<typeof categoryCache>[0];
     const cache = categoryCache(db, 60_000, () => 0);
     await expect(cache.get()).rejects.toThrow('db down');
     fail = false;
-    await expect(cache.get()).resolves.toEqual({ visible: [], counts: new Map() });
+    await expect(cache.get()).resolves.toEqual({ visible: [], counts: new Map(), moved: new Map() });
   });
 });
