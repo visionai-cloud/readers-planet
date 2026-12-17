@@ -1,6 +1,7 @@
 import { formatPKR } from '@rp/shared';
 import { firstName, orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
+import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 lg:px-8">
+      <WhatsAppTopic topic={`I have a question about order ${orderLabel(order.number)}`} />
       <div className="flex flex-col gap-2">
         <h1 className="font-serif text-3xl leading-tight font-bold text-balance">
           {pending

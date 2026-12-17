@@ -81,6 +81,34 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   delivery fees by city. A zone with no cities covers every other city; there is at most one, each city is in one
   zone, and names are unique (`409 CONFLICT` naming the field). Checkout charges the zones as they are at once.
 
+- `GET /dashboard`: the admin's home: `today` (`{ orders, salesPaisa }`, Pakistan's day), `averageOrderPaisa` and
+  `returnedPercent` over 30 days, `daily` (14 days of `{ date, cod, online }`), `lowStock` (stocked editions with 3
+  copies or fewer, best sellers first) and `latest` (the 6 newest orders). Cancelled orders never count.
+
+### Store content (`/api/v1/admin`)
+
+Schemas: `@rp/shared/content`. Nothing here shows in the store until it is set or published.
+
+- `GET /settings`, `PUT /settings`: the store's details (registered name, NTN, support email, address, hours,
+  return days, social links). Blank is null; links must be `https://`.
+- `GET /pages`: every help page the store has a place for (`HELP_PAGES`), written or not. `PUT /pages/:slug`
+  (`{ title, body, isPublished }`): a page's text (the Markdown subset in `apps/web/lib/markdown.ts`); publishing
+  needs a body. An unknown slug is `404`.
+- `GET /book-requests?status=NEW|FOUND|UNAVAILABLE`: the 100 newest requests and `counts` by status.
+  `PATCH /book-requests/:id` (`{ status, staffNote }`).
+
+### Print on demand (`/api/v1/admin/print`)
+
+Schemas: `@rp/shared/print`.
+
+- `GET /print/settings`, `PUT /print/settings` (`{ isOpen, rates }`): the rates (`printRatesSchema`: paisa per page by
+  inside and paper, size multipliers in thousandths, binding and finish prices, page limits, discounts) and whether
+  the store shows print on demand. Opening needs rates (`400 RATES_REQUIRED`).
+- `GET /print/jobs?status=`: the 100 newest jobs and `counts` by stage. `GET /print/jobs/:id`: a job in full, with
+  15-minute links to its files. `PATCH /print/jobs/:id` (`{ status, finalPaisa?, message?, staffNote? }`): move it on
+  (`PRINT_MOVES`; others are `409 PRINT_JOB_CHANGED`) or, with the same status, change its notes. Asking for payment
+  needs a final price; asking for a fix needs a message; moving to printing records the payment.
+
 ### Catalog editing (`/api/v1/admin/catalog`)
 
 Request schemas: `@rp/shared/catalog-admin`. Money is integer paisa. Nothing is deleted: books and editions are hidden
@@ -144,6 +172,20 @@ counts follow at once; other storefront pages follow within a minute (their own 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
 
 ## Catalog (public, `cache-control: public, max-age=60`)
+
+### Store content and print on demand (public)
+
+- `GET /api/v1/store` (60 s): `{ settings, pages }`: the store's details and the published help pages' titles.
+- `GET /api/v1/pages/:slug` (60 s): a published help page, else `404`.
+- `POST /api/v1/book-requests` (`bookRequestSchema`; no-store): `201 { ok: true }`. 5 an hour per phone and 20 per
+  address, then `429 TOO_MANY_REQUESTS`.
+- `GET /api/v1/print` (60 s): `{ open, rates }`; rates only while open.
+- `POST /api/v1/print/jobs` (`printJobSchema`; no-store): priced on the server; `201 { number, token }`. The same
+  `requestId` again gives the same job. `409 PRINT_CLOSED` while closed; 5 an hour per phone, 20 per address.
+- `GET /api/v1/print/jobs/:number?token=`: the job as its customer sees it; `404` for a wrong number or secret.
+- `POST /api/v1/print/jobs/:number/files/interior|cover?token=`: the file's own bytes (inside pages: a PDF up to 50
+  MB; cover: PDF, JPEG or PNG up to 20 MB), into the private `print-files` bucket. Taken while the job's files can
+  change (`409 PRINT_JOB_CHANGED` after); a file sent to fix something sends the job back to be checked.
 
 ### Cart and checkout (`cache-control: no-store`, no sign-in)
 
@@ -259,6 +301,11 @@ Suggestions while typing (`q`: 2–100 characters): `{ works, authors }`. `works
 search, each `{ slug, title, titleUr, authors, edition }`. `authors`: up to 3 matching authors (AUTHOR role) with visible books,
 each `{ slug, name, nameUr, workCount }`, ranked by their closest name or spelling. Skips the count query, so it
 stays cheap per keystroke.
+
+### `GET /api/v1/contributors`
+
+Authors A–Z: `{ authors: [{ slug, name, nameUr, workCount }] }`, every person with a visible book as author, by
+name (up to 5,000).
 
 ### `GET /api/v1/contributors/:slug`
 

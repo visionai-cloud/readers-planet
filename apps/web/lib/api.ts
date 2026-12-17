@@ -1,5 +1,8 @@
 import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
+import type { PaymentMethods } from '@rp/shared/payments';
+import type { CustomerPrintJob, PrintOffer } from '@rp/shared/print';
+import { storeSettingsSchema, type HelpPage, type StoreContent } from '@rp/shared/content';
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
@@ -101,8 +104,50 @@ export const getNavCategories = cache(
   async () => (await optional(getCategories().then(browsableCategories), 'categories for navigation')) ?? [],
 );
 
+/** No store details and no published pages: what the store shows when the API can't say. */
+export const NO_STORE_CONTENT: StoreContent = { settings: storeSettingsSchema.parse({}), pages: [] };
+
+/**
+ * The store's details and published help pages, for the header, footer and homepage. Without them (the API failing)
+ * those parts are left out rather than failing the page. Memoized per request.
+ */
+export const getStoreContent = cache(
+  async () => (await optional(apiGet<StoreContent>('v1/store'), 'store details')) ?? NO_STORE_CONTENT,
+);
+
+/** How the shop takes payment besides cash on delivery (its bank accounts); none when the API fails. */
+export const getPaymentMethods = cache(
+  async () => (await optional(apiGet<PaymentMethods>('v1/payment-methods'), 'payment methods')) ?? { bankAccounts: [] },
+);
+
+/** Whether print on demand is open, and its rates; closed when the API can't say (its links stay hidden). */
+export const getPrintOffer = cache(
+  async () => (await optional(apiGet<PrintOffer>('v1/print'), 'print on demand')) ?? { open: false, rates: null },
+);
+
+/** A print job, by its link: never cached (it changes as staff work on it, and is private). Null when not found. */
+export async function getPrintJob(number: number, token: string, { fetchImpl = fetch } = {}) {
+  await connection();
+  const res = await fetchImpl(apiUrl(`v1/print/jobs/${number}?${new URLSearchParams({ token })}`, { server: true }), {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (res.status === 404 || res.status === 400) return null;
+  if (!res.ok) throw await apiErrorOf(res);
+  return (await res.json()) as CustomerPrintJob;
+}
+
+export const getHelpPage = cache((slug: string) => apiGet<HelpPage>(`v1/pages/${encodeURIComponent(slug)}`));
+
 // Memoized per request, so a page and its generateMetadata share one call.
 export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${encodeURIComponent(slug)}`));
+/** Every author with a book on the store, A to Z. */
+export const getAuthors = () =>
+  apiGet<{ authors: { slug: string; name: string; nameUr: string | null; workCount: number }[] }>(
+    'v1/contributors',
+  ).then((r) => r.authors);
+
 export const getContributor = cache((slug: string) =>
   apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),
 );

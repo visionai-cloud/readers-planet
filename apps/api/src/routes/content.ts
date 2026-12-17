@@ -1,0 +1,27 @@
+import type { PrismaClient } from '@rp/db';
+import { bookRequestSchema } from '@rp/shared/content';
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { addressKey } from '../client-address';
+import { publishedPage, storeContent, takeBookRequest } from '../content/content';
+
+/**
+ * The store's own content, under /api/v1: its details and published help pages (cached a minute, like the catalog),
+ * and the request-a-book form.
+ */
+export const contentRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
+  app.get('/store', async (_request, reply) =>
+    reply.header('cache-control', 'public, max-age=60').send(await storeContent(db)),
+  );
+
+  app.get('/pages/:slug', { schema: { params: z.object({ slug: z.string().max(60) }) } }, async (request, reply) => {
+    const page = await publishedPage(db, (request.params as { slug: string }).slug);
+    if (!page) return reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Page not found' } });
+    return reply.header('cache-control', 'public, max-age=60').send(page);
+  });
+
+  app.post('/book-requests', { schema: { body: bookRequestSchema } }, async (request, reply) => {
+    await takeBookRequest(db, request.body as Parameters<typeof takeBookRequest>[1], addressKey(request.ip));
+    return reply.status(201).header('cache-control', 'no-store').send({ ok: true });
+  });
+};

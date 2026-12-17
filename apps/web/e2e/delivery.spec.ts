@@ -3,7 +3,7 @@ import { watchForErrors } from './errors';
 
 test('the delivery page, from the footer, shows the rates staff set for each zone', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Delivery', exact: true }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Delivery and charges', exact: true }).click();
   await expect(page).toHaveURL(/\/delivery$/);
   // A clean load of the page itself (the home page's sample covers have no images in the e2e store).
   const errors = watchForErrors(page);

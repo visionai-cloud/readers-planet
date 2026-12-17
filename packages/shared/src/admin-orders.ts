@@ -162,6 +162,22 @@ export interface AdminOrderList {
   counts: { toConfirm: number; toVerify: number; awaitingPayment: number; toShip: number; shipped: number };
 }
 
+/** GET /api/v1/admin/dashboard: how the shop is doing, for the admin's home. Cancelled orders never count. */
+export interface AdminDashboard {
+  /** Orders placed today (Pakistan time), and what they come to. */
+  today: { orders: number; salesPaisa: number };
+  /** The average order over the last 30 days; null with none. */
+  averageOrderPaisa: number | null;
+  /** Of the orders sent in the last 30 days, the share the courier brought back (percent, one decimal); null with none. */
+  returnedPercent: number | null;
+  /** Orders placed on each of the last 14 days, oldest first: cash on delivery, and paid ahead. */
+  daily: { date: string; cod: number; online: number }[];
+  /** Stocked editions down to 3 copies or fewer, the best sellers first. */
+  lowStock: { editionId: string; workId: string; title: string; label: string; stockQty: number; sold7: number }[];
+  /** The newest orders. */
+  latest: AdminOrderSummary[];
+}
+
 export interface AdminOrder extends AdminOrderSummary {
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };

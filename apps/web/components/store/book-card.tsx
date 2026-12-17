@@ -1,24 +1,43 @@
 import { formatPKR } from '@rp/shared';
 import type { WorkCard } from '@rp/shared/catalog';
+import { ratingLabel } from '@rp/shared/content';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { editionLabel } from '@/lib/edition';
 import { authorHref, bookHref } from '@/lib/routes';
 import { stockStatus, type StockTone } from '@/lib/stock';
+import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
+import { CardAction } from './card-action';
 
 const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
 
+/** Five stars, filled to the nearest whole one (the number beside them is exact). */
+const stars = (hundredths: number) => {
+  const full = Math.round(hundredths / 100);
+  return '★'.repeat(full) + '☆'.repeat(5 - full);
+};
+
 /**
- * A book in a shelf or listing: cover on its shelf line, title, authors, edition, price and stock. `eager` for cards in
- * the first screen of a list: their covers load at once, with high priority (the page's largest paint), not lazily.
+ * A book in a shelf or listing: cover on its shelf line, title, authors, Goodreads rating, edition (desktop), price,
+ * stock, and the button to add it to the cart. `eager` for cards in the first screen of a list: their covers load at
+ * once, with high priority (the page's largest paint), not lazily.
  */
 export function BookCard({ book, eager = false }: { book: WorkCard; eager?: boolean }) {
   const href = bookHref(book.slug);
   const { edition } = book;
   const { price } = edition;
   const stock = stockStatus(edition.availability);
+  const author = book.authors[0]?.name;
+  const { whatsapp } = storeConfig();
+  const notifyHref =
+    whatsapp &&
+    whatsappHref(
+      whatsapp,
+      whatsappText(`please tell me when ${book.title}${author ? ` by ${author}` : ''} is back in stock`),
+    );
+  const rating = book.rating && ratingLabel(book.rating);
 
   return (
     <article className="flex min-w-0 flex-col">
@@ -56,7 +75,23 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
             ))}
           </p>
         )}
-        <p className="text-[13px] text-ink-3">{editionLabel(edition.format, edition.languageCode)}</p>
+        <p className="hidden text-[13px] text-faint lg:block">{editionLabel(edition.format, edition.languageCode)}</p>
+        {book.rating && rating && (
+          <p className="flex items-center gap-1.5 text-xs text-ink-2 lg:text-[13px]">
+            <span aria-hidden className="text-star lg:hidden">
+              ★
+            </span>
+            <span aria-hidden className="hidden tracking-[1px] text-star lg:inline">
+              {stars(book.rating.rating)}
+            </span>
+            <span aria-hidden>
+              {rating.value} <span className="text-ink-3">({book.rating.count.toLocaleString('en')})</span>
+            </span>
+            <span className="sr-only">
+              Rated {rating.value} out of 5 from {rating.count}
+            </span>
+          </p>
+        )}
         <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
           <span className="text-base font-extrabold lg:text-[17px]">{formatPKR(price.pricePaisa)}</span>
           {price.wasPaisa != null && (
@@ -71,6 +106,12 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
           <span aria-hidden className={cn('mt-[5px] size-[7px] shrink-0 rounded-full', DOT[stock.tone])} />
           {stock.label}
         </p>
+        <CardAction
+          editionId={edition.id}
+          title={book.title}
+          state={edition.availability.state}
+          notifyHref={notifyHref}
+        />
       </div>
     </article>
   );

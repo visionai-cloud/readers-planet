@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addToCart, cartCount, readCart, removeFromCart, setQuantity, tryAddToCart } from './cart';
+import { addCopies, addToCart, cartCount, readCart, removeFromCart, setQuantity, tryAddToCart } from './cart';
 
 const A = '0190f1e6-7b5c-7cc0-8000-00000000000a';
 const B = '0190f1e6-7b5c-7cc0-8000-00000000000b';
@@ -73,5 +73,28 @@ describe('tryAddToCart', () => {
       quantity: 1,
     }));
     expect(tryAddToCart(full, A)).toEqual({ cart: full, outcome: 'cart-full' });
+  });
+});
+
+describe('addCopies', () => {
+  const A = '00000000-0000-4000-8000-000000000001';
+  const B = '00000000-0000-4000-8000-000000000002';
+
+  it('adds the copies chosen, up to 10 of a book', () => {
+    expect(addCopies([], A, 3)).toEqual({ cart: [{ editionId: A, quantity: 3 }], added: 3, outcome: 'added' });
+    expect(addCopies([{ editionId: A, quantity: 8 }], A, 5)).toEqual({
+      cart: [{ editionId: A, quantity: 10 }],
+      added: 2,
+      outcome: 'most-copies',
+    });
+    expect(addCopies([{ editionId: A, quantity: 10 }], A, 1).outcome).toBe('most-copies');
+  });
+
+  it('leaves a full cart as it is', () => {
+    const full = Array.from({ length: 30 }, (_, i) => ({
+      editionId: `00000000-0000-4000-8000-${String(i + 10).padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    expect(addCopies(full, B, 1)).toEqual({ cart: full, added: 0, outcome: 'cart-full' });
   });
 });

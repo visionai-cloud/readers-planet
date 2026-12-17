@@ -55,9 +55,9 @@ export const adminSend = <T = unknown>(
   fetchImpl: typeof fetch = fetch,
 ) => adminApi<T>(method, `catalog/${path}`, body, fetchImpl);
 
-/** Any change through the admin API (/api/v1/admin/…): orders, delivery zones. JSON in, as for the catalog. */
+/** Any change through the admin API (/api/v1/admin/…): orders, delivery zones, settings. JSON in, as for the catalog. */
 export const adminApi = <T = unknown>(
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: object,
   fetchImpl: typeof fetch = fetch,

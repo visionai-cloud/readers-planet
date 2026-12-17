@@ -6,12 +6,14 @@ import { errorHandler, notFoundHandler, type ReportError } from './errors';
 import { redactSecrets } from '@rp/shared/telemetry';
 import { categoryCache, type CategoryCache } from './catalog/categories';
 import type { CoverStore } from './catalog/covers';
-import type { ReceiptStore } from './storage';
+import type { PrintFileStore, ReceiptStore } from './storage';
 import { adminRoutes, staffGuard } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
 import { checkoutRoutes } from './routes/checkout';
+import { contentRoutes } from './routes/content';
 import { healthRoutes } from './routes/health';
+import { printRoutes } from './routes/print';
 
 export interface AppDeps {
   db: PrismaClient;
@@ -27,6 +29,8 @@ export interface AppDeps {
   covers?: CoverStore;
   /** Where bank-transfer receipts go (config: receiptStore). Without one, receipts answer 503. */
   receipts?: ReceiptStore;
+  /** Where customers' print files go (config: printFileStore). Without one, uploads answer 503. */
+  printFiles?: PrintFileStore;
   /** Sends server errors on (Sentry, when configured: see sentry.ts). */
   reportError?: ReportError;
 }
@@ -40,6 +44,7 @@ export function buildApp({
   trustProxy = false,
   covers,
   receipts,
+  printFiles,
   logStream,
   reportError,
 }: AppDeps): FastifyInstance {
@@ -79,11 +84,13 @@ export function buildApp({
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
   app.register(checkoutRoutes, { prefix: '/api/v1', db, categories, secret: authSettings.secret, receipts });
+  app.register(contentRoutes, { prefix: '/api/v1', db });
+  app.register(printRoutes, { prefix: '/api/v1', db, secret: authSettings.secret, files: printFiles });
 
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
-  app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers, receipts });
+  app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers, receipts, printFiles });
   return app;
 }
 

@@ -3,10 +3,17 @@ import type { AdminOrderList, OrderView } from '@rp/shared/admin-orders';
 import { orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Badge } from '@/components/admin/badge';
 import { OrderStatusLabel } from '@/components/admin/orders/order-status';
-import { inputClass } from '@/components/forms/fields';
 import { buttonVariants } from '@/components/ui/button';
-import { ordersApiPath, ordersHref, orderTime, parseOrdersQuery } from '@/lib/admin-orders';
+import {
+  deliveryBadge,
+  ordersApiPath,
+  ordersHref,
+  orderTime,
+  parseOrdersQuery,
+  paymentBadge,
+} from '@/lib/admin-orders';
 import { adminGet } from '@/lib/admin-session';
 import type { SearchParams } from '@/lib/listing';
 import { cn } from '@/lib/utils';
@@ -36,38 +43,44 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const query = parseOrdersQuery(await searchParams);
   const list = await adminGet<AdminOrderList>(ordersApiPath(query));
 
+  const first = (list.page - 1) * 50 + 1;
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-serif text-3xl font-bold text-balance">Orders</h1>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <h1 className="font-serif text-[28px] font-bold text-balance">Orders</h1>
+        <p className="text-sm text-ink-3">
+          Each list below is a work queue. Payment and delivery are tracked separately.
+        </p>
+      </div>
 
-      <nav aria-label="Order lists" className="-mx-4 overflow-x-auto px-4">
-        <ul className="flex gap-1 border-b border-line">
-          {TABS.map((t) => {
-            const current = t.view === query.view;
-            return (
-              <li key={t.view}>
-                <Link
-                  href={ordersHref({ view: t.view, q: query.q })}
-                  aria-current={current ? 'page' : undefined}
-                  className="flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-2 hover:text-ink aria-[current=page]:border-marigold aria-[current=page]:text-ink"
-                >
-                  {t.label}
-                  {t.count && (
-                    <span className="rounded-full bg-soft px-2 text-xs leading-5 tabular-nums">
-                      {list.counts[t.count]}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <section aria-label="Orders" className="overflow-hidden rounded-xl border border-line bg-surface">
+        <nav aria-label="Order lists" className="overflow-x-auto px-3">
+          <ul className="flex gap-1 border-b border-line">
+            {TABS.map((t) => {
+              const current = t.view === query.view;
+              return (
+                <li key={t.view}>
+                  <Link
+                    href={ordersHref({ view: t.view, q: query.q })}
+                    aria-current={current ? 'page' : undefined}
+                    className="-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-marigold aria-[current=page]:text-ink"
+                  >
+                    {t.label}
+                    {t.count && (
+                      <span className="rounded-full bg-soft px-2 text-xs leading-5 tabular-nums">
+                        {list.counts[t.count]}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
-      <form method="get" action="/admin/orders" role="search" className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="view" value={query.view} />
-        <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-1.5">
-          <label htmlFor="q" className="text-sm font-bold">
+        <form method="get" action="/admin/orders" role="search" className="flex flex-wrap items-center gap-2 p-3">
+          <input type="hidden" name="view" value={query.view} />
+          <label htmlFor="q" className="sr-only">
             Search
           </label>
           <input
@@ -75,106 +88,147 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             name="q"
             type="search"
             defaultValue={query.q}
-            placeholder="Order number, phone or name…"
+            placeholder="Order no., name or phone…"
+            spellCheck={false}
             maxLength={100}
-            className={inputClass}
+            className="h-11 w-full max-w-[320px] min-w-0 flex-1 rounded-lg border border-input bg-surface px-2.5 text-base lg:h-[38px] lg:text-sm"
           />
-        </div>
-        <button type="submit" className={buttonVariants({ variant: 'dark' })}>
-          Search
-        </button>
-        {query.q && (
-          <Link href={ordersHref({ view: query.view })} className={buttonVariants({ variant: 'link' })}>
-            Clear
-          </Link>
-        )}
-      </form>
-
-      {list.items.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
-          <p className="font-semibold">
-            {list.total > 0
-              ? 'No orders on this page.'
-              : query.q
-                ? `No orders match “${query.q}” here.`
-                : EMPTY[query.view]}
-          </p>
-          {list.total > 0 && (
-            <Link
-              href={ordersHref({ ...query, page: 1 })}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Go to the first page
+          <button
+            type="submit"
+            className="inline-flex h-11 items-center rounded-lg bg-ink px-3.5 text-sm font-bold text-surface hover:bg-ink-2 lg:h-[38px]"
+          >
+            Search
+          </button>
+          {query.q && (
+            <Link href={ordersHref({ view: query.view })} className="px-2 text-sm font-semibold underline">
+              Clear
             </Link>
           )}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-ink-3">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Order</th>
-                <th className="px-3 py-2.5 font-semibold">Customer</th>
-                <th className="hidden px-3 py-2.5 font-semibold md:table-cell">City</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                <th className="px-4 py-2.5 font-semibold">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.items.map((o) => (
-                <tr key={o.id} className="border-b border-line align-top last:border-b-0">
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/orders/${o.id}`}
-                      className="font-bold whitespace-nowrap tabular-nums underline-offset-4 hover:underline"
-                      translate="no"
-                    >
-                      {orderLabel(o.number)}
-                    </Link>
-                    <span className="block text-ink-3">{orderTime(o.placedAt)}</span>
-                  </td>
-                  <td className="px-3 py-3">
-                    <span className="font-semibold break-words">{o.customerName}</span>
-                    <span className="block text-ink-3 tabular-nums">{formatPakistaniMobile(o.phone)}</span>
-                  </td>
-                  <td className="hidden px-3 py-3 md:table-cell">{o.city}</td>
-                  <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">
-                    {formatPKR(o.totalPaisa)}
-                    <span className="block text-ink-3">{o.itemCount === 1 ? '1 book' : `${o.itemCount} books`}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <OrderStatusLabel order={o} />
-                  </td>
+        </form>
+
+        {list.items.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 border-t border-line p-5">
+            <p className="font-semibold">
+              {list.total > 0
+                ? 'No orders on this page.'
+                : query.q
+                  ? `No orders match “${query.q}” here.`
+                  : EMPTY[query.view]}
+            </p>
+            {list.total > 0 && (
+              <Link
+                href={ordersHref({ ...query, page: 1 })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                Go to the first page
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-left text-sm">
+              <thead className="border-y border-line bg-[#f7f8fa] text-xs text-ink-2">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-bold">
+                    Order
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-bold">
+                    Customer
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-bold">
+                    City
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-bold">
+                    Items
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-bold">
+                    Total
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-bold">
+                    Payment
+                  </th>
+                  <th scope="col" className="px-3 py-2.5 font-bold">
+                    Delivery
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-bold">
+                    State
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {list.items.map((o) => {
+                  const pay = paymentBadge(o);
+                  const ship = deliveryBadge(o);
+                  return (
+                    <tr key={o.id} className="border-b border-line align-top last:border-b-0">
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/admin/orders/${o.id}`}
+                          className="font-bold whitespace-nowrap tabular-nums underline underline-offset-2"
+                          translate="no"
+                        >
+                          {orderLabel(o.number)}
+                        </Link>
+                        <span className="block text-xs text-ink-3">{orderTime(o.placedAt)}</span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="font-semibold break-words">{o.customerName}</span>
+                        <span className="block text-xs text-ink-3 tabular-nums">{formatPakistaniMobile(o.phone)}</span>
+                      </td>
+                      <td className="px-3 py-3">{o.city}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{o.itemCount}</td>
+                      <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
+                        {formatPKR(o.totalPaisa)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="block">{pay.method}</span>
+                        <Badge tone={pay.tone}>{pay.label}</Badge>
+                      </td>
+                      <td className="px-3 py-3">
+                        <Badge tone={ship.tone}>{ship.label}</Badge>
+                      </td>
+                      <td className="px-4 py-3">
+                        <OrderStatusLabel order={o} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {list.pageCount > 1 && (
-        <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
-          {list.page > 1 && (
-            <Link
-              href={ordersHref({ ...query, page: list.page - 1 })}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-            >
-              Previous
-            </Link>
-          )}
-          <span className="text-sm text-ink-2">
-            Page {list.page} of {list.pageCount}
-          </span>
-          {list.page < list.pageCount && (
-            <Link
-              href={ordersHref({ ...query, page: list.page + 1 })}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Next
-            </Link>
-          )}
-        </nav>
-      )}
+        {list.total > 0 && (
+          <nav
+            aria-label="Pages"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3"
+          >
+            <span className="text-sm text-ink-3">
+              Showing {first}–{first + list.items.length - 1} of {list.total}
+            </span>
+            {list.pageCount > 1 && (
+              <span className="flex gap-2">
+                {list.page > 1 && (
+                  <Link
+                    href={ordersHref({ ...query, page: list.page - 1 })}
+                    className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                  >
+                    Previous
+                  </Link>
+                )}
+                {list.page < list.pageCount && (
+                  <Link
+                    href={ordersHref({ ...query, page: list.page + 1 })}
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    Next
+                  </Link>
+                )}
+              </span>
+            )}
+          </nav>
+        )}
+      </section>
     </div>
   );
 }

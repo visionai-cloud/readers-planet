@@ -21,14 +21,27 @@
   --color-marigold-soft: #fff4dc;
   --color-marigold-ink: #8a5a00;
   --color-ok: #1e7b4f;
+  --color-ok-soft: #e3f1ea;
+  --color-ok-ink: #14603a;
   --color-warn: #9a5c00;
   --color-bad: #a32019;
+  --color-bad-soft: #fbe7e5;
   --color-pre: #2457a6;
+  --color-info: #1d4a8f;
+  --color-info-soft: #e3edfb;
   --color-whatsapp: #17804a;
   --color-shelf: #e8e1d3;
+  --color-star: #c98a0b;
+  --color-on-dark: #e6e9f0;
   --color-on-dark-2: #c9d0dd;
+  --color-marigold-light: #f2c66b;
   --color-focus: #a47020;
   --color-on-dark-border: #8c96ab;
+  /* The admin's sidebar and page background (design/admin/assets/admin.css). */
+  --color-side: #121a2b;
+  --color-side-ink: #c9d0dd;
+  --color-side-muted: #8a93a6;
+  --color-admin-bg: #f4f5f8;
 
   --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: var(--font-literata), Georgia, serif;
@@ -36,6 +49,14 @@
 
   /* MASTER.md motion: sheets, drawers and press feedback. */
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The cart count pops when a book is added. */
+  --animate-bump: bump 0.45s var(--ease-spring);
+
+  @keyframes bump {
+    35% {
+      transform: scale(1.35);
+    }
+  }
 }
 
 @layer base {
@@ -46,6 +67,13 @@
     @media (width >= 64rem) {
       scroll-padding-top: 0;
     }
+    /* No grey flash over the press feedback, and no double-tap zoom delay. */
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  /* A bar fixed at the foot of the phone screen (buy bar, cart and checkout totals): focus stops above it. */
+  html[data-buybar] {
+    scroll-padding-bottom: 6rem;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

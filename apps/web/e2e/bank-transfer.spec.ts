@@ -38,7 +38,7 @@ test('staff add the shop’s bank account', async ({ page }) => {
 
 test('a shopper pays by bank transfer and sends the receipt', async ({ page }) => {
   await page.goto('/books/atomic-habits');
-  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
   await page.goto('/checkout');
   await page.getByLabel('Mobile number').fill(`03${String(run).slice(-9)}`);
   await page.getByLabel('Full name').fill('E2E bank shopper');
@@ -93,7 +93,7 @@ test('a bank account hidden during checkout stops being offered, and the shopper
   page,
 }) => {
   await page.goto('/books/atomic-habits');
-  await page.getByRole('button', { name: 'Add to cart' }).click();
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
   await page.goto('/checkout');
   await page.getByLabel('Mobile number').fill(`03${String(run + 1).slice(-9)}`);
   await page.getByLabel('Full name').fill('E2E bank shopper, hidden account');

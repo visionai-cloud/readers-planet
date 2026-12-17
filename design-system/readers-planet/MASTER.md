@@ -37,12 +37,23 @@ Page-specific rules, when needed, go in `pages/<page>.md` and override this file
 | `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
 | `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
 | `ok` | `#1E7B4F` | In stock, success | 5.25:1 on white |
+| `ok-soft` | `#E3F1EA` | Background of a confirmed button (Added) | |
+| `ok-ink` | `#14603A` | Text on `ok-soft` | 6.53:1 on ok-soft |
 | `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
 | `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
+| `bad-soft` | `#FBE7E5` | Background of the sale badge on a book page | 6.36:1 for bad on it |
 | `pre` | `#2457A6` | Pre-order dot (beside its label) | 7.03:1 on white |
+| `info` / `info-soft` | `#1D4A8F` / `#E3EDFB` | Admin badges for states in progress (with the courier, receipt sent) | 7.32:1 |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
 | `shelf` | `#E8E1D3` | The shelf line under covers (decorative) | |
+| `star` | `#C98A0B` | Rating stars (decorative: the number beside them is the information) | 2.85:1 on paper |
+| `on-dark` | `#E6E9F0` | Text on the header strip and footer | 13.39:1 on ink |
+| `marigold-light` | `#F2C66B` | Links on the header strip (Track order) | 10.12:1 on ink |
 | `on-dark-2` | `#C9D0DD` | Secondary text on `ink` (hero, footer) | 10.50:1 on ink |
+| `side` | `#121A2B` | The admin's sidebar | |
+| `side-ink` | `#C9D0DD` | Links in the admin’s sidebar | 11.21:1 on side |
+| `side-muted` | `#8A93A6` | Group names in the admin’s sidebar | 5.63:1 on side |
+| `admin-bg` | `#F4F5F8` | The admin's page background | |
 | `on-dark-border` | `#8C96AB` | Borders of ghost buttons on `ink` surfaces | 5.47:1 on ink |
 | `focus` | `#A47020` | Focus outline on every surface except marigold fills | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink; only 2.30:1 on marigold |
 

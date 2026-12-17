@@ -223,6 +223,7 @@ describe('the book form', () => {
     slug: 'atomic-habits',
     title: 'Atomic Habits',
     titleUr: null,
+    goodreads: null,
     originalLanguage: 'en',
     description: 'Small habits.',
     isActive: true,
@@ -248,7 +249,27 @@ describe('the book form', () => {
         isActive: true,
         contributors: [{ contributorId: C1, role: 'AUTHOR' }],
         categories: { primary: K1, others: [K2] },
+        goodreads: null,
       },
+    });
+  });
+
+  it('reads the Goodreads rating as typed there (4.27, 48,210), both or neither', () => {
+    const rated = workFromForm({ ...workToForm(work), goodreadsRating: '4.27', goodreadsCount: '48,210' });
+    expect(rated.ok && rated.data.goodreads).toEqual({ rating: 427, count: 48_210 });
+    expect(workToForm({ ...work, goodreads: { rating: 380, count: 12 } })).toMatchObject({
+      goodreadsRating: '3.80',
+      goodreadsCount: '12',
+    });
+    const whole = workFromForm({ ...workToForm(work), goodreadsRating: '4', goodreadsCount: '7' });
+    expect(whole.ok && whole.data.goodreads).toEqual({ rating: 400, count: 7 });
+    expect(workFromForm({ ...workToForm(work), goodreadsRating: '4.2', goodreadsCount: '' })).toEqual({
+      ok: false,
+      errors: { goodreadsCount: 'Enter how many ratings, or clear the rating too' },
+    });
+    expect(workFromForm({ ...workToForm(work), goodreadsRating: '5.3', goodreadsCount: '10' })).toEqual({
+      ok: false,
+      errors: { goodreadsRating: 'Enter the rating as Goodreads shows it, from 0 to 5, like 4.27' },
     });
   });
 
@@ -264,6 +285,7 @@ describe('the book form', () => {
       isActive: true,
       contributors: [],
       categories: null,
+      goodreads: null,
     });
   });
 

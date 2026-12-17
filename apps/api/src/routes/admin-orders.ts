@@ -14,6 +14,7 @@ import {
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { bankAccountInputSchema, type BankAccountInput } from '@rp/shared/payments';
+import { dashboard } from '../orders/dashboard';
 import { ApiProblem } from '../errors';
 import {
   bankAccounts,
@@ -60,6 +61,7 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
   );
 
   app.get('/orders/counts', async () => orderCounts(db));
+  app.get('/dashboard', async () => dashboard(db));
 
   app.get('/orders/:id', { schema: { params: idParams } }, async (request) => {
     const order = await getOrder(db, (request.params as Id).id);

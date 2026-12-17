@@ -1,6 +1,15 @@
 import type { AVAILABILITY_FILTERS, ListSort } from '@rp/shared/catalog';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { authorHref, bookHref, booksHref, categoryHref, searchHref, type ListingFilter } from './routes';
+import {
+  authorHref,
+  bookHref,
+  booksHref,
+  categoryHref,
+  helpHref,
+  SALE_HREF,
+  searchHref,
+  type ListingFilter,
+} from './routes';
 
 describe('storefront URLs', () => {
   it('links books, authors and categories by slug or path', () => {
@@ -28,5 +37,12 @@ describe('storefront URLs', () => {
   it('encodes search terms, including Urdu', () => {
     expect(searchHref('atomic habits')).toBe('/search?q=atomic+habits');
     expect(searchHref('پیر کامل')).toBe('/search?q=' + new URLSearchParams({ q: 'پیر کامل' }).toString().slice(2));
+  });
+});
+
+describe('store page links', () => {
+  it('build help page and sale links', () => {
+    expect(helpHref('returns')).toBe('/help/returns');
+    expect(SALE_HREF).toBe('/books?sale=true');
   });
 });

@@ -62,3 +62,20 @@ export function tryAddToCart(
   if (quantity == null && cart.length >= MAX_CART_LINES) return { cart, outcome: 'cart-full' };
   return { cart: addToCart(cart, editionId), outcome: 'added' };
 }
+
+/**
+ * Adding several copies of a book (the book page's quantity), up to 10 in the cart: how many were added, and why
+ * none or fewer were (the most copies already, or a full cart).
+ */
+export function addCopies(
+  cart: CartItem[],
+  editionId: string,
+  copies: number,
+): { cart: CartItem[]; added: number; outcome: 'added' | 'most-copies' | 'cart-full' } {
+  const have = quantityOf(cart, editionId);
+  if (have == null && cart.length >= MAX_CART_LINES) return { cart, added: 0, outcome: 'cart-full' };
+  const added = Math.min(Math.max(1, Math.floor(copies)), MAX_QUANTITY - (have ?? 0));
+  if (added <= 0) return { cart, added: 0, outcome: 'most-copies' };
+  const next = have == null ? [...cart, { editionId, quantity: added }] : setQuantity(cart, editionId, have + added);
+  return { cart: next, added, outcome: added < copies ? 'most-copies' : 'added' };
+}

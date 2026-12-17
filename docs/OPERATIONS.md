@@ -87,7 +87,8 @@ Content-Security-Policy, it must allow `static.cloudflareinsights.com` and `clou
 | VPS | The hosting provider's automatic backups or snapshots | Per provider | Often about 20% of the server's price |
 
 **Not yet covered:**
-- Storage files: book covers and bank receipts in Supabase Storage. The database backups don't include them.
+- Storage files: book covers, bank receipts and print files in Supabase Storage. The database backups don't include
+  them. Create the private `print-files` bucket (like `receipts`) before opening print on demand.
 - Receipts are payment records. Copying the `receipts` bucket off Supabase comes with the deploy work.
 
 **Nightly copy:** cron on the VPS, at 03:00 Pakistan time, using the Postgres 17 image (which has `pg_dump`):

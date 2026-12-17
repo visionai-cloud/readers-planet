@@ -158,6 +158,35 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
           maxLength={10_000}
           rows={6}
         />
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-bold">Goodreads rating (optional)</legend>
+          <p className="text-[13px] text-ink-3">
+            Copy both numbers from the book’s Goodreads page. Shown with the stars on the book and its cards, with a
+            link to read the reviews there.
+          </p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              id="goodreadsRating"
+              label="Average rating"
+              hint="Like 4.27"
+              inputMode="decimal"
+              value={form.goodreadsRating}
+              onChange={(e) => set('goodreadsRating', e.target.value)}
+              error={errors.goodreadsRating}
+              maxLength={4}
+            />
+            <TextField
+              id="goodreadsCount"
+              label="Number of ratings"
+              hint="Like 48,210"
+              inputMode="numeric"
+              value={form.goodreadsCount}
+              onChange={(e) => set('goodreadsCount', e.target.value)}
+              error={errors.goodreadsCount}
+              maxLength={13}
+            />
+          </div>
+        </fieldset>
         <CheckboxField
           id="isActive"
           label="Show on the store"

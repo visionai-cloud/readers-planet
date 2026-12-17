@@ -54,6 +54,7 @@ export default async function CategoryPage(props: Props) {
       <ListingView
         basePath={categoryHref(path)}
         title={category.name}
+        topic={`I’m looking for a book in ${category.name}`}
         titleUr={category.nameUr}
         trail={trail}
         listing={listing}

@@ -1,0 +1,92 @@
+import type { HelpSlug, StoreContent } from '@rp/shared/content';
+import { booksHref, CATEGORIES_HREF, helpHref, PRINT_HREF, REQUEST_BOOK_HREF } from './routes';
+
+// The footer's links, from the design (design/customer/assets/store.js and desktop/src/SiteFooter.dc.html). The store's
+// own pages are always linked; a help or policy page only once staff publish it, so no link leads to an empty page.
+
+export interface SiteLink {
+  label: string;
+  href: string;
+}
+
+type Entry = SiteLink | { page: HelpSlug; label?: string };
+
+const DELIVERY: SiteLink = { label: 'Delivery and charges', href: '/delivery' };
+const TRACK: SiteLink = { label: 'Track your order', href: '/track' };
+const REQUEST: SiteLink = { label: 'Request a book', href: REQUEST_BOOK_HREF };
+const PRINT: SiteLink = { label: 'Print on demand', href: PRINT_HREF };
+
+/** The phone footer: one list, in the design's order. */
+const PHONE: Entry[] = [
+  { page: 'about' },
+  { page: 'contact' },
+  DELIVERY,
+  { page: 'payment-methods' },
+  TRACK,
+  { page: 'returns' },
+  { page: 'cancel-an-order' },
+  REQUEST,
+  PRINT,
+  { page: 'faq' },
+  { page: 'privacy' },
+  { page: 'terms' },
+  { page: 'careers' },
+];
+
+/** The desktop footer's columns. A column with nothing to link is left out. */
+const COLUMNS: { title: string; links: Entry[] }[] = [
+  {
+    title: 'Shop',
+    links: [
+      { label: 'All categories', href: CATEGORIES_HREF },
+      { label: 'New releases', href: booksHref() },
+      { label: 'Bestsellers', href: booksHref({ sort: 'bestselling' }) },
+      { label: 'Urdu books', href: booksHref({ language: ['ur'] }) },
+    ],
+  },
+  {
+    title: 'Help',
+    links: [
+      { page: 'faq', label: 'Help and FAQ' },
+      DELIVERY,
+      TRACK,
+      { page: 'returns' },
+      { page: 'payment-methods' },
+      { page: 'cancel-an-order' },
+      { page: 'contact' },
+    ],
+  },
+  {
+    title: 'Services',
+    links: [PRINT, { label: 'Price calculator', href: `${PRINT_HREF}#price` }, REQUEST],
+  },
+  {
+    title: 'About',
+    links: [{ page: 'about' }, { page: 'our-shop' }, { page: 'careers' }, { page: 'publish-with-us' }],
+  },
+  {
+    title: 'Legal',
+    links: [{ page: 'terms' }, { page: 'privacy' }, { page: 'returns', label: 'Refund policy' }],
+  },
+];
+
+/** `print`: whether print on demand is open (its links are left out until it is). */
+export function footerLinks(pages: StoreContent['pages'], { print }: { print: boolean }) {
+  const titles = new Map(pages.map((p) => [p.slug, p.title]));
+  const resolve = (entries: Entry[]): SiteLink[] =>
+    entries.flatMap((e) => {
+      if (!('page' in e)) return print || !e.href.startsWith(PRINT_HREF) ? [e] : [];
+      const title = titles.get(e.page);
+      return title ? [{ label: e.label ?? title, href: helpHref(e.page) }] : [];
+    });
+  return {
+    phone: resolve(PHONE),
+    columns: COLUMNS.map((c) => ({ title: c.title, links: resolve(c.links) })).filter((c) => c.links.length > 0),
+  };
+}
+
+/** The header's Help link: the FAQ once published, else the contact page, else none. */
+export function helpLink(pages: StoreContent['pages']): string | null {
+  const slugs = new Set(pages.map((p) => p.slug));
+  return slugs.has('faq') ? helpHref('faq') : slugs.has('contact') ? helpHref('contact') : null;
+}

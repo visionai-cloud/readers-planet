@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AuthSettings } from './auth';
 import { supabaseCoverStore, type CoverStore } from './catalog/covers';
-import { supabaseReceiptStore, type ReceiptStore } from './storage';
+import { supabasePrintFileStore, supabaseReceiptStore, type PrintFileStore, type ReceiptStore } from './storage';
 
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -107,4 +107,10 @@ export const coverStore = (config: Config): CoverStore | undefined =>
 export const receiptStore = (config: Config): ReceiptStore | undefined =>
   config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
     ? supabaseReceiptStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
+    : undefined;
+
+/** Print file storage for buildApp: the private `print-files` bucket when Supabase is configured, else none (503). */
+export const printFileStore = (config: Config): PrintFileStore | undefined =>
+  config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
+    ? supabasePrintFileStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
     : undefined;

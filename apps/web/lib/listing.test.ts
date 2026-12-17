@@ -101,6 +101,19 @@ describe('withoutValue', () => {
   });
 });
 
+describe('sale listings', () => {
+  it('read ?sale=true as a filter that travels in links and forms and can be removed', () => {
+    const l = readListing({ sale: 'true', language: 'ur' });
+    expect(l.sale).toBe(true);
+    expect(readListing({ sale: 'yes' }).sale).toBeUndefined();
+    expect(listingHref('/books', l)).toBe('/books?language=ur&sale=true');
+    expect(listingQuery(l)).toMatchObject({ sale: true });
+    expect(filterCount(l)).toBe(2);
+    expect(formHref('/books', [['sale', 'true']])).toBe('/books?sale=true');
+    expect(listingHref('/books', withoutValue(l, 'sale'))).toBe('/books?language=ur');
+  });
+});
+
 describe('pageItems', () => {
   it('lists every page when there are few', () => {
     expect(pageItems(1, 1)).toEqual([1]);
@@ -164,6 +177,7 @@ describe('listingParams', () => {
       publisher: '',
       priceMin: '1095.50',
       priceMax: undefined,
+      sale: undefined,
     });
   });
 });

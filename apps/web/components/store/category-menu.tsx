@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { booksHref, categoryHref } from '@/lib/routes';
+import { allOf } from '@/lib/categories';
+import { AUTHORS_HREF, booksHref, categoryHref, PRINT_HREF, REQUEST_BOOK_HREF } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const count = new Intl.NumberFormat('en');
@@ -44,8 +45,17 @@ const Chevron = () => <ChevronRightIcon aria-hidden className="size-[18px] shrin
 /**
  * The two-tap category menu (CLAUDE.md, from Readings): tap a category, then pick one of its subcategories or all of
  * it. `variant` is the trigger: the labelled icon in the phone header, or the text button in the desktop nav row.
+ * Below the categories: the store's services (Print on demand once it is open), Request a book and Track your order.
  */
-export function CategoryMenu({ categories, variant }: { categories: CategoryNode[]; variant: 'icon' | 'text' }) {
+export function CategoryMenu({
+  categories,
+  variant,
+  print,
+}: {
+  categories: CategoryNode[];
+  variant: 'icon' | 'text';
+  print: boolean;
+}) {
   const [open, setOpen] = useState(false);
   // The open category stays rendered while its panel slides away, so `atSub` says which panel shows.
   const [current, setCurrent] = useState<CategoryNode | null>(null);
@@ -94,7 +104,7 @@ export function CategoryMenu({ categories, variant }: { categories: CategoryNode
           <div inert={atSub} className={cn(PANEL, atSub && '-translate-x-[30%]')}>
             <div className="p-4">
               <Link href={booksHref()} onClick={close} className={buttonVariants({ className: 'w-full' })}>
-                All books
+                New releases and bestsellers
               </Link>
             </div>
             <ul className="border-y border-line bg-surface">
@@ -124,6 +134,37 @@ export function CategoryMenu({ categories, variant }: { categories: CategoryNode
                 </li>
               ))}
             </ul>
+            <ul className="mt-3 border-y border-line bg-surface">
+              <li>
+                <Link href={AUTHORS_HREF} onClick={close} className={ROW}>
+                  <span className="min-w-0 flex-1">Authors A–Z</span>
+                  <Chevron />
+                </Link>
+              </li>
+              {print && (
+                <li>
+                  <Link href={PRINT_HREF} onClick={close} className={ROW}>
+                    <span className="min-w-0 flex-1">Print on demand</span>
+                    <span className="inline-flex h-6 items-center rounded-md bg-marigold-soft px-2 text-xs font-bold text-marigold-ink">
+                      New
+                    </span>
+                    <Chevron />
+                  </Link>
+                </li>
+              )}
+              <li>
+                <Link href={REQUEST_BOOK_HREF} onClick={close} className={ROW}>
+                  <span className="min-w-0 flex-1">Request a book</span>
+                  <Chevron />
+                </Link>
+              </li>
+              <li>
+                <Link href="/track" onClick={close} className={ROW}>
+                  <span className="min-w-0 flex-1">Track your order</span>
+                  <Chevron />
+                </Link>
+              </li>
+            </ul>
           </div>
 
           <div inert={!atSub} className={cn(PANEL, 'bg-surface', atSub ? 'translate-x-0' : 'translate-x-[102%]')}>
@@ -152,7 +193,7 @@ export function CategoryMenu({ categories, variant }: { categories: CategoryNode
                 <ul className="border-y border-line">
                   <li>
                     <Link href={categoryHref(current.path)} onClick={close} className={ROW}>
-                      <span className="min-w-0 flex-1 font-bold">All {current.name}</span>
+                      <span className="min-w-0 flex-1 font-bold">{allOf(current.name)}</span>
                       <Count n={current.workCount} />
                       <Chevron />
                     </Link>

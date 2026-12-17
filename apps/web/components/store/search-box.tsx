@@ -181,7 +181,7 @@ export function SearchBox({ className }: { className?: string }) {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={shown && active >= 0 ? options[active]?.id : undefined}
-          placeholder="Title, author, ISBN or publisher…"
+          placeholder="Title, author, ISBN or publisher"
           autoComplete="off"
           enterKeyHint="search"
           className="h-12 min-w-0 flex-1 rounded-l-lg border-[1.5px] border-r-0 border-input bg-surface px-3.5 text-base placeholder:text-ink-3 lg:h-[50px] lg:px-4"

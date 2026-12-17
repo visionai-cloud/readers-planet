@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice, type WorkCard, type WorkList } from '@rp/shared/catalog';
+import { availabilityOf, effectivePrice, goodreadsOf, type WorkCard, type WorkList } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
 import { editionMatch, searchHits, searchScore } from './search';
@@ -20,13 +20,14 @@ const AVAILABILITY = sql`(CASE
 const PAY = sql`COALESCE(e."salePricePaisa", e."pricePaisa")`;
 const FROM = sql`FROM "Edition" e JOIN "Work" w ON w.id = e."workId" LEFT JOIN "Publisher" p ON p.id = e."publisherId"`;
 
-/** Live editions of visible works, narrowed by everything that isn't a facet (category scope, search, author, price). */
+/** Live editions of visible works, narrowed by everything that isn't a facet (category, search, author, price, sale). */
 function base(q: ListQuery, scopeIds: string[], search?: SearchTerm): Prisma.Sql {
   return sql`e."isActive" AND ${visibleWork('w', scopeIds, { editionJoined: true })}
     ${search ? sql`AND w.id IN ${searchHits(search)}` : empty}
     ${q.author ? sql`AND EXISTS (SELECT 1 FROM "WorkContributor" wcn JOIN "Contributor" ct ON ct.id = wcn."contributorId" WHERE wcn."workId" = w.id AND wcn.role = 'AUTHOR' AND ct.slug = ${q.author})` : empty}
     ${q.priceMin != null ? sql`AND ${PAY} >= ${q.priceMin}` : empty}
-    ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}`;
+    ${q.priceMax != null ? sql`AND ${PAY} <= ${q.priceMax}` : empty}
+    ${q.sale ? sql`AND e."salePricePaisa" < e."pricePaisa"` : empty}`;
 }
 
 /** Each facet filter as a boolean expression (TRUE when the shopper hasn't set it). */
@@ -165,6 +166,8 @@ async function hydrate(db: PrismaClient, rows: { workId: string; editionId: stri
         slug: true,
         title: true,
         titleUr: true,
+        goodreadsRating: true,
+        goodreadsCount: true,
         contributors: {
           where: { role: 'AUTHOR' },
           orderBy: { position: 'asc' },
@@ -189,6 +192,7 @@ async function hydrate(db: PrismaClient, rows: { workId: string; editionId: stri
         titleUr: w.titleUr,
         authors: w.contributors.map((c) => c.contributor),
         editionCount: w._count.editions,
+        rating: goodreadsOf(w),
         edition: {
           id: e.id,
           format: e.format,

@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { adminNav, isCurrentLink } from './admin-nav';
+
+describe('adminNav', () => {
+  it('groups the sections as the design does, with counts where there is work waiting', () => {
+    const nav = adminNav({ toConfirm: 6, toVerify: 0, toShip: 2, newRequests: 3, printToCheck: 1 });
+    expect(nav.map((g) => g.title)).toEqual([
+      'Overview',
+      'Orders',
+      'Catalog',
+      'Print on demand',
+      'Customers',
+      'Storefront',
+      'Operations',
+    ]);
+    const orders = nav.find((g) => g.title === 'Orders')!.links;
+    expect(orders.map((l) => [l.label, l.count])).toEqual([
+      ['All orders', undefined],
+      ['COD confirmation', 6],
+      ['Payment checks', 0],
+      ['To ship', 2],
+    ]);
+    expect(adminNav(null)[1]!.links[1]!.count).toBeUndefined();
+  });
+});
+
+describe('isCurrentLink', () => {
+  it('tells the order queues apart by view, and an order’s own page belongs to All orders', () => {
+    expect(isCurrentLink('/admin/orders', '/admin/orders', null)).toBe(true);
+    expect(isCurrentLink('/admin/orders', '/admin/orders', 'to-verify')).toBe(false);
+    expect(isCurrentLink('/admin/orders?view=to-verify', '/admin/orders', 'to-verify')).toBe(true);
+    expect(isCurrentLink('/admin/orders?view=all', '/admin/orders/123', null)).toBe(true);
+    expect(isCurrentLink('/admin/orders', '/admin/orders/123', null)).toBe(false);
+  });
+
+  it('marks a section for its own pages, the dashboard only for itself, and the import apart from the books', () => {
+    expect(isCurrentLink('/admin', '/admin', null)).toBe(true);
+    expect(isCurrentLink('/admin', '/admin/books', null)).toBe(false);
+    expect(isCurrentLink('/admin/books', '/admin/books/abc', null)).toBe(true);
+    expect(isCurrentLink('/admin/books', '/admin/books/import', null)).toBe(false);
+    expect(isCurrentLink('/admin/books/import', '/admin/books/import', null)).toBe(true);
+    expect(isCurrentLink('/admin/print', '/admin/print/rates', null)).toBe(false);
+    expect(isCurrentLink('/admin/print', '/admin/print/abc', null)).toBe(true);
+  });
+});

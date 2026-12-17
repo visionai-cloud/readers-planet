@@ -19,6 +19,7 @@ export function AppliedFilters({
 }) {
   const publisherName = new Map(facets?.publisher.map((p) => [p.value, p.label ?? p.value]));
   const chips: { label: string; href: string }[] = [
+    ...(listing.sale ? [{ label: 'On sale', href: listingHref(basePath, withoutValue(listing, 'sale')) }] : []),
     ...listing.availability.map((v) => ({
       label: AVAILABILITY_LABELS[v],
       href: listingHref(basePath, withoutValue(listing, 'availability', v)),

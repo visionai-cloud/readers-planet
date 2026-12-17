@@ -145,16 +145,27 @@ export function FormSection({
   description,
   children,
   className,
+  step,
 }: {
   title: string;
   description?: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Its number in a form done in steps (checkout): shown in a circle before the title. */
+  step?: number;
 }) {
   return (
     <section className={cn('flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-6', className)}>
       <div className="flex flex-col gap-1">
-        <h2 className="font-serif text-xl font-bold">{title}</h2>
+        <h2 className="flex items-center gap-2.5 font-serif text-xl font-bold">
+          {step != null && (
+            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-ink font-sans text-sm font-extrabold text-surface">
+              {step}
+              <span className="sr-only">.</span>
+            </span>
+          )}
+          {title}
+        </h2>
         {description && <p className="text-sm text-ink-3">{description}</p>}
       </div>
       {children}

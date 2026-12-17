@@ -45,7 +45,7 @@ test('a new staff member sets up the app, then signs in with password and code',
   await expect(page.getByRole('list', { name: 'Backup codes' }).getByRole('listitem')).toHaveCount(10);
   await page.getByRole('button', { name: 'I’ve saved them, continue' }).click();
   await expect(page).toHaveURL('/admin');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, E2E Staff');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), E2E$/);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL('/admin/sign-in');
@@ -59,7 +59,7 @@ test('a new staff member sets up the app, then signs in with password and code',
   await code.fill(totp(key, Date.now() + 30_000));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL('/admin');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, E2E Staff');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), E2E$/);
 });
 
 /** A staff member who has set up the app, signed in at /admin. Returns their email and authenticator key. */

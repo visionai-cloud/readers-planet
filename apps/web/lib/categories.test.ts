@@ -1,6 +1,6 @@
 import type { CategoryNode } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { browsableCategories } from './categories';
+import { allOf, browsableCategories, categoryCount, popularCategories } from './categories';
 
 const node = (path: string, workCount: number, children: CategoryNode[] = []): CategoryNode => ({
   path,
@@ -18,5 +18,37 @@ describe('browsableCategories', () => {
       node('children', 1),
     ];
     expect(browsableCategories(tree)).toEqual([node('fiction', 3, [node('fiction/fantasy', 3)]), node('children', 1)]);
+  });
+});
+
+describe('allOf', () => {
+  it('names a whole category in a sentence, keeping proper nouns capitalised', () => {
+    expect(allOf('Fiction')).toBe('All fiction');
+    expect(allOf('Exam and academic')).toBe('All exam and academic');
+    expect(allOf('Urdu books')).toBe('All Urdu books');
+    expect(allOf('Islamic')).toBe('All Islamic books');
+  });
+});
+
+describe('categoryCount and popularCategories', () => {
+  const tree = [
+    node('fiction', 30, [node('fiction/classics', 4), node('fiction/fantasy', 12)]),
+    node('urdu-books', 20, [node('urdu-books/novels', 15)]),
+    node('children', 3),
+  ];
+
+  it('counts every category at any depth', () => {
+    expect(categoryCount(tree)).toBe(6);
+  });
+
+  it('gives the top categories, then the subcategories with the most books, up to the limit', () => {
+    expect(popularCategories(tree, 5).map((c) => c.path)).toEqual([
+      'fiction',
+      'urdu-books',
+      'children',
+      'urdu-books/novels',
+      'fiction/fantasy',
+    ]);
+    expect(popularCategories(tree, 2).map((c) => c.path)).toEqual(['fiction', 'urdu-books']);
   });
 });

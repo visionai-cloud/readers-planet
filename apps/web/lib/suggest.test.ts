@@ -24,6 +24,7 @@ describe('suggestOptions', () => {
           slug: 'atomic-habits',
           title: 'Atomic Habits',
           titleUr: null,
+          rating: null,
           authors: [{ slug: 'james-clear', name: 'James Clear' }],
           edition: {
             id: 'e1',

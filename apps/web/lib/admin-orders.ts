@@ -177,3 +177,54 @@ export function zoneFromForm(
   }
   return { ok: false, errors };
 }
+
+/** A badge's colour in the admin's lists (components/admin/badge.tsx). */
+export type BadgeTone = 'ok' | 'warn' | 'info' | 'neutral' | 'bad';
+
+/** How the order is paid, for the list's Payment column: the method and where its money is. */
+export function paymentBadge(o: { paymentMethod: PaymentMethod; paymentStatus: PaymentStatus; status: OrderStatus }): {
+  method: string;
+  label: string;
+  tone: BadgeTone;
+} {
+  const method =
+    o.paymentMethod === 'COD'
+      ? 'COD'
+      : o.paymentMethod === 'BANK_TRANSFER'
+        ? 'Bank transfer'
+        : o.paymentMethod === 'JAZZCASH'
+          ? 'JazzCash'
+          : 'Easypaisa';
+  if (o.paymentStatus === 'REFUNDED') return { method, label: 'Refunded', tone: 'neutral' };
+  if (o.paymentStatus === 'PARTIALLY_REFUNDED') return { method, label: 'Part refunded', tone: 'neutral' };
+  if (o.paymentStatus === 'PAID')
+    return { method, label: o.paymentMethod === 'COD' ? 'Collected' : 'Paid', tone: 'ok' };
+  if (o.paymentStatus === 'AWAITING_VERIFICATION') return { method, label: 'Receipt sent', tone: 'info' };
+  if (o.status === 'CANCELLED') return { method, label: 'Not paid', tone: 'neutral' };
+  return o.paymentMethod === 'COD'
+    ? { method, label: 'To collect', tone: 'warn' }
+    : { method, label: 'Not paid yet', tone: 'warn' };
+}
+
+/** Where the parcel is, for the list's Delivery column. */
+export function deliveryBadge(o: { fulfilmentStatus: FulfilmentStatus; status: OrderStatus }): {
+  label: string;
+  tone: BadgeTone;
+} {
+  switch (o.fulfilmentStatus) {
+    case 'DELIVERED':
+      return { label: 'Delivered', tone: 'ok' };
+    case 'RETURNED_TO_ORIGIN':
+      return { label: 'Returned', tone: 'bad' };
+    case 'SHIPPED':
+      return { label: 'With courier', tone: 'info' };
+    case 'PARTIALLY_SHIPPED':
+      return { label: 'Part sent', tone: 'info' };
+    case 'UNFULFILLED':
+      return o.status === 'CANCELLED'
+        ? { label: 'Not sent', tone: 'neutral' }
+        : o.status === 'CONFIRMED'
+          ? { label: 'To pack', tone: 'warn' }
+          : { label: 'Waiting', tone: 'neutral' };
+  }
+}

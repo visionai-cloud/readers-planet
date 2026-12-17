@@ -66,6 +66,8 @@ export const listQuerySchema = z.preprocess(
       publisher: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
       priceMin: paisa.optional(),
       priceMax: paisa.optional(),
+      /** Only editions on sale (a sale price below the normal one): the "High discounts" link. */
+      sale: z.stringbool().optional(),
       /** Search text: title (English or Urdu), author, publisher or ISBN. */
       q: searchTextSchema.optional(),
       /** Defaults to relevance when searching, newest otherwise. */

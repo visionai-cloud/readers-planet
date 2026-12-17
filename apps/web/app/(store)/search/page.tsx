@@ -40,6 +40,7 @@ export default async function SearchPage({ searchParams }: Props) {
     <ListingView
       basePath="/search"
       title={`Results for “${listing.q}”`}
+      topic={`I’m looking for “${listing.q}”`}
       trail={trail}
       listing={listing}
       data={data}

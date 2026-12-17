@@ -14,8 +14,10 @@ test('a book page shows price and stock on the first phone screen, without error
   await expect(page.getByRole('link', { name: 'James Clear' }).first()).toHaveAttribute('href', '/authors/james-clear');
   const price = page.getByText('Rs 1,095', { exact: true }).first();
   await expect(price).toBeVisible();
-  await expect(page.getByText('Save 25%')).toBeVisible();
-  const addToCart = page.getByRole('button', { name: 'Add to cart' });
+  // Phones say "Save 25%"; desktop "−25%, save Rs 365" (the design's two wordings).
+  await expect(page.getByText(isMobile ? 'Save 25%' : '−25%, save Rs 365', { exact: true })).toBeVisible();
+  // The book's own button: the cards on the shelves below are named after their books ("Add to cart: Deep Work").
+  const addToCart = page.getByRole('button', { name: 'Add to cart', exact: true });
   await expect(addToCart).toBeVisible();
   if (isMobile) {
     // CLAUDE.md: price and Add to cart visible on the first mobile screen.
@@ -28,9 +30,15 @@ test('a book page shows price and stock on the first phone screen, without error
   expect(errors).toEqual([]);
 });
 
-test('choosing another edition shows its price, and stays the same page for search engines', async ({ page }) => {
+test('choosing another edition shows its price, and stays the same page for search engines', async ({
+  page,
+  isMobile,
+}) => {
   await page.goto('/books/atomic-habits');
-  const editions = page.getByRole('region', { name: /Editions/ });
+  // Phones list every edition; desktop offers the publisher as a choice (design: m-product.html, Product.dc.html).
+  const editions = isMobile
+    ? page.getByRole('region', { name: /Other editions/ })
+    : page.getByRole('navigation', { name: 'Publisher' });
   await editions.getByRole('link', { name: /Sample Publisher B/ }).click();
 
   await expect(page).toHaveURL(/\/books\/atomic-habits\?edition=/);
@@ -53,16 +61,18 @@ test('the book page describes the book and its offer for search engines', async 
   });
 });
 
-test('a translation links back to the original, and the original to it', async ({ page }) => {
+test('a translation links back to the original, and the original to it', async ({ page, isMobile }) => {
   await page.goto('/books/atomic-habits');
-  await page
-    .getByRole('region', { name: 'Other versions' })
-    .getByRole('link', { name: /Urdu translation/ })
-    .click();
+  // Phones list the translation with the editions; desktop offers its language.
+  const translation = isMobile
+    ? page.getByRole('region', { name: /Other editions/ }).getByRole('link', { name: /Urdu translation/ })
+    : page.getByRole('navigation', { name: 'Language' }).getByRole('link', { name: /Urdu/ });
+  await translation.click();
   await expect(page).toHaveURL('/books/atomic-habits-urdu');
-  await expect(
-    page.getByRole('region', { name: 'Other versions' }).getByRole('link', { name: /Atomic Habits/ }),
-  ).toHaveAttribute('href', '/books/atomic-habits');
+  await expect(page.getByText('Translation of').getByRole('link', { name: 'Atomic Habits' })).toHaveAttribute(
+    'href',
+    '/books/atomic-habits',
+  );
 });
 
 test('unknown and malformed book and author addresses are real 404s', async ({ page }) => {
