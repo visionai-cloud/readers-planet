@@ -18,8 +18,19 @@ export class ApiProblem extends Error {
   }
 }
 
-/** Every error response has this shape: { error: { code, message, issues? } }. */
-export function errorHandler(error: FastifyError, request: FastifyRequest, reply: FastifyReply) {
+/**
+ * Passes a server error on to error tracking. `route` is the route's pattern (`/api/v1/orders/:number`), never the
+ * address itself: order links carry a secret in the query string.
+ */
+export type ReportError = (error: Error, context: { method: string; route: string }) => void;
+
+/** Every error response has this shape: { error: { code, message, issues? } }. Server errors are also reported. */
+export function errorHandler(
+  error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  reportError?: ReportError,
+) {
   if (error instanceof ApiProblem) {
     return reply
       .status(error.statusCode)
@@ -62,6 +73,7 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
   const status = error.statusCode ?? 500;
   if (status >= 500) {
     request.log.error({ err: error }, 'request failed');
+    reportError?.(error, { method: request.method, route: request.routeOptions.url ?? 'unknown' });
     return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } });
   }
   // Fastify's own 4xx errors (malformed JSON, body too large, unsupported media type) are safe to describe.

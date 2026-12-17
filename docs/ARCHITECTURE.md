@@ -77,6 +77,8 @@ couriers later (PostEx / Leopards / TCS)
   Measure ping from Lahore/Karachi before choosing.
 
 ### Reliability
+
+Running it (monitoring, error tracking, analytics, Cloudflare rules, backups, load tests): `docs/OPERATIONS.md`.
 The VPS is a single point of failure. Mitigations:
 - Docker restart policies bring crashed containers back.
 - External uptime checks alert us when the site goes down.

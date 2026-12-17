@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authSettings, coverStore, loadConfig } from '../src/config';
+import { authSettings, coverStore, loadConfig, loadWorkerConfig } from '../src/config';
 
 const DATABASE_URL = 'postgresql://app:s3cret-password@db.internal:5432/readers_planet';
 
@@ -15,6 +15,7 @@ describe('loadConfig', () => {
       BETTER_AUTH_SECRET: expect.any(String),
       SITE_URL: 'http://localhost:3000',
       TRUST_PROXY: false,
+      SENTRY_ENVIRONMENT: 'development',
     });
   });
 
@@ -107,5 +108,23 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...db, SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40) })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
     // Compose passes unset variables as empty strings: the same as not set.
     expect(coverStore(loadConfig({ ...db, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' }))).toBeUndefined();
+  });
+
+  it('reads error tracking settings for the API and the worker: off without a DSN, a bad one refused', () => {
+    expect(loadConfig({ DATABASE_URL, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
+    const dsn = 'https://abc123@o1.ingest.de.sentry.io/456';
+    expect(loadConfig({ DATABASE_URL, SENTRY_DSN: dsn, SENTRY_ENVIRONMENT: 'staging' })).toMatchObject({
+      SENTRY_DSN: dsn,
+      SENTRY_ENVIRONMENT: 'staging',
+    });
+    expect(
+      loadConfig({ DATABASE_URL, NODE_ENV: 'production', BETTER_AUTH_SECRET: 'x'.repeat(40), SITE_URL: 'https://a.pk' })
+        .SENTRY_ENVIRONMENT,
+    ).toBe('production');
+    expect(() => loadConfig({ DATABASE_URL, SENTRY_DSN: 'not a dsn' })).toThrow(/SENTRY_DSN/);
+    expect(loadWorkerConfig({ DATABASE_URL, SENTRY_DSN: dsn })).toMatchObject({
+      SENTRY_DSN: dsn,
+      SENTRY_ENVIRONMENT: 'development',
+    });
   });
 });

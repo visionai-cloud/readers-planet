@@ -16,6 +16,9 @@ export default defineConfig({
   noExternal: [/.*/],
   // Optional native driver that pg only loads when asked to; we never ask.
   external: ['pg-native'],
-  // Some bundled dependencies are CommonJS and call require().
-  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  // Some bundled dependencies are CommonJS and call require(). Renamed on import: bundled ESM code (Sentry) imports
+  // createRequire under its own name, and two of the same name in one file won't load.
+  banner: {
+    js: "import { createRequire as __rpCreateRequire } from 'node:module'; const require = __rpCreateRequire(import.meta.url);",
+  },
 });

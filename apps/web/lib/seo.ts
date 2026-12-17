@@ -42,12 +42,13 @@ export function sitemapIndexXml(origin: string, workPages: number): string {
   );
 }
 
-/** /sitemaps/pages.xml: the home page, all books, categories with books, and authors. */
+/** /sitemaps/pages.xml: the home page, all books, delivery, categories with books, and authors. */
 export function pagesSitemap(data: SitemapIndexResponse, origin: string): string {
   const url = (path: string) => new URL(path, origin).toString();
   return urlset([
     { loc: url('/') },
     { loc: url('/books') },
+    { loc: url('/delivery') },
     ...data.categories.map((c) => ({ loc: url(categoryHref(c.path)) })),
     ...data.authors.map((a) => ({ loc: url(authorHref(a.slug)) })),
   ]);

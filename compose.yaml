@@ -44,6 +44,9 @@ services:
       # Cover uploads (Supabase Storage). Leave both unset and uploads answer 503.
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      # Error tracking (Sentry). Unset: errors are only logged.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
@@ -53,6 +56,8 @@ services:
     build: { context: ., dockerfile: infra/Dockerfile, target: worker }
     environment:
       DATABASE_URL: postgresql://rp:rp@postgres:5432/readers_planet
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
@@ -64,6 +69,8 @@ services:
       # The address Caddy serves this stack on locally. A production stack sets the real domain; the web server
       # refuses to start with a local address once ALLOW_INDEXING is on.
       SITE_URL: ${SITE_URL:-http://localhost:8080}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped

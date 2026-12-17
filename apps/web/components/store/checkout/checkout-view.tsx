@@ -11,6 +11,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { fetchPaymentMethods, submitOrder } from '@/lib/checkout-client';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
+import { deliveryDays } from '@/lib/delivery';
 import { useQuote } from './use-quote';
 
 const OTHER = 'other';
@@ -26,8 +27,6 @@ const EMPTY = {
   note: '',
 };
 type Form = typeof EMPTY;
-
-const days = (min: number, max: number) => (min === max ? `${min} day${min === 1 ? '' : 's'}` : `${min}–${max} days`);
 
 /**
  * Checkout as a guest: contact, address, then cash on delivery. Delivery is priced for the city as soon as it is
@@ -317,7 +316,7 @@ function Summary({
           </p>
           {quote.delivery && (
             <p className="text-sm text-ink-3">
-              Usually {days(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)} for books in stock.
+              Usually {deliveryDays(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)} for books in stock.
               {quote.delivery.feePaisa > 0 && quote.delivery.freeOverPaisa != null
                 ? ` Free delivery on orders over ${formatPKR(quote.delivery.freeOverPaisa)}.`
                 : ''}

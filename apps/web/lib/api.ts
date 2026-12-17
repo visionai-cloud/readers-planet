@@ -1,5 +1,5 @@
 import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
-import type { CustomerOrder } from '@rp/shared/checkout';
+import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { cache } from 'react';
@@ -75,6 +75,8 @@ export async function orNotFound<T>(promise: Promise<T>, movedTo?: (slug: string
   }
 }
 
+/** The delivery rates staff set, for the delivery page. */
+export const getDeliveryZones = () => apiGet<DeliveryZones>('v1/delivery-zones').then((r) => r.zones);
 export const getCategories = () => apiGet<{ categories: CategoryNode[] }>('v1/categories').then((r) => r.categories);
 // Memoized per request by path, so a page and its generateMetadata share one call.
 const getWorksAt = cache((path: string) => apiGet<WorkListResponse>(path));

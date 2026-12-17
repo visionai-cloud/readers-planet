@@ -38,6 +38,7 @@ describe('the sitemap files', () => {
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
         '<url><loc>https://shop.example/</loc></url>' +
         '<url><loc>https://shop.example/books</loc></url>' +
+        '<url><loc>https://shop.example/delivery</loc></url>' +
         '<url><loc>https://shop.example/categories/fiction/classics</loc></url>' +
         '<url><loc>https://shop.example/authors/a%26b</loc></url>' +
         '</urlset>',

@@ -233,20 +233,19 @@ describe('the worker', () => {
     expect(log.error).not.toHaveBeenCalled();
   });
 
-  it('logs a job that fails, before pg-boss retries it', async () => {
+  it('logs and reports a job that fails, before pg-boss retries it', async () => {
     await boss?.stop({ graceful: false });
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const reportError = vi.fn();
     const failure = new Error('database unavailable');
     const broken = { order: { findMany: () => Promise.reject(failure) } } as unknown as typeof db;
-    boss = await startJobs({ db: broken, connectionString: databaseUrl, log, schedule: false });
+    boss = await startJobs({ db: broken, connectionString: databaseUrl, log, schedule: false, reportError });
 
     await boss.send(EXPIRE_UNPAID_ORDERS);
     await vi.waitFor(
       () => expect(log.error).toHaveBeenCalledWith({ err: failure, job: EXPIRE_UNPAID_ORDERS }, 'job failed'),
-      {
-        timeout: 15_000,
-        interval: 250,
-      },
+      { timeout: 15_000, interval: 250 },
     );
+    expect(reportError).toHaveBeenCalledWith(failure, EXPIRE_UNPAID_ORDERS);
   });
 });

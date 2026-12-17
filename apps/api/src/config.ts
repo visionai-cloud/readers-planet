@@ -32,6 +32,10 @@ const Env = z.object({
   // Compose passes an unset variable as an empty string: the same as not set.
   SUPABASE_URL: z.preprocess((v) => v || undefined, z.url({ protocol: /^https?$/ }).optional()),
   SUPABASE_SERVICE_ROLE_KEY: z.preprocess((v) => v || undefined, z.string().min(20).optional()),
+  /** Error tracking (Sentry project DSN). Unset: errors are only logged. */
+  SENTRY_DSN: z.preprocess((v) => v || undefined, z.url({ protocol: /^https$/ }).optional()),
+  /** Which stack the errors come from (`production`, `staging`); NODE_ENV when unset. */
+  SENTRY_ENVIRONMENT: z.preprocess((v) => v || undefined, z.string().trim().min(1).max(64).optional()),
 });
 
 /** Development and tests only: production must set its own (checked below). */
@@ -49,6 +53,7 @@ const Config = Env.superRefine((env, ctx) => {
   ...env,
   BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? LOCAL_AUTH_SECRET,
   SITE_URL: env.SITE_URL ?? 'http://localhost:3000',
+  SENTRY_ENVIRONMENT: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
 }));
 
 export type Config = z.infer<typeof Config>;
@@ -69,10 +74,18 @@ export const authSettings = (config: Config): AuthSettings => ({
 });
 
 /** The worker needs only the database; it has no sign-in, site or storage settings to check. */
-const WorkerConfig = Env.pick({ NODE_ENV: true, LOG_LEVEL: true, DATABASE_URL: true }).extend({
-  /** Connections the worker's Prisma client may hold (pg-boss holds two more). */
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
-});
+const WorkerConfig = Env.pick({
+  NODE_ENV: true,
+  LOG_LEVEL: true,
+  DATABASE_URL: true,
+  SENTRY_DSN: true,
+  SENTRY_ENVIRONMENT: true,
+})
+  .extend({
+    /** Connections the worker's Prisma client may hold (pg-boss holds two more). */
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
+  })
+  .transform((env) => ({ ...env, SENTRY_ENVIRONMENT: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV }));
 
 export type WorkerConfig = z.infer<typeof WorkerConfig>;
 
