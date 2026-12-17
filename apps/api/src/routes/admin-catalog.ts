@@ -2,6 +2,7 @@ import type { PrismaClient } from '@rp/db';
 import {
   adminWorksQuerySchema,
   categoryInputSchema,
+  categoryPatchSchema,
   COVER_MEDIA_TYPES,
   COVER_TOO_LARGE,
   contributorInputSchema,
@@ -15,8 +16,10 @@ import {
   publisherPatchSchema,
   workInputSchema,
   workPatchSchema,
+  type AdminContributorDetail,
   type AdminWorksQuery,
   type CategoryInput,
+  type CategoryPatch,
   type ContributorPatch,
   type DirectoryQuery,
   type EditionInput,
@@ -41,6 +44,7 @@ import {
   updateEdition,
   updateWork,
 } from '../catalog/admin';
+import { hasAuthorPage } from '../catalog/contributors';
 import { importCatalog } from '../catalog/import';
 import {
   adminCategories,
@@ -149,10 +153,18 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
   app.get('/contributors/list', { schema: { querystring: directoryQuerySchema } }, async (request) =>
     listContributors(db, request.query as DirectoryQuery),
   );
-  app.get('/contributors/:id', { schema: { params: idParams } }, async (request) => {
+  app.get('/contributors/:id', { schema: { params: idParams } }, async (request): Promise<AdminContributorDetail> => {
     const person = await getContributorForStaff(db, (request.params as Id).id);
     if (!person) throw notFound('Person');
-    return person;
+    const { visible } = await app.categoryCache.get();
+    return {
+      ...person,
+      hasStorePage: await hasAuthorPage(
+        db,
+        person.slug,
+        visible.map((c) => c.id),
+      ),
+    };
   });
   app.patch('/contributors/:id', { schema: { params: idParams, body: contributorPatchSchema } }, async (request) => {
     const person = await updateContributor(db, (request.params as Id).id, request.body as ContributorPatch);
@@ -188,8 +200,8 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
     changed();
     return reply.status(201).send(category);
   });
-  app.patch('/categories/:id', { schema: { params: idParams, body: categoryInputSchema } }, async (request) => {
-    const category = await updateCategory(db, (request.params as Id).id, request.body as CategoryInput);
+  app.patch('/categories/:id', { schema: { params: idParams, body: categoryPatchSchema } }, async (request) => {
+    const category = await updateCategory(db, (request.params as Id).id, request.body as CategoryPatch);
     changed();
     return category;
   });

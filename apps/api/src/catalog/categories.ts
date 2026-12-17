@@ -78,10 +78,12 @@ export const breadcrumbOf = (visible: VisibleCategory[], path: string) =>
 export interface CategorySnapshot {
   visible: VisibleCategory[];
   counts: Map<string, number>;
+  /** Old paths of categories staff moved or renamed, to their current paths. */
+  moved: Map<string, string>;
 }
 
 /**
- * Visible categories and their book counts, read at most once per `ttlMs` (default 60 s, matching the catalog's
+ * Visible categories, their book counts and old addresses, read at most once per `ttlMs` (default 60 s, matching the catalog's
  * public max-age) instead of on every request. Requests that arrive together share one read. Call invalidate()
  * after staff edit categories or the catalog, so the next request reads fresh data.
  */
@@ -91,8 +93,12 @@ export function categoryCache(db: PrismaClient, ttlMs = 60_000, now: () => numbe
     get(): Promise<CategorySnapshot> {
       if (entry && now() - entry.at < ttlMs) return entry.value;
       const value = (async () => {
-        const visible = await visibleCategories(db);
-        return { visible, counts: await workCounts(db, visible) };
+        const [visible, oldPaths] = await Promise.all([
+          visibleCategories(db),
+          db.categoryPath.findMany({ select: { path: true, category: { select: { path: true } } } }),
+        ]);
+        const moved = new Map(oldPaths.map((p) => [p.path, p.category.path]));
+        return { visible, counts: await workCounts(db, visible), moved };
       })();
       entry = { at: now(), value };
       // A failed read must not stay cached.

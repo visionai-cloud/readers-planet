@@ -3,15 +3,13 @@ import { whatsappConfirmHref, type AdminOrder } from '@rp/shared/admin-orders';
 import { orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { NoteForm, OrderActions } from '@/components/admin/orders/order-actions';
 import { OrderStatusLabel } from '@/components/admin/orders/order-status';
 import { FormSection } from '@/components/forms/fields';
 import { buttonVariants } from '@/components/ui/button';
 import { eventLabel, orderTime, shelfLabel } from '@/lib/admin-orders';
-import { adminGet } from '@/lib/admin-session';
-import { ApiError } from '@/lib/api';
+import { adminGetById } from '@/lib/admin-session';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -39,18 +37,8 @@ function totalLabel(order: AdminOrder) {
   if (order.paymentStatus === 'PAID') return 'Total, paid';
   return order.paymentMethod === 'COD' ? 'Total, to collect on delivery' : 'Total, not paid yet';
 }
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** The order, once per request (metadata and page share it); the admin's 404 for an unknown id. */
-const load = cache(async (id: string) => {
-  if (!UUID.test(id)) notFound();
-  try {
-    return await adminGet<AdminOrder>(`v1/admin/orders/${id}`);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) notFound();
-    throw error;
-  }
-});
+const load = cache((id: string) => adminGetById<AdminOrder>((id) => `v1/admin/orders/${id}`, id));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: orderLabel((await load((await params).id)).number) };

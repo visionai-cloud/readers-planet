@@ -149,6 +149,23 @@ const slugField = z
   .optional();
 
 /**
+ * A text an edit must send, even blank (blank: none). A full-record save (PATCH below) that left it out would
+ * otherwise wipe it; left out, it is refused instead.
+ */
+const keptText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((v) => (v ? v : null));
+const menuOrder = z
+  .number({ error: 'Enter a whole number, like 0 or 10' })
+  .int('Enter a whole number, like 0 or 10')
+  .min(0, 'Enter 0 or more')
+  .max(9999, 'Enter at most 9999');
+
+/**
  * POST and PATCH /api/v1/admin/catalog/categories. Without a slug, one is made from the name. Changing the slug or
  * the parent moves the category, and everything under it, to a new address; the old addresses redirect.
  */
@@ -158,29 +175,32 @@ export const categoryInputSchema = z
     nameUr: optionalText(100),
     slug: slugField,
     parentId: uuid.nullable(),
-    sortOrder: z
-      .number({ error: 'Enter a whole number, like 0 or 10' })
-      .int('Enter a whole number, like 0 or 10')
-      .min(0, 'Enter 0 or more')
-      .max(9999, 'Enter at most 9999')
-      .default(0),
+    sortOrder: menuOrder.default(0),
     isActive: z.boolean().default(true),
   })
   .strict();
 
-/** PATCH /api/v1/admin/catalog/contributors/:id. A new slug moves their page; the old address redirects. */
+/** PATCH …/categories/:id: the whole category, so nothing is reset by being left out. A blank slug keeps the current one. */
+export const categoryPatchSchema = categoryInputSchema
+  .extend({ nameUr: keptText(100), sortOrder: menuOrder, isActive: z.boolean() })
+  .strict();
+
+/**
+ * PATCH /api/v1/admin/catalog/contributors/:id: the whole person (a blank Urdu name or bio is none; left out is refused).
+ * A new slug moves their page; the old address redirects. A blank slug keeps the current one.
+ */
 export const contributorPatchSchema = z
   .object({
     name: text(200),
-    nameUr: optionalText(200),
+    nameUr: keptText(200),
     slug: slugField,
-    bio: optionalText(5000),
+    bio: keptText(5000),
     aliases: z.array(text(200)).max(20),
   })
   .strict();
 
 /** PATCH /api/v1/admin/catalog/publishers/:id. */
-export const publisherPatchSchema = z.object({ name: text(200), nameUr: optionalText(200), slug: slugField }).strict();
+export const publisherPatchSchema = z.object({ name: text(200), nameUr: keptText(200), slug: slugField }).strict();
 
 /** GET …/contributors/list and …/publishers/list: everyone, or those matching `q`, a page at a time. */
 export const directoryQuerySchema = z.object({
@@ -189,6 +209,7 @@ export const directoryQuerySchema = z.object({
 });
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
+export type CategoryPatch = z.infer<typeof categoryPatchSchema>;
 export type ContributorPatch = z.infer<typeof contributorPatchSchema>;
 export type PublisherPatch = z.infer<typeof publisherPatchSchema>;
 export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
@@ -324,6 +345,11 @@ export interface AdminContributor extends AdminLookupItem {
   aliases: string[];
   /** Books and editions crediting them, in any role. */
   workCount: number;
+}
+
+/** GET …/contributors/:id: the person, and whether the store has a page for them (a visible book as author). */
+export interface AdminContributorDetail extends AdminContributor {
+  hasStorePage: boolean;
 }
 
 /** A publisher, in the admin's list and editor (…/publishers/list, …/publishers/:id). */

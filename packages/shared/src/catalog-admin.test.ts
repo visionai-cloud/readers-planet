@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adminWorksQuerySchema,
   categoryInputSchema,
+  categoryPatchSchema,
   contributorPatchSchema,
   editionInputSchema,
   editionPatchSchema,
@@ -178,6 +179,23 @@ describe('categoryInputSchema order in menus', () => {
     expect(
       categoryInputSchema.safeParse({ name: 'Poetry', parentId: null, sortOrder: 2.5 }).error?.issues[0]?.message,
     ).toBe('Enter a whole number, like 0 or 10');
+  });
+});
+
+describe('the edit schemas', () => {
+  it('refuse a save that leaves out what it would otherwise wipe or reset', () => {
+    const missing = (r: { success: boolean; error?: { issues: { path: PropertyKey[] }[] } }) =>
+      r.error?.issues.map((i) => i.path[0]);
+    expect(missing(categoryPatchSchema.safeParse({ name: 'Poetry', parentId: null }))).toEqual([
+      'nameUr',
+      'sortOrder',
+      'isActive',
+    ]);
+    expect(missing(contributorPatchSchema.safeParse({ name: 'Leo Tolstoy', aliases: [] }))).toEqual(['nameUr', 'bio']);
+    expect(missing(publisherPatchSchema.safeParse({ name: 'Penguin' }))).toEqual(['nameUr']);
+    expect(
+      categoryPatchSchema.parse({ name: 'Poetry', nameUr: '', parentId: null, sortOrder: 2, isActive: false }),
+    ).toMatchObject({ nameUr: null, sortOrder: 2, isActive: false });
   });
 });
 

@@ -7,7 +7,7 @@ import { focusFirstError } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
-import { categoryAddress, CATEGORIES_PATH, parentOptions } from '@/lib/admin-taxonomy';
+import { addressPart, categoryAddress, CATEGORIES_PATH, parentOptions } from '@/lib/admin-taxonomy';
 
 type Form = { name: string; nameUr: string; slug: string; parentId: string; sortOrder: string; isActive: boolean };
 
@@ -44,10 +44,10 @@ export function CategoryEditor({ category, all }: { category?: AdminCategory; al
     error: errors[key],
   });
 
-  const address = categoryAddress(all, form.parentId, form.slug.trim().toLowerCase());
-  // As the API reads the address part: trimmed, lower case (so `Poetry` for `poetry` is no move).
-  const moves =
-    !!category && (form.parentId !== (category.parentId ?? '') || form.slug.trim().toLowerCase() !== category.slug);
+  // The address it will have: blank keeps the current one on an edit, and is made from the name for a new one.
+  const slug = addressPart(form.slug, category?.slug);
+  const address = categoryAddress(all, form.parentId, slug);
+  const moves = !!category && (form.parentId !== (category.parentId ?? '') || slug !== category.slug);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

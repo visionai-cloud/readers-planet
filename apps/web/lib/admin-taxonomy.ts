@@ -30,6 +30,9 @@ export function categoryAddress(all: AdminCategory[], parentId: string, slug: st
   return categoryHref(parent ? `${parent.path}/${slug}` : slug);
 }
 
+/** The address part a save will have, read as the API reads it: trimmed, lower case; blank keeps `current`. */
+export const addressPart = (typed: string, current = '') => typed.trim().toLowerCase() || current;
+
 /** Other spellings, one a line: trimmed, without blanks or repeats. */
 export const aliasesFromText = (text: string) => [
   ...new Set(

@@ -1,4 +1,4 @@
-import type { AdminContributor } from '@rp/shared/catalog-admin';
+import type { AdminContributorDetail } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -10,7 +10,9 @@ import { authorHref } from '@/lib/routes';
 
 type Props = { params: Promise<{ id: string }> };
 
-const load = cache((id: string) => adminGetById<AdminContributor>((id) => `v1/admin/catalog/contributors/${id}`, id));
+const load = cache((id: string) =>
+  adminGetById<AdminContributorDetail>((id) => `v1/admin/catalog/contributors/${id}`, id),
+);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await load((await params).id)).name };
@@ -31,7 +33,7 @@ export default async function EditPersonPage({ params }: Props) {
           <h1 className="font-serif text-3xl font-bold text-balance break-words">{person.name}</h1>
           <p className="text-ink-2">Credited on {person.workCount === 1 ? '1 book' : `${person.workCount} books`}</p>
         </div>
-        {person.workCount > 0 && (
+        {person.hasStorePage && (
           <a
             href={authorHref(person.slug)}
             target="_blank"

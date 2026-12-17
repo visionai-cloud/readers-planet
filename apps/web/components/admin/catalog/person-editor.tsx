@@ -7,7 +7,7 @@ import { focusFirstError } from '@/components/forms/form-guard';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
-import { aliasesFromText, AUTHORS_PATH } from '@/lib/admin-taxonomy';
+import { addressPart, aliasesFromText, AUTHORS_PATH } from '@/lib/admin-taxonomy';
 import { authorHref } from '@/lib/routes';
 
 type Form = { name: string; nameUr: string; slug: string; bio: string; aliases: string };
@@ -38,7 +38,8 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
     },
     error: errors[key],
   });
-  const slug = form.slug.trim().toLowerCase();
+  // Blank keeps the current address, as the API does.
+  const slug = addressPart(form.slug, person.slug);
   const moves = slug !== person.slug;
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -94,7 +95,7 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
           <TextField
             {...field('slug')}
             label="Page address"
-            hint={`${authorHref(slug || person.slug)}${moves ? '. The old address will redirect here.' : ''}`}
+            hint={`${authorHref(slug)}${moves ? '. The old address will redirect here.' : ''}`}
             spellCheck={false}
             autoCapitalize="none"
             maxLength={80}

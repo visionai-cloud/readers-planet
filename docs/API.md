@@ -107,19 +107,22 @@ counts follow at once; other storefront pages follow within a minute (their own 
   publishers (by name or Urdu name) for the editor. Up to 20 each.
 - `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name),
   each with its `slug`, `sortOrder` and `workCount` (books listed in it, not below it).
-- `POST /categories` (201) and `PATCH /categories/:id` (`categoryInputSchema`: `name`, `nameUr?`, `slug?`, `parentId`,
+- `POST /categories` (201, `categoryInputSchema`) and `PATCH /categories/:id` (`categoryPatchSchema`: the whole category,
+  so a field left out is `400`, never reset): `name`, `nameUr?`, `slug?`, `parentId`,
   `sortOrder`, `isActive`): without a slug, one is made from the name, numbered if its parent already has it (`classics-2`; `category` for an
   Urdu-only name), or kept on an edit. A new parent
   or slug moves the category and everything inside it; their old paths are kept (`CategoryPath`) and redirect. A
   category can't go under itself or anything inside it (`400`), nor deeper than 6 levels (`MAX_CATEGORY_LEVELS`,
   `400`), nor onto a path another category has (`409`); it can take over a path a moved category left behind.
-  `DELETE /categories/:id`: only when nothing is under it and no book is listed in it (`409 IN_USE` otherwise).
+  `DELETE /categories/:id`: only when nothing is under it and no book is listed in it (`409 IN_USE` otherwise, also when
+  a colleague's save adds one while it is being deleted).
 - `GET /contributors/list?q=&page=` and `GET /publishers/list?q=&page=`: everyone, alphabetically (or matching `q`,
   people closest first), 50 a page: `{ items, total, page, pageCount }`. People carry `bio`, `aliases` and
   `workCount` (books crediting them, on the book or an edition, any role); publishers carry `editionCount`.
-- `GET`, `PATCH` and `DELETE /contributors/:id` (`contributorPatchSchema`: `name`, `nameUr?`, `slug?`, `bio?`,
-  `aliases`) and `/publishers/:id` (`publisherPatchSchema`: `name`, `nameUr?`, `slug?`). A person's new slug keeps the
-  old one (`ContributorSlug`): their old page redirects, and no new person is given it. Publishers keep no old slugs
+- `GET` (with `hasStorePage`: a visible book as author), `PATCH` and `DELETE /contributors/:id` (`contributorPatchSchema`: `name`, `nameUr`, `slug?`, `bio`,
+  `aliases`) and `/publishers/:id` (`publisherPatchSchema`: `name`, `nameUr`, `slug?`). Edits send the whole record:
+  `nameUr` and `bio` may be blank (none) but not left out (`400`). A person's new slug keeps the
+  old one (`ContributorSlug`; renames go one at a time): their old page redirects, and no new person is given it. Publishers keep no old slugs
   (they have no page; a changed slug changes the store's `?publisher=` filter). A slug another has is `409`. Delete only
   what nothing uses: a person no book or edition credits, a publisher no edition names (`409 IN_USE` otherwise).
 - `PUT /editions/:id/cover`: the edition's front cover. The body is the image itself, sent as `image/jpeg`,

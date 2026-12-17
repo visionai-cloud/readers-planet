@@ -1,6 +1,7 @@
 import type { AdminCategory } from '@rp/shared/catalog-admin';
 import { describe, expect, it } from 'vitest';
 import {
+  addressPart,
   aliasesFromText,
   categoryAddress,
   directoryApiPath,
@@ -72,5 +73,14 @@ describe('directory queries', () => {
     expect(directoryHref('/admin/authors', { q: 'leo t', page: 2 })).toBe('/admin/authors?q=leo+t&page=2');
     expect(directoryHref('/admin/authors', { page: 1 })).toBe('/admin/authors');
     expect(directoryApiPath('contributors', { q: 'leo', page: 1 })).toBe('v1/admin/catalog/contributors/list?q=leo');
+  });
+});
+
+describe('addressPart', () => {
+  it('reads a typed address as the API does: trimmed, lower case, and blank keeps the current one', () => {
+    expect(addressPart(' Poetry ', 'poetry')).toBe('poetry');
+    expect(addressPart('', 'poetry')).toBe('poetry');
+    expect(addressPart('  ')).toBe('');
+    expect(addressPart('verse', 'poetry')).toBe('verse');
   });
 });

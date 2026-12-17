@@ -7,9 +7,9 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks } from '../catalog/listing';
-import { getContributor, suggestContributors } from '../catalog/contributors';
+import { getContributor, hasAuthorPage, suggestContributors } from '../catalog/contributors';
 import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
-import { movedCategory, movedContributor } from '../catalog/taxonomy';
+import { movedContributor } from '../catalog/taxonomy';
 import { getWork, movedWork } from '../catalog/work';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
@@ -78,10 +78,10 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
 
   app.get('/works', { schema: { querystring: listQuerySchema } }, async (request, reply) => {
     const q = request.query as ListQuery;
-    const { visible, counts } = await categories.get();
+    const { visible, counts, moved: oldPaths } = await categories.get();
     const current = q.category ? visible.find((c) => c.path === q.category) : undefined;
     if (q.category && !current) {
-      const now = await movedCategory(db, q.category);
+      const now = oldPaths.get(q.category);
       if (now && visible.some((c) => c.path === now)) {
         // The same request at the new address: page, sort and filters kept.
         const query = new URLSearchParams(request.url.split('?')[1] ?? '');
@@ -157,7 +157,7 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       if (!person) {
         // Only to a page that exists: someone with no visible book as author has none, at either address.
         const now = await movedContributor(db, slug);
-        if (now && (await getContributor(db, now, visibleIds))) {
+        if (now && (await hasAuthorPage(db, now, visibleIds))) {
           return moved(reply, `/api/v1/contributors/${now}`, `Author ${slug} is now at ${now}`, now);
         }
         return notFound(reply, `Author ${slug} not found`);

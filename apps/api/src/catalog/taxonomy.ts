@@ -7,11 +7,13 @@ import type {
   AdminDirectory,
   AdminPublisher,
   CategoryInput,
+  CategoryPatch,
   ContributorPatch,
   DirectoryQuery,
   PublisherPatch,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
+import { conflict, invalid, notFound, publisherMatch } from './admin';
 import { contributorMatch, contributorScore } from './search';
 
 const { sql } = Prisma;
@@ -24,11 +26,6 @@ type Tx = Prisma.TransactionClient;
 
 const PAGE_SIZE = 50;
 
-const conflict = (field: string, message: string) =>
-  new ApiProblem(409, 'CONFLICT', message, [{ path: `body.${field}`, message }]);
-const invalid = (field: string, message: string) =>
-  new ApiProblem(400, 'VALIDATION_FAILED', 'Some fields are invalid.', [{ path: `body.${field}`, message }]);
-const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
 const inUse = (message: string) => new ApiProblem(409, 'IN_USE', message);
 
 /** A save whose slug another took between the check and the write (two staff at once): the same 409 as the check. */
@@ -41,6 +38,21 @@ async function slugSave<T>(save: Promise<T>, message: string): Promise<T> {
     throw error;
   }
 }
+/**
+ * A delete that something started using between the check and the delete (a colleague saving a book into the
+ * category, say): the database refuses it (P2003), and staff get the same 409 as the check gives.
+ */
+async function deleteUnused<T>(remove: Promise<T>, what: string): Promise<T> {
+  try {
+    return await remove;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      throw inUse(`${what} is in use now. Reload to see where.`);
+    }
+    throw error;
+  }
+}
+
 /** `1 book`, `3 books`. */
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -171,7 +183,7 @@ export const createCategory = (db: PrismaClient, input: CategoryInput): Promise<
  * Saves a category. A new parent or slug moves it, with everything under it, in one statement; each old path is kept
  * so its page redirects. A category can't move under itself or anything inside it.
  */
-export const updateCategory = (db: PrismaClient, id: string, input: CategoryInput): Promise<AdminCategory> =>
+export const updateCategory = (db: PrismaClient, id: string, input: CategoryPatch): Promise<AdminCategory> =>
   treeChange(db, async (tx) => {
     const current = await tx.category.findUnique({ where: { id }, select: { path: true, slug: true, depth: true } });
     if (!current) throw notFound('Category');
@@ -216,8 +228,7 @@ export const updateCategory = (db: PrismaClient, id: string, input: CategoryInpu
     return categoryById(tx, id);
   });
 
-/** Deletes a category nothing is in: no categories under it, no books listed in it. */
-export const deleteCategory = (db: PrismaClient, id: string) =>
+const removeCategory = (db: PrismaClient, id: string) =>
   treeChange(db, async (tx) => {
     const category = await tx.category.findUnique({
       where: { id },
@@ -236,12 +247,6 @@ export const deleteCategory = (db: PrismaClient, id: string) =>
     await tx.category.delete({ where: { id } });
   });
 
-/** The current path of a category that was at `path`, or null. */
-export async function movedCategory(db: PrismaClient, path: string): Promise<string | null> {
-  const old = await db.categoryPath.findUnique({ where: { path }, select: { category: { select: { path: true } } } });
-  return old?.category.path ?? null;
-}
-
 // ─── People ──────────────────────────────────────────────────────────────────
 
 /** Books crediting the person (`c`), on the book or one of its editions, in any role. */
@@ -256,7 +261,8 @@ const PERSON_COLUMNS = sql`c.id, c.slug, c.name, c."nameUr", c.bio, c.aliases, $
 export async function listContributors(db: PrismaClient, q: DirectoryQuery): Promise<AdminDirectory<AdminContributor>> {
   const s = q.q ? searchTerm(q.q) : null;
   const where = s ? sql`WHERE ${contributorMatch(s)}` : sql``;
-  const order = s ? sql`${contributorScore(s)} DESC, c.name` : sql`c.name, c.slug`;
+  // The slug last: people with the same name keep one order, so no one is on two pages or none.
+  const order = s ? sql`${contributorScore(s)} DESC, c.name, c.slug` : sql`c.name, c.slug`;
   const offset = (q.page - 1) * PAGE_SIZE;
   const [items, [total]] = await Promise.all([
     db.$queryRaw<AdminContributor[]>`
@@ -275,6 +281,9 @@ export async function getContributorForStaff(db: PrismaClient | Tx, id: string):
 
 async function saveContributor(db: PrismaClient, id: string, patch: ContributorPatch): Promise<AdminContributor> {
   return db.$transaction(async (tx) => {
+    // One rename at a time: two crossing (a to b while another becomes a) could leave a slug that is both someone's
+    // current address and another's old one.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('contributor-slugs'))`;
     const current = await tx.contributor.findUnique({ where: { id }, select: { slug: true } });
     if (!current) throw notFound('Person');
     const slug = patch.slug || current.slug;
@@ -303,8 +312,7 @@ const PERSON_SLUG_TAKEN = 'Another person has, or had, this address';
 export const updateContributor = (db: PrismaClient, id: string, patch: ContributorPatch) =>
   slugSave(saveContributor(db, id, patch), PERSON_SLUG_TAKEN);
 
-/** Deletes a person no book or edition credits. */
-export async function deleteContributor(db: PrismaClient, id: string) {
+async function removeContributor(db: PrismaClient, id: string) {
   await db.$transaction(async (tx) => {
     const person = await getContributorForStaff(tx, id);
     if (!person) throw notFound('Person');
@@ -333,7 +341,7 @@ const PUBLISHER_COLUMNS = sql`p.id, p.slug, p.name, p."nameUr",
 /** Every publisher, alphabetically, or those whose name (or folded Urdu name) contains `q`. */
 export async function listPublishers(db: PrismaClient, q: DirectoryQuery): Promise<AdminDirectory<AdminPublisher>> {
   const s = q.q ? searchTerm(q.q) : null;
-  const where = s ? sql`WHERE p.name ILIKE ${s.contains} OR app.urdu_fold(p."nameUr") ILIKE ${s.contains}` : sql``;
+  const where = s ? sql`WHERE ${publisherMatch(s)}` : sql``;
   const offset = (q.page - 1) * PAGE_SIZE;
   const [items, [total]] = await Promise.all([
     db.$queryRaw<AdminPublisher[]>`
@@ -368,8 +376,7 @@ const PUBLISHER_SLUG_TAKEN = 'Another publisher has this address';
 export const updatePublisher = (db: PrismaClient, id: string, patch: PublisherPatch) =>
   slugSave(savePublisher(db, id, patch), PUBLISHER_SLUG_TAKEN);
 
-/** Deletes a publisher no edition names. */
-export async function deletePublisher(db: PrismaClient, id: string) {
+async function removePublisher(db: PrismaClient, id: string) {
   await db.$transaction(async (tx) => {
     const publisher = await getPublisherForStaff(tx, id);
     if (!publisher) throw notFound('Publisher');
@@ -382,3 +389,14 @@ export async function deletePublisher(db: PrismaClient, id: string) {
     await tx.publisher.delete({ where: { id } });
   });
 }
+
+/** Deletes a category nothing is in: no categories under it, no books listed in it. */
+export const deleteCategory = (db: PrismaClient, id: string) => deleteUnused(removeCategory(db, id), 'This category');
+
+/** Deletes a person no book or edition credits. */
+export const deleteContributor = (db: PrismaClient, id: string) =>
+  deleteUnused(removeContributor(db, id), 'This person');
+
+/** Deletes a publisher no edition names. */
+export const deletePublisher = (db: PrismaClient, id: string) =>
+  deleteUnused(removePublisher(db, id), 'This publisher');

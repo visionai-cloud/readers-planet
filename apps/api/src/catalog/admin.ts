@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { searchTerm, slugify } from '@rp/shared';
+import { searchTerm, slugify, type SearchTerm } from '@rp/shared';
 import {
   saleProblem,
   type AdminEdition,
@@ -22,9 +22,9 @@ type Tx = Prisma.TransactionClient;
 // hidden instead (orders keep pointing at editions). Every rule the database enforces is checked here first, so staff
 // get an answer naming the field rather than a database error.
 
-const conflict = (field: string, message: string) =>
+export const conflict = (field: string, message: string) =>
   new ApiProblem(409, 'CONFLICT', message, [{ path: `body.${field}`, message }]);
-const invalid = (field: string, message: string) =>
+export const invalid = (field: string, message: string) =>
   new ApiProblem(400, 'VALIDATION_FAILED', 'Some fields are invalid.', [{ path: `body.${field}`, message }]);
 export const notFound = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
 
@@ -384,12 +384,13 @@ export async function createContributor(
 
 /** Publishers whose name (or folded Urdu name) contains `q`; % and _ are taken literally. */
 export function findPublishers(db: PrismaClient, q: string) {
-  const s = searchTerm(q);
   return db.$queryRaw<{ id: string; slug: string; name: string; nameUr: string | null }[]>`
-    SELECT id, slug, name, "nameUr" FROM "Publisher"
-    WHERE name ILIKE ${s.contains} OR app.urdu_fold("nameUr") ILIKE ${s.contains}
-    ORDER BY name LIMIT 20`;
+    SELECT id, slug, name, "nameUr" FROM "Publisher" p WHERE ${publisherMatch(searchTerm(q))} ORDER BY name LIMIT 20`;
 }
+
+/** A publisher (alias `p`) whose name, or folded Urdu name, contains the search. */
+export const publisherMatch = (s: SearchTerm) =>
+  sql`(p.name ILIKE ${s.contains} OR app.urdu_fold(p."nameUr") ILIKE ${s.contains})`;
 
 export async function createPublisher(db: PrismaClient, input: { name: string; nameUr?: string | null }) {
   const slug = await freeSlug(db, 'Publisher', slugify(input.name) || 'publisher');

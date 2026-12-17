@@ -16,6 +16,10 @@ afterAll(async () => {
 });
 
 const A = '/api/v1/admin/catalog';
+// What an edit sends besides the fields a test changes: the admin's editors send every field.
+const CATEGORY = { nameUr: null, sortOrder: 0, isActive: true };
+const PERSON = { nameUr: null, bio: null };
+const PUBLISHER = { nameUr: null };
 let staff: Browser;
 let fiction: { id: string };
 let classics: { id: string };
@@ -115,6 +119,7 @@ describe('categories', () => {
 
   it('are renamed, reordered and hidden without moving', async () => {
     const res = await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
       name: 'Great Classics',
       parentId: fiction.id,
       sortOrder: 3,
@@ -132,6 +137,7 @@ describe('categories', () => {
 
   it('move with everything under them; the old addresses redirect to the new ones', async () => {
     const res = await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
       name: 'Classics',
       slug: 'world-classics',
       parentId: poetry.id,
@@ -155,6 +161,7 @@ describe('categories', () => {
 
     // Moved again: the first address goes straight to the latest one.
     const again = await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
       name: 'Classics',
       slug: 'classics',
       parentId: null,
@@ -166,6 +173,7 @@ describe('categories', () => {
 
   it('can take over an address a moved category left behind', async () => {
     await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
       name: 'Classics',
       slug: 'old-classics',
       parentId: fiction.id,
@@ -177,7 +185,7 @@ describe('categories', () => {
 
   it('move back and forth, and on again, keeping one redirect per old address', async () => {
     const move = (slug: string) =>
-      staff('PATCH', `${A}/categories/${classics.id}`, { name: 'Classics', slug, parentId: fiction.id });
+      staff('PATCH', `${A}/categories/${classics.id}`, { ...CATEGORY, name: 'Classics', slug, parentId: fiction.id });
     for (const slug of ['great', 'classics', 'world']) expect((await move(slug)).statusCode).toBe(200);
     expect(await pathOf(russian.id)).toBe('fiction/world/russian');
     for (const old of ['fiction/classics/russian', 'fiction/great/russian']) {
@@ -189,6 +197,7 @@ describe('categories', () => {
   it('send an old address that a category now has to that category, not where it used to lead', async () => {
     // Classics (with Russian under it) moves away, leaving fiction/classics and fiction/classics/russian behind.
     await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
       name: 'Classics',
       slug: 'old-classics',
       parentId: fiction.id,
@@ -196,14 +205,24 @@ describe('categories', () => {
     // Poetry, with a hidden category of its own, takes those addresses.
     const verse = await staff('POST', `${A}/categories`, { name: 'Russian', parentId: poetry.id, isActive: false });
     expect(verse.statusCode).toBe(201);
-    await staff('PATCH', `${A}/categories/${poetry.id}`, { name: 'Poetry', slug: 'classics', parentId: fiction.id });
+    await staff('PATCH', `${A}/categories/${poetry.id}`, {
+      ...CATEGORY,
+      name: 'Poetry',
+      slug: 'classics',
+      parentId: fiction.id,
+    });
     expect(await pathOf((verse.json() as AdminCategory).id)).toBe('fiction/classics/russian');
     // Hidden there: a plain 404, not a redirect to the Russian category that moved away.
     expect((await app.inject({ url: '/api/v1/works?category=fiction/classics/russian' })).statusCode).toBe(404);
   });
 
   it('keep the page, sort and filters when redirecting an old address', async () => {
-    await staff('PATCH', `${A}/categories/${classics.id}`, { name: 'Classics', slug: 'great', parentId: fiction.id });
+    await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
+      name: 'Classics',
+      slug: 'great',
+      parentId: fiction.id,
+    });
     const res = await app.inject({ url: '/api/v1/works?category=fiction/classics/russian&sort=title&language=en' });
     expect(res.statusCode).toBe(301);
     expect(res.headers.location).toBe('/api/v1/works?category=fiction%2Fgreat%2Frussian&sort=title&language=en');
@@ -220,22 +239,66 @@ describe('categories', () => {
   });
 
   it('can’t move under themselves, or onto an address another category has', async () => {
-    const loop = await staff('PATCH', `${A}/categories/${classics.id}`, { name: 'Classics', parentId: russian.id });
+    const loop = await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
+      name: 'Classics',
+      parentId: russian.id,
+    });
     expect(loop.statusCode).toBe(400);
     expect(loop.json()).toMatchObject({
       error: {
         issues: [{ path: 'body.parentId', message: 'A category can’t go under itself or a category inside it' }],
       },
     });
-    const self = await staff('PATCH', `${A}/categories/${classics.id}`, { name: 'Classics', parentId: classics.id });
+    const self = await staff('PATCH', `${A}/categories/${classics.id}`, {
+      ...CATEGORY,
+      name: 'Classics',
+      parentId: classics.id,
+    });
     expect(self.statusCode).toBe(400);
     const clash = await staff('PATCH', `${A}/categories/${poetry.id}`, {
+      ...CATEGORY,
       name: 'Poetry',
       parentId: fiction.id,
       slug: 'classics',
     });
     expect(clash.statusCode).toBe(409);
     expect(await pathOf(poetry.id)).toBe('poetry');
+  });
+
+  it('refuse an edit that leaves a field out, rather than resetting it', async () => {
+    await db.category.update({ where: { id: poetry.id }, data: { isActive: false, sortOrder: 4 } });
+    const res = await staff('PATCH', `${A}/categories/${poetry.id}`, { name: 'Verse', parentId: null });
+    expect(res.statusCode).toBe(400);
+    expect(await db.category.findUniqueOrThrow({ where: { id: poetry.id } })).toMatchObject({
+      name: 'Poetry',
+      isActive: false,
+      sortOrder: 4,
+    });
+  });
+
+  it('answer a delete that a colleague’s save beat with a 409, not an error', async () => {
+    // A book being put into Poetry right now, not yet saved: the delete's check doesn't see it, then waits for it.
+    const work = await db.work.findFirstOrThrow();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const saving = db.$transaction(
+      async (tx) => {
+        await tx.workCategory.create({ data: { workId: work.id, categoryId: poetry.id } });
+        await held;
+      },
+      { timeout: 15_000 },
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    const deleting = staff('DELETE', `${A}/categories/${poetry.id}`);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await saving;
+    const res = await deleting;
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: { code: 'IN_USE', message: 'This category is in use now. Reload to see where.' },
+    });
   });
 
   it('go at most 6 levels deep, the deepest the store serves, whether added or moved', async () => {
@@ -252,7 +315,7 @@ describe('categories', () => {
     });
     // Poetry with a category under it, moved to level 6: its child would be at level 7.
     await staff('POST', `${A}/categories`, { name: 'Ghazal', parentId: poetry.id });
-    const moved = await staff('PATCH', `${A}/categories/${poetry.id}`, { name: 'Poetry', parentId });
+    const moved = await staff('PATCH', `${A}/categories/${poetry.id}`, { ...CATEGORY, name: 'Poetry', parentId });
     expect(moved.statusCode).toBe(400);
     expect(await pathOf(poetry.id)).toBe('poetry');
   });
@@ -291,6 +354,7 @@ describe('people', () => {
 
   it('are edited, and a new address leaves the old one redirecting', async () => {
     const res = await staff('PATCH', `${A}/contributors/${author.id}`, {
+      ...PERSON,
       name: 'Lev Tolstoy',
       nameUr: 'لیو ٹالسٹائی',
       slug: 'lev-tolstoy',
@@ -313,16 +377,35 @@ describe('people', () => {
     expect(added.json()).toMatchObject({ slug: 'leo-tolstoy-2' });
   });
 
+  it('say whether they have a page on the store: only for a visible book as author', async () => {
+    const detail = async (id: string) =>
+      (await staff('GET', `${A}/contributors/${id}`)).json() as AdminContributor & { hasStorePage: boolean };
+    expect((await detail(author.id)).hasStorePage).toBe(true);
+    const translator = await db.contributor.create({ data: { slug: 'a-translator', name: 'A Translator' } });
+    const work = await db.work.findFirstOrThrow();
+    await db.workContributor.create({ data: { workId: work.id, contributorId: translator.id, role: 'TRANSLATOR' } });
+    expect(await detail(translator.id)).toMatchObject({ workCount: 1, hasStorePage: false });
+    // Their only book hidden: no page either.
+    await db.work.update({ where: { id: work.id }, data: { isActive: false } });
+    app.categoryCache.invalidate();
+    expect((await detail(author.id)).hasStorePage).toBe(false);
+  });
+
   it('redirect from an old address only to a page that exists: a translator has none', async () => {
     const translator = await db.contributor.create({ data: { slug: 'old-name', name: 'A Translator' } });
-    await staff('PATCH', `${A}/contributors/${translator.id}`, { name: 'A Translator', slug: 'new-name', aliases: [] });
+    await staff('PATCH', `${A}/contributors/${translator.id}`, {
+      ...PERSON,
+      name: 'A Translator',
+      slug: 'new-name',
+      aliases: [],
+    });
     expect((await app.inject({ url: '/api/v1/contributors/old-name' })).statusCode).toBe(404);
   });
 
   it('answer two staff saving the same new address at once with one save and one “taken”, never an error', async () => {
     const other = await db.contributor.create({ data: { slug: 'anna-akhmatova', name: 'Anna Akhmatova' } });
     const save = (id: string, name: string) =>
-      staff('PATCH', `${A}/contributors/${id}`, { name, slug: 'the-same', aliases: [] });
+      staff('PATCH', `${A}/contributors/${id}`, { ...PERSON, name, slug: 'the-same', aliases: [] });
     const results = await Promise.all([save(author.id, 'Leo Tolstoy'), save(other.id, 'Anna Akhmatova')]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
   });
@@ -330,6 +413,7 @@ describe('people', () => {
   it('refuse an address another person has', async () => {
     await db.contributor.create({ data: { slug: 'anna-akhmatova', name: 'Anna Akhmatova' } });
     const res = await staff('PATCH', `${A}/contributors/${author.id}`, {
+      ...PERSON,
       name: 'Leo Tolstoy',
       slug: 'anna-akhmatova',
       aliases: [],
@@ -356,6 +440,7 @@ describe('publishers', () => {
     expect(list.items).toEqual([{ id: publisher.id, slug: 'penguin', name: 'Penguin', nameUr: null, editionCount: 1 }]);
 
     const res = await staff('PATCH', `${A}/publishers/${publisher.id}`, {
+      ...PUBLISHER,
       name: 'Penguin Books',
       slug: 'penguin-books',
     });
@@ -368,7 +453,11 @@ describe('publishers', () => {
       error: { message: 'Penguin Books publishes 1 edition. Choose another publisher for it first.' },
     });
     const spare = await db.publisher.create({ data: { slug: 'spare', name: 'Spare' } });
-    const clash = await staff('PATCH', `${A}/publishers/${spare.id}`, { name: 'Spare', slug: 'penguin-books' });
+    const clash = await staff('PATCH', `${A}/publishers/${spare.id}`, {
+      ...PUBLISHER,
+      name: 'Spare',
+      slug: 'penguin-books',
+    });
     expect(clash.statusCode).toBe(409);
     expect((await staff('DELETE', `${A}/publishers/${spare.id}`)).statusCode).toBe(200);
   });
@@ -403,6 +492,8 @@ describe('access', () => {
     for (const url of [`${A}/contributors/${ID}`, `${A}/publishers/${ID}`]) {
       expect((await staff('GET', url)).statusCode).toBe(404);
     }
-    expect((await staff('PATCH', `${A}/categories/${ID}`, { name: 'X', parentId: null })).statusCode).toBe(404);
+    expect((await staff('PATCH', `${A}/categories/${ID}`, { ...CATEGORY, name: 'X', parentId: null })).statusCode).toBe(
+      404,
+    );
   });
 });
