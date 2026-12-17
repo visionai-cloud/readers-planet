@@ -7,7 +7,7 @@ import type { PgBoss } from 'pg-boss';
 import { afterAll, beforeEach, describe, expect, inject, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { EXPIRE_UNPAID_ORDERS, startJobs } from '../src/jobs';
-import { rejectPayment, verifyPayment } from '../src/orders/admin-orders';
+import { cancelOrder, rejectPayment, verifyPayment } from '../src/orders/admin-orders';
 import { expireUnpaidOrders } from '../src/orders/expiry';
 import type { ReceiptStore } from '../src/storage';
 import { TEST_AUTH } from './test-env';
@@ -146,6 +146,22 @@ describe('orders not paid in time', () => {
     // A later run finds nothing more to do, and the copies aren't put back twice.
     expect(await expireUnpaidOrders(db)).toEqual([]);
     expect(await stock()).toBe(5);
+  });
+
+  it('are only said to be unpaid in time when the worker cancelled them, not when staff did for another reason', async () => {
+    const o = await place();
+    await overdue(o.id);
+    // Past the deadline, but staff cancel first (the customer asked), before the worker runs.
+    await cancelOrder(db, o.id, staffId, 'Customer asked to cancel');
+    const seen = await view(o);
+    expect(seen.status).toBe('CANCELLED');
+    expect(seen.progress.notPaidInTime).toBe(false);
+    const tracked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/orders/track',
+      payload: { number: String(o.number), phone: `0300 12345${String(placed).padStart(2, '0')}` },
+    });
+    expect(tracked.json()).toMatchObject({ progress: { notPaidInTime: false } });
   });
 
   it('leaves alone orders still in time, receipts waiting to be checked, paid orders and cash on delivery', async () => {

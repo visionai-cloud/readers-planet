@@ -127,4 +127,16 @@ describe('loadConfig', () => {
       SENTRY_ENVIRONMENT: 'development',
     });
   });
+
+  it('asks the worker only for the database, even in production, and reports problems the same way', () => {
+    expect(loadWorkerConfig({ DATABASE_URL, NODE_ENV: 'production' })).toEqual({
+      NODE_ENV: 'production',
+      LOG_LEVEL: 'info',
+      DATABASE_URL,
+      DB_POOL_MAX: 3,
+      SENTRY_ENVIRONMENT: 'production',
+    });
+    expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).toThrow(/^Invalid environment:\n {2}DATABASE_URL/);
+    expect(() => loadWorkerConfig({ DATABASE_URL: 'mysql://x' })).not.toThrow(/mysql/);
+  });
 });

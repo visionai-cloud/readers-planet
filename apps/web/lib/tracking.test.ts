@@ -91,11 +91,15 @@ describe('a bank-transfer order', () => {
   });
 
   it('waits for the transfer, then the check, then confirms with the payment', () => {
-    expect(progressSteps(bank('UNPAID'))[1]).toEqual({
+    // The order page takes the receipt; tracking by number and phone can't.
+    expect(progressSteps(bank('UNPAID'), { takesReceipt: true })[1]).toEqual({
       label: 'Payment received',
       detail: 'Send your bank transfer receipt from this page',
       state: 'current',
     });
+    expect(progressSteps(bank('UNPAID'))[1]!.detail).toBe(
+      'Send your bank transfer receipt from the order link you got at checkout',
+    );
     expect(progressSteps(bank('AWAITING_VERIFICATION'))[1]).toEqual({
       label: 'Payment received',
       detail: 'We’re checking your receipt',
@@ -118,7 +122,12 @@ describe('a bank-transfer order', () => {
   it('says by when to pay, in Pakistan time', () => {
     const due = bank('UNPAID', { payBy: '2026-12-19T04:00:00.000Z' });
     expect(payByLabel('2026-12-19T04:00:00.000Z')).toBe('Sat 19 Dec, 9:00 am');
-    expect(progressSteps(due)[1]!.detail).toBe('Send your bank transfer receipt from this page by Sat 19 Dec, 9:00 am');
+    expect(progressSteps(due, { takesReceipt: true })[1]!.detail).toBe(
+      'Send your bank transfer receipt from this page by Sat 19 Dec, 9:00 am',
+    );
+    expect(progressSteps(due)[1]!.detail).toBe(
+      'Send your bank transfer receipt from the order link you got at checkout by Sat 19 Dec, 9:00 am',
+    );
   });
 
   it('says why it was cancelled when the transfer didn’t arrive in time', () => {
@@ -131,6 +140,15 @@ describe('a bank-transfer order', () => {
       label: 'Cancelled',
       detail: '17 Dec, 11:00 am · We didn’t receive your bank transfer in time, so the books went back on sale',
       state: 'cancelled',
+    });
+  });
+
+  it('shows a paid order that was then cancelled as paid, so the customer knows a refund is due', () => {
+    const cancelled = { ...bank('PAID', { confirmedAt: at(5), cancelledAt: at(6) }), status: 'CANCELLED' as const };
+    expect(progressSteps(cancelled)[1]).toEqual({
+      label: 'Payment received',
+      detail: '17 Dec, 10:00 am',
+      state: 'done',
     });
   });
 });

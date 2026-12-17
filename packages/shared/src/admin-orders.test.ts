@@ -9,11 +9,8 @@ describe('allowedActions for bank transfer', () => {
 
   it('waits for the receipt, then lets staff mark the payment received (which confirms it) or reject the receipt', () => {
     expect(bank('UNPAID', 'PENDING_CONFIRMATION')).toEqual(['cancel']);
-    expect(bank('AWAITING_VERIFICATION', 'PENDING_CONFIRMATION')).toEqual([
-      'verify-payment',
-      'reject-payment',
-      'cancel',
-    ]);
+    // Not cancelled while a receipt waits: the money may have arrived, so staff settle the receipt first.
+    expect(bank('AWAITING_VERIFICATION', 'PENDING_CONFIRMATION')).toEqual(['verify-payment', 'reject-payment']);
     expect(bank('PAID', 'CONFIRMED')).toEqual(['ship', 'cancel']);
     // Cancelled after it was paid: a refund is owed.
     expect(

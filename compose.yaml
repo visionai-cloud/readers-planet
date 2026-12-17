@@ -60,6 +60,8 @@ services:
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-local}
     depends_on:
       migrate: { condition: service_completed_successfully }
+    # A running job gets 30 s to finish on SIGTERM (worker.ts); Docker's default 10 s would cut it short.
+    stop_grace_period: 40s
     restart: unless-stopped
 
   web:
