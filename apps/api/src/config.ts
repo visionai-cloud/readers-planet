@@ -38,6 +38,10 @@ const Env = z.object({
   SENTRY_ENVIRONMENT: z.preprocess((v) => v || undefined, z.string().trim().min(1).max(64).optional()),
 });
 
+/** Where errors are filed in Sentry: SENTRY_ENVIRONMENT, else NODE_ENV. */
+const sentryEnvironment = (env: { NODE_ENV: string; SENTRY_ENVIRONMENT?: string }) =>
+  env.SENTRY_ENVIRONMENT ?? env.NODE_ENV;
+
 /** Development and tests only: production must set its own (checked below). */
 export const LOCAL_AUTH_SECRET = 'readers-planet-local-development-secret-only';
 
@@ -53,7 +57,7 @@ const Config = Env.superRefine((env, ctx) => {
   ...env,
   BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? LOCAL_AUTH_SECRET,
   SITE_URL: env.SITE_URL ?? 'http://localhost:3000',
-  SENTRY_ENVIRONMENT: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV,
+  SENTRY_ENVIRONMENT: sentryEnvironment(env),
 }));
 
 export type Config = z.infer<typeof Config>;
@@ -87,7 +91,7 @@ const WorkerConfig = Env.pick({
     /** Connections the worker's Prisma client may hold (pg-boss holds two more). */
     DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
   })
-  .transform((env) => ({ ...env, SENTRY_ENVIRONMENT: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV }));
+  .transform((env) => ({ ...env, SENTRY_ENVIRONMENT: sentryEnvironment(env) }));
 
 export type WorkerConfig = z.infer<typeof WorkerConfig>;
 
