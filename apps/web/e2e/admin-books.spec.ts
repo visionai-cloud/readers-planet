@@ -95,6 +95,24 @@ test('staff set the stock from the list, and open an edition from it', async ({ 
   await page.reload();
   await expect(stock).toHaveValue('2');
 
+  // While a save is on its way the field can't change, so nothing typed then is lost (or shown as saved when it isn't).
+  await page.route('**/stock', async (route) => {
+    await new Promise((r) => setTimeout(r, 1_000));
+    await route.continue();
+  });
+  await stock.fill('4');
+  await stock.press('Enter');
+  await expect(stock).toHaveAttribute('readonly', '');
+  await stock.press('Backspace');
+  await stock.press('6');
+  await expect(stock).toHaveValue('4');
+  await expect(stock).not.toHaveAttribute('readonly');
+  await expect(stock).toHaveValue('4');
+  await page.unroute('**/stock');
+  await stock.fill('2');
+  await stock.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Stock saved: 2' })).toBeAttached();
+
   // An order took a copy since the list was loaded: the count isn't overwritten, and the field shows it as it is now.
   sql(`UPDATE "Edition" SET "stockQty" = 1 WHERE "workId" IN (SELECT id FROM "Work" WHERE title = '${TITLE}')`);
   await stock.fill('9');
@@ -111,6 +129,9 @@ test('staff set the stock from the list, and open an edition from it', async ({ 
   await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}\?edition=[0-9a-f-]{36}$/);
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByLabel('Copies in stock')).toHaveValue('1');
+  // Fully open (its slide-in done) before closing it, as a person would.
+  await expect(sheet).toHaveAttribute('data-open', '');
+  await expect(sheet).not.toHaveAttribute('data-starting-style');
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}$/);

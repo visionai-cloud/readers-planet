@@ -370,7 +370,12 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
       include: {
         contributors: { where: { role: 'AUTHOR' }, orderBy: { position: 'asc' }, include: { contributor: true } },
         editions: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], include: editionInclude },
-        categories: { where: { isPrimary: true }, select: { category: { select: { path: true } } } },
+        // The primary category, or else the first by path, as the store's book page has it (work.ts).
+        categories: {
+          orderBy: [{ isPrimary: 'desc' }, { category: { path: 'asc' } }],
+          take: 1,
+          select: { category: { select: { path: true } } },
+        },
       },
     }),
   ]);

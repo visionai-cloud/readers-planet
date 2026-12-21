@@ -8,8 +8,9 @@ import { adminApi } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
 
 /**
- * An edition's stock, set from the books list: saved on Enter or when the field is left, Escape puts it back. The API
- * only takes it while the count is still the one shown, so a copy an order took meanwhile isn't counted back in.
+ * An edition's stock, set from the books list: saved on Enter or when the field is left, Escape puts it back; it can't
+ * be changed while a save is on its way. The API only takes it while the count is still the one shown, so a copy an
+ * order took meanwhile isn't counted back in.
  */
 export function StockInput({ editionId, stockQty, label }: { editionId: string; stockQty: number; label: string }) {
   const router = useRouter();
@@ -28,12 +29,14 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
   }
 
   const save = async () => {
+    // The field can't change while a save is on its way (readOnly), so there is nothing newer to lose.
+    if (pending) return;
     const n = parseStock(value);
     if (n === null) {
       setError('Enter a whole number of copies.');
       return;
     }
-    if (n === was || pending) {
+    if (n === was) {
       setError(null);
       return;
     }
@@ -64,7 +67,7 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
     if (e.key === 'Enter') {
       e.preventDefault();
       void save();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && !pending) {
       setValue(String(was));
       setError(null);
     }
@@ -90,6 +93,7 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           aria-busy={pending || undefined}
+          readOnly={pending}
           maxLength={7}
           className="h-11 w-[76px] lg:h-9 rounded-md border-[1.5px] border-input bg-surface px-2.5 text-right text-sm tabular-nums aria-invalid:border-bad"
         />

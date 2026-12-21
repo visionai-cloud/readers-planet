@@ -403,6 +403,13 @@ describe('the books list', () => {
     expect(items.find((i) => i.id === plain.id)).toMatchObject({ coverPath: null, category: null });
     expect(items.find((i) => i.id === plain.id)!.editions[0]!.publisher).toBeNull();
   });
+
+  it('shows the first category when none is marked primary, as the store does', async () => {
+    const { work } = await bookWithEdition();
+    await db.workCategory.updateMany({ where: { workId: work.id }, data: { isPrimary: false } });
+    const listed = (await staff('GET', `${A}/works`)).json().items.find((i: { id: string }) => i.id === work.id);
+    expect(listed.category).toEqual(['Fiction', 'Classics']);
+  });
 });
 
 describe('setting stock from the books list', () => {
