@@ -69,7 +69,11 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   the default. At most 10 (`409 TOO_MANY_ADDRESSES`). Another customer's address is `404`.
 - `GET /api/v1/account/wishlist` → `{ items: WorkCard[] }` (books still visible, newest first);
   `GET /api/v1/account/wishlist/slugs` → `{ slugs }`; `PUT` and `DELETE /api/v1/account/wishlist/:slug` (204, both
-  idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`).
+  idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`). Only books shoppers can see
+  count toward the limit and `wishlistCount`.
+- `POST /api/v1/account/wishlist/merge` `{ slugs }` (at most 50) → `{ added }`: a guest's wishlist, kept in their
+  browser (cookie `rp-wishlist`), taken in when they sign in. Books shoppers can't see, or already there, are skipped;
+  it stops at the limit.
 
 `POST /api/v1/orders` with a customer session records the order as theirs.
 
@@ -354,6 +358,11 @@ belong to, each with all its visible books in reading order (`{ position, slug, 
 as author (translators, editors and foreword writers don't have author pages). An old slug (staff changed it) is
 `301` with `{ error: { code: 'MOVED', message, slug } }` when the new one has a page (else `404`); the store's author
 page redirects permanently. The store's own cache (60 s) can show a renamed page at its old address for up to a minute.
+
+### `GET /api/v1/cards?slugs=a,b,c`
+
+Cards (`WorkCard`, as in listings) for up to 50 books, in the order asked: a guest's wishlist page. Books shoppers can't
+see, and anything that isn't a book address, are left out; more than 50 gives none. `{ items }`.
 
 ### `GET /api/v1/works/:slug`
 

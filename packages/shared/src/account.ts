@@ -13,6 +13,13 @@ export const CUSTOMER_PASSWORD_MAX = 128;
 export const MAX_ADDRESSES = 10;
 /** Books on one wishlist. */
 export const MAX_WISHLIST = 200;
+/** Books a guest can keep on the wishlist in their browser (a cookie, so it stays small) until they sign in. */
+export const GUEST_WISHLIST_MAX = 50;
+
+/** POST /api/v1/account/wishlist/merge: a guest's saved books, taken into the account on sign-in. */
+export const wishlistMergeSchema = z
+  .object({ slugs: z.array(z.string().min(1).max(200)).max(GUEST_WISHLIST_MAX) })
+  .strict();
 export const ADDRESS_LABELS = ['Home', 'Office', 'Other'] as const;
 export type AddressLabel = (typeof ADDRESS_LABELS)[number];
 

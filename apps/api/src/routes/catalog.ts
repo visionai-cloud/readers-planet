@@ -1,12 +1,13 @@
 import type { PrismaClient } from '@rp/db';
 import { searchTerm } from '@rp/shared';
+import { GUEST_WISHLIST_MAX } from '@rp/shared/account';
 import { SLUG_PATTERN, type ListingCategory, type SearchSuggestions, type WorkListResponse } from '@rp/shared/catalog';
 import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
 import type { DeliveryZones } from '@rp/shared/checkout';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
-import { listWorks } from '../catalog/listing';
+import { listWorks, workCards } from '../catalog/listing';
 import { getContributor, hasAuthorPage, listAuthors, suggestContributors } from '../catalog/contributors';
 import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
 import { movedContributor } from '../catalog/taxonomy';
@@ -106,6 +107,30 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
     const body: WorkListResponse = { ...result, ...(category ? { category } : {}) };
     return reply.header('cache-control', CACHE).send(body);
   });
+
+  // Cards for a list of books (a guest's wishlist, kept in their browser): at most 50, in the order asked, books
+  // shoppers can't see left out. Anything that isn't a book address is ignored.
+  app.get(
+    '/cards',
+    { schema: { querystring: z.object({ slugs: z.string().max(12_000).default('') }) } },
+    async (request, reply) => {
+      const asked = [
+        ...new Set((request.query as { slugs: string }).slugs.split(',').filter((s) => SLUG_PATTERN.test(s))),
+      ];
+      if (asked.length === 0 || asked.length > GUEST_WISHLIST_MAX) {
+        return reply.header('cache-control', CACHE).send({ items: [] });
+      }
+      const { visible } = await categories.get();
+      const works = await db.work.findMany({ where: { slug: { in: asked } }, select: { id: true, slug: true } });
+      const ids = new Map(works.map((w) => [w.slug, w.id]));
+      const items = await workCards(
+        db,
+        asked.flatMap((s) => ids.get(s) ?? []),
+        visible.map((c) => c.id),
+      );
+      return reply.header('cache-control', CACHE).send({ items });
+    },
+  );
 
   app.get(
     '/works/:slug',

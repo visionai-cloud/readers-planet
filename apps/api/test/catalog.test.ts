@@ -319,3 +319,25 @@ describe('GET /api/v1/works/:slug', () => {
     }
   });
 });
+
+describe('GET /api/v1/cards', () => {
+  const cards = (slugs: string) =>
+    app.inject({ method: 'GET', url: `/api/v1/cards?slugs=${encodeURIComponent(slugs)}` });
+
+  it('gives the cards for these books, in the order asked, leaving out any shoppers can’t see', async () => {
+    const res = await cards('peer-e-kamil,inactive-book,atomic-habits,no-such-book,hidden-only,peer-e-kamil');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    const { items } = res.json() as { items: { slug: string; edition: { id: string } }[] };
+    expect(items.map((c) => c.slug)).toEqual(['peer-e-kamil', 'atomic-habits']);
+  });
+
+  it('takes at most 50 books, and ignores what isn’t a book address', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `book-${i}`).join(',');
+    expect((await cards(`${many},atomic-habits`)).json()).toEqual({ items: [] });
+    expect((await cards('../admin,atomic-habits')).json().items.map((c: { slug: string }) => c.slug)).toEqual([
+      'atomic-habits',
+    ]);
+    expect((await cards('')).json()).toEqual({ items: [] });
+  });
+});

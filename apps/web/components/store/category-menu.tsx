@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { allOf } from '@/lib/categories';
-import { AUTHORS_HREF, booksHref, categoryHref, PRINT_HREF, REQUEST_BOOK_HREF, WISHLIST_HREF } from '@/lib/routes';
+import { AUTHORS_HREF, booksHref, categoryHref, PRINT_HREF, REQUEST_BOOK_HREF, SAVED_HREF } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
 const count = new Intl.NumberFormat('en');
@@ -152,7 +152,7 @@ export function CategoryMenu({ categories, print }: { categories: CategoryNode[]
                 </Link>
               </li>
               <li>
-                <Link href={WISHLIST_HREF} onClick={close} className={ROW}>
+                <Link href={SAVED_HREF} onClick={close} className={ROW}>
                   <span className="min-w-0 flex-1">Wishlist</span>
                   <Chevron />
                 </Link>

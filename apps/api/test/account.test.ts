@@ -453,6 +453,20 @@ describe('wishlist', () => {
     });
   });
 
+  it('takes in the books a guest saved before signing in, once each, only ones shoppers can see', async () => {
+    const b = await signedUpCustomer(app);
+    await b('PUT', '/api/v1/account/wishlist/atomic-habits');
+    const res = await b('POST', '/api/v1/account/wishlist/merge', {
+      slugs: ['peer-e-kamil', 'atomic-habits', 'inactive-book', 'no-such-book'],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ added: 1 });
+    expect((await items(b)).map((c) => c.slug).sort()).toEqual(['atomic-habits', 'peer-e-kamil']);
+    expect((await browserFor(app)('POST', '/api/v1/account/wishlist/merge', { slugs: [] })).statusCode).toBe(401);
+    const tooMany = Array.from({ length: 51 }, (_, i) => `book-${i}`);
+    expect((await b('POST', '/api/v1/account/wishlist/merge', { slugs: tooMany })).statusCode).toBe(400);
+  });
+
   it('keeps each customer’s wishlist their own', async () => {
     const a = await signedUpCustomer(app);
     await a('PUT', '/api/v1/account/wishlist/atomic-habits');

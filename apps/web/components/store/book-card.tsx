@@ -10,6 +10,7 @@ import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
+import { QuickView } from './quick-view';
 import { WishlistButton } from './wishlist-button';
 
 const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
@@ -43,7 +44,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
   return (
     <article className="flex min-w-0 flex-col">
       {/* The title link below is the one in the tab order; the cover is a larger tap target for the same page. */}
-      <div className="relative">
+      <div className="group relative">
         <Link href={href} tabIndex={-1} aria-hidden className="flex px-1.5 lg:px-2.5">
           <BookCover
             slug={book.slug}
@@ -55,6 +56,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
             eager={eager}
           />
         </Link>
+        <QuickView slug={book.slug} title={book.title} author={author} editionId={edition.id} />
         <WishlistButton
           slug={book.slug}
           title={book.title}

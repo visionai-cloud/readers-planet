@@ -14,7 +14,9 @@ layouts, which work but are less dense than the design.
 
 Owner's decisions (2026-12-17):
 - **Customer accounts:** deferred on 2026-12-17, then built on 2026-12-18 with email and password: Sign in and
-  Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Still out: the
+  Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Guests can keep
+  a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
+- **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
   design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
   in the account, and Write a review / Return or replace on orders.
 - **Print on demand:** build now.

@@ -1,17 +1,15 @@
 'use client';
 
 import { HeartIcon } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { signInHref, WISHLIST_HREF } from '@/lib/routes';
+import { SAVED_HREF } from '@/lib/routes';
 import { setWishlisted, useAccount } from '@/lib/use-account';
 import { cn } from '@/lib/utils';
 import { showToast } from './toast';
 
 /**
- * The heart that keeps a book on the customer's wishlist. `overlay`: a round button on a cover's corner (cards).
- * `full`: a labelled button (the book page). Signed out, it leads to sign-in and back to this page.
+ * The heart that keeps a book on the wishlist: the account's when signed in, else this browser's (taken into the
+ * account on sign-in). `overlay`: a round button on a cover's corner (cards). `full`: a labelled button (book page).
  */
 export function WishlistButton({
   slug,
@@ -21,17 +19,20 @@ export function WishlistButton({
 }: {
   slug: string;
   title: string;
-  variant: 'overlay' | 'full';
+  variant: 'overlay' | 'icon' | 'full';
   className?: string;
 }) {
   const account = useAccount();
-  const pathname = usePathname();
   const [busy, setBusy] = useState(false);
   const on = account.wishlist.has(slug);
-  const overlay = variant === 'overlay';
-  const look = overlay
-    ? 'inline-flex size-10 items-center justify-center rounded-full bg-surface/95 text-ink shadow-[0_1px_4px_rgb(23_32_51/0.25)] hover:bg-surface active:scale-[.94]'
-    : 'inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-[15px] font-semibold hover:bg-soft';
+  // The heart alone: on a cover's corner (overlay), or a square beside Add to cart (icon, in Quick view).
+  const overlay = variant !== 'full';
+  const look =
+    variant === 'overlay'
+      ? 'inline-flex size-10 items-center justify-center rounded-full bg-surface/95 text-ink shadow-[0_1px_4px_rgb(23_32_51/0.25)] hover:bg-surface active:scale-[.94]'
+      : variant === 'icon'
+        ? 'inline-flex size-[52px] shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-ink bg-surface text-ink hover:bg-soft active:scale-[.96]'
+        : 'inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-[15px] font-semibold hover:bg-soft';
   const heart = (
     <HeartIcon
       aria-hidden
@@ -40,34 +41,24 @@ export function WishlistButton({
     />
   );
 
-  if (account.status !== 'signed-in') {
-    return (
-      <Link
-        href={signInHref(pathname ?? '/')}
-        aria-label={overlay ? `Save ${title} to wishlist` : undefined}
-        className={cn(look, className)}
-      >
-        {heart}
-        {!overlay && 'Save to wishlist'}
-      </Link>
-    );
-  }
-
   const toggle = async () => {
     if (busy) return;
     setBusy(true);
-    const res = await setWishlisted(slug, !on);
+    // `on` is whether it was saved before this press.
+    const saving = !on;
+    const res = await setWishlisted(slug, saving);
     setBusy(false);
     if (!res.ok) return showToast({ text: res.message, done: false });
-    showToast(
-      on
-        ? { text: `Removed ${title} from your wishlist`, done: true }
-        : {
-            text: `Saved ${title} to your wishlist`,
-            done: true,
-            action: { label: 'View wishlist', href: WISHLIST_HREF },
-          },
-    );
+    if (saving) {
+      showToast({
+        // A guest's is kept in this browser until they sign in: said, so it isn't a surprise on another device.
+        text: res.guest ? `Saved ${title} on this device` : `Saved ${title} to your wishlist`,
+        done: true,
+        action: { label: 'View wishlist', href: SAVED_HREF },
+      });
+    } else {
+      showToast({ text: `Removed ${title} from your wishlist`, done: true });
+    }
   };
 
   return (
