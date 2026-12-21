@@ -9,6 +9,7 @@ import {
   pageHref,
   pageItems,
   pagesFrom,
+  priceBands,
   quickFilters,
   readListing,
   withoutFilters,
@@ -329,6 +330,7 @@ describe('quickFilters (an author’s All books chips)', () => {
       { value: 'out_of_stock', count: 5 },
     ],
     publisher: [],
+    onSale: 0,
   };
 
   it('offers all, each language, and in stock, each with its count, keeping the sort', () => {
@@ -365,5 +367,25 @@ describe('quickFilters (an author’s All books chips)', () => {
       'Urdu',
       'English',
     ]);
+  });
+});
+
+describe('priceBands (the price filter’s shortcuts)', () => {
+  it('sets both bounds at once, keeps the other filters and sort, and starts from page 1', () => {
+    const l = readListing({ language: 'ur', sort: 'price_asc', page: '3' });
+    expect(priceBands('/books', l)).toEqual([
+      { label: 'Under Rs 1,000', href: '/books?sort=price_asc&language=ur&priceMax=999.99', current: false },
+      {
+        label: 'Rs 1,000–2,000',
+        href: '/books?sort=price_asc&language=ur&priceMin=1000&priceMax=2000',
+        current: false,
+      },
+      { label: 'Over Rs 2,000', href: '/books?sort=price_asc&language=ur&priceMin=2000.01', current: false },
+    ]);
+  });
+
+  it('marks the band the listing is set to', () => {
+    const current = priceBands('/books', readListing({ priceMin: '1000', priceMax: '2000' })).filter((b) => b.current);
+    expect(current.map((b) => b.label)).toEqual(['Rs 1,000–2,000']);
   });
 });

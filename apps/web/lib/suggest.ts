@@ -50,3 +50,19 @@ export function highlight(text: string, query: string): { text: string; match: b
   if (at < text.length) pieces.push({ text: text.slice(at), match: false });
   return pieces;
 }
+
+/**
+ * Shorter searches to try when one finds nothing (design: NoResults.dc.html, "Here are the closest matches from shorter
+ * searches"): its first words and its last words, longest first, each one the API would take. None for one word.
+ */
+export function shorterSearches(q: string): string[] {
+  const words = q.trim().split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (let n = words.length - 1; n >= 1; n--) {
+    for (const part of [words.slice(0, n), words.slice(words.length - n)]) {
+      const text = part.join(' ');
+      if (isSearchText(text) && !out.includes(text)) out.push(text);
+    }
+  }
+  return out;
+}

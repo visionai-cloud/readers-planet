@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSuggest, highlight, suggestOptions, suggestUrl } from './suggest';
+import { canSuggest, highlight, shorterSearches, suggestOptions, suggestUrl } from './suggest';
 
 describe('canSuggest', () => {
   it('asks only once there are 2 letters, as the API requires (Urdu marks do not count)', () => {
@@ -71,5 +71,28 @@ describe('highlight', () => {
       { text: 'Habits', match: true },
     ]);
     expect(highlight('Dune', 'xyz')).toEqual([{ text: 'Dune', match: false }]);
+  });
+});
+
+describe('shorterSearches (a search that found nothing)', () => {
+  it('tries the first words, then the last ones, longest first, each a search the API takes', () => {
+    expect(shorterSearches('raja gid hardcover sang e meel')).toEqual([
+      'raja gid hardcover sang e',
+      'gid hardcover sang e meel',
+      'raja gid hardcover sang',
+      'hardcover sang e meel',
+      'raja gid hardcover',
+      'sang e meel',
+      'raja gid',
+      'e meel',
+      'raja',
+      'meel',
+    ]);
+  });
+
+  it('has nothing shorter for one word, and leaves out words too short to search', () => {
+    expect(shorterSearches('habits')).toEqual([]);
+    expect(shorterSearches('  atomic   habits ')).toEqual(['atomic', 'habits']);
+    expect(shorterSearches('a habits')).toEqual(['habits']);
   });
 });

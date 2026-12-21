@@ -4,6 +4,7 @@ import { goodreadsLink, ratingLabel } from '@rp/shared/content';
 import { ExternalLinkIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AuthorInitials } from '@/components/store/author-initials';
 import { notFound } from 'next/navigation';
 import { Fragment } from 'react';
 import { BookCover } from '@/components/store/book-cover';
@@ -371,10 +372,15 @@ export default async function BookPage(props: Props) {
               aria-labelledby="author"
               className="mt-6 flex flex-col gap-3 self-start rounded-xl border border-line bg-surface p-5 lg:mt-0 lg:p-6"
             >
-              <p className="text-[13px] font-semibold text-ink-3">About the author</p>
-              <h2 id="author" className="font-serif text-2xl font-bold">
-                {profile.name}
-              </h2>
+              <div className="flex items-center gap-3.5">
+                <AuthorInitials name={profile.name} slug={profile.slug} className="size-14 text-xl" />
+                <div className="flex flex-col">
+                  <p className="text-[13px] font-semibold text-ink-3">About the author</p>
+                  <h2 id="author" className="font-serif text-2xl font-bold">
+                    {profile.name}
+                  </h2>
+                </div>
+              </div>
               {profile.bio && <p className="text-[15px] leading-relaxed text-ink-2">{profile.bio}</p>}
               <Link
                 href={authorHref(profile.slug)}

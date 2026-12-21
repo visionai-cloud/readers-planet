@@ -1,6 +1,14 @@
 import type { CategoryNode } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { allOf, bookCount, browsableCategories, categoryCount, navRow, popularCategories } from './categories';
+import {
+  allOf,
+  bookCount,
+  browsableCategories,
+  categoryCount,
+  findCategories,
+  navRow,
+  popularCategories,
+} from './categories';
 
 const node = (path: string, workCount: number, children: CategoryNode[] = []): CategoryNode => ({
   path,
@@ -107,5 +115,58 @@ describe('bookCount', () => {
     expect(bookCount(1)).toBe('1 book');
     expect(bookCount(0)).toBe('0 books');
     expect(bookCount(1234)).toBe('1,234 books');
+  });
+});
+
+describe('findCategories (All categories’ Find a category)', () => {
+  const tree: CategoryNode[] = [
+    {
+      path: 'fiction',
+      name: 'Fiction',
+      nameUr: null,
+      workCount: 31,
+      children: [
+        {
+          path: 'fiction/pakistani',
+          name: 'Pakistani and South Asian',
+          nameUr: null,
+          workCount: 9,
+          children: [
+            {
+              path: 'fiction/pakistani/partition',
+              name: 'Partition fiction',
+              nameUr: null,
+              workCount: 3,
+              children: [],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      path: 'urdu',
+      name: 'Urdu books',
+      nameUr: 'اردو کتب',
+      workCount: 22,
+      children: [{ path: 'urdu/poetry', name: 'Poetry', nameUr: 'شاعری', workCount: 4, children: [] }],
+    },
+  ];
+
+  it('finds categories by any word of their name, with the trail above them, names starting with it first', () => {
+    expect(findCategories(tree, 'part')).toEqual([
+      {
+        name: 'Partition fiction',
+        path: 'fiction/pakistani/partition',
+        trail: ['Fiction', 'Pakistani and South Asian'],
+      },
+    ]);
+    expect(findCategories(tree, 'POET').map((c) => c.path)).toEqual(['urdu/poetry']);
+    expect(findCategories(tree, 'fiction').map((c) => c.path)).toEqual(['fiction', 'fiction/pakistani/partition']);
+  });
+
+  it('matches Urdu names, and needs two letters', () => {
+    expect(findCategories(tree, 'شاعری').map((c) => c.path)).toEqual(['urdu/poetry']);
+    expect(findCategories(tree, 'p')).toEqual([]);
+    expect(findCategories(tree, '  ')).toEqual([]);
   });
 });

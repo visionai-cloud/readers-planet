@@ -226,7 +226,7 @@ function BrowseShelves({ categories }: { categories: CategoryNode[] }) {
         <h2 id="browse" className="font-serif text-2xl font-semibold">
           Browse the shelves
         </h2>
-        <Link href={CATEGORIES_HREF} className="relative text-[15px] font-semibold hover:underline">
+        <Link href={CATEGORIES_HREF} className="relative text-[15px] font-semibold underline underline-offset-2">
           All {categoryCount(categories)} categories
           <LinkPending />
         </Link>

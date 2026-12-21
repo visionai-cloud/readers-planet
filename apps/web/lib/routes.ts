@@ -10,6 +10,9 @@ export const helpHref = (slug: string) => `/help/${encodeURIComponent(slug)}`;
 export const CATEGORIES_HREF = '/categories';
 export const AUTHORS_HREF = '/authors';
 export const REQUEST_BOOK_HREF = '/request-a-book';
+/** Request a book with the title filled in (from a search that found nothing). */
+export const requestBookHref = (title?: string) =>
+  title?.trim() ? `${REQUEST_BOOK_HREF}?${new URLSearchParams({ title: title.trim() })}` : REQUEST_BOOK_HREF;
 export const PRINT_HREF = '/print';
 export const SIGN_IN_HREF = '/sign-in';
 export const FORGOT_PASSWORD_HREF = '/forgot-password';

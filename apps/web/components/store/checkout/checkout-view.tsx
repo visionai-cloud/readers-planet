@@ -10,8 +10,11 @@ import { formatPakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
+import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { isSavedAddress } from '@/lib/account';
+import { cartSavings } from '@/lib/cart';
+import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
 import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
@@ -280,16 +283,18 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
           </p>
         )}
         <FormSection title="Your details" step={1} className={FLAT_ON_PHONES}>
-          <TextField
-            {...field('phone')}
-            label="Mobile number"
-            hint="We’ll call or WhatsApp you to confirm the order before we ship it."
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel-national"
-            placeholder="0300 1234567"
-          />
-          <TextField {...field('customerName')} label="Full name" autoComplete="name" maxLength={100} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <TextField
+              {...field('phone')}
+              label="Mobile number"
+              hint="We’ll call or WhatsApp you to confirm the order before we ship it."
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              placeholder="0300 1234567"
+            />
+            <TextField {...field('customerName')} label="Full name" autoComplete="name" maxLength={100} />
+          </div>
           <TextField
             {...field('email')}
             label={OPTIONAL('Email')}
@@ -319,31 +324,35 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               ]}
             />
           )}
-          <SelectField
-            id="cityChoice"
-            label="City"
-            value={form.cityChoice}
-            onChange={set('cityChoice')}
-            error={form.cityChoice === OTHER ? undefined : (errors.city ?? cityProblem ?? undefined)}
-            autoComplete="address-level2"
-            options={[
-              { value: '', label: cities ? 'Choose your city' : 'Loading cities…' },
-              ...(cities ?? []).map((c) => ({ value: c, label: c })),
-              { value: OTHER, label: 'Other city…' },
-            ]}
-          />
-          {form.cityChoice === OTHER && (
-            <TextField
-              id="otherCity"
-              label="Your city"
-              value={form.otherCity}
-              onChange={set('otherCity')}
-              error={errors.city ?? cityProblem ?? undefined}
-              autoComplete="address-level2"
-              maxLength={60}
-            />
-          )}
-          <TextField {...field('area')} label="Area" hint="Like Gulberg III or DHA Phase 5." maxLength={100} />
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="flex flex-col gap-5">
+              <SelectField
+                id="cityChoice"
+                label="City"
+                value={form.cityChoice}
+                onChange={set('cityChoice')}
+                error={form.cityChoice === OTHER ? undefined : (errors.city ?? cityProblem ?? undefined)}
+                autoComplete="address-level2"
+                options={[
+                  { value: '', label: cities ? 'Choose your city' : 'Loading cities…' },
+                  ...(cities ?? []).map((c) => ({ value: c, label: c })),
+                  { value: OTHER, label: 'Other city…' },
+                ]}
+              />
+              {form.cityChoice === OTHER && (
+                <TextField
+                  id="otherCity"
+                  label="Your city"
+                  value={form.otherCity}
+                  onChange={set('otherCity')}
+                  error={errors.city ?? cityProblem ?? undefined}
+                  autoComplete="address-level2"
+                  maxLength={60}
+                />
+              )}
+            </div>
+            <TextField {...field('area')} label="Area" hint="Like Gulberg III or DHA Phase 5." maxLength={100} />
+          </div>
           <TextField {...field('line1')} label="House, street and block" autoComplete="address-line1" maxLength={200} />
           <TextField
             {...field('landmark')}
@@ -495,6 +504,7 @@ function Summary({
   }
   const lines = quote?.lines ?? [];
   const books = lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
+  const saved = cartSavings(lines.filter((l) => !l.problem));
   return (
     <aside
       aria-label="Order summary"
@@ -505,13 +515,27 @@ function Summary({
         <p className="text-ink-2">Loading prices…</p>
       ) : (
         <>
-          <ul className="flex flex-col gap-1.5 text-sm">
+          <ul className="flex flex-col gap-3 text-sm">
             {lines.map((l) => (
-              <li key={l.editionId} className="flex justify-between gap-3">
-                <span className="min-w-0 break-words">
-                  {l.title}
-                  {l.quantity > 1 && <span className="text-ink-3"> × {l.quantity}</span>}
-                  {l.problem && <span className="block font-semibold text-bad">{l.problem}</span>}
+              <li key={l.editionId} className="flex gap-3">
+                <span className="w-9 shrink-0">
+                  <BookCover
+                    slug={l.slug}
+                    title={l.title}
+                    titleUr={l.titleUr}
+                    coverPath={l.coverPath}
+                    sizes="36px"
+                    bare
+                  />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-semibold break-words">{l.title}</span>
+                  <span className="text-ink-3">
+                    {[editionLabel(l.format, l.languageCode), l.quantity > 1 ? `qty ${l.quantity}` : null]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  {l.problem && <span className="font-semibold text-bad">{l.problem}</span>}
                 </span>
                 <span className="tabular-nums">{formatPKR(l.unitPricePaisa * l.quantity)}</span>
               </li>
@@ -521,6 +545,12 @@ function Summary({
             <span>Subtotal ({books === 1 ? '1 book' : `${books} books`})</span>
             <span className="tabular-nums">{formatPKR(quote.subtotalPaisa)}</span>
           </p>
+          {saved > 0 && (
+            <p className="flex justify-between gap-4">
+              <span>You save</span>
+              <span className="font-semibold text-bad tabular-nums">{formatPKR(saved)}</span>
+            </p>
+          )}
           <p className="flex justify-between gap-4">
             <span>Delivery{quote.delivery ? ` to ${quote.delivery.city}` : ''}</span>
             <span className="tabular-nums">

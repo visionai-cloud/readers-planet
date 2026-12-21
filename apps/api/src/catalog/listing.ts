@@ -99,8 +99,8 @@ export async function listWorks(
     ORDER BY ${order}, w.id
     LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
 
-  // Total and the four facets in one pass. Each facet counts works matching every filter except its own,
-  // so "Urdu (12)" stays visible after picking English.
+  // Total and the four facets in one pass, with the books on sale. Each facet counts works matching every filter
+  // except its own, so "Urdu (12)" stays visible after picking English.
   const facetRows = !withTotal
     ? Promise.resolve([] as FacetRow[])
     : !q.facets
@@ -110,7 +110,7 @@ export async function listWorks(
       : db.$queryRaw<FacetRow[]>`
     WITH x AS (
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
-        p.slug AS pub, p.name AS pub_name,
+        p.slug AS pub, p.name AS pub_name, (e."salePricePaisa" < e."pricePaisa") IS TRUE AS on_sale,
         ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub
       ${FROM} WHERE ${base(q, scopeIds, search)}
     )
@@ -123,7 +123,9 @@ export async function listWorks(
     UNION ALL SELECT 'availability', avail, NULL, count(DISTINCT "workId")::int
       FROM x WHERE f_lang AND f_fmt AND f_pub AND avail <> 'unavailable' GROUP BY avail
     UNION ALL SELECT 'publisher', pub, pub_name, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND pub IS NOT NULL GROUP BY pub, pub_name`;
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND pub IS NOT NULL GROUP BY pub, pub_name
+    UNION ALL SELECT 'sale', NULL, NULL, count(DISTINCT "workId")::int
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND on_sale`;
 
   const [rows, counts] = await Promise.all([pageRows, facetRows]);
   const total = withTotal ? (counts.find((r) => r.facet === 'total')?.count ?? 0) : null;
@@ -150,6 +152,7 @@ export async function listWorks(
             format: facet('format'),
             availability: facet('availability'),
             publisher: facet('publisher'),
+            onSale: counts.find((r) => r.facet === 'sale')?.count ?? 0,
           }
         : null,
   };

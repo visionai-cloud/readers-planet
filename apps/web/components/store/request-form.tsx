@@ -11,7 +11,8 @@ const OPTIONAL = <span className="font-normal text-ink-3">(optional)</span>;
 const REQUIRED = <span className="font-normal text-ink-3">(required)</span>;
 
 /** The request-a-book form (design: RequestBook.dc.html). Sent, it says what happens next and offers another. */
-export function RequestForm() {
+/** `title`: filled in already (from a search that found nothing). */
+export function RequestForm({ title }: { title?: string }) {
   const [sent, setSent] = useState<{ title: string; replyBy: string } | null>(null);
   const [replyBy, setReplyBy] = useState<string>('whatsapp');
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +80,14 @@ export function RequestForm() {
       noValidate
       className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-5 sm:p-6"
     >
-      <TextField id="title" label={<>Book title {REQUIRED}</>} error={errors.title} maxLength={300} required />
+      <TextField
+        id="title"
+        label={<>Book title {REQUIRED}</>}
+        error={errors.title}
+        defaultValue={title}
+        maxLength={300}
+        required
+      />
       <div className="grid gap-3.5 sm:grid-cols-2">
         <TextField id="author" label={<>Author {OPTIONAL}</>} error={errors.author} maxLength={200} />
         <TextField

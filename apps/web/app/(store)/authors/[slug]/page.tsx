@@ -2,6 +2,7 @@ import { SLUG_PATTERN } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AuthorInitials } from '@/components/store/author-initials';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { formatPKR } from '@rp/shared';
@@ -17,8 +18,10 @@ import {
   readListing,
   type SearchParams,
 } from '@/lib/listing';
-import { fallbackCover } from '@/lib/covers';
-import { authorHref, bookHref } from '@/lib/routes';
+import { AUTHORS_HREF, authorHref, bookHref } from '@/lib/routes';
+import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
+import { cn } from '@/lib/utils';
+import { buttonVariants } from '@/components/ui/button';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
@@ -60,8 +63,10 @@ export default async function AuthorPage(props: Props) {
   const { slug, listing, author, data, facets } = await load(props);
   const trail = [
     { name: 'Home', path: '/' },
+    { name: 'Authors', path: AUTHORS_HREF },
     { name: author.name, path: authorHref(slug) },
   ];
+  const { whatsapp } = storeConfig();
 
   return (
     <>
@@ -73,7 +78,7 @@ export default async function AuthorPage(props: Props) {
       <ListingView
         basePath={authorHref(slug)}
         phoneTrail={[]}
-        badge={<Initials name={author.name} slug={slug} />}
+        badge={<AuthorInitials name={author.name} slug={slug} className="size-[84px] text-[30px] lg:size-24" />}
         title={author.name}
         topic={`I’m looking for a book by ${author.name}`}
         titleUr={author.nameUr}
@@ -84,12 +89,24 @@ export default async function AuthorPage(props: Props) {
         summary={`${plural(author.workCount, 'book', 'books')} · ${plural(author.editionCount, 'edition', 'editions')}`}
         quickFilters={quickFilters(authorHref(slug), listing, facets, author.workCount)}
         intro={
-          (author.bio || author.series.length > 0) && (
+          (author.bio || author.series.length > 0 || whatsapp) && (
             <div className="mt-3 flex max-w-3xl flex-col gap-4">
               {author.bio && (
                 <ReadMore lines={3}>
                   <p className="whitespace-pre-line">{author.bio}</p>
                 </ReadMore>
+              )}
+              {/* Desktop (design: Author.dc.html); phones have the WhatsApp button with this topic. */}
+              {whatsapp && (
+                <a
+                  href={whatsappHref(whatsapp, whatsappText(`I’m looking for a book by ${author.name}`))}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(buttonVariants({ variant: 'outline' }), 'self-start max-lg:hidden')}
+                >
+                  Ask about {author.name}’s books on WhatsApp
+                  <span className="sr-only"> (opens WhatsApp)</span>
+                </a>
               )}
               {author.series.map((s) => (
                 <section key={s.slug} aria-labelledby={`series-${s.slug}`}>
@@ -136,22 +153,4 @@ export default async function AuthorPage(props: Props) {
 function seriesLanguages([shown, ...others]: string[]): string {
   const first = shown ? languageName(shown) : '';
   return others.length ? `${first} · also in ${others.map(languageName).join(', ')}` : first;
-}
-
-/** The author's initials in a circle of their own colour (design: m-author.html); no photo is stored. */
-function Initials({ name, slug }: { name: string; slug: string }) {
-  const { bg, fg } = fallbackCover(slug);
-  const letters = name
-    .split(/\s+/)
-    .filter((w) => /^\p{L}/u.test(w))
-    .map((w) => w[0]!.toUpperCase());
-  return (
-    <span
-      aria-hidden
-      className="inline-flex size-[84px] shrink-0 items-center justify-center rounded-full font-serif text-[30px] font-bold lg:size-24"
-      style={{ background: bg, color: fg }}
-    >
-      {(letters[0] ?? '') + (letters.length > 1 ? letters.at(-1) : '')}
-    </span>
-  );
 }

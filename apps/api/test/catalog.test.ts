@@ -169,6 +169,15 @@ describe('GET /api/v1/works', () => {
     expect(body.facets.format).toEqual([{ value: 'PAPERBACK', count: 1 }]);
     expect(body.facets.publisher).toEqual([{ value: 'pub-urdu', label: 'Urdu Publisher', count: 1 }]);
     expect(body.facets.availability).toEqual([{ value: 'preorder', count: 1 }]);
+    // On sale: counted under every filter set (Peer-e-Kamil isn't on sale).
+    expect(body.facets.onSale).toBe(0);
+  });
+
+  it('counts the books on sale, for the On sale filter', async () => {
+    expect((await get('/api/v1/works?category=fiction')).body.facets.onSale).toBe(1);
+    const sale = (await get('/api/v1/works?category=fiction&sale=true')).body;
+    expect(sale).toMatchObject({ total: 1, facets: { onSale: 1 } });
+    expect(slugs(sale)).toEqual(['atomic-habits']);
   });
 
   it('sorts by price, title and bestselling', async () => {

@@ -2,7 +2,9 @@ import { paisaToRupees } from '@rp/shared';
 import { ChevronDownIcon } from 'lucide-react';
 import type { FacetValue, WorkList } from '@rp/shared/catalog';
 import { formatLabel, languageName } from '@/lib/edition';
-import type { Listing } from '@/lib/listing';
+import Link from 'next/link';
+import { priceBands, type Listing } from '@/lib/listing';
+import { cn } from '@/lib/utils';
 import { AVAILABILITY_LABELS } from '@/lib/stock';
 import type { BookFormat } from '@rp/shared/catalog';
 
@@ -94,10 +96,13 @@ const PRICE_PATTERN = '[0-9][0-9,]*(\\.[0-9]{1,2})?';
  * the page. The current sort rides along as a hidden field.
  */
 export function FilterFields({
+  basePath,
   listing,
   facets,
   idPrefix,
 }: {
+  /** The listing's path, for the price shortcuts' links. */
+  basePath: string;
   listing: Listing;
   facets: NonNullable<WorkList['facets']>;
   idPrefix: string;
@@ -106,7 +111,6 @@ export function FilterFields({
     <>
       {listing.q && <input type="hidden" name="q" value={listing.q} />}
       {listing.sort && <input type="hidden" name="sort" value={listing.sort} />}
-      {listing.sale && <input type="hidden" name="sale" value="true" />}
       <Facet
         title="Availability"
         name="availability"
@@ -123,6 +127,15 @@ export function FilterFields({
         options={options(facets.format, listing.format, (v) => formatLabel(v as BookFormat))}
       />
       <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
+      <Facet
+        title="Offers"
+        name="sale"
+        options={
+          facets.onSale > 0 || listing.sale
+            ? [{ value: 'true', label: 'On sale', count: facets.onSale, checked: !!listing.sale }]
+            : []
+        }
+      />
       <fieldset className="flex flex-col gap-2.5 py-4">
         <legend className="float-left w-full pb-1.5 text-[15px] font-bold">Price (Rs)</legend>
         <div className="flex items-center gap-2">
@@ -164,6 +177,22 @@ export function FilterFields({
             Apply
           </button>
         </div>
+        <ul className="flex flex-wrap gap-1.5">
+          {priceBands(basePath, listing).map((b) => (
+            <li key={b.label}>
+              <Link
+                href={b.href}
+                aria-current={b.current ? 'true' : undefined}
+                className={cn(
+                  'inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap lg:min-h-8',
+                  b.current ? 'border-ink bg-ink text-paper' : 'border-input bg-surface hover:bg-soft',
+                )}
+              >
+                {b.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </fieldset>
     </>
   );

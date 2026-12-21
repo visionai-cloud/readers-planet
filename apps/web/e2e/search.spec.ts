@@ -18,10 +18,32 @@ test('search finds Urdu titles typed in Urdu', async ({ page }) => {
   await expect(results(page).first()).toContainText('Peer-e-Kamil');
 });
 
-test('a search with no results says what to try', async ({ page }) => {
+test('a search with no results says what to try, and offers to request the book with its title filled in', async ({
+  page,
+}) => {
   await page.goto('/search?q=zzzzqqqq');
-  await expect(page.getByText('No books match “zzzzqqqq”')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Browse all books' })).toHaveAttribute('href', '/books');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No books match “zzzzqqqq”');
+  await page.getByRole('link', { name: 'Request this book' }).click();
+  await expect(page).toHaveURL('/request-a-book?title=zzzzqqqq');
+  await expect(page.getByLabel(/Book title/)).toHaveValue('zzzzqqqq');
+});
+
+test('a search with no exact match shows the closest matches from a shorter search', async ({ page }) => {
+  await page.goto('/search?q=' + encodeURIComponent('atomic zzzzqqqq'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No exact matches for “atomic zzzzqqqq”');
+  const closest = page.getByRole('region', { name: /^Results for “atomic”/ });
+  await expect(closest.getByRole('article').first()).toContainText('Atomic Habits');
+  await expect(closest.getByRole('link', { name: /^See all/ })).toHaveAttribute('href', '/search?q=atomic');
+});
+
+test('an address the store has no page for is a real 404, with the store around it and a way on', async ({ page }) => {
+  const res = await page.goto('/no-such-page/at-all');
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page isn’t on our shelves');
+  await expect(page.getByRole('contentinfo')).toBeVisible();
+  await page.getByRole('main').getByRole('searchbox', { name: 'Search books' }).fill('atomic');
+  await page.getByRole('main').getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL('/search?q=atomic');
 });
 
 test('filters on a search keep the search', async ({ page, isMobile }) => {

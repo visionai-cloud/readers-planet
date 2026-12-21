@@ -3,6 +3,7 @@ import {
   addCopies,
   addToCart,
   cartCount,
+  cartSavings,
   readCart,
   removeFromCart,
   restoreToCart,
@@ -128,5 +129,17 @@ describe('restoreToCart (Undo after Remove)', () => {
       quantity: 1,
     }));
     expect(restoreToCart(full, a, 0)).toBe(full);
+  });
+});
+
+describe('cartSavings (the cart summary’s You save)', () => {
+  it('adds up what the sale prices take off, per copy', () => {
+    expect(
+      cartSavings([
+        { unitPricePaisa: 109_500, wasPaisa: 146_000, quantity: 2 },
+        { unitPricePaisa: 85_000, wasPaisa: null, quantity: 1 },
+      ]),
+    ).toBe(73_000);
+    expect(cartSavings([{ unitPricePaisa: 85_000, wasPaisa: null, quantity: 3 }])).toBe(0);
   });
 });

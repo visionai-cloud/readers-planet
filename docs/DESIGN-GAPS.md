@@ -80,7 +80,9 @@ enter it, and never makes it up.
   - a "See all" chip after the subcategories, to the department on All categories
   - "Show more books" with "Showing N of M" instead of numbered pages (pages 1 to N together, `?upto=N`, up to 5, then numbered pages;
     desktop keeps numbered pages, as its design does)
-- [x] Filter sheet: facets fold open and shut; the design's order; price ranges with counts; an Author facet.
+- [x] Filters (phone sheet and desktop sidebar): facets fold open and shut; the design's order; On sale (Offers) with
+  its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
+- [ ] Filters: an Author facet (needs a multi-author filter in the API), and Customer rating. Next.
 - [x] Author page:
   - initials avatar, Urdu name, books and editions count
   - bio clamped to three lines, with Read more
@@ -160,7 +162,19 @@ enter it, and never makes it up.
 
 ## Desktop and admin
 
-- [ ] Compare the 30 desktop screens with the store at desktop width.
+- [x] Compare the desktop screens with the store at 1440 px (2026-12-21). Close already: home, category, book, request a
+  book, account orders and addresses, wishlist (Share and Add all in stock show once it has books). Done in this pass:
+  - 404 inside the store and for unknown addresses: header and footer, a search box, shelves and departments, WhatsApp
+    and Request a book.
+  - No results: the closest matches from shorter searches, and Still can't find it? (Request this book, with the title
+    filled in; WhatsApp).
+  - Cart: You save; Saved for later (the wishlist's books not in the cart) with Move to cart.
+  - Checkout on desktop: phone and name, city and area side by side; the summary with covers, edition and You save.
+  - Book: the author card's initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
+  - All categories: Find a category.
+- [ ] Desktop, next: Track's horizontal timeline and columns; Print on demand's landing sections (How it works, example
+  prices from the real rates); Delivery as a table. Not built: phone-code sign-in, Look inside, reviews, Readers also
+  bought, alerts, the checkout's own header and footer, the social feed (client content).
 - [ ] Compare the 18 admin screens with the admin.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit

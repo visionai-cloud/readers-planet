@@ -272,3 +272,19 @@ export function quickFilters(base: string, l: Listing, facets: WorkListResponse[
   if (chips.length === 0) return [];
   return [{ label: 'All', count: all, href: listingHref(base, plain), current: !hasFilters(l) }, ...chips];
 }
+
+/** The price filter's shortcuts (design: Category.dc.html), in paisa: under Rs 1,000, Rs 1,000–2,000, over Rs 2,000. */
+const PRICE_BANDS: { label: string; min?: number; max?: number }[] = [
+  { label: 'Under Rs 1,000', max: 99_999 },
+  { label: 'Rs 1,000–2,000', min: 100_000, max: 200_000 },
+  { label: 'Over Rs 2,000', min: 200_001 },
+];
+
+/** Each price shortcut as a link setting both bounds (the rest of the listing kept, from page 1), and whether it is set. */
+export function priceBands(base: string, l: Listing): { label: string; href: string; current: boolean }[] {
+  return PRICE_BANDS.map((b) => ({
+    label: b.label,
+    href: listingHref(base, { ...l, priceMin: b.min, priceMax: b.max, page: 1, upto: undefined }),
+    current: l.priceMin === b.min && l.priceMax === b.max,
+  }));
+}

@@ -158,6 +158,16 @@ test.describe('on a phone', () => {
     await expect(lines).toHaveCount(1);
     await page.goto('/wishlist');
     await expect(page.getByRole('article').filter({ hasText: 'Home Fire' })).toBeVisible();
+
+    // Under the cart: Saved for later, and Move to cart puts it back (and takes it off the wishlist).
+    await page.goto('/cart');
+    const saved = page.getByRole('region', { name: /^Saved for later/ });
+    await expect(saved).toContainText('Home Fire');
+    await saved.getByRole('button', { name: 'Move to cart Home Fire' }).click();
+    await expect(lines).toHaveCount(2);
+    await expect(saved).toHaveCount(0);
+    await page.goto('/wishlist');
+    await expect(page.getByRole('article')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

@@ -9,9 +9,16 @@ export const metadata: Metadata = {
     'Can’t find a book at Readers Planet? Tell us the title and we reply with a price and a delivery date. No obligation to buy.',
 };
 
-/** A book the store doesn't stock (design: RequestBook.dc.html). Staff see requests in the admin and reply. */
-export default function RequestBookPage() {
+type Props = { searchParams: Promise<{ title?: string | string[] }> };
+
+/**
+ * A book the store doesn't stock (design: RequestBook.dc.html). Staff see requests in the admin and reply. `?title=`
+ * fills in the title (a search that found nothing).
+ */
+export default async function RequestBookPage({ searchParams }: Props) {
   const { whatsapp } = storeConfig();
+  const raw = (await searchParams).title;
+  const title = typeof raw === 'string' ? raw.trim().slice(0, 300) || undefined : undefined;
   return (
     <div className="mx-auto flex max-w-[1100px] flex-wrap items-start gap-9 px-4 pt-6 pb-12 lg:px-8 lg:pt-9 lg:pb-20">
       <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
@@ -22,7 +29,7 @@ export default function RequestBookPage() {
             obligation to buy.
           </p>
         </div>
-        <RequestForm />
+        <RequestForm title={title} />
       </div>
       <aside className="flex max-w-[360px] flex-[1_1_300px] flex-col gap-3.5">
         <section className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-[22px]">
