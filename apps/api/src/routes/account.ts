@@ -3,6 +3,7 @@ import {
   addressInputSchema,
   profilePatchSchema,
   orderClaimSchema,
+  type OrderClaim,
   wishlistMergeSchema,
   type AddressInput,
   type ProfilePatch,
@@ -76,8 +77,7 @@ export const accountRoutes: FastifyPluginAsync<{
   app.get('/orders', async (request) => ({ orders: await accountOrders(db, me(request), secret) }));
 
   app.post('/orders/claim', { schema: { body: orderClaimSchema } }, async (request) => {
-    const { number, token } = request.body as { number: number; token: string };
-    return claimOrder(db, me(request), number, token);
+    return claimOrder(db, me(request), request.body as OrderClaim);
   });
 
   app.get('/addresses', async (request) => ({ addresses: await listAddresses(db, me(request)) }));

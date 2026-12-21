@@ -503,27 +503,76 @@ describe('orders', () => {
       paymentMethod: 'COD',
     });
 
-  it('takes a guest order into the account with the order’s own link, once, and only for whoever has it', async () => {
-    const guest = browserFor(app);
-    const placed = (await order(guest)).json<{ number: number; token: string }>();
-    const b = await signedUpCustomer(app);
-    const claim = (who: Browser, token = placed.token) =>
-      who('POST', '/api/v1/account/orders/claim', { number: placed.number, token });
+  const claimFor =
+    (placed: { number: number; token: string }) =>
+    (who: Browser, extra: object = {}) =>
+      who('POST', '/api/v1/account/orders/claim', { number: placed.number, token: placed.token, ...extra });
 
-    expect((await claim(b, 'x'.repeat(32))).statusCode).toBe(404);
-    expect((await browserFor(app)('POST', '/api/v1/account/orders/claim', placed)).statusCode).toBe(401);
-    const res = await claim(b);
+  it('takes a guest order into the account once the mobile number on it is confirmed, and only that account', async () => {
+    const placed = (await order(browserFor(app))).json<{ number: number; token: string }>();
+    const claim = claimFor(placed);
+    const b = await signedUpCustomer(app);
+    const owner = () => db.order.findUniqueOrThrow({ where: { number: placed.number }, select: { userId: true } });
+
+    expect((await claim(browserFor(app))).statusCode).toBe(401);
+    expect((await claim(await enrolledStaff(app, db))).statusCode).toBe(401);
+    expect((await b('POST', '/api/v1/account/orders/claim', { ...placed, token: 'x'.repeat(32) })).statusCode).toBe(
+      404,
+    );
+    // The link alone isn't enough: it may have been passed on.
+    const ask = await claim(b);
+    expect(ask.statusCode).toBe(403);
+    expect(ask.json()).toMatchObject({ error: { code: 'CONFIRM_PHONE' } });
+    const wrong = await claim(b, { phone: '0300 7654321' });
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json().error.issues).toEqual([{ path: 'body.phone', message: 'That isn’t the number on this order' }]);
+    expect((await owner()).userId).toBeNull();
+
+    const res = await claim(b, { phone: '0300-123 4567' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ number: placed.number });
     expect((await b('GET', '/api/v1/account/orders')).json<{ orders: AccountOrderSummary[] }>().orders).toHaveLength(1);
-    // Again: no change. Someone else with the link: refused, the order stays where it is.
+    // Again: already theirs, nothing to confirm. Someone else, even with the number: refused, the order stays put.
     expect((await claim(b)).statusCode).toBe(200);
-    const other = await signedUpCustomer(app);
-    const taken = await claim(other);
+    const taken = await claim(await signedUpCustomer(app), { phone: '03001234567' });
     expect(taken.statusCode).toBe(409);
     expect(taken.json()).toMatchObject({ error: { code: 'ORDER_IN_ANOTHER_ACCOUNT' } });
-    const staff = await enrolledStaff(app, db);
-    expect((await claim(staff)).statusCode).toBe(401);
+  });
+
+  it('needs no number when the account’s email is the one given at checkout', async () => {
+    const guest = browserFor(app);
+    const placed = (
+      await guest('POST', '/api/v1/orders', {
+        checkoutId: crypto.randomUUID(),
+        items: [{ editionId: editions.e1.id, quantity: 1 }],
+        customerName: 'Ayesha Khan',
+        phone: '03001234567',
+        email: 'Ayesha.Claims@Example.test',
+        city: 'Lahore',
+        area: 'Model Town',
+        line1: 'House 1',
+        paymentMethod: 'COD',
+      })
+    ).json<{ number: number; token: string }>();
+    expect((await claimFor(placed)(await signedUpCustomer(app, 'ayesha.claims@example.test'))).statusCode).toBe(200);
+  });
+
+  it('stops guessing the number after five wrong tries', async () => {
+    const claim = claimFor((await order(browserFor(app))).json());
+    const b = await signedUpCustomer(app);
+    for (let i = 0; i < 5; i++) expect((await claim(b, { phone: `0300 765432${i}` })).statusCode).toBe(400);
+    const limited = await claim(b, { phone: '0300 1234567' });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json()).toMatchObject({ error: { code: 'TOO_MANY_ATTEMPTS' } });
+  });
+
+  it('says on the order page whether the order is in an account already', async () => {
+    const placed = (await order(browserFor(app))).json<{ number: number; token: string }>();
+    const page = () =>
+      browserFor(app)('GET', `/api/v1/orders/${placed.number}?token=${encodeURIComponent(placed.token)}`);
+    expect((await page()).json().inAccount).toBe(false);
+    await claimFor(placed)(await signedUpCustomer(app), { phone: '03001234567' });
+    expect((await page()).json().inAccount).toBe(true);
   });
 
   it('lists a signed-in customer’s orders, each with the link to its own page', async () => {

@@ -2,9 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-
-/** Pages that have their own back bar on phones instead of the full header (each renders a BackBar). */
-export const hasBackBar = (path: string) => /^\/(books\/[^/]+|authors\/[^/]+|cart|checkout|track|print)$/.test(path);
+import { hasBackBar } from '@/lib/chrome';
 
 /**
  * The strip and the full header, left out on phones on pages with their own back bar (design: m-product.html,

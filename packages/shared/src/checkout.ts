@@ -183,6 +183,8 @@ export interface CustomerOrder {
   status: 'PENDING_CONFIRMATION' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
   placedAt: string;
   customerName: string;
+  /** In a customer's account already (so the page doesn't offer to save it into one). */
+  inAccount: boolean;
   /** Shown masked (`0300 •••• 567`). */
   phone: string;
   paymentMethod: PaymentMethod;

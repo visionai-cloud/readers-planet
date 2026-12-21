@@ -48,7 +48,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 lg:px-8">
       <WhatsAppTopic topic={`I have a question about order ${orderLabel(order.number)}`} />
       <Suspense>
-        <OrderClaim number={order.number} token={t} />
+        <OrderClaim number={order.number} token={t} phone={order.phone} />
       </Suspense>
       <div className="flex flex-col gap-2">
         {pending && (
@@ -162,7 +162,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </p>
       </section>
 
-      <SaveForNextTime number={order.number} token={t} />
+      <SaveForNextTime number={order.number} token={t} inAccount={order.inAccount} />
 
       <p className="text-sm text-ink-3">
         Keep this page’s link to check your order later, or track it any time with its number and your phone.

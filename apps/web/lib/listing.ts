@@ -10,7 +10,7 @@ import { queryString, type ListingFilter } from './routes';
 
 export const PAGE_SIZE = 24;
 /** Phones' "Show more books" shows pages 1 to N together, up to this many; past it, numbered pages go on. */
-export const MAX_UPTO = 10;
+export const MAX_UPTO = 5;
 /** The API serves pages 1–500. */
 const MAX_PAGE = 500;
 /** The API accepts up to 20 values per filter. */
@@ -125,6 +125,12 @@ export function listingParams(l: Listing): Record<string, string | undefined> {
 export const listingHref = (base: string, l: Listing) =>
   base + queryString({ ...listingParams(l), page: l.page > 1 ? l.page : undefined, upto: l.upto });
 
+/** The page a listing is on for page links: with Show more books (`upto=N`), page N, the last one shown. */
+export const pagesFrom = (l: Listing) => l.upto ?? l.page;
+
+/** A page link under a listing: that one page, without Show more books. */
+export const pageHref = (base: string, l: Listing, page: number) => listingHref(base, { ...l, page, upto: undefined });
+
 /**
  * How far through the list a phone has got with Show more books: how many books show, the `upto` that shows the next
  * page too, and whether there is more to show that way (past MAX_UPTO, numbered pages go on).
@@ -161,8 +167,10 @@ type ListFilter = 'language' | 'format' | 'availability' | 'publisher';
 
 /** The listing without one filter value (or a price bound), back on page 1: the target of an applied-filter chip. */
 export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax' | 'sale', value?: string): Listing {
-  if (key === 'priceMin' || key === 'priceMax' || key === 'sale') return { ...l, [key]: undefined, page: 1 };
-  return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1 };
+  if (key === 'priceMin' || key === 'priceMax' || key === 'sale') {
+    return { ...l, [key]: undefined, page: 1, upto: undefined };
+  }
+  return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1, upto: undefined };
 }
 
 /** The listing with every filter cleared, keeping the search and the sort. */

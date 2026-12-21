@@ -402,6 +402,7 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
     status: order.status,
     placedAt: order.placedAt.toISOString(),
     customerName: order.customerName,
+    inAccount: order.userId !== null,
     phone: maskedPhone(order.phone),
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,

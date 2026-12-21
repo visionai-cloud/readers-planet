@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@rp/db';
+import { normalizePakistaniMobile } from '@rp/shared';
 import {
   MAX_ADDRESSES,
   MAX_WISHLIST,
@@ -7,12 +8,14 @@ import {
   type AccountProfile,
   type AddressInput,
   type AddressLabel,
+  type OrderClaim,
   type ProfilePatch,
 } from '@rp/shared/account';
 import type { WorkCard } from '@rp/shared/catalog';
 import { workCards } from '../catalog/listing';
 import { visibleWork } from '../catalog/visibility';
 import { linkToken, orderByLink } from '../checkout/checkout';
+import { countAttempt } from '../attempts';
 import { ApiProblem } from '../errors';
 
 // A signed-in customer's own things: profile, orders, saved addresses and wishlist. Every function takes the
@@ -95,15 +98,54 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
  * A guest order taken into the account, by whoever has its link (number and secret): ordering as a guest, then
  * creating an account from the order page. An order already in another account stays there.
  */
-export async function claimOrder(db: PrismaClient, userId: string, number: number, token: string) {
+/**
+ * Takes a guest order into the account: whoever has the order's link (number and secret) and, since links get passed
+ * on, also either signed up with the email given at checkout or confirms the mobile number on the order. Guesses at
+ * the number are limited per account and per order. An order already in another account stays there.
+ */
+export async function claimOrder(
+  db: PrismaClient,
+  userId: string,
+  { number, token, phone }: OrderClaim,
+): Promise<{ number: number }> {
   const id = await orderByLink(db, number, token);
   if (!id) throw NOT_FOUND('Order');
-  const taken = await db.order.updateMany({ where: { id, OR: [{ userId: null }, { userId }] }, data: { userId } });
-  if (!taken.count) {
-    throw new ApiProblem(409, 'ORDER_IN_ANOTHER_ACCOUNT', 'This order is already in another account.');
+  const [order, user] = await Promise.all([
+    db.order.findUniqueOrThrow({ where: { id }, select: { userId: true, email: true, phone: true } }),
+    db.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } }),
+  ]);
+  if (order.userId === userId) return { number };
+  if (order.userId) throw IN_ANOTHER_ACCOUNT();
+  const sameEmail = !!order.email && !!user.email && order.email.toLowerCase() === user.email.toLowerCase();
+  if (!sameEmail) {
+    if (phone === undefined) {
+      throw new ApiProblem(403, 'CONFIRM_PHONE', 'Enter the mobile number you gave for this order.');
+    }
+    const [byUser, byOrder] = await Promise.all([
+      countAttempt(db, `claim:user:${userId}`, CLAIM_WINDOW_MS),
+      countAttempt(db, `claim:order:${number}`, CLAIM_WINDOW_MS),
+    ]);
+    if (byUser! > CLAIM_TRIES || byOrder! > CLAIM_TRIES * 2) {
+      throw new ApiProblem(
+        429,
+        'TOO_MANY_ATTEMPTS',
+        'Too many tries. Wait an hour, or message us on WhatsApp with your order number.',
+      );
+    }
+    if (normalizePakistaniMobile(phone) !== order.phone) {
+      const message = 'That isn’t the number on this order';
+      throw new ApiProblem(400, 'VALIDATION_FAILED', 'Some fields are invalid.', [{ path: 'body.phone', message }]);
+    }
   }
+  const taken = await db.order.updateMany({ where: { id, userId: null }, data: { userId } });
+  if (!taken.count) throw IN_ANOTHER_ACCOUNT();
   return { number };
 }
+
+const CLAIM_TRIES = 5;
+const CLAIM_WINDOW_MS = 60 * 60 * 1000;
+const IN_ANOTHER_ACCOUNT = () =>
+  new ApiProblem(409, 'ORDER_IN_ANOTHER_ACCOUNT', 'This order is already in another account.');
 
 // ─── Addresses ──────────────────────────────────────────────────────────────────
 

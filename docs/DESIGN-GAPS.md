@@ -78,7 +78,7 @@ enter it, and never makes it up.
   - "Sort:" prefix on the sort control
   - applied-filter chips with Clear all
   - a "See all" chip after the subcategories, to the department on All categories
-  - "Show more books" with "Showing N of M" instead of numbered pages (pages 1 to N together, `?upto=N`, up to 10;
+  - "Show more books" with "Showing N of M" instead of numbered pages (pages 1 to N together, `?upto=N`, up to 5, then numbered pages;
     desktop keeps numbered pages, as its design does)
 - [x] Filter sheet: facets fold open and shut; the design's order; price ranges with counts; an Author facet.
 - [ ] Author page:
@@ -135,7 +135,8 @@ enter it, and never makes it up.
 - [x] Order placed: a tick; "What happens next" steps; "Track this order" (the number filled in) and "Keep shopping".
   - "Confirm on WhatsApp" for cash on delivery (a message to the shop; we send nothing automatic yet, so the design's
     "We've sent a message" and the cancellation deadline, a client fact, are left out).
-  - "Save your details for next time?" for guests: creating an account (or signing in) from here takes the order in.
+  - "Save your details for next time?" for guests: creating an account (or signing in) from here takes the order in,
+    once the mobile number on the order is confirmed (or the account has the email given at checkout).
 - [ ] Track:
   - a "Find my order" button
   - result title "Order RP-…" with a status tag

@@ -1,6 +1,7 @@
 import type { WorkListResponse } from '@rp/shared/catalog';
 import { ChevronLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { hasBackBar } from '@/lib/chrome';
 import Link from 'next/link';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
 import { cn } from '@/lib/utils';
@@ -174,7 +175,13 @@ export function ListingView({
 
         {/* Phones: Filter and Sort stay in reach under the header (121 px tall at every phone width) while the list
             scrolls (design: m-category.html). */}
-        <div className="sticky top-[121px] z-10 -mx-4 mt-4 flex gap-2.5 border-b border-line bg-paper px-4 py-2.5 lg:hidden">
+        <div
+          className={cn(
+            'sticky z-10 -mx-4 mt-4 flex gap-2.5 border-b border-line bg-paper px-4 py-2.5 lg:hidden',
+            // Right under the phone's header (121 px), or the shorter back bar on pages that have one (57 px).
+            hasBackBar(basePath) ? 'top-[57px]' : 'top-[121px]',
+          )}
+        >
           {data.facets && (
             <FilterSheet
               action={basePath}
@@ -311,8 +318,9 @@ export function ListingView({
                       <LinkPending />
                     </Link>
                   ) : (
+                    // Past the last Show more, numbered pages go on; nothing when Show more has shown every book.
                     (data.pageCount ?? 1) > 1 &&
-                    !listing.upto && (
+                    !(listing.upto && progress.shown >= total) && (
                       <Pagination basePath={basePath} listing={listing} pageCount={data.pageCount ?? 1} />
                     )
                   )}
