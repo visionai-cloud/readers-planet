@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasBackBar } from './phone-chrome';
+import { hasBackBar } from './chrome';
 
 describe('hasBackBar', () => {
   it('is true for the pages that draw their own phone bar, and no others', () => {

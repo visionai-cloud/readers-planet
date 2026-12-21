@@ -32,3 +32,21 @@ export function suggestOptions(query: string, data: SearchSuggestions): SuggestO
     { id: 'suggest-all', kind: 'all' as const, href: searchHref(q), query: q },
   ];
 }
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A title in pieces, the parts matching any word typed marked (shown bold in the suggestions), whatever the case. */
+export function highlight(text: string, query: string): { text: string; match: boolean }[] {
+  const words = [...new Set(query.trim().split(/\s+/).filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!words.length) return [{ text, match: false }];
+  const pieces: { text: string; match: boolean }[] = [];
+  const pattern = new RegExp(`(${words.map(escapeRegExp).join('|')})`, 'gi');
+  let at = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > at) pieces.push({ text: text.slice(at, m.index), match: false });
+    pieces.push({ text: m[0], match: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) pieces.push({ text: text.slice(at), match: false });
+  return pieces;
+}

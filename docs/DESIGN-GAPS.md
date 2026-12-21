@@ -34,7 +34,7 @@ enter it, and never makes it up.
 - [x] Top strip: "Track order" link on the right.
 - [x] Header: logo beside Menu. Cart labelled "Cart", with a count badge and the label "Cart, N items". Sign in (the
   customer's name once signed in) and, on desktop, Wishlist with its count.
-- [ ] Compact back bar on the book, author, search, cart, checkout and track pages: back arrow, page title, search,
+- [x] Compact back bar on the book, author, cart, checkout, track and print pages: back arrow, page title, search,
       cart.
 - [x] Menu:
   - primary button
@@ -64,21 +64,22 @@ enter it, and never makes it up.
 
 ## Search
 
-- [ ] Suggestions as a full screen, with a Back arrow.
-- [ ] Each suggestion row shows the edition, Urdu title, stock and highlighted matches.
-- [ ] A help line under the suggestions.
-- [ ] "See all results" as a button.
+- [x] Suggestions as a full screen on phones, with a Back arrow (the same field, so nothing typed is lost).
+- [x] Each suggestion row shows the edition, Urdu title, price, stock and the matching letters in bold.
+- [x] A help line under the suggestions.
+- [x] "See all results" as a button.
 - [ ] Popular searches: needs search-term data. Later.
 
 ## Category, filters, author
 
-- [ ] Category:
+- [x] Category (phones):
   - the count under the title
-  - a sticky Filter/Sort bar
+  - a sticky Filter/Sort bar under the header
   - "Sort:" prefix on the sort control
-  - applied-filter chips styled as in the design
-  - a "See all" subcategories chip
-  - "Show more books" load-more instead of numbered pages
+  - applied-filter chips with Clear all
+  - a "See all" chip after the subcategories, to the department on All categories
+  - "Show more books" with "Showing N of M" instead of numbered pages (pages 1 to N together, `?upto=N`, up to 5, then numbered pages;
+    desktop keeps numbered pages, as its design does)
 - [x] Filter sheet: facets fold open and shut; the design's order; price ranges with counts; an Author facet.
 - [ ] Author page:
   - initials avatar, Urdu name, books and editions count
@@ -98,7 +99,8 @@ enter it, and never makes it up.
   - the hint line
 - [x] About this book: clamped to four lines with Read more; the details box inside it.
 - [x] Goodreads stars and a "Read reviews on Goodreads" link.
-- [ ] More by the author (shelf). Readers also bought: needs order data.
+- [x] More by the author (shelf).
+- [ ] Readers also bought: needs order data.
 - [x] A sticky buy bar once Add to cart scrolls away.
 - [x] Added to cart:
   - the button shows "✓ Added"
@@ -130,7 +132,11 @@ enter it, and never makes it up.
 
 ## Order placed and track
 
-- [ ] Order placed: a tick; "What happens next" steps; "Track this order" and "Keep shopping" buttons.
+- [x] Order placed: a tick; "What happens next" steps; "Track this order" (the number filled in) and "Keep shopping".
+  - "Confirm on WhatsApp" for cash on delivery (a message to the shop; we send nothing automatic yet, so the design's
+    "We've sent a message" and the cancellation deadline, a client fact, are left out).
+  - "Save your details for next time?" for guests: creating an account (or signing in) from here takes the order in,
+    once the mobile number on the order is confirmed (or the account has the email given at checkout).
 - [ ] Track:
   - a "Find my order" button
   - result title "Order RP-…" with a status tag

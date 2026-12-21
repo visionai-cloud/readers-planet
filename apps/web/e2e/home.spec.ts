@@ -265,6 +265,23 @@ test('All categories lists each shelf with the shelves inside it', async ({ page
   await expect(page.getByRole('link', { name: /^Atomic Habits/ }).first()).toBeVisible();
 });
 
+test('phones: search opens as a full screen, with each book’s edition, price and stock', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones only');
+  await page.goto('/categories/fiction');
+  const field = page.getByRole('combobox', { name: 'Search books' });
+  await field.tap();
+  const close = page.getByRole('button', { name: 'Close search' });
+  await expect(close).toBeVisible();
+  await expect(page.getByText('Search by title, author, ISBN or publisher.').filter({ visible: true })).toBeVisible();
+  await field.fill('atomic');
+  const book = page.getByRole('option', { name: /^Atomic Habits James Clear · Paperback, English/ });
+  await expect(book).toContainText('In stock');
+  await expect(page.getByRole('option', { name: 'See all results for “atomic”' })).toBeVisible();
+  await close.click();
+  await expect(close).toBeHidden();
+  await expect(page).toHaveURL('/categories/fiction');
+});
+
 test('search sends the words to the search page', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Search books' }).fill('atomic habits');
