@@ -7,7 +7,7 @@ import {
   type QuoteRequest,
   type TrackRequest,
 } from '@rp/shared/checkout';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { CategoryCache } from '../catalog/categories';
 import { MAX_RECEIPT_BYTES, RECEIPT_MEDIA_TYPES, RECEIPT_TOO_LARGE } from '@rp/shared/payments';
@@ -31,7 +31,9 @@ export const checkoutRoutes: FastifyPluginAsync<{
   /** Signs order links (the app's auth secret). */
   secret: string;
   receipts?: ReceiptStore;
-}> = async (app, { db, categories, secret, receipts = unavailableReceiptStore }) => {
+  /** The signed-in customer, if any (routes/account.ts): their orders show in their account. */
+  customer?: (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string } | null>;
+}> = async (app, { db, categories, secret, receipts = unavailableReceiptStore, customer }) => {
   app.addHook('onSend', async (_request, reply) => {
     reply.header('cache-control', 'no-store');
   });
@@ -46,6 +48,7 @@ export const checkoutRoutes: FastifyPluginAsync<{
     const { created, order } = await placeOrder(db, visible, request.body as OrderRequest, {
       clientIp: addressKey(request.ip),
       secret,
+      userId: (await customer?.(request, reply))?.id ?? null,
     });
     return reply.status(created ? 201 : 200).send(order);
   });

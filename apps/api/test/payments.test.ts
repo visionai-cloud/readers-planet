@@ -7,8 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import type { ReceiptStore } from '../src/storage';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
@@ -331,14 +330,7 @@ describe('staff checking a payment', () => {
     const o = await bankOrder();
     await upload(o);
     const paymentId = (await db.payment.findFirstOrThrow()).id;
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
+    const shopper = await signedUpCustomer(app);
     const routes: [string, string, object?][] = [
       ['GET', `${A}/bank-accounts`],
       ['POST', `${A}/bank-accounts`, account],
@@ -352,7 +344,7 @@ describe('staff checking a payment', () => {
     for (const [method, url, body] of routes) {
       const m = method as 'GET' | 'POST' | 'PATCH' | 'DELETE';
       expect([url, (await browserFor(app)(m, url, body)).statusCode]).toEqual([url, 401]);
-      expect([url, (await shopper(m, url, body)).statusCode]).toEqual([url, 403]);
+      expect([url, (await shopper(m, url, body)).statusCode]).toEqual([url, 401]);
     }
     expect((await db.order.findUniqueOrThrow({ where: { id: o.id } })).paymentStatus).toBe('AWAITING_VERIFICATION');
   });

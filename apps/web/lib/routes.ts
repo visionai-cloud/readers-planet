@@ -11,6 +11,14 @@ export const CATEGORIES_HREF = '/categories';
 export const AUTHORS_HREF = '/authors';
 export const REQUEST_BOOK_HREF = '/request-a-book';
 export const PRINT_HREF = '/print';
+export const SIGN_IN_HREF = '/sign-in';
+export const FORGOT_PASSWORD_HREF = '/forgot-password';
+export const ACCOUNT_HREF = '/account';
+export const WISHLIST_HREF = '/account/wishlist';
+export const ADDRESSES_HREF = '/account/addresses';
+export const PROFILE_HREF = '/account/profile';
+/** The sign-in page, coming back to `next` (a page of the store) afterwards. */
+export const signInHref = (next: string) => `${SIGN_IN_HREF}?${new URLSearchParams({ next })}`;
 
 /**
  * Listing filters: the parameters of GET /api/v1/works, typed from @rp/shared so the storefront can't send a value the

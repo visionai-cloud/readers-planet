@@ -4,8 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import type { CoverStore } from '../src/catalog/covers';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
@@ -163,16 +162,9 @@ describe('uploading a cover', () => {
   it('is for staff only', async () => {
     expect((await browserFor(app)('PUT', coverUrl(), JPEG, jpeg)).statusCode).toBe(401);
     expect((await browserFor(app)('DELETE', coverUrl())).statusCode).toBe(401);
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
-    expect((await shopper('PUT', coverUrl(), JPEG, jpeg)).statusCode).toBe(403);
-    expect((await shopper('DELETE', coverUrl())).statusCode).toBe(403);
+    const shopper = await signedUpCustomer(app);
+    expect((await shopper('PUT', coverUrl(), JPEG, jpeg)).statusCode).toBe(401);
+    expect((await shopper('DELETE', coverUrl())).statusCode).toBe(401);
     const crossSite = await staff('PUT', coverUrl(), JPEG, { ...jpeg, origin: 'https://evil.example' });
     expect(crossSite.statusCode).toBe(403);
     expect(stored.size).toBe(0);

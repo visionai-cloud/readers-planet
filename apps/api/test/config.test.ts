@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authSettings, coverStore, loadConfig, loadWorkerConfig } from '../src/config';
+import { authSettings, coverStore, loadConfig, loadWorkerConfig, mailer } from '../src/config';
 
 const DATABASE_URL = 'postgresql://app:s3cret-password@db.internal:5432/readers_planet';
 
@@ -108,6 +108,25 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...db, SUPABASE_SERVICE_ROLE_KEY: 'k'.repeat(40) })).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
     // Compose passes unset variables as empty strings: the same as not set.
     expect(coverStore(loadConfig({ ...db, SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '' }))).toBeUndefined();
+  });
+
+  it('sends customer email through Resend with a key and sender together, or an outbox file outside production', () => {
+    const db = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
+    expect(mailer(loadConfig(db))).toBeUndefined();
+    expect(
+      mailer(loadConfig({ ...db, RESEND_API_KEY: 're_' + 'k'.repeat(20), EMAIL_FROM: 'RP <a@rp.pk>' })),
+    ).toBeDefined();
+    expect(() => loadConfig({ ...db, RESEND_API_KEY: 're_' + 'k'.repeat(20) })).toThrow(/EMAIL_FROM/);
+    expect(() => loadConfig({ ...db, EMAIL_FROM: 'RP <a@rp.pk>' })).toThrow(/EMAIL_FROM/);
+    expect(mailer(loadConfig({ ...db, EMAIL_OUTBOX: '/tmp/outbox.jsonl' }))).toBeDefined();
+    const production = {
+      ...db,
+      NODE_ENV: 'production',
+      BETTER_AUTH_SECRET: 's'.repeat(40),
+      SITE_URL: 'https://readersplanet.pk',
+    };
+    expect(() => loadConfig({ ...production, EMAIL_OUTBOX: '/tmp/outbox.jsonl' })).toThrow(/EMAIL_OUTBOX/);
+    expect(mailer(loadConfig(production))).toBeUndefined();
   });
 
   it('reads error tracking settings for the API and the worker: off without a DSN, a bad one refused', () => {

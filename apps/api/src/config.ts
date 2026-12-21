@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { outboxMailer, resendMailer, type Mailer } from './email';
 import type { AuthSettings } from './auth';
 import { supabaseCoverStore, type CoverStore } from './catalog/covers';
 import { supabasePrintFileStore, supabaseReceiptStore, type PrintFileStore, type ReceiptStore } from './storage';
@@ -36,6 +37,14 @@ const Env = z.object({
   SENTRY_DSN: z.preprocess((v) => v || undefined, z.url({ protocol: /^https$/ }).optional()),
   /** Which stack the errors come from (`production`, `staging`); NODE_ENV when unset. */
   SENTRY_ENVIRONMENT: z.preprocess((v) => v || undefined, z.string().trim().min(1).max(64).optional()),
+  /** Customer email (password resets) through Resend: its API key and a verified sender. Set both or neither. */
+  RESEND_API_KEY: z.preprocess((v) => v || undefined, z.string().min(10).optional()),
+  /** Like `Readers Planet <hello@readersplanet.pk>`, on a domain verified in Resend. */
+  EMAIL_FROM: z.preprocess((v) => v || undefined, z.string().trim().min(3).max(200).optional()),
+  /** Resend's API address: its own unless end-to-end tests point it at a stand-in. */
+  RESEND_API_URL: z.preprocess((v) => v || undefined, z.url({ protocol: /^https?$/ }).optional()),
+  /** Development and tests only: write customer email to this file (one JSON line each) instead of sending it. */
+  EMAIL_OUTBOX: z.preprocess((v) => v || undefined, z.string().min(1).optional()),
 });
 
 /** Where errors are filed in Sentry: SENTRY_ENVIRONMENT, else NODE_ENV. */
@@ -49,7 +58,11 @@ const Config = Env.superRefine((env, ctx) => {
   if (Boolean(env.SUPABASE_URL) !== Boolean(env.SUPABASE_SERVICE_ROLE_KEY)) {
     ctx.addIssue({ code: 'custom', path: ['SUPABASE_SERVICE_ROLE_KEY'], message: 'set with SUPABASE_URL, or neither' });
   }
+  if (Boolean(env.RESEND_API_KEY) !== Boolean(env.EMAIL_FROM)) {
+    ctx.addIssue({ code: 'custom', path: ['EMAIL_FROM'], message: 'set with RESEND_API_KEY, or neither' });
+  }
   if (env.NODE_ENV !== 'production') return;
+  if (env.EMAIL_OUTBOX) ctx.addIssue({ code: 'custom', path: ['EMAIL_OUTBOX'], message: 'not in production' });
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET === LOCAL_AUTH_SECRET)
     ctx.addIssue({ code: 'custom', path: ['BETTER_AUTH_SECRET'], message: 'required in production' });
   if (!env.SITE_URL) ctx.addIssue({ code: 'custom', path: ['SITE_URL'], message: 'required in production' });
@@ -114,3 +127,11 @@ export const printFileStore = (config: Config): PrintFileStore | undefined =>
   config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY
     ? supabasePrintFileStore({ url: config.SUPABASE_URL, serviceKey: config.SUPABASE_SERVICE_ROLE_KEY })
     : undefined;
+
+/** Customer email for buildApp: Resend when configured, else the local outbox file, else none (resets are off). */
+export const mailer = (config: Config): Mailer | undefined =>
+  config.RESEND_API_KEY && config.EMAIL_FROM
+    ? resendMailer(config.RESEND_API_KEY, config.EMAIL_FROM, fetch, config.RESEND_API_URL)
+    : config.EMAIL_OUTBOX
+      ? outboxMailer(config.EMAIL_OUTBOX)
+      : undefined;

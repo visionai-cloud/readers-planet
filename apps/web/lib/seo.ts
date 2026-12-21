@@ -8,7 +8,7 @@ import { authorHref, bookHref, categoryHref } from './routes';
  * indexing is switched on (ALLOW_INDEXING).
  */
 export function robotsFor(allowIndexing: boolean, origin: string): MetadataRoute.Robots {
-  const rules = { userAgent: '*', allow: '/', disallow: ['/admin', '/api/'] };
+  const rules = { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/account'] };
   return allowIndexing ? { rules, sitemap: `${origin}/sitemap.xml` } : { rules };
 }
 

@@ -5,8 +5,7 @@ import type { HelpPage, StoreContent } from '@rp/shared/content';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
@@ -214,10 +213,7 @@ describe('access', () => {
 
   it.each(routes)('%s %s needs a session (401) and a staff account (403)', async (method, url, body) => {
     expect((await browserFor(app)(method, url, body)).statusCode).toBe(401);
-    const email = `shopper-${method}-${url.length}-${Math.random()}@example.test`;
-    await createUserWithPassword(db, { email, name: 'S', password: PASSWORD, role: 'CUSTOMER' });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email, password: PASSWORD });
-    expect((await shopper(method, url, body)).statusCode).toBe(403);
+    const shopper = await signedUpCustomer(app);
+    expect((await shopper(method, url, body)).statusCode).toBe(401);
   });
 });

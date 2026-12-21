@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { navRow } from '@/lib/categories';
 import { PRINT_HREF, REQUEST_BOOK_HREF } from '@/lib/routes';
 import { WHATSAPP_GREETING, whatsappHref } from '@/lib/store';
+import { AccountLink, WishlistLink } from './account-links';
 import { CartLink } from './cart-link';
 import { CategoryMenu } from './category-menu';
 import { Logo } from './logo';
@@ -42,9 +43,9 @@ export function StoreStrip({ whatsapp, help }: { whatsapp: string | null; help: 
 }
 
 /**
- * The site header. Phones: Menu, the logo and Cart, with search on its own row; sticky while scrolling. Desktop: logo,
- * a wide search and the cart, then a row of the top categories, Print on demand and High discounts. Sign in and
- * Wishlist join it with customer accounts.
+ * The site header. Phones: Menu, the logo, Sign in (or Account) and Cart, with search on its own row; sticky while
+ * scrolling. Desktop: logo, a wide search, Sign in (or the customer's name), Wishlist and the cart, then a row of the
+ * top categories, Print on demand and High discounts.
  */
 export function SiteHeader({ categories, print }: { categories: CategoryNode[]; print: boolean }) {
   return (
@@ -55,7 +56,11 @@ export function SiteHeader({ categories, print }: { categories: CategoryNode[]; 
         </div>
         <Logo className="flex-1 lg:flex-none" />
         <SearchBox className="order-last w-full basis-full px-3 pt-1.5 pb-3 lg:order-none lg:max-w-[680px] lg:flex-[1_1_420px] lg:p-0" />
-        <div className="lg:ml-auto">
+        <div className="flex items-center lg:ml-auto lg:gap-4">
+          <AccountLink />
+          <div className="hidden lg:block">
+            <WishlistLink />
+          </div>
           <CartLink />
         </div>
       </div>

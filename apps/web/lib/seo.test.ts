@@ -5,12 +5,14 @@ const ORIGIN = 'https://shop.example';
 
 describe('robotsFor', () => {
   it('lets crawlers read pages before launch, so they see each page’s noindex (blocking them would hide it)', () => {
-    expect(robotsFor(false, ORIGIN)).toEqual({ rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/'] } });
+    expect(robotsFor(false, ORIGIN)).toEqual({
+      rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/account'] },
+    });
   });
 
   it('then points to the sitemap', () => {
     expect(robotsFor(true, ORIGIN)).toEqual({
-      rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/'] },
+      rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/', '/account'] },
       sitemap: 'https://shop.example/sitemap.xml',
     });
   });

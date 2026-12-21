@@ -16,7 +16,8 @@
     "./payments": "./src/payments.ts",
     "./telemetry": "./src/telemetry.ts",
     "./content": "./src/content.ts",
-    "./print": "./src/print.ts"
+    "./print": "./src/print.ts",
+    "./account": "./src/account.ts"
   },
   "scripts": {
     "lint": "eslint .",

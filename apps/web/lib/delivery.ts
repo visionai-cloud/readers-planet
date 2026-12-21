@@ -35,3 +35,13 @@ export function freeDelivery(
   const everywhere = thresholds.length === zones.length;
   return { overPaisa: everywhere ? Math.max(...thresholds) : Math.min(...thresholds), everywhere };
 }
+
+/** The cities zones name, once each (as first written), A to Z: the address form's choices. */
+export function namedCities(zones: Pick<Zone, 'cities'>[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const city of zones.flatMap((z) => z.cities)) {
+    const name = city.trim();
+    if (name && !byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
+  }
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+}

@@ -5,8 +5,7 @@ import type { PlacedOrder } from '@rp/shared/checkout';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
@@ -107,18 +106,11 @@ describe('every admin orders route', () => {
       ['PATCH', `${A}/shipping-zones/${zone}`, {}],
       ['DELETE', `${A}/shipping-zones/${zone}`],
     ];
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
+    const shopper = await signedUpCustomer(app);
     for (const [method, url, body] of routes) {
       const m = method as 'GET' | 'POST' | 'PATCH' | 'DELETE';
       expect([url, (await browserFor(app)(m, url, body)).statusCode]).toEqual([url, 401]);
-      expect([url, (await shopper(m, url, body)).statusCode]).toEqual([url, 403]);
+      expect([url, (await shopper(m, url, body)).statusCode]).toEqual([url, 401]);
     }
     expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('PENDING_CONFIRMATION');
   });

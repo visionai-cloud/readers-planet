@@ -4,9 +4,8 @@ import type { AdminPrintJob, CustomerPrintJob, PrintOffer, PrintRates } from '@r
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { createUserWithPassword } from '../src/staff';
 import type { PrintFileStore } from '../src/storage';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const stored = new Map<string, { body: Buffer; type: string }>();
@@ -202,17 +201,10 @@ describe('admin print routes', () => {
       ['GET', `${A}/print/jobs/${id}`],
       ['PATCH', `${A}/print/jobs/${id}`, { status: 'CANCELLED', message: null }],
     ];
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
+    const shopper = await signedUpCustomer(app);
     for (const [method, url, body] of routes) {
       expect([url, (await browserFor(app)(method, url, body)).statusCode]).toEqual([url, 401]);
-      expect([url, (await shopper(method, url, body)).statusCode]).toEqual([url, 403]);
+      expect([url, (await shopper(method, url, body)).statusCode]).toEqual([url, 401]);
     }
   });
 });

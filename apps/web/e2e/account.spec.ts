@@ -1,0 +1,170 @@
+import type { Page } from '@playwright/test';
+import { sql } from './db';
+import { watchForErrors } from './errors';
+import { expect, test } from './fixtures';
+
+// Customer accounts, end to end: sign-up, the wishlist, checkout signed in (the order in the account, the address
+// saved and used again), and a password reset by email. Runs with the tests that change stock, and puts back what
+// its orders took.
+
+test.describe.configure({ mode: 'serial' });
+const run = Date.now();
+const email = (who: string) => `e2e-account-${who}-${run}@example.test`;
+const PASSWORD = 'a sample password';
+
+test.afterAll(() =>
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E account%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
+       DELETE FROM "Order" WHERE "customerName" LIKE 'E2E account%';
+       DELETE FROM "User" WHERE email LIKE 'e2e-account-%';`),
+);
+
+async function createAccount(page: Page, who: string, name = 'E2E account holder') {
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Email address').fill(email(who));
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('form', { name: 'Create account' }).getByRole('button', { name: 'Create account' }).click();
+}
+
+test('the account pages need signing in, and come back to the page asked for', async ({ page }) => {
+  await page.goto('/account/addresses');
+  await expect(page).toHaveURL('/sign-in?next=%2Faccount%2Faddresses');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in or create an account');
+  await createAccount(page, 'redirect');
+  await expect(page).toHaveURL('/account/addresses');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Addresses');
+  await expect(page.getByRole('link', { name: 'Your account, E2E account holder' })).toBeVisible();
+});
+
+test('a customer creates an account and keeps books on a wishlist', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('/categories/non-fiction');
+  const save = page.getByRole('link', { name: 'Save Atomic Habits to wishlist' }).first();
+  await save.click();
+  await expect(page).toHaveURL(/^.*\/sign-in\?next=%2Fcategories%2Fnon-fiction$/);
+  await createAccount(page, 'wishlist');
+  await expect(page).toHaveURL('/categories/non-fiction');
+
+  const heart = page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).first();
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Saved Atomic Habits to your wishlist')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Wishlist, 1 book' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Wishlist, 1 book' }).click();
+  await expect(page).toHaveURL('/account/wishlist');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Share list on WhatsApp' })).toHaveAttribute(
+    'href',
+    /^https:\/\/wa\.me\/\?text=My%20Readers%20Planet%20wishlist%3A/,
+  );
+
+  // Off the list from its own heart: the card goes, and the list says it's empty.
+  await page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).click();
+  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (0)');
+  await page.reload();
+  await expect(page.getByText('Your wishlist is empty')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('signed in at checkout, the order shows in the account and the address is kept for next time', async ({
+  page,
+}) => {
+  const errors = watchForErrors(page);
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await page.getByRole('link', { name: 'Sign in', exact: true }).last().click();
+  await expect(page).toHaveURL('/sign-in?next=%2Fcheckout');
+  await createAccount(page, 'checkout', 'E2E account buyer');
+  await expect(page).toHaveURL('/checkout');
+  await expect(page.getByText('Signed in as E2E account buyer.')).toBeVisible();
+  // From the account: the name and email; no address saved yet.
+  await expect(page.getByLabel('Full name')).toHaveValue('E2E account buyer');
+  await expect(page.getByLabel('Email (optional)')).toHaveValue(email('checkout'));
+
+  await page.getByLabel('Mobile number').fill(`03${String(run).slice(-9)}`);
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Model Town');
+  await page.getByLabel('House, street and block').fill('House 7, Street 3');
+  const keep = page.getByRole('checkbox', { name: 'Save this address to my account' });
+  await expect(keep).toBeChecked();
+  await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('Delivery to Lahore');
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+  const number = /\/orders\/(\d+)/.exec(page.url())![1];
+
+  await page.goto('/account');
+  const order = page.getByRole('article', { name: `Order RP-${number}` });
+  await expect(order).toContainText('Atomic Habits');
+  await expect(order).toContainText('Waiting for our call');
+  await order.getByRole('link', { name: `View details of order RP-${number}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/orders/${number}\\?t=`));
+  await expect(page.getByText(new RegExp(`^Order RP-${number}`))).toBeVisible();
+
+  await page.goto('/account/addresses');
+  await expect(page.getByRole('listitem').filter({ hasText: 'House 7, Street 3, Model Town, Lahore' })).toContainText(
+    'Default',
+  );
+
+  // The next checkout starts from it.
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await expect(page.getByLabel('House, street and block')).toHaveValue('House 7, Street 3');
+  await expect(page.getByLabel('City')).toHaveValue('Lahore');
+  await expect(page.getByRole('checkbox', { name: 'Save this address to my account' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a forgotten password is reset from the emailed link, and the old one stops working', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/sign-in');
+  await createAccount(page, 'reset');
+  await expect(page).toHaveURL('/account');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/');
+
+  await page.goto('/sign-in');
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The sign-in page has an Email address field too: wait for the new page before typing.
+  await expect(page).toHaveURL('/forgot-password');
+  await page.getByLabel('Email address').fill(email('reset'));
+  await page.getByRole('button', { name: 'Send me a reset link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+  // The email, as Resend would have sent it (e2e/fake-storage.mjs).
+  let link = '';
+  await expect(async () => {
+    const sent = (await (await request.get('http://localhost:54999/emails')).json()) as { to: string; text: string }[];
+    link =
+      sent
+        .filter((m) => m.to === email('reset'))
+        .at(-1)
+        ?.text.match(/http\S+/)?.[0] ?? '';
+    expect(link).not.toBe('');
+  }).toPass();
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/reset-password\?token=/);
+  await page.getByLabel('New password', { exact: true }).fill('a brand new password');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect(page.getByRole('heading', { name: 'Password changed' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Sign in', exact: true }).last().click();
+  await expect(page).toHaveURL('/sign-in');
+  await page.getByLabel('Email address').fill(email('reset'));
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('form', { name: 'Sign in' }).getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('That email and password don’t match.')).toBeVisible();
+  await page.getByLabel('Password').fill('a brand new password');
+  await page.getByRole('form', { name: 'Sign in' }).getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL('/account');
+});

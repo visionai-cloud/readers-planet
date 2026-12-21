@@ -6,8 +6,7 @@ import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { readImport } from '@rp/shared/catalog-import';
 import { buildApp } from '../src/app';
 import { applyImport, loadSnapshot, planImport } from '../src/catalog/import';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD, type Browser } from './session';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 
 const db = createPrismaClient(inject('databaseUrl'));
@@ -179,15 +178,8 @@ describe('importing the catalog', () => {
 
   it('is for staff only', async () => {
     expect((await browserFor(app)('POST', URL, { csv: file() })).statusCode).toBe(401);
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
-    expect((await shopper('POST', URL, { csv: file() })).statusCode).toBe(403);
+    const shopper = await signedUpCustomer(app);
+    expect((await shopper('POST', URL, { csv: file() })).statusCode).toBe(401);
     expect((await staff('POST', URL, { csv: file() }, { origin: 'https://evil.example' })).statusCode).toBe(403);
   });
 });

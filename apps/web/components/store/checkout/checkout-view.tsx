@@ -6,11 +6,17 @@ import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
+import { formatPakistaniMobile } from '@rp/shared';
+import type { AccountAddress } from '@rp/shared/account';
+import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { focusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { isSavedAddress } from '@/lib/account';
+import { accountSend } from '@/lib/account-client';
 import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
+import { signInHref } from '@/lib/routes';
+import { useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
@@ -31,8 +37,9 @@ const EMPTY = {
 type Form = typeof EMPTY;
 
 /**
- * Checkout as a guest: contact, address, then cash on delivery. Delivery is priced for the city as soon as it is
- * chosen; the order is checked again (prices, stock, delivery) when it is placed.
+ * Checkout: contact, address, then how to pay. Delivery is priced for the city as soon as it is chosen; the order is
+ * checked again (prices, stock, delivery) when it is placed. Signed in, the form starts from the customer's details
+ * and default address, the order shows in their account, and a new address can be saved to it.
  */
 export function CheckoutView() {
   const router = useRouter();
@@ -74,6 +81,60 @@ export function CheckoutView() {
   useEffect(() => {
     if (quote && !cities) setCities(quote.cities);
   }, [quote, cities]);
+
+  // A signed-in customer's saved addresses, once.
+  const account = useAccount();
+  const [saved, setSaved] = useState<AccountAddress[] | null>(null);
+  useEffect(() => {
+    if (account.status !== 'signed-in' || saved) return;
+    let live = true;
+    void fetch('/api/v1/account/addresses', { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? (r.json() as Promise<{ addresses: AccountAddress[] }>) : { addresses: [] }))
+      .catch(() => ({ addresses: [] }))
+      .then((r) => live && setSaved(r.addresses));
+    return () => {
+      live = false;
+    };
+  }, [account.status, saved]);
+  const fillAddress = useCallback(
+    (a: AccountAddress) => {
+      const known = (cities ?? []).find((c) => cityKey(c) === cityKey(a.city));
+      setForm((f) => ({
+        ...f,
+        customerName: a.recipientName,
+        phone: formatPakistaniMobile(a.phone),
+        cityChoice: known ?? OTHER,
+        otherCity: known ? '' : a.city,
+        area: a.area,
+        line1: a.line1,
+        landmark: a.landmark ?? '',
+      }));
+    },
+    [cities],
+  );
+  // The form starts from the customer's details and default address, once both are known, if nothing is typed yet.
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (prefilled || account.status !== 'signed-in' || !saved || !cities) return;
+    setPrefilled(true);
+    if (JSON.stringify(form) !== JSON.stringify(EMPTY)) return;
+    const { profile } = account;
+    setForm((f) => ({
+      ...f,
+      customerName: profile.name,
+      phone: profile.phone ? formatPakistaniMobile(profile.phone) : '',
+      email: profile.email,
+    }));
+    const first = saved.find((a) => a.isDefault) ?? saved[0];
+    if (first) fillAddress(first);
+  }, [prefilled, account, saved, cities, form, fillAddress]);
+  const [saveAddress, setSaveAddress] = useState(true);
+  const signedIn = account.status === 'signed-in';
+  const newAddress =
+    signedIn &&
+    saved !== null &&
+    !!form.line1.trim() &&
+    !isSavedAddress(saved, { city, area: form.area, line1: form.line1 });
 
   const set = (key: keyof Form) => (e: { target: { value: string } }) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -130,6 +191,20 @@ export function CheckoutView() {
     const result = await submitOrder(parsed.data);
     if (result.ok) {
       setPlaced(true);
+      // A new address the customer chose to keep: saved before leaving; the order stands whatever happens to it.
+      if (newAddress && saveAddress) {
+        const d = parsed.data;
+        await accountSend('POST', 'addresses', {
+          label: null,
+          recipientName: d.customerName,
+          phone: d.phone,
+          city: d.city,
+          area: d.area,
+          line1: d.line1,
+          landmark: d.landmark,
+          isDefault: saved?.length === 0,
+        });
+      }
       update(() => []);
       router.replace(`/orders/${result.order.number}?t=${encodeURIComponent(result.order.token)}`);
       return;
@@ -178,7 +253,20 @@ export function CheckoutView() {
             </ul>
           </details>
         )}
-        <p className="text-sm text-ink-2">You’re checking out as a guest.</p>
+        {signedIn ? (
+          <p className="text-sm text-ink-2">
+            Signed in as <strong className="font-semibold text-ink">{account.profile.name}</strong>. This order will
+            show in your account.
+          </p>
+        ) : (
+          <p className="text-sm text-ink-2">
+            You’re checking out as a guest.{' '}
+            <Link href={signInHref('/checkout')} className="font-semibold text-ink underline">
+              Sign in
+            </Link>{' '}
+            to use your saved addresses.
+          </p>
+        )}
         {removed > 0 && (
           <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
             {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we took{' '}
@@ -207,6 +295,24 @@ export function CheckoutView() {
         </FormSection>
 
         <FormSection title="Delivery address" step={2} className={FLAT_ON_PHONES}>
+          {saved && saved.length > 1 && (
+            <SelectField
+              id="savedAddress"
+              label="Saved address"
+              defaultValue=""
+              onChange={(e) => {
+                const a = saved.find((x) => x.id === e.target.value);
+                if (a) fillAddress(a);
+              }}
+              options={[
+                { value: '', label: 'Choose one to fill the form' },
+                ...saved.map((a) => ({
+                  value: a.id,
+                  label: `${a.label ? `${a.label}: ` : ''}${a.line1}, ${a.area}, ${a.city}`,
+                })),
+              ]}
+            />
+          )}
           <SelectField
             id="cityChoice"
             label="City"
@@ -239,6 +345,14 @@ export function CheckoutView() {
             hint="Helps the rider find you."
             maxLength={200}
           />
+          {newAddress && (
+            <CheckboxField
+              id="saveAddress"
+              label="Save this address to my account"
+              checked={saveAddress}
+              onChange={(e) => setSaveAddress(e.target.checked)}
+            />
+          )}
           {quote?.delivery && !pricing && (
             <p aria-live="polite" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
               <strong>

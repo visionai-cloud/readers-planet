@@ -2,11 +2,14 @@ import type { PrismaClient } from '@rp/db';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import type { ZodType } from 'zod';
 import { createAuth, type AuthSettings } from './auth';
+import { createCustomerAuth } from './customer-auth';
+import type { Mailer } from './email';
 import { errorHandler, notFoundHandler, type ReportError } from './errors';
 import { redactSecrets } from '@rp/shared/telemetry';
 import { categoryCache, type CategoryCache } from './catalog/categories';
 import type { CoverStore } from './catalog/covers';
 import type { PrintFileStore, ReceiptStore } from './storage';
+import { accountRoutes, customerGuard, customerSession, sessionRoutes } from './routes/account';
 import { adminRoutes, staffGuard } from './routes/admin';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
@@ -33,6 +36,8 @@ export interface AppDeps {
   printFiles?: PrintFileStore;
   /** Sends server errors on (Sentry, when configured: see sentry.ts). */
   reportError?: ReportError;
+  /** Sends email to customers (config: mailer). Without one, password resets are off. */
+  mailer?: Mailer;
 }
 
 /** Builds the API without starting it, so tests can call it with app.inject(). */
@@ -47,6 +52,7 @@ export function buildApp({
   printFiles,
   logStream,
   reportError,
+  mailer,
 }: AppDeps): FastifyInstance {
   const app = Fastify({
     trustProxy,
@@ -83,12 +89,29 @@ export function buildApp({
   const categories = categoryCache(db);
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
-  app.register(checkoutRoutes, { prefix: '/api/v1', db, categories, secret: authSettings.secret, receipts });
+  const customerAuth = createCustomerAuth(db, authSettings, mailer);
+  app.register(checkoutRoutes, {
+    prefix: '/api/v1',
+    db,
+    categories,
+    secret: authSettings.secret,
+    receipts,
+    customer: customerSession(customerAuth),
+  });
   app.register(contentRoutes, { prefix: '/api/v1', db });
   app.register(printRoutes, { prefix: '/api/v1', db, secret: authSettings.secret, files: printFiles });
 
   const auth = createAuth(db, authSettings);
-  app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl });
+  app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl, path: '/auth/*' });
+  app.register(authRoutes, {
+    prefix: '/api',
+    auth: customerAuth,
+    siteUrl: authSettings.siteUrl,
+    path: '/account/auth/*',
+  });
+  app.decorate('requireCustomer', customerGuard(customerAuth, authSettings.siteUrl));
+  app.register(sessionRoutes, { prefix: '/api/v1', db, whoIs: customerSession(customerAuth) });
+  app.register(accountRoutes, { prefix: '/api/v1/account', db, categories, secret: authSettings.secret });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
   app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers, receipts, printFiles });
   return app;

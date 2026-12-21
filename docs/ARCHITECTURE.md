@@ -26,8 +26,8 @@ Scope for v1:
 | Database | Supabase Postgres via Prisma | Managed backups. Storage for covers and receipts. Prisma gives typed queries and migrations. |
 | Jobs | pg-boss (runs on Postgres) | No Redis to operate. |
 | Search | Postgres full-text search + `pg_trgm` | Good enough for the catalog size. Meilisearch only if needed later. |
-| Auth | Better Auth inside the API, with a cookie session. Staff sign in with email, password **and an authenticator-app code (required)**; no public sign-up | Same-domain cookies, Prisma adapter, admin role. 2FA decided 15 Dec 2026: admin accounts edit prices and, later, orders and payments. |
-| Email | Resend | Order confirmation and shipped/tracking emails. |
+| Auth | Better Auth inside the API, with a cookie session. Staff sign in with email, password **and an authenticator-app code (required)**; no public sign-up. Customers have a separate instance (`/api/account/auth`): open sign-up with email and password, 30-day sessions, reset by email | Same-domain cookies, Prisma adapter, admin role. 2FA decided 15 Dec 2026: admin accounts edit prices and, later, orders and payments. Customer accounts with email and password decided 18 Dec 2026 (the design's phone code waits for an SMS or WhatsApp provider); each sign-in refuses the other's accounts. |
+| Email | Resend | Password resets now (its HTTP API, no SDK); order confirmation and shipped/tracking emails later. |
 | Payments in v1 | Cash on delivery, JazzCash, Easypaisa, bank transfer. **No card gateway**; bank card offers stay hidden until there is a gateway (e.g. Safepay or PayFast) and offers agreed with banks. | Decided 15 Dec 2026. Faster launch, fewer integrations; card offers depend on bank deals the client doesn't have yet. |
 | Print on demand | **Paid in full before printing**, by JazzCash, Easypaisa or bank transfer. No cash on delivery for print orders. | Decided 15 Dec 2026. Custom prints can't be resold if a parcel is refused; full payment is the simplest to build and run. |
 
@@ -120,7 +120,8 @@ covered by `packages/db/test/`.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
 - **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164, `requiresPrepayment` after
-  refused COD parcels) and `Address`. Customer sign-in comes in Phase 3.
+  refused COD parcels), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
+  while signed in has the customer's `userId` and shows in their account; guests still track by number and phone.
 - **Sign-in (Better Auth):** `Session`, `Account` (the scrypt password hash), `Verification`, `TwoFactor` (the
   authenticator secret and backup codes, encrypted) and `RateLimit`. Staff accounts are created with
   `pnpm --filter @rp/api create-staff` (on a server: `node dist/scripts/create-staff.mjs` in the API container);
