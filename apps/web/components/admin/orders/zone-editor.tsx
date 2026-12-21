@@ -5,7 +5,7 @@ import { deliveryFee } from '@rp/shared/checkout';
 import type { AdminZone } from '@rp/shared/admin-orders';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -15,6 +15,7 @@ import { ZONE_FIELDS, zoneFromForm, zoneToForm, type ZoneForm } from '@/lib/admi
 export function ZoneEditor({ zone }: { zone?: AdminZone }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<ZoneForm>(() => zoneToForm(zone));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function ZoneEditor({ zone }: { zone?: AdminZone }) {
     if (!result.ok) {
       setErrors(result.errors);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -50,7 +51,7 @@ export function ZoneEditor({ zone }: { zone?: AdminZone }) {
     if (!res.ok) {
       setErrors(Object.fromEntries(Object.entries(res.errors).map(([k, v]) => [ZONE_FIELDS[k] ?? k, v])));
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

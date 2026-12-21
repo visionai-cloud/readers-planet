@@ -9,10 +9,14 @@ import { enrolledStaff } from './staff';
 test.describe.configure({ mode: 'serial' });
 const run = Date.now();
 const TITLE = `E2E requested book ${run}`;
+// A fresh number each run: the shop takes only a few requests an hour from one number.
+const PHONE = `03${String(run).slice(-9)}`;
 
+// Also the request counts (per number and per address: every run comes from one address), so re-runs don't hit them.
 const cleanUp = () =>
   sql(`DELETE FROM "HelpPage"; DELETE FROM "StoreSettings";
-       DELETE FROM "BookRequest" WHERE title LIKE 'E2E requested book%';`);
+       DELETE FROM "BookRequest" WHERE title LIKE 'E2E requested book%';
+       DELETE FROM "RateLimit" WHERE key LIKE 'request:%';`);
 test.beforeAll(cleanUp);
 test.afterAll(cleanUp);
 
@@ -60,10 +64,19 @@ test('a shopper asks for a book, and staff mark it found', async ({ page }) => {
   await expect(page.getByText('Enter the title')).toBeVisible();
   await expect(page.getByLabel(/Book title/)).toBeFocused();
 
+  // Fixed, but another field wrong: focus goes to the field wrong now, not the one from the last try. On a slow phone
+  // (the CPU slowed 6 times here), React can draw the new errors after the next frame.
   await page.getByLabel(/Book title/).fill(TITLE);
+  await page.getByLabel(/Mobile number/).fill('123');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByLabel(/Mobile number/)).toBeFocused();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
   await page.getByLabel(/Author/).fill('Nimra Ahmed');
   await page.getByLabel('How many copies?').fill('2');
-  await page.getByLabel(/Mobile number/).fill('0300 7654322');
+  await page.getByLabel(/Mobile number/).fill(PHONE);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('heading', { name: 'Request sent' })).toBeFocused();
   await expect(page.getByText(`We’ll look for ${TITLE} and reply by WhatsApp`)).toBeVisible();

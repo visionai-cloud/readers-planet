@@ -4,7 +4,7 @@ import type { PrintRates } from '@rp/shared/print';
 import { BINDINGS, FINISHES, INTERIORS, PAPERS, PRINT_SIZES } from '@rp/shared/print';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
+import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -14,6 +14,7 @@ import { DISCOUNT_ROWS, ratesFromForm, ratesToForm } from '@/lib/admin-print';
 export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRates | null }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState(() => ratesToForm(rates));
   const [open, setOpen] = useState(isOpen);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -46,7 +47,7 @@ export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRa
     if (!read.ok) {
       setErrors(read.errors);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

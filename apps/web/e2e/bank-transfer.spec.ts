@@ -82,7 +82,9 @@ test('staff open the receipt and mark the payment received, which confirms the o
 
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Payment received: confirm order' }).click();
-  await expect(page.getByText('To ship', { exact: true })).toBeVisible();
+  // The order's own state, in the page (the side menu always has a "To ship" link): it shows only once the
+  // payment is saved, so the page is left after it.
+  await expect(page.getByRole('main').getByText('To ship', { exact: true })).toBeVisible();
 
   await page.goto(orderUrl);
   await expect(page.getByText('Paid: we’re packing your books')).toBeVisible();

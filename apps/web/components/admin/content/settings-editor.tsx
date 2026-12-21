@@ -3,7 +3,7 @@
 import { storeSettingsSchema, type StoreSettings } from '@rp/shared/content';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
+import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -20,6 +20,7 @@ const toForm = (s: StoreSettings): Form =>
 export function SettingsEditor({ settings }: { settings: StoreSettings }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<Form>(() => toForm(settings));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -64,7 +65,7 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

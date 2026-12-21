@@ -3,7 +3,7 @@
 import { REPLY_BY, REQUEST_FORMATS, REQUEST_LANGUAGES, type BookRequestInput } from '@rp/shared/content';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { submitBookRequest } from '@/lib/request-client';
 
@@ -19,6 +19,7 @@ export function RequestForm() {
   const [pending, setPending] = useState(false);
   const done = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   useEffect(() => {
     if (sent) done.current?.focus();
   }, [sent]);
@@ -47,7 +48,7 @@ export function RequestForm() {
     if (!res.ok) {
       setError(res.message);
       setErrors(res.errors);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

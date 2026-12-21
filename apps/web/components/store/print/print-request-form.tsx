@@ -4,7 +4,7 @@ import type { PrintSpec } from '@rp/shared/print';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { FieldShell, FormSection, SaveStatus, TextArea, TextField, inputClass } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { sendPrintFile, sendPrintJob } from '@/lib/print-client';
 import { whatsappHref, whatsappText } from '@/lib/store';
@@ -30,6 +30,7 @@ export function PrintRequestForm({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   // One per form: sending twice (a double tap, a retry) gives the same job.
   const [requestId] = useState(() => crypto.randomUUID());
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,7 +51,7 @@ export function PrintRequestForm({
     if (Object.keys(found).length) {
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setError(null);
@@ -71,7 +72,7 @@ export function PrintRequestForm({
       setProgress(null);
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     const to = `/print/jobs/${res.number}?${new URLSearchParams({ t: res.token })}`;

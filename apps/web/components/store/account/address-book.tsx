@@ -5,7 +5,7 @@ import { ADDRESS_LABELS, addressInputSchema, MAX_ADDRESSES, type AccountAddress 
 import { useRef, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/admin/badge';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountSend } from '@/lib/account-client';
 import { cn } from '@/lib/utils';
@@ -56,6 +56,7 @@ export function AddressBook({
   defaults: { name: string; phone: string };
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [addresses, setAddresses] = useState(initial);
   const [editing, setEditing] = useState<AccountAddress | null>(null);
   const [form, setForm] = useState<Form>(() => formOf(null, cities, defaults));
@@ -100,7 +101,7 @@ export function AddressBook({
       if (found.city && form.cityChoice === OTHER) found.otherCity = found.city;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});
@@ -112,7 +113,7 @@ export function AddressBook({
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     showToast({ text: editing ? 'Address saved' : 'Address added', done: true });
