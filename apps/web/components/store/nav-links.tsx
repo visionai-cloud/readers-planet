@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LinkPending } from '@/components/store/link-pending';
+import { navRow } from '@/lib/categories';
 import { categoryHref, SALE_HREF } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
@@ -10,14 +11,15 @@ import { cn } from '@/lib/utils';
 type NavLink = { label: string; wideOnly?: boolean } & ({ path: string } | { href: string });
 
 /**
- * The desktop nav row's links. The section the shopper is in is marked with a marigold underline (aria-current), and
- * High discounts, in red, closes the row.
+ * The desktop nav row's links: the top departments (navRow: always the one the shopper is in), then `links`. The
+ * section the shopper is in is marked with a marigold underline (aria-current), and High discounts, in red, closes the
+ * row.
  */
-export function NavLinks({ links }: { links: NavLink[] }) {
+export function NavLinks({ departments, links }: { departments: { name: string; path: string }[]; links: NavLink[] }) {
   const pathname = usePathname();
   return (
     <>
-      {links.map((l) => {
+      {[...navRow(departments, pathname), ...links].map((l) => {
         const href = 'path' in l ? categoryHref(l.path) : l.href;
         const current = pathname === href || pathname.startsWith(`${href}/`);
         return (

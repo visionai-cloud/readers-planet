@@ -258,6 +258,8 @@ export async function seed(db: PrismaClient): Promise<void> {
       create: { workId: work.id, contributorId: author.id, role: 'AUTHOR' },
     });
     const category = await db.category.findUniqueOrThrow({ where: { path: w.category } });
+    // A sample book that moved shelf: its old primary category goes, so it keeps exactly one.
+    await db.workCategory.deleteMany({ where: { workId: work.id, isPrimary: true, categoryId: { not: category.id } } });
     await db.workCategory.upsert({
       where: { workId_categoryId: { workId: work.id, categoryId: category.id } },
       update: { isPrimary: true },

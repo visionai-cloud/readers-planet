@@ -1,5 +1,5 @@
 import type { HelpSlug, StoreContent } from '@rp/shared/content';
-import { booksHref, CATEGORIES_HREF, helpHref, PRINT_HREF, REQUEST_BOOK_HREF } from './routes';
+import { AUTHORS_HREF, booksHref, CATEGORIES_HREF, helpHref, PRINT_HREF, REQUEST_BOOK_HREF } from './routes';
 
 // The footer's links, from the design (design/customer/assets/store.js and desktop/src/SiteFooter.dc.html). The store's
 // own pages are always linked; a help or policy page only once staff publish it, so no link leads to an empty page.
@@ -39,6 +39,7 @@ const COLUMNS: { title: string; links: Entry[] }[] = [
     title: 'Shop',
     links: [
       { label: 'All categories', href: CATEGORIES_HREF },
+      { label: 'Authors A–Z', href: AUTHORS_HREF },
       { label: 'New releases', href: booksHref() },
       { label: 'Bestsellers', href: booksHref({ sort: 'bestselling' }) },
       { label: 'Urdu books', href: booksHref({ language: ['ur'] }) },
