@@ -91,3 +91,16 @@ export function helpLink(pages: StoreContent['pages']): string | null {
   const slugs = new Set(pages.map((p) => p.slug));
   return slugs.has('faq') ? helpHref('faq') : slugs.has('contact') ? helpHref('contact') : null;
 }
+
+/** A help page's address, once staff publish it; null before (so nothing links to an empty page). */
+export function publishedHelpHref(pages: StoreContent['pages'], slug: HelpSlug): string | null {
+  return pages.some((p) => p.slug === slug) ? helpHref(slug) : null;
+}
+
+/** Checkout's "By placing the order you agree to our terms and returns policy": each only once it is published. */
+export function policyLinks(pages: StoreContent['pages']): SiteLink[] {
+  return [
+    { label: 'terms', href: publishedHelpHref(pages, 'terms') },
+    { label: 'returns policy', href: publishedHelpHref(pages, 'returns') },
+  ].flatMap((l) => (l.href ? [{ label: l.label, href: l.href }] : []));
+}

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { BackBar } from '@/components/store/book/back-bar';
 import { TrackForm } from '@/components/store/checkout/track-form';
+import { getStoreContent } from '@/lib/api';
+import { publishedHelpHref } from '@/lib/site-links';
+import { storeConfig } from '@/lib/store';
 
 export const metadata: Metadata = {
   title: 'Track your order',
@@ -11,7 +14,8 @@ type Props = { searchParams: Promise<{ number?: string | string[] }> };
 
 /** Tracking by order number and phone. `?number=` fills in the number (an order page's Track this order). */
 export default async function TrackPage({ searchParams }: Props) {
-  const raw = (await searchParams).number;
+  const [{ number: raw }, { pages }] = await Promise.all([searchParams, getStoreContent()]);
+  const returnsHref = publishedHelpHref(pages, 'returns');
   const number =
     typeof raw === 'string' && /^(RP-?)?\d{1,10}$/i.test(raw.trim()) ? raw.trim().toUpperCase() : undefined;
   return (
@@ -22,7 +26,7 @@ export default async function TrackPage({ searchParams }: Props) {
           <h1 className="font-serif text-3xl font-bold">Track your order</h1>
           <p className="text-ink-2">Enter your order number and the mobile number you ordered with.</p>
         </div>
-        <TrackForm number={number} />
+        <TrackForm number={number} whatsapp={storeConfig().whatsapp} returnsHref={returnsHref} />
       </div>
     </>
   );

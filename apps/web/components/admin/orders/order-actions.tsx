@@ -8,12 +8,16 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { useHydrated } from '@/lib/use-hydrated';
 
 // Couriers staff use most, offered as they type; any other name is fine.
 const COURIERS = ['TCS', 'Leopards', 'PostEx', 'M&P', 'Trax', 'Pakistan Post'];
 
-/** One step on an order: its form, its button, and what happened. The page reloads the order afterwards. */
-function Step({
+/**
+ * One step on an order: its form, its button, and what happened. The page reloads the order afterwards. The button
+ * waits for the page's script (exported for its tests).
+ */
+export function OrderStep({
   id,
   path,
   body,
@@ -38,6 +42,7 @@ function Step({
   children?: ReactNode;
 }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -64,7 +69,7 @@ function Step({
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       {children}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant={variant} disabled={pending}>
+        <Button type="submit" variant={variant} disabled={pending || !hydrated}>
           {pending ? pendingLabel : button}
         </Button>
         <SaveStatus error={error} saved={null} />
@@ -90,7 +95,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
       )}
       {order.actions.length === 0 && <p className="text-ink-2">Nothing left to do on this order.</p>}
       {can('confirm') && (
-        <Step
+        <OrderStep
           {...step}
           path="confirm"
           body={(f) => ({ note: f.get('confirm-note') })}
@@ -101,10 +106,10 @@ export function OrderActions({ order }: { order: AdminOrder }) {
             Call or WhatsApp the customer first. Confirm once they’ve said yes to the order and the address.
           </p>
           <TextField id="confirm-note" label="Note (optional)" hint="Like “Confirmed on WhatsApp”." maxLength={500} />
-        </Step>
+        </OrderStep>
       )}
       {can('verify-payment') && (
-        <Step
+        <OrderStep
           {...step}
           path="verify-payment"
           body={() => ({ paymentId: waitingReceipt })}
@@ -116,13 +121,13 @@ export function OrderActions({ order }: { order: AdminOrder }) {
             Open the receipt below and check the amount and the reference ({orderLabel(order.number)}) in the shop’s
             account before marking it received.
           </p>
-        </Step>
+        </OrderStep>
       )}
       {can('reject-payment') && (
         <details className="rounded-[10px] border border-line p-4">
           <summary className="cursor-pointer font-semibold">The receipt doesn’t match</summary>
           <div className="pt-4">
-            <Step
+            <OrderStep
               {...step}
               path="reject-payment"
               body={(f) => ({ paymentId: waitingReceipt, reason: f.get('reject-reason') })}
@@ -138,12 +143,12 @@ export function OrderActions({ order }: { order: AdminOrder }) {
                 maxLength={300}
                 required
               />
-            </Step>
+            </OrderStep>
           </div>
         </details>
       )}
       {can('mark-refunded') && (
-        <Step
+        <OrderStep
           {...step}
           path="mark-refunded"
           body={() => ({})}
@@ -155,10 +160,10 @@ export function OrderActions({ order }: { order: AdminOrder }) {
             This order was paid, then cancelled: send {formatPKR(order.totalPaisa)} back to the customer, then mark it
             refunded.
           </p>
-        </Step>
+        </OrderStep>
       )}
       {can('ship') && (
-        <Step
+        <OrderStep
           {...step}
           path="ship"
           body={(f) => ({ courier: f.get('courier'), trackingNo: f.get('trackingNo') })}
@@ -174,10 +179,10 @@ export function OrderActions({ order }: { order: AdminOrder }) {
             </datalist>
             <TextField id="trackingNo" label="Tracking number (optional)" maxLength={60} spellCheck={false} />
           </div>
-        </Step>
+        </OrderStep>
       )}
       {can('deliver') && (
-        <Step
+        <OrderStep
           {...step}
           path="deliver"
           body={() => ({})}
@@ -189,7 +194,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
         <details className="rounded-[10px] border border-line p-4">
           <summary className="cursor-pointer font-semibold">Cancel this order</summary>
           <div className="pt-4">
-            <Step
+            <OrderStep
               {...step}
               path="cancel"
               body={(f) => ({ reason: f.get('reason') })}
@@ -199,7 +204,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
               confirmQuestion="Cancel this order? Copies it took from the shelf go back into stock."
             >
               <TextArea id="reason" label="Why is it cancelled?" rows={2} maxLength={300} required />
-            </Step>
+            </OrderStep>
           </div>
         </details>
       )}
@@ -212,7 +217,7 @@ export function NoteForm({ orderId }: { orderId: string }) {
   const [key, setKey] = useState(0);
   return (
     <div key={key}>
-      <Step
+      <OrderStep
         id={orderId}
         path="notes"
         body={(f) => ({ message: f.get('note-message') })}
@@ -223,7 +228,7 @@ export function NoteForm({ orderId }: { orderId: string }) {
         variant="outline"
       >
         <TextArea id="note-message" label="Add a note" rows={2} maxLength={1000} />
-      </Step>
+      </OrderStep>
     </div>
   );
 }

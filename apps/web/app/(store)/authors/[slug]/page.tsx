@@ -4,8 +4,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getContributor, getListingWorks, orNotFound } from '@/lib/api';
-import { listingHref, listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
+import { formatPKR } from '@rp/shared';
+import { ReadMore } from '@/components/store/book/read-more';
+import { getContributor, getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
+import { languageName } from '@/lib/edition';
+import {
+  hasFilters,
+  listingHref,
+  listingMetadata,
+  listingQuery,
+  quickFilters,
+  readListing,
+  type SearchParams,
+} from '@/lib/listing';
 import { fallbackCover } from '@/lib/covers';
 import { authorHref, bookHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
@@ -21,9 +32,14 @@ async function load({ params, searchParams }: Props) {
   // redirects there for good, before the books' own 404 for that address can show the not-found page.
   const books = getListingWorks({ ...listingQuery(listing), author: slug }, listing.upto);
   books.catch(() => {});
+  // The chips count every book of theirs: with a filter set, the counts come from one more, unfiltered, ask, made at
+  // the same time.
+  const counts = hasFilters(listing)
+    ? optional(getWorks({ author: slug, pageSize: 1 }), 'the author’s book counts').then((r) => r?.facets ?? null)
+    : null;
   const author = await orNotFound(getContributor(slug), (now) => listingHref(authorHref(now), listing));
   const data = await orNotFound(books);
-  return { slug, listing, author, data };
+  return { slug, listing, author, data, facets: counts ? await counts : data.facets };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -37,8 +53,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   });
 }
 
+const count = new Intl.NumberFormat('en');
+const plural = (n: number, one: string, many: string) => `${count.format(n)} ${n === 1 ? one : many}`;
+
 export default async function AuthorPage(props: Props) {
-  const { slug, listing, author, data } = await load(props);
+  const { slug, listing, author, data, facets } = await load(props);
   const trail = [
     { name: 'Home', path: '/' },
     { name: author.name, path: authorHref(slug) },
@@ -62,11 +81,15 @@ export default async function AuthorPage(props: Props) {
         listing={listing}
         data={data}
         nav={{ items: [] }}
+        summary={`${plural(author.workCount, 'book', 'books')} · ${plural(author.editionCount, 'edition', 'editions')}`}
+        quickFilters={quickFilters(authorHref(slug), listing, facets, author.workCount)}
         intro={
           (author.bio || author.series.length > 0) && (
             <div className="mt-3 flex max-w-3xl flex-col gap-4">
               {author.bio && (
-                <p className="leading-relaxed whitespace-pre-line text-ink-2 max-lg:line-clamp-3">{author.bio}</p>
+                <ReadMore lines={3}>
+                  <p className="whitespace-pre-line">{author.bio}</p>
+                </ReadMore>
               )}
               {author.series.map((s) => (
                 <section key={s.slug} aria-labelledby={`series-${s.slug}`}>
@@ -83,14 +106,18 @@ export default async function AuthorPage(props: Props) {
                           <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-soft text-sm font-bold tabular-nums">
                             {w.position}
                           </span>
-                          <span className="min-w-0 flex-1 font-bold">
-                            {w.title}
-                            {w.titleUr && (
-                              <span lang="ur" dir="rtl" className="ml-2 font-urdu text-sm font-medium">
-                                {w.titleUr}
-                              </span>
-                            )}
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="font-bold">
+                              {w.title}
+                              {w.titleUr && (
+                                <span lang="ur" dir="rtl" className="ml-2 font-urdu text-sm font-medium">
+                                  {w.titleUr}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[13px] text-ink-3">{seriesLanguages(w.languages)}</span>
                           </span>
+                          <span className="shrink-0 font-bold tabular-nums">{formatPKR(w.price.pricePaisa)}</span>
                         </Link>
                       </li>
                     ))}
@@ -103,6 +130,12 @@ export default async function AuthorPage(props: Props) {
       />
     </>
   );
+}
+
+/** A series book's languages: the edition shown, then the others (`Urdu · also in English`). */
+function seriesLanguages([shown, ...others]: string[]): string {
+  const first = shown ? languageName(shown) : '';
+  return others.length ? `${first} · also in ${others.map(languageName).join(', ')}` : first;
 }
 
 /** The author's initials in a circle of their own colour (design: m-author.html); no photo is stored. */

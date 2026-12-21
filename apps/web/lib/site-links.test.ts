@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { footerLinks, helpLink } from './site-links';
+import { footerLinks, helpLink, policyLinks, publishedHelpHref } from './site-links';
 
 describe('footerLinks', () => {
   it('links only the store’s own pages until staff publish help pages', () => {
@@ -56,5 +56,31 @@ describe('helpLink', () => {
         { slug: 'faq', title: 'FAQ' },
       ]),
     ).toBe('/help/faq');
+  });
+});
+
+describe('policyLinks (checkout’s terms line)', () => {
+  it('links the terms and the returns policy once each is published, and nothing before', () => {
+    expect(policyLinks([])).toEqual([]);
+    expect(
+      policyLinks([
+        { slug: 'returns', title: 'Returns and refunds' },
+        { slug: 'faq', title: 'FAQ' },
+        { slug: 'terms', title: 'Terms and conditions' },
+      ]),
+    ).toEqual([
+      { label: 'terms', href: '/help/terms' },
+      { label: 'returns policy', href: '/help/returns' },
+    ]);
+    expect(policyLinks([{ slug: 'returns', title: 'Returns' }])).toEqual([
+      { label: 'returns policy', href: '/help/returns' },
+    ]);
+  });
+});
+
+describe('publishedHelpHref', () => {
+  it('gives a help page’s address once it is published, else null', () => {
+    expect(publishedHelpHref([{ slug: 'returns', title: 'Returns' }], 'returns')).toBe('/help/returns');
+    expect(publishedHelpHref([{ slug: 'faq', title: 'FAQ' }], 'returns')).toBeNull();
   });
 });

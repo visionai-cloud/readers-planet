@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderHeadline, payByLabel, progressSteps } from './tracking';
+import { orderHeadline, payByLabel, progressSteps, trackSummary } from './tracking';
 
 const at = (h: number) => `2026-12-17T0${h}:00:00.000Z`;
 const base = {
@@ -150,5 +150,33 @@ describe('a bank-transfer order', () => {
       detail: '17 Dec, 10:00 am',
       state: 'done',
     });
+  });
+});
+
+describe('trackSummary', () => {
+  const order = (over: object = {}, progress: object = {}) => ({
+    status: 'PENDING_CONFIRMATION' as const,
+    paymentMethod: 'COD' as const,
+    totalPaisa: 160_000,
+    progress: { ...base, ...progress },
+    ...over,
+  });
+
+  it('says when it was placed (Pakistan’s date), how it is paid, and what is left to pay the rider', () => {
+    // 11:30 pm on the 17th in Karachi is still the 17th there, though the 18th has begun nowhere else yet.
+    expect(trackSummary(order({}, { placedAt: '2026-12-17T18:30:00.000Z' }))).toBe(
+      'Placed 17 Dec · Cash on delivery · Rs 1,600 to pay the rider',
+    );
+    expect(trackSummary(order({}, { placedAt: '2026-12-17T19:30:00.000Z' }))).toMatch(/^Placed 18 Dec/);
+    expect(trackSummary(order({ paymentMethod: 'BANK_TRANSFER' }))).toBe('Placed 17 Dec · Bank transfer · Rs 1,600');
+  });
+
+  it('doesn’t ask the rider to take money once it is delivered or cancelled', () => {
+    expect(trackSummary(order({ status: 'COMPLETED' }, { deliveredAt: at(7) }))).toBe(
+      'Placed 17 Dec · Cash on delivery · Rs 1,600',
+    );
+    expect(trackSummary(order({ status: 'CANCELLED' }, { cancelledAt: at(7) }))).toBe(
+      'Placed 17 Dec · Cash on delivery · Rs 1,600',
+    );
   });
 });

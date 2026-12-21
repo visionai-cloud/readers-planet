@@ -4,13 +4,13 @@ import type { CategoryNode } from '@rp/shared/catalog';
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, MenuIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { allOf, bookCount, categoryCount } from '@/lib/categories';
 import { AUTHORS_HREF, CATEGORIES_HREF, categoryHref } from '@/lib/routes';
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 
 const TRIGGER = '-ml-4 inline-flex h-[46px] items-center gap-2 px-4 font-bold hover:bg-soft';
-const noChange = () => () => {};
 
 /** Shelves listed under each group before its View all (the design shows five). */
 const SHELF_LINKS = 5;
@@ -37,11 +37,7 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
   const intent = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [maxHeight, setMaxHeight] = useState<number | undefined>();
   const pathname = usePathname();
-  const ready = useSyncExternalStore(
-    noChange,
-    () => true,
-    () => false,
-  );
+  const ready = useHydrated();
 
   // A new page closes it (its own links close it too, even to the page already open).
   useEffect(() => setOpen(false), [pathname]);

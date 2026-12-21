@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { addCopies, addToCart, cartCount, readCart, removeFromCart, setQuantity, tryAddToCart } from './cart';
+import {
+  addCopies,
+  addToCart,
+  cartCount,
+  readCart,
+  removeFromCart,
+  restoreToCart,
+  setQuantity,
+  tryAddToCart,
+} from './cart';
 
 const A = '0190f1e6-7b5c-7cc0-8000-00000000000a';
 const B = '0190f1e6-7b5c-7cc0-8000-00000000000b';
@@ -96,5 +105,28 @@ describe('addCopies', () => {
       quantity: 1,
     }));
     expect(addCopies(full, B, 1)).toEqual({ cart: full, added: 0, outcome: 'cart-full' });
+  });
+});
+
+describe('restoreToCart (Undo after Remove)', () => {
+  const a = { editionId: '11111111-1111-4111-8111-111111111111', quantity: 2 };
+  const b = { editionId: '22222222-2222-4222-8222-222222222222', quantity: 1 };
+  const c = { editionId: '33333333-3333-4333-8333-333333333333', quantity: 3 };
+
+  it('puts the book back where it was, with its quantity', () => {
+    expect(restoreToCart([a, c], b, 1)).toEqual([a, b, c]);
+    expect(restoreToCart([b, c], a, 0)).toEqual([a, b, c]);
+    // The cart got shorter meanwhile: at the end.
+    expect(restoreToCart([], c, 2)).toEqual([c]);
+  });
+
+  it('leaves the cart alone when the book is back already (added again meanwhile) or the cart is full', () => {
+    const again = { ...b, quantity: 5 };
+    expect(restoreToCart([a, again], b, 1)).toEqual([a, again]);
+    const full = Array.from({ length: 30 }, (_, i) => ({
+      editionId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    expect(restoreToCart(full, a, 0)).toBe(full);
   });
 });

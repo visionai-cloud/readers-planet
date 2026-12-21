@@ -44,3 +44,16 @@ describe('CartLine', () => {
     expect(text(tooMany)).toContain('Only 2 left');
   });
 });
+
+describe('CartLine’s Save for later and Remove', () => {
+  it('offers Save for later when it can, and Remove in red, each naming the book for screen readers', () => {
+    const markup = renderToStaticMarkup(
+      <CartLine line={line({})} onQuantity={() => {}} onRemove={() => {}} onSaveForLater={() => {}} />,
+    );
+    expect(text(markup)).toContain('Save for later  Raja Gidh');
+    expect(markup).toMatch(
+      /<button[^>]*class="[^"]*text-bad[^"]*"[^>]*>Remove<span class="sr-only"> Raja Gidh<\/span>/,
+    );
+    expect(text(html(line({})))).not.toContain('Save for later');
+  });
+});

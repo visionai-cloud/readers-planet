@@ -49,6 +49,15 @@ export function setQuantity(cart: CartItem[], editionId: string, quantity: numbe
 
 export const removeFromCart = (cart: CartItem[], editionId: string) => cart.filter((c) => c.editionId !== editionId);
 
+/**
+ * A removed book back at its place (Undo), with its quantity. Nothing changes if it is in the cart again already (added
+ * meanwhile) or the cart is full.
+ */
+export function restoreToCart(cart: CartItem[], item: CartItem, index: number): CartItem[] {
+  if (cart.some((c) => c.editionId === item.editionId) || cart.length >= MAX_CART_LINES) return cart;
+  return [...cart.slice(0, index), item, ...cart.slice(index)];
+}
+
 /** Books in the cart, counting copies. */
 export const cartCount = (cart: CartItem[]) => cart.reduce((n, c) => n + c.quantity, 0);
 

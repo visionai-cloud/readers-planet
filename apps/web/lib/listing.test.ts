@@ -9,6 +9,7 @@ import {
   pageHref,
   pageItems,
   pagesFrom,
+  quickFilters,
   readListing,
   withoutFilters,
   withoutValue,
@@ -313,5 +314,56 @@ describe('Show more books (upto)', () => {
     expect(shownSoFar(readListing({ upto: '2' }), 30, 30)).toEqual({ shown: 30, next: 3, more: false });
     // Past five pages, phones go on with numbered pages.
     expect(shownSoFar(readListing({ upto: '5' }), 120, 500).more).toBe(false);
+  });
+});
+
+describe('quickFilters (an author’s All books chips)', () => {
+  const facets = {
+    language: [
+      { value: 'ur', count: 10 },
+      { value: 'en', count: 2 },
+    ],
+    format: [],
+    availability: [
+      { value: 'in_stock', count: 7 },
+      { value: 'out_of_stock', count: 5 },
+    ],
+    publisher: [],
+  };
+
+  it('offers all, each language, and in stock, each with its count, keeping the sort', () => {
+    const l = readListing({ sort: 'price_asc' });
+    expect(quickFilters('/authors/umera-ahmed', l, facets, 12)).toEqual([
+      { label: 'All', count: 12, href: '/authors/umera-ahmed?sort=price_asc', current: true },
+      { label: 'Urdu', count: 10, href: '/authors/umera-ahmed?sort=price_asc&language=ur', current: false },
+      { label: 'English', count: 2, href: '/authors/umera-ahmed?sort=price_asc&language=en', current: false },
+      {
+        label: 'In stock',
+        count: 7,
+        href: '/authors/umera-ahmed?sort=price_asc&availability=in_stock',
+        current: false,
+      },
+    ]);
+  });
+
+  it('marks the chip that is the whole filter, and none when other filters are set too', () => {
+    const ur = quickFilters('/a', readListing({ language: 'ur' }), facets, 12);
+    expect(ur.filter((c) => c.current).map((c) => c.label)).toEqual(['Urdu']);
+    const more = quickFilters('/a', readListing({ language: 'ur', availability: 'on_order' }), facets, 12);
+    expect(more.some((c) => c.current)).toBe(false);
+    // Show more books starts again with a chip.
+    expect(quickFilters('/a', readListing({ upto: '3' }), facets, 12)[1]!.href).toBe('/a?language=ur');
+  });
+
+  it('leaves out chips that wouldn’t narrow the list, and the row when none would', () => {
+    const one = { ...facets, language: [{ value: 'ur', count: 12 }], availability: [{ value: 'in_stock', count: 12 }] };
+    expect(quickFilters('/a', readListing({}), one, 12)).toEqual([]);
+    expect(quickFilters('/a', readListing({}), null, 12)).toEqual([]);
+    const noneInStock = { ...facets, availability: [{ value: 'out_of_stock', count: 12 }] };
+    expect(quickFilters('/a', readListing({}), noneInStock, 12).map((c) => c.label)).toEqual([
+      'All',
+      'Urdu',
+      'English',
+    ]);
   });
 });

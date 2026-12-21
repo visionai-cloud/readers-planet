@@ -92,6 +92,13 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await page.getByRole('button', { name: 'Find my order' }).click();
   await expect(page.getByRole('heading', { level: 2, name: `Order RP-${number}` })).toBeFocused();
   await expect(page.getByText(/^For E2E, to Gulberg III, Lahore/)).toBeVisible();
+  await expect(
+    page.getByText(/^Placed \d{1,2} [A-Z][a-z]{2} · Cash on delivery · Rs [\d,]+ to pay the rider$/),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Ask about this order on WhatsApp/ })).toHaveAttribute(
+    'href',
+    `https://wa.me/923001234567?text=${encodeURIComponent(`Hi Readers Planet, I have a question about order RP-${number}: `)}`,
+  );
   await page.getByLabel('Mobile number').fill('0300 0000000');
   await page.getByRole('button', { name: 'Find my order' }).click();
   // In the form: Next's route announcer is an alert too.
@@ -108,6 +115,51 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('Remove and Save for later take a book out of the cart, and Undo puts it back where it was', async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page);
+    for (const slug of ['atomic-habits', 'home-fire']) {
+      await page.goto(`/books/${slug}`);
+      await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Added to your cart' })).toBeVisible();
+    }
+    await page.goto('/cart');
+    const lines = page.getByRole('list', { name: /Books in your cart/ }).getByRole('listitem');
+    await expect(lines).toHaveCount(2);
+
+    await page.getByRole('button', { name: 'Remove Atomic Habits' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Removed Atomic Habits' })).toBeVisible();
+    await expect(lines).toHaveCount(1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first()).toContainText('Atomic Habits');
+    // From the keyboard, focus goes to Undo (the button pressed went with the book).
+    await page.getByRole('button', { name: 'Remove Atomic Habits' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(lines).toHaveCount(2);
+    // And back from Undo to the book's own Remove (Undo went with the toast).
+    await expect(page.getByRole('button', { name: 'Remove Atomic Habits' })).toBeFocused();
+
+    // Save for later: onto this browser's wishlist, out of the cart; Undo reverses both.
+    await page.getByRole('button', { name: 'Save for later Home Fire' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved Home Fire for later' })).toBeVisible();
+    await expect(lines).toHaveCount(1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(lines).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await page.goto('/wishlist');
+    await expect(page.getByRole('article')).toHaveCount(0);
+
+    await page.goto('/cart');
+    await page.getByRole('button', { name: 'Save for later Home Fire' }).click();
+    await expect(lines).toHaveCount(1);
+    await page.goto('/wishlist');
+    await expect(page.getByRole('article').filter({ hasText: 'Home Fire' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 
   test('a cart that can’t be ordered says so beside Place order, which waits until it is fixed', async ({ page }) => {
     // 10 copies, the most one order takes: more than the sample catalog keeps of Home Fire (4), whatever earlier runs
