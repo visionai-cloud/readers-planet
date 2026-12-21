@@ -3,20 +3,23 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LinkPending } from '@/components/store/link-pending';
+import { navRow } from '@/lib/categories';
 import { categoryHref, SALE_HREF } from '@/lib/routes';
 import { cn } from '@/lib/utils';
 
-type NavLink = { label: string } & ({ path: string } | { href: string });
+/** `wideOnly`: shown on wide screens only, so the row never wraps. */
+type NavLink = { label: string; wideOnly?: boolean } & ({ path: string } | { href: string });
 
 /**
- * The desktop nav row's links. The section the shopper is in is marked with a marigold underline (aria-current), and
- * High discounts, in red, closes the row.
+ * The desktop nav row's links: the top departments (navRow: always the one the shopper is in), then `links`. The
+ * section the shopper is in is marked with a marigold underline (aria-current), and High discounts, in red, closes the
+ * row.
  */
-export function NavLinks({ links }: { links: NavLink[] }) {
+export function NavLinks({ departments, links }: { departments: { name: string; path: string }[]; links: NavLink[] }) {
   const pathname = usePathname();
   return (
     <>
-      {links.map((l) => {
+      {[...navRow(departments, pathname), ...links].map((l) => {
         const href = 'path' in l ? categoryHref(l.path) : l.href;
         const current = pathname === href || pathname.startsWith(`${href}/`);
         return (
@@ -25,8 +28,9 @@ export function NavLinks({ links }: { links: NavLink[] }) {
             href={href}
             aria-current={current ? 'page' : undefined}
             className={cn(
-              'relative py-3 hover:underline',
+              'relative py-3 whitespace-nowrap hover:underline',
               current && 'border-b-[3px] border-marigold pb-[9px] font-bold',
+              l.wideOnly && 'hidden xl:block',
             )}
           >
             {l.label}
@@ -34,7 +38,7 @@ export function NavLinks({ links }: { links: NavLink[] }) {
           </Link>
         );
       })}
-      <Link href={SALE_HREF} className="relative py-3 text-bad hover:underline">
+      <Link href={SALE_HREF} className="relative py-3 whitespace-nowrap text-bad hover:underline">
         High discounts
         <LinkPending />
       </Link>

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { DepartmentSection } from '@/components/store/department-section';
 import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { getNavCategories } from '@/lib/api';
-import { allOf, categoryCount } from '@/lib/categories';
-import { CATEGORIES_HREF, categoryHref } from '@/lib/routes';
+import { categoryCount } from '@/lib/categories';
+import { CATEGORIES_HREF } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
 export const metadata: Metadata = {
@@ -12,7 +12,6 @@ export const metadata: Metadata = {
     'Every shelf at Readers Planet: fiction, Urdu books, non-fiction, children’s, exam and academic, Islamic.',
 };
 
-const count = new Intl.NumberFormat('en');
 const TRAIL = [
   { name: 'Home', path: '/' },
   { name: 'All categories', path: CATEGORIES_HREF },
@@ -50,47 +49,7 @@ export default async function AllCategoriesPage() {
       </nav>
 
       {categories.map((c) => (
-        <section
-          key={c.path}
-          id={c.path}
-          aria-labelledby={`${c.path}-title`}
-          className="flex scroll-mt-4 flex-col gap-[18px] border-b border-line pb-7"
-        >
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5">
-            <h2 id={`${c.path}-title`} className="font-serif text-[26px] font-semibold">
-              <Link href={categoryHref(c.path)} className="hover:underline">
-                {c.name}
-              </Link>
-            </h2>
-            {c.nameUr && (
-              <span lang="ur" dir="rtl" className="font-urdu text-lg leading-[1.6] text-ink-3">
-                {c.nameUr}
-              </span>
-            )}
-            <span className="text-sm text-ink-3">{count.format(c.workCount)} books</span>
-          </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-x-7 gap-y-1">
-            <li>
-              <Link href={categoryHref(c.path)} className="flex min-h-11 items-center font-bold hover:underline">
-                {allOf(c.name)}
-              </Link>
-            </li>
-            {c.children.map((sub) => (
-              <li key={sub.path}>
-                <Link
-                  href={categoryHref(sub.path)}
-                  className="flex min-h-11 items-center gap-2 text-[15px] text-ink-2 hover:underline"
-                >
-                  {sub.name}
-                  <span className="text-[13px] text-ink-3">
-                    {count.format(sub.workCount)}
-                    <span className="sr-only"> books</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <DepartmentSection key={c.path} dept={c} />
       ))}
     </div>
   );

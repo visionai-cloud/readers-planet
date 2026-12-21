@@ -11,6 +11,8 @@ describe('footerLinks', () => {
       'Print on demand',
     ]);
     expect(columns.map((c) => c.title)).toEqual(['Shop', 'Help', 'Services']);
+    // Desktop's way to the authors (phones have it in the menu).
+    expect(columns[0]!.links).toContainEqual({ label: 'Authors A–Z', href: '/authors' });
   });
 
   it('leaves print on demand out until it is open', () => {
