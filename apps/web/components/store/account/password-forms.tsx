@@ -4,7 +4,7 @@ import { CUSTOMER_PASSWORD_MAX, CUSTOMER_PASSWORD_MIN } from '@rp/shared/account
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountAuth } from '@/lib/account-client';
 import { FORGOT_PASSWORD_HREF, SIGN_IN_HREF } from '@/lib/routes';
@@ -19,6 +19,7 @@ const ALERT = 'rounded-lg bg-bad-soft px-3.5 py-2.5 text-sm font-semibold text-b
  */
 export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [noEmail, setNoEmail] = useState(false);
@@ -32,7 +33,7 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
     setError(null);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFieldError('Enter the email address you signed up with');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setFieldError(undefined);
@@ -100,6 +101,7 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
 /** Chooses a new password, from the emailed link. Every browser is signed out; the customer signs in again. */
 export function ResetPasswordForm({ token }: { token: string | null }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -142,7 +144,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
     setError(null);
     if (newPassword.length < CUSTOMER_PASSWORD_MIN || newPassword.length > CUSTOMER_PASSWORD_MAX) {
       setFieldError(`Use ${CUSTOMER_PASSWORD_MIN} to ${CUSTOMER_PASSWORD_MAX} characters`);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setFieldError(undefined);

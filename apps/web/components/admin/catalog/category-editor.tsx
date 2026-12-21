@@ -3,7 +3,7 @@
 import { categoryInputSchema, type AdminCategory } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -27,6 +27,7 @@ const toForm = (c?: AdminCategory, parentId = ''): Form => ({
 export function CategoryEditor({ category, all }: { category?: AdminCategory; all: AdminCategory[] }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<Form>(() => toForm(category));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export function CategoryEditor({ category, all }: { category?: AdminCategory; al
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -78,7 +79,7 @@ export function CategoryEditor({ category, all }: { category?: AdminCategory; al
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

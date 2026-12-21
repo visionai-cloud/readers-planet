@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountAuth, afterSignIn } from '@/lib/account-client';
 import { FORGOT_PASSWORD_HREF } from '@/lib/routes';
@@ -21,6 +21,7 @@ export type SignInMode = 'sign-in' | 'create';
 export function SignInForm({ next, mode: initial }: { next: string | null; mode: SignInMode }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [mode, setMode] = useState<SignInMode>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
         const found: Record<string, string> = {};
         for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
         setErrors(found);
-        focusFirstError(formRef);
+        focusFirstError();
         return;
       }
     } else if (!email || !password) {
@@ -54,7 +55,7 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
         ...(email ? {} : { email: 'Enter your email address' }),
         ...(password ? {} : { password: 'Enter your password' }),
       });
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 
 export const DISCARD_QUESTION = 'Discard your unsaved changes?';
 
@@ -31,7 +31,15 @@ export function useUnsavedWarning(dirty: boolean) {
   }, [dirty]);
 }
 
-/** After a refused save, moves focus to the first field marked invalid, once it has rendered. */
-export function focusFirstError(form: RefObject<HTMLFormElement | null>) {
-  requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+/**
+ * Moving focus to the first field marked invalid after a refused save: call the function it returns where the errors
+ * are set (`setErrors(found); focusFirstError()`). Focus moves once React has drawn those errors (an effect after
+ * that render), so it lands on a field that is invalid now, not one left over from the last try, and never later.
+ */
+export function useFocusFirstError(form: RefObject<HTMLFormElement | null>) {
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (asked) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [asked, form]);
+  return useCallback(() => setAsked((n) => n + 1), []);
 }

@@ -3,7 +3,7 @@
 import { contributorPatchSchema, type AdminContributor } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -24,6 +24,7 @@ const toForm = (p: AdminContributor): Form => ({
 export function PersonEditor({ person }: { person: AdminContributor }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<Form>(() => toForm(person));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -67,7 +68,7 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

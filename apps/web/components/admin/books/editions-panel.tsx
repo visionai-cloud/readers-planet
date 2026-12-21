@@ -19,7 +19,7 @@ import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '
 import { CoverField } from './cover-field';
 import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
-import { DISCARD_QUESTION, focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
+import { DISCARD_QUESTION, useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
 
 const SUPPLY_LABELS: Record<Supply, string> = {
@@ -139,6 +139,7 @@ function EditionFormView({
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [initial] = useState<EditionForm>(() => editionToForm(edition, work));
   const [form, setForm] = useState<EditionForm>(initial);
   const [done, setDone] = useState(false);
@@ -164,7 +165,7 @@ function EditionFormView({
     if (!result.ok) {
       setErrors(result.errors);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});
@@ -176,7 +177,7 @@ function EditionFormView({
     if (!res.ok) {
       setErrors(editionFieldErrors(res.errors));
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setDone(true);

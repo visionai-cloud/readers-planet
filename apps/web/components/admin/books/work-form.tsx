@@ -16,7 +16,7 @@ import {
 } from '@/lib/admin-books';
 import { adminSend } from '@/lib/admin-client';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
-import { focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
+import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
 
 const ROLE_LABELS: Record<ContributorRole, string> = {
@@ -35,6 +35,7 @@ const ROLE_LABELS: Record<ContributorRole, string> = {
 export function WorkFormView({ work, categories }: { work?: AdminWork; categories: AdminCategory[] }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [saved, setSavedForm] = useState<WorkForm>(() => workToForm(work));
   const [form, setForm] = useState<WorkForm>(saved);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -66,7 +67,7 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
     if (!result.ok) {
       setErrors(result.errors);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});
@@ -78,7 +79,7 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
       setPending(false);
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     const next = workToForm(res.data);
