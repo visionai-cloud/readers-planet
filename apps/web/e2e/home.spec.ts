@@ -54,7 +54,7 @@ test('a book card shows its sale price, discount, edition and stock', async ({ p
 test('the Urdu shelf shows Urdu titles in Urdu script', async ({ page }) => {
   await page.goto('/');
   const shelf = page.getByRole('region', { name: 'Urdu literature' });
-  await expect(shelf.getByRole('link', { name: 'Peer-e-Kamil' })).toBeVisible();
+  await expect(shelf.getByRole('link', { name: 'Peer-e-Kamil', exact: true })).toBeVisible();
   await expect(shelf.locator('[lang="ur"]').first()).toBeAttached();
   await expect(shelf.getByRole('link', { name: 'View all Urdu literature', exact: true })).toHaveAttribute(
     'href',
@@ -110,6 +110,90 @@ test('desktop shows the top categories in the header', async ({ page, isMobile }
   const nav = page.getByRole('navigation', { name: 'Categories' });
   await expect(nav.getByRole('link', { name: 'Urdu books' })).toHaveAttribute('href', '/categories/urdu-books');
   await expect(nav.getByRole('button', { name: 'Browse categories' })).toBeVisible();
+});
+
+test('desktop: Browse categories opens the mega menu under the nav, not the phone drawer', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Desktop only');
+  await page.goto('/');
+  const trigger = page
+    .getByRole('navigation', { name: 'Categories' })
+    .getByRole('button', { name: 'Browse categories' });
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('dialog', { name: 'Browse' })).toHaveCount(0);
+  const menu = page.getByRole('region', { name: 'Browse categories' });
+  await expect(menu.getByRole('link', { name: 'Pakistani writing in English' })).toHaveAttribute(
+    'href',
+    '/categories/fiction/pakistani-writing-in-english',
+  );
+
+  // Pointing at a department shows its shelves.
+  await menu.getByRole('button', { name: /^Non-fiction/ }).hover();
+  await expect(menu.getByRole('link', { name: 'View all non-fiction' })).toHaveAttribute(
+    'href',
+    '/categories/non-fiction',
+  );
+  await expect(menu.getByRole('link', { name: 'Self-help', exact: true })).toHaveAttribute(
+    'href',
+    '/categories/non-fiction/self-help',
+  );
+  // Under each shelf, the shelves inside it (only those with books), then View all.
+  await expect(menu.getByRole('link', { name: 'Habits and productivity' })).toHaveAttribute(
+    'href',
+    '/categories/non-fiction/self-help/habits-and-productivity',
+  );
+  await expect(menu.getByRole('link', { name: 'Mindfulness' })).toHaveCount(0);
+  await expect(menu.getByRole('link', { name: 'View all self-help' })).toHaveAttribute(
+    'href',
+    '/categories/non-fiction/self-help',
+  );
+  await expect(menu.getByRole('link', { name: /^See all \d+ categories A–Z$/ })).toHaveAttribute('href', '/categories');
+
+  // Chosen with the keyboard, focus moves to its shelves; Escape closes and returns to the button.
+  await menu.getByRole('button', { name: /^Urdu books/ }).press('Enter');
+  await expect(menu.getByRole('link', { name: 'Urdu books', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  // Tabbing on past its last link closes it.
+  await trigger.press('Enter');
+  await menu.getByRole('link', { name: /^See all \d+ categories A–Z$/ }).focus();
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeHidden();
+
+  // Following a link closes it.
+  await trigger.click();
+  await menu.getByRole('link', { name: 'Pakistani writing in English' }).click();
+  await expect(page).toHaveURL('/categories/fiction/pakistani-writing-in-english');
+  await expect(menu).toBeHidden();
+});
+
+test('desktop: before its script runs, Browse categories leads to every category', async ({ browser, isMobile }) => {
+  test.skip(isMobile, 'Desktop only');
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Browse categories' }).click();
+  await expect(page).toHaveURL('/categories');
+  await expect(page.getByRole('heading', { level: 1, name: 'All categories' })).toBeVisible();
+  await context.close();
+});
+
+test('All categories lists each shelf with the shelves inside it', async ({ page }) => {
+  await page.goto('/categories');
+  const nonFiction = page.getByRole('region', { name: 'Non-fiction' });
+  await expect(nonFiction.getByRole('link', { name: /^Self-help \d+ books?$/ })).toHaveAttribute(
+    'href',
+    '/categories/non-fiction/self-help',
+  );
+  await nonFiction.getByRole('link', { name: 'Habits and productivity' }).click();
+  await expect(page).toHaveURL('/categories/non-fiction/self-help/habits-and-productivity');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Self-help');
+  await expect(page.getByRole('link', { name: /^Atomic Habits/ }).first()).toBeVisible();
 });
 
 test('search sends the words to the search page', async ({ page }) => {

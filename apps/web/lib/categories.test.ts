@@ -1,6 +1,6 @@
 import type { CategoryNode } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { allOf, browsableCategories, categoryCount, popularCategories } from './categories';
+import { allOf, browsableCategories, categoryCount, navRow, popularCategories } from './categories';
 
 const node = (path: string, workCount: number, children: CategoryNode[] = []): CategoryNode => ({
   path,
@@ -50,5 +50,30 @@ describe('categoryCount and popularCategories', () => {
       'fiction/fantasy',
     ]);
     expect(popularCategories(tree, 2).map((c) => c.path)).toEqual(['fiction', 'urdu-books']);
+  });
+});
+
+describe('navRow', () => {
+  const depts = ['Fiction', 'Urdu books', 'Non-fiction', 'Islamic', 'Children', 'Young adult', 'Exam', 'Comics'].map(
+    (name) => ({ path: name.toLowerCase(), name, nameUr: null, workCount: 1, children: [] }),
+  );
+
+  it('takes the first six departments, in the staff’s order; the last two only on wide screens', () => {
+    expect(navRow(depts)).toEqual([
+      { label: 'Fiction', path: 'fiction', wideOnly: false },
+      { label: 'Urdu books', path: 'urdu books', wideOnly: false },
+      { label: 'Non-fiction', path: 'non-fiction', wideOnly: false },
+      { label: 'Islamic', path: 'islamic', wideOnly: false },
+      { label: 'Children', path: 'children', wideOnly: true },
+      { label: 'Young adult', path: 'young adult', wideOnly: true },
+    ]);
+  });
+
+  it('shows every department when there are only a few', () => {
+    expect(navRow(depts.slice(0, 3)).map((l) => [l.label, l.wideOnly])).toEqual([
+      ['Fiction', false],
+      ['Urdu books', false],
+      ['Non-fiction', false],
+    ]);
   });
 });

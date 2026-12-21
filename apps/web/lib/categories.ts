@@ -23,3 +23,15 @@ export function popularCategories(nodes: CategoryNode[], limit: number): Categor
   const subs = nodes.flatMap((c) => c.children).sort((a, b) => b.workCount - a.workCount);
   return [...nodes, ...subs].slice(0, limit);
 }
+
+/** Departments in the desktop nav row; the rest are a click away under Browse categories. */
+const NAV_DEPARTMENTS = 6;
+/** How many of them fit beside Browse categories, Print on demand and High discounts on a narrow desktop screen. */
+const NAV_DEPARTMENTS_NARROW = 4;
+
+/** The desktop nav row's departments, in the order staff set: one row, never wrapping (design: SiteHeader.dc.html). */
+export function navRow(nodes: CategoryNode[]) {
+  return nodes
+    .slice(0, NAV_DEPARTMENTS)
+    .map((c, i) => ({ label: c.name, path: c.path, wideOnly: i >= NAV_DEPARTMENTS_NARROW }));
+}

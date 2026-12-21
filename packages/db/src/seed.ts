@@ -5,7 +5,8 @@ import type { BookFormat, PrismaClient, Supply } from './generated/prisma/client
  * and ISBNs are left empty so nothing here passes for real store data. Safe to run more than once.
  */
 
-const CATEGORIES: [string, string, string | null, string[]][] = [
+// A shelf is a name, or a name and the shelves inside it.
+const CATEGORIES: [string, string, string | null, (string | [string, string[]])[]][] = [
   [
     'fiction',
     'Fiction',
@@ -13,7 +14,17 @@ const CATEGORIES: [string, string, string | null, string[]][] = [
     ['Literary fiction', 'Classics', 'Crime and thrillers', 'Fantasy', 'Pakistani writing in English'],
   ],
   ['urdu-books', 'Urdu books', 'اردو کتب', ['Novels', 'Afsanay', 'Shayari', 'Translations into Urdu']],
-  ['non-fiction', 'Non-fiction', null, ['Self-help', 'Business and money', 'History', 'Biography and memoir']],
+  [
+    'non-fiction',
+    'Non-fiction',
+    null,
+    [
+      ['Self-help', ['Habits and productivity', 'Mindfulness']],
+      'Business and money',
+      'History',
+      'Biography and memoir',
+    ],
+  ],
   ['children', 'Children', null, ['Ages 0–3', 'Ages 4–7', 'Ages 8–12', 'Teens']],
   ['exam-and-academic', 'Exam and academic', null, ['CSS and PMS', 'MDCAT and ECAT', 'O and A levels']],
   ['islamic', 'Islamic', null, ['Quran and tafseer', 'Seerah']],
@@ -57,7 +68,7 @@ const WORKS: WorkSeed[] = [
     title: 'Atomic Habits',
     lang: 'en',
     author: 'James Clear',
-    category: 'non-fiction/self-help',
+    category: 'non-fiction/self-help/habits-and-productivity',
     editions: [
       {
         title: 'Atomic Habits',
@@ -196,13 +207,28 @@ export async function seed(db: PrismaClient): Promise<void> {
       update: { name, nameUr, sortOrder: i },
       create: { slug: rootSlug, path: rootSlug, depth: 0, name, nameUr, sortOrder: i },
     });
-    for (const [j, child] of children.entries()) {
+    for (const [j, entry] of children.entries()) {
+      const [child, inner] = typeof entry === 'string' ? [entry, []] : entry;
       const path = `${rootSlug}/${slug(child)}`;
-      await db.category.upsert({
+      const sub = await db.category.upsert({
         where: { path },
         update: { name: child, sortOrder: j },
         create: { slug: slug(child), path, depth: 1, name: child, parentId: root.id, sortOrder: j },
       });
+      for (const [k, leaf] of inner.entries()) {
+        await db.category.upsert({
+          where: { path: `${path}/${slug(leaf)}` },
+          update: { name: leaf, sortOrder: k },
+          create: {
+            slug: slug(leaf),
+            path: `${path}/${slug(leaf)}`,
+            depth: 2,
+            name: leaf,
+            parentId: sub.id,
+            sortOrder: k,
+          },
+        });
+      }
     }
   }
 

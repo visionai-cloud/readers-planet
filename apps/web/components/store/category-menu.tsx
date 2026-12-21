@@ -44,18 +44,10 @@ const Chevron = () => <ChevronRightIcon aria-hidden className="size-[18px] shrin
 
 /**
  * The two-tap category menu (CLAUDE.md, from Readings): tap a category, then pick one of its subcategories or all of
- * it. `variant` is the trigger: the labelled icon in the phone header, or the text button in the desktop nav row.
+ * it. Phones only: desktop has the mega menu (mega-menu.tsx).
  * Below the categories: the store's services (Print on demand once it is open), Request a book and Track your order.
  */
-export function CategoryMenu({
-  categories,
-  variant,
-  print,
-}: {
-  categories: CategoryNode[];
-  variant: 'icon' | 'text';
-  print: boolean;
-}) {
+export function CategoryMenu({ categories, print }: { categories: CategoryNode[]; print: boolean }) {
   const [open, setOpen] = useState(false);
   // The open category stays rendered while its panel slides away, so `atSub` says which panel shows.
   const [current, setCurrent] = useState<CategoryNode | null>(null);
@@ -86,15 +78,9 @@ export function CategoryMenu({
         if (!next) setAtSub(false);
       }}
     >
-      <SheetTrigger
-        className={
-          variant === 'icon'
-            ? 'inline-flex h-12 min-w-12 flex-col items-center justify-center gap-px rounded-[10px] px-1 text-[11px] font-bold hover:bg-soft active:scale-[.97]'
-            : '-ml-4 inline-flex h-[46px] items-center gap-2 px-4 font-bold hover:bg-soft data-popup-open:bg-ink data-popup-open:text-paper'
-        }
-      >
-        <MenuIcon aria-hidden className={variant === 'icon' ? 'size-6' : 'size-5'} />
-        {variant === 'icon' ? 'Menu' : 'Browse categories'}
+      <SheetTrigger className="inline-flex h-12 min-w-12 flex-col items-center justify-center gap-px rounded-[10px] px-1 text-[11px] font-bold hover:bg-soft active:scale-[.97]">
+        <MenuIcon aria-hidden className="size-6" />
+        Menu
       </SheetTrigger>
       <SheetContent side="left">
         <div className="flex min-h-14 shrink-0 items-center border-b border-line pr-14 pl-4">

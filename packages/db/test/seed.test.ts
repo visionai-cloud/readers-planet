@@ -27,6 +27,18 @@ describe('seed', () => {
     expect(first[0]).toBeGreaterThan(0);
   });
 
+  it('builds shelves three levels deep, each under its parent', async () => {
+    await seed(db);
+    const leaf = await db.category.findUniqueOrThrow({
+      where: { path: 'non-fiction/self-help/habits-and-productivity' },
+      include: { parent: { include: { parent: true } }, works: { include: { work: true } } },
+    });
+    expect(leaf.depth).toBe(2);
+    expect(leaf.parent?.path).toBe('non-fiction/self-help');
+    expect(leaf.parent?.parent?.path).toBe('non-fiction');
+    expect(leaf.works.map((w) => w.work.slug)).toContain('atomic-habits');
+  });
+
   it('links the Urdu translation to the original and gives every work a default edition and primary category', async () => {
     await seed(db);
     const original = await db.work.findUniqueOrThrow({
