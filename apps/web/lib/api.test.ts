@@ -1,6 +1,16 @@
 import { notFound } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, getCards, getCustomerOrder, NO_STORE_CONTENT, optional, orNotFound, worksPath } from './api';
+import {
+  ApiError,
+  apiGet,
+  getCards,
+  getCustomerOrder,
+  getListingWorks,
+  NO_STORE_CONTENT,
+  optional,
+  orNotFound,
+  worksPath,
+} from './api';
 
 const requestTime = async () => {};
 const json = (status: number, body: unknown) =>
@@ -147,5 +157,28 @@ describe('getCards', () => {
     const fetchImpl = vi.fn() as unknown as typeof fetch;
     await expect(getCards([], { fetchImpl, requestTime })).resolves.toEqual([]);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('getListingWorks', () => {
+  const page = (n: number, pageCount: number) =>
+    ({ items: [{ slug: `p${n}` }], total: pageCount, pageCount, page: n, facets: n === 1 ? {} : undefined }) as never;
+
+  it('gives one page, or with Show more books pages 1 to N together, page 1 first and the counts from it', async () => {
+    const fetchPage = vi.fn(async (q: { page?: number }) => page(q.page ?? 1, 5));
+    const one = await getListingWorks({ page: 1 }, undefined, fetchPage);
+    expect(one.items.map((i: { slug: string }) => i.slug)).toEqual(['p1']);
+    const three = await getListingWorks({ page: 1 }, 3, fetchPage);
+    expect(three.items.map((i: { slug: string }) => i.slug)).toEqual(['p1', 'p2', 'p3']);
+    expect(three).toMatchObject({ page: 1, total: 5, facets: {} });
+    // Later pages don't need the filter counts.
+    expect(fetchPage).toHaveBeenLastCalledWith({ page: 3, facets: false });
+  });
+
+  it('stops at the last page there is', async () => {
+    const fetchPage = vi.fn(async (q: { page?: number }) => page(q.page ?? 1, 2));
+    const all = await getListingWorks({ page: 1 }, 6, fetchPage);
+    expect(all.items).toHaveLength(2);
+    expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 });

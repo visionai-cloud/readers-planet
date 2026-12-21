@@ -2,6 +2,8 @@ import type { PrismaClient } from '@rp/db';
 import {
   addressInputSchema,
   profilePatchSchema,
+  orderClaimSchema,
+  type OrderClaim,
   wishlistMergeSchema,
   type AddressInput,
   type ProfilePatch,
@@ -11,6 +13,7 @@ import { z } from 'zod';
 import {
   accountOrders,
   accountProfile,
+  claimOrder,
   addToWishlist,
   createAddress,
   deleteAddress,
@@ -72,6 +75,10 @@ export const accountRoutes: FastifyPluginAsync<{
   );
 
   app.get('/orders', async (request) => ({ orders: await accountOrders(db, me(request), secret) }));
+
+  app.post('/orders/claim', { schema: { body: orderClaimSchema } }, async (request) => {
+    return claimOrder(db, me(request), request.body as OrderClaim);
+  });
 
   app.get('/addresses', async (request) => ({ addresses: await listAddresses(db, me(request)) }));
   app.post('/addresses', { schema: { body: addressInputSchema } }, async (request, reply) =>

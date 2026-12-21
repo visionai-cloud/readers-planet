@@ -64,6 +64,13 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
 - `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
   `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again).
+- `POST /api/v1/account/orders/claim` `{ number, token, phone? }` → `{ number }`: a guest order taken into the account
+  with its own link (the order page's "Save your details for next time?"). Links get passed on, so the link alone isn't
+  enough: the account's email must be the one given at checkout, or `phone` the mobile number on the order (any
+  format). Without either: `403 CONFIRM_PHONE`; a wrong number: `400` on `body.phone`; more than 5 numbers tried in an
+  hour by one account (10 for one order): `429 TOO_MANY_ATTEMPTS`. Wrong number or secret in the link: `404`; already
+  in another account: `409 ORDER_IN_ANOTHER_ACCOUNT`; again by the same customer: no change. The order's own page
+  (`GET /api/v1/orders/:number`) says `inAccount`.
 - `GET /api/v1/account/addresses` → `{ addresses }` (default first); `POST` (201), `PUT /:id`, `DELETE /:id` (204).
   The first address is the default; a new default replaces the old one; removing the default makes the newest left
   the default. At most 10 (`409 TOO_MANY_ADDRESSES`). Another customer's address is `404`.

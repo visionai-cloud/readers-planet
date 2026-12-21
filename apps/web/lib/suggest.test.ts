@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSuggest, suggestOptions, suggestUrl } from './suggest';
+import { canSuggest, highlight, suggestOptions, suggestUrl } from './suggest';
 
 describe('canSuggest', () => {
   it('asks only once there are 2 letters, as the API requires (Urdu marks do not count)', () => {
@@ -49,5 +49,27 @@ describe('suggestOptions', () => {
     expect(suggestOptions('zzz', { works: [], authors: [] })).toEqual([
       { id: 'suggest-all', kind: 'all', href: '/search?q=zzz', query: 'zzz' },
     ]);
+  });
+});
+
+describe('highlight', () => {
+  it('marks where the words typed appear in a title, whatever their case', () => {
+    expect(highlight('Atomic Habits', 'atom')).toEqual([
+      { text: 'Atom', match: true },
+      { text: 'ic Habits', match: false },
+    ]);
+    expect(highlight('The Power of Habit', 'habit')).toEqual([
+      { text: 'The Power of ', match: false },
+      { text: 'Habit', match: true },
+    ]);
+  });
+
+  it('marks each word typed, and nothing when none appears', () => {
+    expect(highlight('Atomic Habits', 'habits atomic')).toEqual([
+      { text: 'Atomic', match: true },
+      { text: ' ', match: false },
+      { text: 'Habits', match: true },
+    ]);
+    expect(highlight('Dune', 'xyz')).toEqual([{ text: 'Dune', match: false }]);
   });
 });

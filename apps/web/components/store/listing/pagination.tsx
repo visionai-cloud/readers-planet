@@ -1,11 +1,14 @@
 import Link from 'next/link';
 import { LinkPending } from '@/components/store/link-pending';
-import { listingHref, pageItems, type Listing } from '@/lib/listing';
+import { pageHref, pageItems, pagesFrom, type Listing } from '@/lib/listing';
 import { cn } from '@/lib/utils';
 
 const BOX = 'relative inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-3 tabular-nums';
 
-/** Page links under a listing: Previous, numbers with gaps, Next. Nothing when there is one page. */
+/**
+ * Page links under a listing: Previous, numbers with gaps, Next. Nothing when there is one page. After Show more
+ * books (`upto=N`) it is on page N, and its links show one page each.
+ */
 export function Pagination({
   basePath,
   listing,
@@ -16,8 +19,8 @@ export function Pagination({
   pageCount: number;
 }) {
   if (pageCount <= 1) return null;
-  const page = listing.page;
-  const href = (p: number) => listingHref(basePath, { ...listing, page: p });
+  const page = pagesFrom(listing);
+  const href = (p: number) => pageHref(basePath, listing, p);
   return (
     <nav aria-label="Pages" className="flex flex-wrap items-center gap-2">
       {page > 1 ? (

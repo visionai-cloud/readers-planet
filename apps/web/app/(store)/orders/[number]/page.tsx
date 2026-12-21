@@ -2,13 +2,18 @@ import { formatPKR } from '@rp/shared';
 import { firstName, orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
+import { CheckIcon } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { buttonVariants } from '@/components/ui/button';
 import { BankTransfer } from '@/components/store/checkout/bank-transfer';
+import { OrderClaim, SaveForNextTime } from '@/components/store/checkout/order-account';
 import { OrderProgress } from '@/components/store/checkout/order-progress';
+import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
 import { getCustomerOrder } from '@/lib/api';
 import type { SearchParams } from '@/lib/listing';
+import { storeConfig, whatsappHref } from '@/lib/store';
 import { orderHeadline, progressSteps } from '@/lib/tracking';
 
 // The link carries the order's secret: keep it out of search engines and out of the Referer sent to other sites.
@@ -35,11 +40,22 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const order = await getCustomerOrder(number, t);
   if (!order) notFound();
   const pending = order.status === 'PENDING_CONFIRMATION';
+  const { whatsapp } = storeConfig();
+  // Cash on delivery waits for us to confirm it with the customer: they can confirm first, on WhatsApp.
+  const confirmOnWhatsApp = pending && order.paymentMethod === 'COD' && whatsapp;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 lg:px-8">
       <WhatsAppTopic topic={`I have a question about order ${orderLabel(order.number)}`} />
+      <Suspense>
+        <OrderClaim number={order.number} token={t} phone={order.phone} />
+      </Suspense>
       <div className="flex flex-col gap-2">
+        {pending && (
+          <span aria-hidden className="mb-2 inline-flex size-16 items-center justify-center rounded-full bg-ok-soft">
+            <CheckIcon className="size-8 text-ok-ink" strokeWidth={2.4} />
+          </span>
+        )}
         <h1 className="font-serif text-3xl leading-tight font-bold text-balance">
           {pending
             ? `Thank you, ${firstName(order.customerName)}. Your order is placed.`
@@ -64,9 +80,33 @@ export default async function OrderPage({ params, searchParams }: Props) {
         />
       )}
 
+      {confirmOnWhatsApp && (
+        <section
+          aria-labelledby="confirm-whatsapp"
+          className="flex flex-col gap-3 rounded-xl border border-whatsapp/30 bg-ok-soft/60 p-5"
+        >
+          <h2 id="confirm-whatsapp" className="font-sans text-lg font-bold">
+            One step left: confirm on WhatsApp
+          </h2>
+          <p className="text-[15px] text-ink-2">
+            Confirm your order with us on WhatsApp and we can pack your books sooner. Otherwise we’ll call or WhatsApp
+            you on <strong className="whitespace-nowrap text-ink">{order.phone}</strong> to confirm it before it ships.
+          </p>
+          <a
+            href={whatsappHref(whatsapp, `Hi Readers Planet, I confirm my order ${orderLabel(order.number)}.`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-whatsapp px-5 font-bold text-surface hover:brightness-110"
+          >
+            <WhatsAppGlyph className="size-5" />
+            Confirm on WhatsApp
+          </a>
+        </section>
+      )}
+
       <section aria-labelledby="where" className="flex flex-col gap-3">
         <h2 id="where" className="font-serif text-xl font-bold">
-          Where your order is
+          {pending ? 'What happens next' : 'Where your order is'}
         </h2>
         <OrderProgress steps={progressSteps(order, { phone: order.phone, takesReceipt: true })} />
       </section>
@@ -122,16 +162,22 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </p>
       </section>
 
+      <SaveForNextTime number={order.number} token={t} inAccount={order.inAccount} />
+
       <p className="text-sm text-ink-3">
-        Keep this page’s link to check your order later, or track it any time with its number and your phone on{' '}
-        <Link href="/track" className="underline underline-offset-4">
-          Track your order
-        </Link>
-        .
+        Keep this page’s link to check your order later, or track it any time with its number and your phone.
       </p>
-      <Link href="/books" className={buttonVariants({ variant: 'outline', className: 'self-start' })}>
-        Keep shopping
-      </Link>
+      <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-start">
+        <Link
+          href={`/track?${new URLSearchParams({ number: orderLabel(order.number) })}`}
+          className={buttonVariants({ variant: 'outline', className: 'w-full sm:w-auto' })}
+        >
+          Track this order
+        </Link>
+        <Link href="/books" className="inline-flex min-h-11 items-center px-3 font-semibold hover:underline">
+          Keep shopping
+        </Link>
+      </div>
     </div>
   );
 }

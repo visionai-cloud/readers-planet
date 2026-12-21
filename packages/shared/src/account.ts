@@ -16,6 +16,17 @@ export const MAX_WISHLIST = 200;
 /** Books a guest can keep on the wishlist in their browser (a cookie, so it stays small) until they sign in. */
 export const GUEST_WISHLIST_MAX = 50;
 
+/** POST /api/v1/account/orders/claim: a guest order, taken into the account with its own link (number and secret). */
+export const orderClaimSchema = z
+  .object({
+    number: z.number().int().min(1).max(2_147_483_647),
+    token: z.string().min(1).max(100),
+    /** The mobile number on the order, unless the account's email is the one given at checkout. */
+    phone: z.string().trim().min(1).max(20).optional(),
+  })
+  .strict();
+export type OrderClaim = z.infer<typeof orderClaimSchema>;
+
 /** POST /api/v1/account/wishlist/merge: a guest's saved books, taken into the account on sign-in. */
 export const wishlistMergeSchema = z
   .object({ slugs: z.array(z.string().min(1).max(200)).max(GUEST_WISHLIST_MAX) })

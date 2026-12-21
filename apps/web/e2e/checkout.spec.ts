@@ -57,7 +57,7 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await expect(page).toHaveURL(/\/orders\/\d+\?t=[A-Za-z0-9_-]+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thank you, E2E. Your order is placed.');
   await expect(page.getByText(/^Order RP-\d+ · Cash on delivery/)).toBeVisible();
-  await expect(page.getByText(`0${phone.slice(1, 4)} •••• ${phone.slice(-3)}`)).toBeVisible();
+  await expect(page.getByText(`0${phone.slice(1, 4)} •••• ${phone.slice(-3)}`).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cart, empty' })).toBeVisible();
 
   const steps = page.getByRole('list', { name: 'Where your order is' });
@@ -68,6 +68,19 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
     /^Delivered \(to come\)You pay the rider/,
   ]);
   const number = (await page.getByText(/^Order RP-\d+/).textContent())!.match(/RP-(\d+)/)![1]!;
+  // Cash on delivery: the customer can confirm first, on WhatsApp.
+  await expect(
+    page
+      .getByRole('region', { name: 'One step left: confirm on WhatsApp' })
+      .getByRole('link', { name: 'Confirm on WhatsApp' }),
+  ).toHaveAttribute(
+    'href',
+    `https://wa.me/923001234567?text=${encodeURIComponent(`Hi Readers Planet, I confirm my order RP-${number}.`)}`,
+  );
+  await expect(page.getByRole('link', { name: 'Track this order' })).toHaveAttribute(
+    'href',
+    `/track?number=RP-${number}`,
+  );
   expect(errors).toEqual([]);
 
   // Found again with its number and phone, from the footer's Track your order.

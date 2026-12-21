@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getNavCategories, getWorks, orNotFound } from '@/lib/api';
+import { getNavCategories, getListingWorks, orNotFound } from '@/lib/api';
 import { listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
 import { categoryHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
@@ -27,7 +27,10 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 /** Every visible book, with filters: where the homepage shelves' "View all" links go. */
 export default async function BooksPage({ searchParams }: Props) {
   const listing = readListing(await searchParams);
-  const [data, categories] = await Promise.all([orNotFound(getWorks(listingQuery(listing))), getNavCategories()]);
+  const [data, categories] = await Promise.all([
+    orNotFound(getListingWorks(listingQuery(listing), listing.upto)),
+    getNavCategories(),
+  ]);
 
   return (
     <>
