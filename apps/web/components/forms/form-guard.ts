@@ -31,7 +31,17 @@ export function useUnsavedWarning(dirty: boolean) {
   }, [dirty]);
 }
 
-/** After a refused save, moves focus to the first field marked invalid, once it has rendered. */
-export function focusFirstError(form: RefObject<HTMLFormElement | null>) {
-  requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+/** Frames to look for the invalid field before giving up (about a sixth of a second). */
+const FOCUS_FRAMES = 10;
+
+/**
+ * After a refused save, moves focus to the first field marked invalid, once it has rendered. After an awaited
+ * request React may draw the errors a frame or two later than the next one, so it keeps looking for a few frames.
+ */
+export function focusFirstError(form: RefObject<HTMLFormElement | null>, framesLeft = FOCUS_FRAMES) {
+  requestAnimationFrame(() => {
+    const field = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (field) field.focus();
+    else if (framesLeft > 1) focusFirstError(form, framesLeft - 1);
+  });
 }

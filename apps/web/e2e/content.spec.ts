@@ -9,6 +9,8 @@ import { enrolledStaff } from './staff';
 test.describe.configure({ mode: 'serial' });
 const run = Date.now();
 const TITLE = `E2E requested book ${run}`;
+// A fresh number each run: the shop takes only a few requests an hour from one number.
+const PHONE = `03${String(run).slice(-9)}`;
 
 const cleanUp = () =>
   sql(`DELETE FROM "HelpPage"; DELETE FROM "StoreSettings";
@@ -63,7 +65,7 @@ test('a shopper asks for a book, and staff mark it found', async ({ page }) => {
   await page.getByLabel(/Book title/).fill(TITLE);
   await page.getByLabel(/Author/).fill('Nimra Ahmed');
   await page.getByLabel('How many copies?').fill('2');
-  await page.getByLabel(/Mobile number/).fill('0300 7654322');
+  await page.getByLabel(/Mobile number/).fill(PHONE);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('heading', { name: 'Request sent' })).toBeFocused();
   await expect(page.getByText(`We’ll look for ${TITLE} and reply by WhatsApp`)).toBeVisible();
