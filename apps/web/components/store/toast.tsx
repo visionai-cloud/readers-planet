@@ -9,7 +9,8 @@ interface Toast {
   text: string;
   /** Whether it confirms something (a check mark) or explains why it didn't happen. */
   done: boolean;
-  action?: { label: string; href: string };
+  /** A link, or a button that does something here (Undo). */
+  action?: { label: string; href: string } | { label: string; onClick: () => void };
 }
 
 // One toast at a time, shared by every component: a newer one replaces the last.
@@ -36,6 +37,19 @@ export function showToast(toast: Omit<Toast, 'id'>) {
   emit();
   hideLater();
 }
+
+/** A toast's button (Undo): does its thing, and the toast goes, its job done. */
+function runAction(toast: Toast) {
+  if (toast.action && 'onClick' in toast.action) toast.action.onClick();
+  if (current?.id === toast.id) {
+    current = null;
+    paused = false;
+    clearTimeout(timer);
+    emit();
+  }
+}
+
+const ACTION = 'inline-flex min-h-11 shrink-0 items-center font-extrabold text-marigold-light hover:underline';
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -77,14 +91,16 @@ export function Toaster() {
         >
           {toast.done && <CheckIcon aria-hidden className="size-[18px] shrink-0" strokeWidth={2.6} />}
           <span className="min-w-0 flex-1">{toast.text}</span>
-          {toast.action && (
-            <Link
-              href={toast.action.href}
-              className="inline-flex min-h-11 shrink-0 items-center font-extrabold text-marigold-light hover:underline"
-            >
-              {toast.action.label}
-            </Link>
-          )}
+          {toast.action &&
+            ('href' in toast.action ? (
+              <Link href={toast.action.href} className={ACTION}>
+                {toast.action.label}
+              </Link>
+            ) : (
+              <button type="button" data-toast-action onClick={() => runAction(toast)} className={ACTION}>
+                {toast.action.label}
+              </button>
+            ))}
         </div>
       )}
     </div>

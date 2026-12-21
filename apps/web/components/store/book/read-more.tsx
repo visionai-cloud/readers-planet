@@ -4,10 +4,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Text cut to four lines with Read more, so a long description doesn't push the editions down (design:
- * m-product.html). The button shows only when the text is longer than that. Desktop shows it all.
+ * Text cut to four lines (an author's bio: three) with Read more, so a long description doesn't push the editions
+ * down (design: m-product.html, m-author.html). The button shows only when the text is longer than that. Desktop
+ * shows it all.
  */
-export function ReadMore({ children }: { children: ReactNode }) {
+export function ReadMore({ children, lines = 4 }: { children: ReactNode; lines?: 3 | 4 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -23,7 +24,7 @@ export function ReadMore({ children }: { children: ReactNode }) {
         ref={box}
         className={cn(
           'flex max-w-[68ch] flex-col gap-3 leading-relaxed break-words text-ink-2',
-          !open && 'max-lg:line-clamp-4',
+          !open && (lines === 3 ? 'max-lg:line-clamp-3' : 'max-lg:line-clamp-4'),
         )}
       >
         {children}

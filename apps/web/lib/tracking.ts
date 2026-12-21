@@ -1,3 +1,4 @@
+import { formatPKR } from '@rp/shared';
 import type { CustomerOrder, OrderProgress } from '@rp/shared/checkout';
 
 // Where an order has got to, as its customer reads it: four steps, or the steps so far and a cancellation.
@@ -27,6 +28,22 @@ const DEADLINE = new Intl.DateTimeFormat('en-GB', {
   hour12: true,
   timeZone: 'Asia/Karachi',
 });
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+
+/**
+ * The line under a tracked order's number (design: m-track.html): when it was placed, how it is paid, and the amount,
+ * "to pay the rider" while a cash on delivery order is still to arrive.
+ */
+export function trackSummary(order: Tracked & { totalPaisa: number }): string {
+  const cod = order.paymentMethod === 'COD';
+  const open = order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && !order.progress.deliveredAt;
+  return [
+    `Placed ${DAY.format(new Date(order.progress.placedAt))}`,
+    cod ? 'Cash on delivery' : 'Bank transfer',
+    `${formatPKR(order.totalPaisa)}${cod && open ? ' to pay the rider' : ''}`,
+  ].join(' · ');
+}
 
 /** A time to pay by, with its weekday: `Sat 19 Dec, 9:00 am`. */
 export const payByLabel = (iso: string) => DEADLINE.format(new Date(iso)).replace(/^(\w+),? /, '$1 ');

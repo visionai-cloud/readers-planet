@@ -364,8 +364,10 @@ name (up to 5,000).
 
 ### `GET /api/v1/contributors/:slug`
 
-An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, series }`. `series` lists every series their books
-belong to, each with all its visible books in reading order (`{ position, slug, title, titleUr }`). Their books:
+An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, editionCount, series }`. `editionCount`: the active
+editions of their visible books. `series` lists every series their books belong to, each with all its visible books in
+reading order (`{ position, slug, title, titleUr, languageCode, price, languages }`: the language and price of the
+edition a card shows, and every language the book's active editions are in, that one first). Their books:
 `GET /api/v1/works?author=<slug>`. Only the AUTHOR role counts: `404` when unknown, or when they have no visible book
 as author (translators, editors and foreword writers don't have author pages). An old slug (staff changed it) is
 `301` with `{ error: { code: 'MOVED', message, slug } }` when the new one has a page (else `404`); the store's author

@@ -1,18 +1,30 @@
 'use client';
 
-import { formatPKR } from '@rp/shared';
 import { orderLabel, type TrackedOrder } from '@rp/shared/checkout';
+import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SaveStatus, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { trackOrder } from '@/lib/checkout-client';
-import { orderHeadline, progressSteps } from '@/lib/tracking';
+import { whatsappHref } from '@/lib/store';
+import { orderHeadline, progressSteps, trackSummary } from '@/lib/tracking';
 import { cn } from '@/lib/utils';
 import { OrderProgress } from './order-progress';
 
-/** Find an order by its number and phone, and show where it is. */
-export function TrackForm({ number }: { number?: string }) {
+/**
+ * Find an order by its number and phone, and show where it is (design: m-track.html). `whatsapp`: the shop's number,
+ * for Ask about this order; `returnsHref`: the returns page, once published.
+ */
+export function TrackForm({
+  number,
+  whatsapp,
+  returnsHref,
+}: {
+  number?: string;
+  whatsapp?: string | null;
+  returnsHref?: string | null;
+}) {
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,42 +96,62 @@ export function TrackForm({ number }: { number?: string }) {
       </form>
 
       {order && (
-        <section
-          aria-labelledby="tracked"
-          className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-            <h2 id="tracked" ref={result} tabIndex={-1} className="font-serif text-2xl font-bold">
-              Order <span translate="no">{orderLabel(order.number)}</span>
-            </h2>
-            <span
-              className={cn(
-                'inline-flex h-6 items-center rounded-md px-2 text-xs font-bold',
-                order.status === 'CANCELLED' ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok-ink',
-              )}
-            >
-              {orderHeadline(order)}
-            </span>
+        <section aria-labelledby="tracked" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h2 id="tracked" ref={result} tabIndex={-1} className="font-serif text-[26px] leading-tight font-bold">
+                Order <span translate="no">{orderLabel(order.number)}</span>
+              </h2>
+              <span
+                className={cn(
+                  'inline-flex h-6 items-center rounded-md px-2 text-xs font-bold',
+                  order.status === 'CANCELLED' ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok-ink',
+                )}
+              >
+                {orderHeadline(order)}
+              </span>
+            </div>
+            <p className="text-sm text-ink-2">{trackSummary(order)}</p>
+            <p className="text-sm text-ink-3">
+              For {order.firstName}, to {order.area}, {order.city}
+            </p>
           </div>
-          <p className="text-sm text-ink-3">
-            For {order.firstName}, to {order.area}, {order.city} ·{' '}
-            {order.paymentMethod === 'COD'
-              ? `Cash on delivery · ${formatPKR(order.totalPaisa)} to pay the rider`
-              : `Bank transfer · ${formatPKR(order.totalPaisa)}`}
-          </p>
-          <OrderProgress steps={progressSteps(order)} />
-          <ul className="flex flex-col gap-1 border-t border-line pt-4 text-sm">
-            {order.items.map((i, n) => (
-              <li key={n}>
-                {i.title}
-                <span className="text-ink-3">
-                  {' '}
-                  · {i.formatLabel}
-                  {i.quantity > 1 ? ` · ${i.quantity} copies` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
+            <OrderProgress steps={progressSteps(order)} />
+            <ul className="flex flex-col gap-1 border-t border-line pt-4 text-sm">
+              {order.items.map((i, n) => (
+                <li key={n}>
+                  {i.title}
+                  <span className="text-ink-3">
+                    {' '}
+                    · {i.formatLabel}
+                    {i.quantity > 1 ? ` · ${i.quantity} copies` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {whatsapp && (
+            <a
+              href={whatsappHref(
+                whatsapp,
+                `Hi Readers Planet, I have a question about order ${orderLabel(order.number)}: `,
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-whatsapp px-5 font-bold text-surface hover:brightness-110"
+            >
+              Ask about this order on WhatsApp<span className="sr-only"> (opens WhatsApp)</span>
+            </a>
+          )}
+          {returnsHref && (
+            <p className="text-sm text-ink-2">
+              Something wrong with your books?{' '}
+              <Link href={returnsHref} className="font-semibold text-ink underline">
+                Read the returns policy
+              </Link>
+            </p>
+          )}
         </section>
       )}
     </div>

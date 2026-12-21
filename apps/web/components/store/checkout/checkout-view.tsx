@@ -5,7 +5,7 @@ import { cityKey, orderRequestSchema, type CheckoutQuote } from '@rp/shared/chec
 import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatPakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
@@ -16,6 +16,7 @@ import { accountSend } from '@/lib/account-client';
 import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
 import { signInHref } from '@/lib/routes';
+import type { SiteLink } from '@/lib/site-links';
 import { useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,8 @@ type Form = typeof EMPTY;
  * checked again (prices, stock, delivery) when it is placed. Signed in, the form starts from the customer's details
  * and default address, the order shows in their account, and a new address can be saved to it.
  */
-export function CheckoutView() {
+/** `policies`: the published terms and returns pages, for the line under Place order (none until published). */
+export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFocusFirstError(formRef);
@@ -232,12 +234,15 @@ export function CheckoutView() {
       <div className="flex flex-col gap-6 pb-20 lg:pb-0">
         {quote && (
           <details className="group rounded-xl border border-line bg-surface lg:hidden">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 whitespace-nowrap [&::-webkit-details-marker]:hidden">
               <strong>Order summary</strong>
               {quote.problems.length > 0 && <span className="sr-only">: {quote.problems[0]}</span>}
               <span className="text-sm text-ink-3">{bookCount(quote)}</span>
-              <ChevronDownIcon aria-hidden className="size-4 text-ink-3 transition-transform group-open:rotate-180" />
-              <strong className="ml-auto tabular-nums">
+              <ChevronDownIcon
+                aria-hidden
+                className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180"
+              />
+              <strong className="ml-auto text-[15px] tabular-nums">
                 {quote.delivery ? formatPKR(quote.totalPaisa) : `${formatPKR(quote.subtotalPaisa)} + delivery`}
               </strong>
             </summary>
@@ -261,11 +266,11 @@ export function CheckoutView() {
           </p>
         ) : (
           <p className="text-sm text-ink-2">
-            You’re checking out as a guest.{' '}
+            Checking out as a guest.{' '}
             <Link href={signInHref('/checkout')} className="font-semibold text-ink underline">
               Sign in
             </Link>{' '}
-            to use your saved addresses.
+            to use a saved address.
           </p>
         )}
         {removed > 0 && (
@@ -287,7 +292,7 @@ export function CheckoutView() {
           <TextField {...field('customerName')} label="Full name" autoComplete="name" maxLength={100} />
           <TextField
             {...field('email')}
-            label="Email (optional)"
+            label={OPTIONAL('Email')}
             type="email"
             autoComplete="email"
             spellCheck={false}
@@ -342,8 +347,9 @@ export function CheckoutView() {
           <TextField {...field('line1')} label="House, street and block" autoComplete="address-line1" maxLength={200} />
           <TextField
             {...field('landmark')}
-            label="Nearby landmark (optional)"
+            label={OPTIONAL('Nearby landmark')}
             hint="Helps the rider find you."
+            placeholder="Like near Emporium Mall"
             maxLength={200}
           />
           {newAddress && (
@@ -396,7 +402,13 @@ export function CheckoutView() {
               We can’t take payment for {quote?.delivery?.city} right now. Message us on WhatsApp and we’ll help.
             </p>
           )}
-          <TextArea {...field('note')} label="Note for us (optional)" rows={3} maxLength={500} />
+          <TextArea
+            {...field('note')}
+            label={OPTIONAL('Note for us')}
+            placeholder="Like call after 5 pm"
+            rows={3}
+            maxLength={500}
+          />
         </FormSection>
       </div>
 
@@ -434,10 +446,31 @@ export function CheckoutView() {
                 ? `Place order · ${formatPKR(quote.totalPaisa)}`
                 : 'Place order'}
         </Button>
+        {policies.length > 0 && (
+          <p className="text-[13px] text-ink-3">
+            By placing the order you agree to our{' '}
+            {policies.map((p, i) => (
+              <Fragment key={p.href}>
+                {i > 0 && ' and '}
+                <Link href={p.href} className="text-ink underline">
+                  {p.label}
+                </Link>
+              </Fragment>
+            ))}
+            .
+          </p>
+        )}
       </Summary>
     </form>
   );
 }
+
+/** A field's label with "(optional)" in lighter type (design: m-checkout.html). */
+const OPTIONAL = (label: string) => (
+  <>
+    {label} <span className="font-normal text-ink-3">(optional)</span>
+  </>
+);
 
 function Summary({
   quote,

@@ -1,12 +1,14 @@
 import type { PrismaClient } from '@rp/db';
 import type { SearchTerm } from '@rp/shared';
 import type { ContributorProfile, SearchSuggestions } from '@rp/shared/catalog';
+import { workCards } from './listing';
 import { contributorMatch, contributorScore } from './search';
 import { visibleWork } from './visibility';
 
 /**
  * An author's page: profile, number of visible books, and any series their books belong to, in reading order.
- * Three queries: the person, their visible books, and the series.
+ * Queries: the person, their visible books, the series, then the series books' cards and languages and the count of
+ * editions.
  * Their books come from GET /api/v1/works?author=<slug>. Only the AUTHOR role counts: null when they have no
  * visible book as author (translators, editors, foreword writers… don't get an author page).
  */
@@ -28,20 +30,50 @@ export async function getContributor(
 
   // Every visible book in the series this author's books belong to, whoever wrote it, so the reading order is complete.
   const entries = await db.$queryRaw<
-    { seriesSlug: string; seriesName: string; position: number; slug: string; title: string; titleUr: string | null }[]
+    {
+      seriesSlug: string;
+      seriesName: string;
+      position: number;
+      id: string;
+      slug: string;
+      title: string;
+      titleUr: string | null;
+    }[]
   >`
-    SELECT s.slug AS "seriesSlug", s.name AS "seriesName", sw.position, w.slug, w.title, w."titleUr"
+    SELECT s.slug AS "seriesSlug", s.name AS "seriesName", sw.position, w.id, w.slug, w.title, w."titleUr"
     FROM "SeriesWork" sw JOIN "Series" s ON s.id = sw."seriesId" JOIN "Work" w ON w.id = sw."workId"
     WHERE sw."seriesId" IN (SELECT "seriesId" FROM "SeriesWork" WHERE "workId" = ANY(${own.map((r) => r.id)}::uuid[]))
       AND ${visibleWork('w', visibleCategoryIds)}
     ORDER BY s.name, s.slug, sw.position`;
-  const series = new Map<
-    string,
-    { slug: string; name: string; works: { position: number; slug: string; title: string; titleUr: string | null }[] }
-  >();
+  // Each series book's price and language as its card shows them, and the languages of its editions on sale.
+  const seriesIds = [...new Set(entries.map((e) => e.id))];
+  const [cards, languageRows, editionCount] = await Promise.all([
+    workCards(db, seriesIds, visibleCategoryIds),
+    seriesIds.length === 0
+      ? []
+      : db.$queryRaw<{ workId: string; languages: string[] }[]>`
+          SELECT "workId", array_agg(DISTINCT "languageCode" ORDER BY "languageCode") AS languages
+          FROM "Edition" WHERE "workId" = ANY(${seriesIds}::uuid[]) AND "isActive" GROUP BY "workId"`,
+    db.edition.count({ where: { workId: { in: own.map((r) => r.id) }, isActive: true } }),
+  ]);
+  const cardOf = new Map(cards.map((c) => [c.slug, c]));
+  const languagesOf = new Map(languageRows.map((r) => [r.workId, r.languages]));
+
+  const series = new Map<string, ContributorProfile['series'][number]>();
   for (const e of entries) {
+    const card = cardOf.get(e.slug);
+    if (!card) continue;
+    const shown = card.edition.languageCode;
     const entry = series.get(e.seriesSlug) ?? { slug: e.seriesSlug, name: e.seriesName, works: [] };
-    entry.works.push({ position: e.position, slug: e.slug, title: e.title, titleUr: e.titleUr });
+    entry.works.push({
+      position: e.position,
+      slug: e.slug,
+      title: e.title,
+      titleUr: e.titleUr,
+      languageCode: shown,
+      price: card.edition.price,
+      languages: [shown, ...(languagesOf.get(e.id) ?? []).filter((l) => l !== shown)],
+    });
     series.set(e.seriesSlug, entry);
   }
 
@@ -49,6 +81,7 @@ export async function getContributor(
   return {
     ...profile,
     workCount: own.length,
+    editionCount,
     series: [...series.values()].sort((a, b) => a.name.localeCompare(b.name)),
   };
 }

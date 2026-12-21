@@ -15,7 +15,10 @@ const add = () =>
                   FROM generate_series(1, 130) n RETURNING id, slug),
             e AS (INSERT INTO "Edition" (id, "workId", "titleAsPrinted", "languageCode", format, "pricePaisa",
                                          "stockQty", "isDefault", "updatedAt")
-                  SELECT gen_random_uuid(), w.id, 'E2E more book', 'en', 'PAPERBACK', 50000, 5, true, now() FROM w),
+                  -- Every tenth in Urdu, every thirteenth out of stock: for the author's quick filters.
+                  SELECT gen_random_uuid(), w.id, 'E2E more book',
+                         CASE WHEN split_part(w.slug, '-', 3)::int % 10 = 0 THEN 'ur' ELSE 'en' END, 'PAPERBACK', 50000,
+                         CASE WHEN split_part(w.slug, '-', 3)::int % 13 = 0 THEN 0 ELSE 5 END, true, now() FROM w),
             wc AS (INSERT INTO "WorkContributor" ("workId", "contributorId", role) SELECT w.id, a.id, 'AUTHOR' FROM w, a)
        INSERT INTO "WorkCategory" ("workId", "categoryId", "isPrimary") SELECT w.id, c.id, true FROM w, c;`);
 // Editions and links first: the database doesn't remove them with the book.
@@ -102,6 +105,7 @@ test('on a wide screen, page links after Show more books go to one page each', a
 test('on an author’s page the Filter and Sort bar stays right under the back bar', async ({ page }) => {
   await page.goto('/authors/e2e-more-author');
   await expect(page.getByText('Showing 24 of 130')).toBeVisible();
+  await expect(page.getByText('130 books · 130 editions')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
   const back = (await page
     .getByRole('link', { name: /^Back to/ })
@@ -112,4 +116,20 @@ test('on an author’s page the Filter and Sort bar stays right under the back b
     .locator('xpath=..')
     .boundingBox())!;
   expect(Math.round(bar.y)).toBe(Math.round(back.y + back.height));
+});
+
+test('an author’s All books chips narrow the list in one tap, counting all their books', async ({ page }) => {
+  await page.goto('/authors/e2e-more-author');
+  const chips = page.getByRole('navigation', { name: 'Quick filters' });
+  await expect(chips.getByRole('link')).toHaveText(['All 130', 'English 117', 'Urdu 13', 'In stock 120']);
+  await expect(chips.getByRole('link', { name: 'All 130' })).toHaveAttribute('aria-current', 'page');
+  await chips.getByRole('link', { name: 'Urdu 13' }).click();
+  await expect(page).toHaveURL('/authors/e2e-more-author?language=ur');
+  await expect(page.getByRole('article')).toHaveCount(13);
+  // Still counted from all their books, the current chip marked.
+  await expect(chips.getByRole('link', { name: 'Urdu 13' })).toHaveAttribute('aria-current', 'page');
+  await expect(chips.getByRole('link', { name: 'In stock 120' })).toHaveAttribute(
+    'href',
+    '/authors/e2e-more-author?availability=in_stock',
+  );
 });

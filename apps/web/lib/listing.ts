@@ -1,7 +1,9 @@
 import { isSearchText, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
+import type { WorkListResponse } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
+import { languageName } from './edition';
 import { queryString, type ListingFilter } from './routes';
 
 // A listing page's state lives in its URL (`/categories/fiction?language=ur&page=2`), so every filtered page can be
@@ -226,4 +228,47 @@ export function listingMetadata(
     // Before launch the whole site is noindex, nofollow (app/layout.tsx); a variant must not loosen that.
     ...(variant ? { robots: { index: false, follow: allowIndexing } } : {}),
   };
+}
+
+export interface QuickFilter {
+  label: string;
+  count: number;
+  href: string;
+  /** This chip is the listing's whole filter. */
+  current: boolean;
+}
+
+/**
+ * An author's All books chips (design: m-author.html): All, each language, and In stock, each one filter on its own
+ * (keeping the sort), with its count from `facets` (counted without filters). Only chips that narrow the list; none
+ * at all when no chip would.
+ */
+export function quickFilters(base: string, l: Listing, facets: WorkListResponse['facets'], all: number): QuickFilter[] {
+  if (!facets) return [];
+  const plain: Listing = { ...withoutFilters(l), upto: undefined };
+  const only = (patch: Partial<Listing>) => listingHref(base, { ...plain, ...patch });
+  const alone = filterCount(l) === 1;
+  const chips: QuickFilter[] = [];
+  const languages = facets.language.filter((f) => f.count > 0);
+  if (languages.length > 1) {
+    for (const f of languages) {
+      chips.push({
+        label: languageName(f.value),
+        count: f.count,
+        href: only({ language: [f.value] }),
+        current: alone && l.language[0] === f.value,
+      });
+    }
+  }
+  const inStock = facets.availability.find((f) => f.value === 'in_stock')?.count ?? 0;
+  if (inStock > 0 && inStock < all) {
+    chips.push({
+      label: 'In stock',
+      count: inStock,
+      href: only({ availability: ['in_stock'] }),
+      current: alone && l.availability[0] === 'in_stock',
+    });
+  }
+  if (chips.length === 0) return [];
+  return [{ label: 'All', count: all, href: listingHref(base, plain), current: !hasFilters(l) }, ...chips];
 }

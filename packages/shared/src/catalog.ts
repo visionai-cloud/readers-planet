@@ -218,10 +218,22 @@ export interface ContributorProfile {
   bio: string | null;
   photoPath: string | null;
   workCount: number;
+  /** Editions on sale across those books. */
+  editionCount: number;
   series: {
     slug: string;
     name: string;
-    works: { position: number; slug: string; title: string; titleUr: string | null }[];
+    works: {
+      position: number;
+      slug: string;
+      title: string;
+      titleUr: string | null;
+      /** The edition a card shows for the book: its language and price. */
+      languageCode: string;
+      price: Price;
+      /** Every language the book's editions are in, the shown one first. */
+      languages: string[];
+    }[];
   }[];
 }
 

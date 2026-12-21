@@ -91,3 +91,12 @@ export function helpLink(pages: StoreContent['pages']): string | null {
   const slugs = new Set(pages.map((p) => p.slug));
   return slugs.has('faq') ? helpHref('faq') : slugs.has('contact') ? helpHref('contact') : null;
 }
+
+/** Checkout's "By placing the order you agree to our terms and returns policy": each only once it is published. */
+export function policyLinks(pages: StoreContent['pages']): SiteLink[] {
+  const slugs = new Set(pages.map((p) => p.slug));
+  return [
+    ...(slugs.has('terms') ? [{ label: 'terms', href: helpHref('terms') }] : []),
+    ...(slugs.has('returns') ? [{ label: 'returns policy', href: helpHref('returns') }] : []),
+  ];
+}

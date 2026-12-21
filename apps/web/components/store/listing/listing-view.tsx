@@ -13,6 +13,7 @@ import {
   filterCount,
   hasFilters,
   listingHref,
+  type QuickFilter,
   PAGE_SIZE,
   shownSoFar,
   withoutFilters,
@@ -59,6 +60,10 @@ interface ListingViewProps {
   empty?: { title: string; description: string; action: { label: string; href: string } };
   /** Phones: the last chip after the narrower categories, to all of them (a category's department on All categories). */
   seeAllHref?: string;
+  /** Under the title instead of the listing's count: an author's books and editions in all. */
+  summary?: string;
+  /** Chips that filter the list in one tap, under an "All books" heading (an author's languages and In stock). */
+  quickFilters?: QuickFilter[];
 }
 
 const DEFAULT_EMPTY = {
@@ -85,6 +90,8 @@ export function ListingView({
   topic,
   empty = DEFAULT_EMPTY,
   seeAllHref,
+  summary,
+  quickFilters = [],
 }: ListingViewProps) {
   const total = data.total ?? 0;
   const formKey = listingHref(basePath, listing);
@@ -110,7 +117,7 @@ export function ListingView({
               </span>
             )}
             <p aria-live="polite" className={cn('text-[15px] text-ink-3', badge && 'max-lg:basis-full')}>
-              {books(total)}
+              {summary ?? books(total)}
             </p>
           </div>
         </div>
@@ -171,6 +178,34 @@ export function ListingView({
               )}
             </ul>
           </nav>
+        )}
+
+        {quickFilters.length > 0 && (
+          <div className="mt-7 flex flex-col gap-2.5">
+            <h2 className="font-serif text-[22px] leading-tight font-bold">All books</h2>
+            <nav aria-label="Quick filters" className="-mx-4 lg:mx-0">
+              <ul className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden">
+                {quickFilters.map((c) => (
+                  <li key={c.label} className="shrink-0">
+                    <Link
+                      href={c.href}
+                      aria-current={c.current ? 'page' : undefined}
+                      className={cn(
+                        'relative inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap lg:min-h-9',
+                        c.current ? 'border-ink bg-ink text-paper' : 'border-input bg-surface hover:bg-soft',
+                      )}
+                    >
+                      {c.label}{' '}
+                      <span className={cn('font-medium', c.current ? 'text-paper/80' : 'text-ink-3')}>
+                        {count.format(c.count)}
+                      </span>
+                      <LinkPending />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
         )}
 
         {/* Phones: Filter and Sort stay in reach under the header (121 px tall at every phone width) while the list

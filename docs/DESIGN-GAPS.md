@@ -81,12 +81,12 @@ enter it, and never makes it up.
   - "Show more books" with "Showing N of M" instead of numbered pages (pages 1 to N together, `?upto=N`, up to 5, then numbered pages;
     desktop keeps numbered pages, as its design does)
 - [x] Filter sheet: facets fold open and shut; the design's order; price ranges with counts; an Author facet.
-- [ ] Author page:
+- [x] Author page:
   - initials avatar, Urdu name, books and editions count
-  - bio clamped to three lines
-  - "Series in order" rows with Urdu title, language and price
-  - an "All books" heading with quick-filter chips
-  - Readers also like
+  - bio clamped to three lines, with Read more
+  - "Series in order" rows with Urdu title, language ("Urdu · also in English") and price
+  - an "All books" heading with quick-filter chips (All, each language, In stock; counted over all their books)
+- [ ] Author page: "Tell me about new books" (needs messages we send) and Readers also like (needs order data). Later.
 
 ## Book page
 
@@ -112,7 +112,7 @@ enter it, and never makes it up.
 
 - [x] Title with the count.
 - [x] Lines grouped by "Ships in …" and "On order".
-- [ ] Remove in red, with Undo.
+- [x] Remove in red, with Undo; Save for later, onto the wishlist (Undo puts it back in the cart).
 - [x] Total row; sticky bar with the total and Checkout.
 - [x] Payment line lists the live methods (cash on delivery, bank transfer).
 - [x] Progress bar to free delivery.
@@ -126,9 +126,11 @@ enter it, and never makes it up.
 - [x] A collapsible order summary at the top.
 - [x] Numbered steps 1–3.
 - [x] Sticky Place order bar.
-- [ ] Copy: field labels and hints, delivery note, payment option texts, note placeholder.
+- [x] Copy: "(optional)" in lighter type, the guest line, landmark and note placeholders, the delivery note (fee and
+  days for the city). The design's "for the receipt" (email) and "No spam" are left out: we send no emails or messages
+  for orders yet. Payment texts stay ours (they say what happens: a call, or a receipt to send).
 - [ ] Gift wrap (the column exists; the fee is a client fact).
-- [ ] Terms line, once the terms and returns pages are published.
+- [x] Terms line under Place order, linking the terms and the returns policy, each once published.
 
 ## Order placed and track
 
@@ -137,12 +139,13 @@ enter it, and never makes it up.
     "We've sent a message" and the cancellation deadline, a client fact, are left out).
   - "Save your details for next time?" for guests: creating an account (or signing in) from here takes the order in,
     once the mobile number on the order is confirmed (or the account has the email given at checkout).
-- [ ] Track:
+- [x] Track:
   - a "Find my order" button
   - result title "Order RP-…" with a status tag
   - "Placed [date]" in the summary line
-  - a tracking-number box with a courier link (courier URLs are client facts)
-  - an "Ask about this order on WhatsApp" button
+  - an "Ask about this order on WhatsApp" button, and the returns policy link once published
+  - The courier and tracking number show in the "With the courier" step. The tracking box's courier-site link waits
+    for the courier URLs (client facts).
 - [ ] Packages split into shipments, and Out for delivery: need split shipments. Later.
 
 ## Print on demand (new)

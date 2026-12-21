@@ -296,7 +296,7 @@ describe('GET /api/v1/contributors/:slug', () => {
     }
   });
 
-  it("returns the author's profile, number of visible books and series in reading order", async () => {
+  it("returns the author's profile, number of visible books and editions, and series in reading order", async () => {
     const { status, body, headers } = await get('/api/v1/contributors/james-clear');
     expect(status).toBe(200);
     expect(headers['cache-control']).toBe('public, max-age=60');
@@ -307,11 +307,24 @@ describe('GET /api/v1/contributors/:slug', () => {
       bio: null,
       photoPath: null,
       workCount: 2,
+      // Atomic Habits' three editions and the Urdu translation's one.
+      editionCount: 4,
       series: [
         {
           slug: 'habits',
           name: 'Habits',
-          works: [{ position: 1, slug: 'atomic-habits', title: 'Atomic Habits', titleUr: null }],
+          works: [
+            {
+              position: 1,
+              slug: 'atomic-habits',
+              title: 'Atomic Habits',
+              titleUr: null,
+              // The edition a card shows (in stock, default), and every language the book's editions are in.
+              languageCode: 'en',
+              languages: ['en'],
+              price: { pricePaisa: 109_500, wasPaisa: 146_000, percentOff: 25 },
+            },
+          ],
         },
       ],
     });
