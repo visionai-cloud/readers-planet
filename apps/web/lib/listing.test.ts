@@ -26,6 +26,7 @@ describe('readListing', () => {
         format: 'PAPERBACK',
         availability: 'in_stock,preorder',
         publisher: 'sample-publisher-a',
+        authors: 'james-clear,umera-ahmed',
         page: '3',
       }),
     ).toEqual({
@@ -34,6 +35,7 @@ describe('readListing', () => {
       format: ['PAPERBACK'],
       availability: ['in_stock', 'preorder'],
       publisher: ['sample-publisher-a'],
+      authors: ['james-clear', 'umera-ahmed'],
       page: 3,
     });
   });
@@ -46,9 +48,10 @@ describe('readListing', () => {
         format: 'SCROLL',
         availability: 'unavailable',
         publisher: 'Not A Slug',
+        authors: 'James Clear',
         page: '0',
       }),
-    ).toEqual({ language: ['ur'], format: [], availability: [], publisher: [], page: 1 });
+    ).toEqual({ language: ['ur'], format: [], availability: [], publisher: [], authors: [], page: 1 });
     expect(readListing({ page: '501' }).page).toBe(1);
     expect(readListing({ page: '2.5' }).page).toBe(1);
   });
@@ -81,6 +84,7 @@ describe('listingQuery', () => {
       format: [],
       availability: [],
       publisher: [],
+      authors: [],
       priceMax: 100_000,
       page: 2,
       pageSize: 24,
@@ -181,6 +185,7 @@ describe('listingParams', () => {
       format: '',
       availability: '',
       publisher: '',
+      authors: '',
       priceMin: '1095.50',
       priceMax: undefined,
       sale: undefined,
@@ -330,6 +335,7 @@ describe('quickFilters (an author’s All books chips)', () => {
       { value: 'out_of_stock', count: 5 },
     ],
     publisher: [],
+    author: [],
     onSale: 0,
   };
 
@@ -387,5 +393,15 @@ describe('priceBands (the price filter’s shortcuts)', () => {
   it('marks the band the listing is set to', () => {
     const current = priceBands('/books', readListing({ priceMin: '1000', priceMax: '2000' })).filter((b) => b.current);
     expect(current.map((b) => b.label)).toEqual(['Rs 1,000–2,000']);
+  });
+});
+
+describe('the Author filter', () => {
+  it('travels in links, counts as a filter, and its chip or Clear filters removes it', () => {
+    const l = readListing({ authors: 'james-clear,umera-ahmed', language: 'en' });
+    expect(listingHref('/books', l)).toBe('/books?language=en&authors=james-clear%2Cumera-ahmed');
+    expect(filterCount(l)).toBe(3);
+    expect(withoutValue(l, 'authors', 'james-clear').authors).toEqual(['umera-ahmed']);
+    expect(withoutFilters(l).authors).toEqual([]);
   });
 });

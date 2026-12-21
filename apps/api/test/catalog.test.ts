@@ -173,6 +173,20 @@ describe('GET /api/v1/works', () => {
     expect(body.facets.onSale).toBe(0);
   });
 
+  it('filters by authors, any of them, and counts each author under the other filters', async () => {
+    const all = (await get('/api/v1/works?pageSize=48')).body;
+    expect(all.facets.author).toContainEqual({ value: 'james-clear', label: 'James Clear', count: 2 });
+    const clear = (await get('/api/v1/works?authors=james-clear')).body;
+    expect(slugs(clear).sort()).toEqual(['atomic-habits', 'atomic-habits-urdu']);
+    // Their counts stay as if no author were picked, so another can be added.
+    expect(clear.facets.author).toEqual(all.facets.author);
+    const two = (await get('/api/v1/works?authors=james-clear,umera-ahmed')).body;
+    expect(slugs(two).sort()).toEqual(['atomic-habits', 'atomic-habits-urdu', 'peer-e-kamil']);
+    // Other facets count only those authors' books.
+    expect((await get('/api/v1/works?authors=umera-ahmed')).body.facets.language).toEqual([{ value: 'ur', count: 1 }]);
+    expect((await get('/api/v1/works?authors=Not_A_Slug')).status).toBe(400);
+  });
+
   it('counts the books on sale, for the On sale filter', async () => {
     expect((await get('/api/v1/works?category=fiction')).body.facets.onSale).toBe(1);
     const sale = (await get('/api/v1/works?category=fiction&sale=true')).body;

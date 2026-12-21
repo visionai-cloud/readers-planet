@@ -91,7 +91,7 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await page.getByLabel('Mobile number').fill(phone);
   await page.getByRole('button', { name: 'Find my order' }).click();
   await expect(page.getByRole('heading', { level: 2, name: `Order RP-${number}` })).toBeFocused();
-  await expect(page.getByText(/^For E2E, to Gulberg III, Lahore/)).toBeVisible();
+  await expect(page.getByText('E2E, Gulberg III, Lahore', { exact: true })).toBeVisible();
   await expect(
     page.getByText(/^Placed \d{1,2} [A-Z][a-z]{2} · Cash on delivery · Rs [\d,]+ to pay the rider$/),
   ).toBeVisible();

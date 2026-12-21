@@ -65,33 +65,40 @@ export function TrackForm({
         aria-label="Find your order"
         className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:p-6"
       >
-        <div className="grid grid-cols-2 gap-2 sm:gap-5">
-          <TextField
-            id="number"
-            error={errors.number}
-            label="Order number"
-            defaultValue={number}
-            placeholder="RP-10532"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={20}
-            required
-          />
-          <TextField
-            id="phone"
-            error={errors.phone}
-            label="Mobile number"
-            placeholder="0300 1234567"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel-national"
-            maxLength={20}
-            required
-          />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-5 lg:flex-1">
+            <TextField
+              id="number"
+              error={errors.number}
+              label="Order number"
+              defaultValue={number}
+              placeholder="RP-10532"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={20}
+              required
+            />
+            <TextField
+              id="phone"
+              error={errors.phone}
+              label="Mobile number"
+              placeholder="0300 1234567"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              maxLength={20}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="dark"
+            disabled={pending}
+            className="w-full sm:w-auto sm:self-start sm:px-8 lg:self-end"
+          >
+            {pending ? 'Finding your order…' : 'Find my order'}
+          </Button>
         </div>
-        <Button type="submit" variant="dark" disabled={pending} className="w-full sm:w-auto sm:self-start sm:px-8">
-          {pending ? 'Finding your order…' : 'Find my order'}
-        </Button>
         <SaveStatus error={error} saved={null} />
       </form>
 
@@ -112,24 +119,32 @@ export function TrackForm({
               </span>
             </div>
             <p className="text-sm text-ink-2">{trackSummary(order)}</p>
-            <p className="text-sm text-ink-3">
-              For {order.firstName}, to {order.area}, {order.city}
-            </p>
           </div>
           <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
-            <OrderProgress steps={progressSteps(order)} />
-            <ul className="flex flex-col gap-1 border-t border-line pt-4 text-sm">
-              {order.items.map((i, n) => (
-                <li key={n}>
-                  {i.title}
-                  <span className="text-ink-3">
-                    {' '}
-                    · {i.formatLabel}
-                    {i.quantity > 1 ? ` · ${i.quantity} copies` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <OrderProgress steps={progressSteps(order)} wide />
+            <div className="grid gap-4 border-t border-line pt-4 text-sm lg:grid-cols-2">
+              <div className="flex flex-col gap-1">
+                <h3 className="font-sans text-sm font-bold">Books</h3>
+                <ul className="flex flex-col gap-1">
+                  {order.items.map((i, n) => (
+                    <li key={n}>
+                      {i.title}
+                      <span className="text-ink-3">
+                        {' '}
+                        · {i.formatLabel}
+                        {i.quantity > 1 ? ` · ${i.quantity} copies` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex flex-col gap-1">
+                <h3 className="font-sans text-sm font-bold">Delivering to</h3>
+                <p>
+                  {order.firstName}, {order.area}, {order.city}
+                </p>
+              </div>
+            </div>
           </div>
           {whatsapp && (
             <a

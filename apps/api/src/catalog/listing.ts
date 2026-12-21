@@ -37,6 +37,10 @@ function facetFlags(q: ListQuery) {
     fmt: q.format ? sql`e."format"::text = ANY(${q.format}::text[])` : sql`TRUE`,
     avail: q.availability ? sql`${AVAILABILITY} = ANY(${q.availability}::text[])` : sql`TRUE`,
     pub: q.publisher ? sql`p.slug = ANY(${q.publisher}::text[])` : sql`TRUE`,
+    auth: q.authors
+      ? sql`EXISTS (SELECT 1 FROM "WorkContributor" wcf JOIN "Contributor" cf ON cf.id = wcf."contributorId"
+          WHERE wcf."workId" = w.id AND wcf.role = 'AUTHOR' AND cf.slug = ANY(${q.authors}::text[]))`
+      : sql`TRUE`,
   };
 }
 
@@ -75,7 +79,7 @@ export async function listWorks(
   { search = q.q ? searchTerm(q.q) : undefined, withTotal = true }: { search?: SearchTerm; withTotal?: boolean } = {},
 ): Promise<WorkList> {
   const f = facetFlags(q);
-  const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub}`;
+  const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub} AND ${f.auth}`;
   // IS TRUE, not "= isbn": an edition without an ISBN gives NULL, which would sort first under DESC.
   const isbnHit = search?.isbn ? sql`(e."isbn13" = ${search.isbn}) IS TRUE` : sql`FALSE`;
   // Relevance is per work, so it is computed after DISTINCT ON has picked one edition per work.
@@ -111,21 +115,25 @@ export async function listWorks(
     WITH x AS (
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
         p.slug AS pub, p.name AS pub_name, (e."salePricePaisa" < e."pricePaisa") IS TRUE AS on_sale,
-        ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub
+        ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub, ${f.auth} AS f_auth
       ${FROM} WHERE ${base(q, scopeIds, search)}
     )
     SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT "workId")::int AS count
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth
     UNION ALL SELECT 'language', lang, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_fmt AND f_avail AND f_pub GROUP BY lang
+      FROM x WHERE f_fmt AND f_avail AND f_pub AND f_auth GROUP BY lang
     UNION ALL SELECT 'format', fmt, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_avail AND f_pub GROUP BY fmt
+      FROM x WHERE f_lang AND f_avail AND f_pub AND f_auth GROUP BY fmt
     UNION ALL SELECT 'availability', avail, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_pub AND avail <> 'unavailable' GROUP BY avail
+      FROM x WHERE f_lang AND f_fmt AND f_pub AND f_auth AND avail <> 'unavailable' GROUP BY avail
     UNION ALL SELECT 'publisher', pub, pub_name, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND pub IS NOT NULL GROUP BY pub, pub_name
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_auth AND pub IS NOT NULL GROUP BY pub, pub_name
+    UNION ALL SELECT 'author', ca.slug, ca.name, count(DISTINCT x."workId")::int
+      FROM x JOIN "WorkContributor" wca ON wca."workId" = x."workId" AND wca.role = 'AUTHOR'
+        JOIN "Contributor" ca ON ca.id = wca."contributorId"
+      WHERE f_lang AND f_fmt AND f_avail AND f_pub GROUP BY ca.slug, ca.name
     UNION ALL SELECT 'sale', NULL, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND on_sale`;
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND on_sale`;
 
   const [rows, counts] = await Promise.all([pageRows, facetRows]);
   const total = withTotal ? (counts.find((r) => r.facet === 'total')?.count ?? 0) : null;
@@ -134,7 +142,7 @@ export async function listWorks(
       .filter((r) => r.facet === name && r.value != null)
       .sort((a, b) => b.count - a.count || a.value!.localeCompare(b.value!))
       .map((r) =>
-        name === 'publisher'
+        name === 'publisher' || name === 'author'
           ? { value: r.value!, label: r.label!, count: r.count }
           : { value: r.value!, count: r.count },
       );
@@ -152,6 +160,7 @@ export async function listWorks(
             format: facet('format'),
             availability: facet('availability'),
             publisher: facet('publisher'),
+            author: facet('author'),
             onSale: counts.find((r) => r.facet === 'sale')?.count ?? 0,
           }
         : null,

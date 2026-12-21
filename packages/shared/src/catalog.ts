@@ -125,6 +125,8 @@ export interface WorkList {
     format: FacetValue[];
     availability: FacetValue[];
     publisher: FacetValue[];
+    /** Authors (AUTHOR role), with their names as labels. */
+    author: FacetValue[];
     /** Works on sale (a sale price below the normal one), under every other filter: the On sale filter's count. */
     onSale: number;
   } | null;

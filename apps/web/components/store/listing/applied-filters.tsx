@@ -18,6 +18,7 @@ export function AppliedFilters({
   facets: WorkList['facets'];
 }) {
   const publisherName = new Map(facets?.publisher.map((p) => [p.value, p.label ?? p.value]));
+  const authorName = new Map(facets?.author.map((a) => [a.value, a.label ?? a.value]));
   const chips: { label: string; href: string }[] = [
     ...(listing.sale ? [{ label: 'On sale', href: listingHref(basePath, withoutValue(listing, 'sale')) }] : []),
     ...listing.availability.map((v) => ({
@@ -31,6 +32,10 @@ export function AppliedFilters({
     ...listing.format.map((v) => ({
       label: formatLabel(v as BookFormat),
       href: listingHref(basePath, withoutValue(listing, 'format', v)),
+    })),
+    ...listing.authors.map((v) => ({
+      label: authorName.get(v) ?? v,
+      href: listingHref(basePath, withoutValue(listing, 'authors', v)),
     })),
     ...listing.publisher.map((v) => ({
       label: publisherName.get(v) ?? v,

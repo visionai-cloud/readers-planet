@@ -33,6 +33,8 @@ export interface Listing {
   format: BookFormat[];
   availability: AvailabilityFilter[];
   publisher: string[];
+  /** Author slugs (the Author filter; an author's own page is scoped by its address instead). */
+  authors: string[];
   /** Paisa; the URL shows rupees. */
   priceMin?: number;
   priceMax?: number;
@@ -72,6 +74,7 @@ export function readListing(sp: SearchParams, { search = false } = {}): Listing 
     format: values(sp.format, isOneOf(BOOK_FORMATS)),
     availability: values(sp.availability, isOneOf(AVAILABILITY_FILTERS)),
     publisher: values(sp.publisher, (v): v is string => v.length <= 120 && SLUG_PATTERN.test(v)),
+    authors: values(sp.authors, (v): v is string => v.length <= 120 && SLUG_PATTERN.test(v)),
     page: 1,
   };
   const q = one(sp.q);
@@ -117,6 +120,7 @@ export function listingParams(l: Listing): Record<string, string | undefined> {
     format: l.format.join(','),
     availability: l.availability.join(','),
     publisher: l.publisher.join(','),
+    authors: l.authors.join(','),
     priceMin: rupees(l.priceMin),
     priceMax: rupees(l.priceMax),
     sale: l.sale ? 'true' : undefined,
@@ -159,13 +163,14 @@ export const filterCount = (l: Listing) =>
   l.format.length +
   l.availability.length +
   l.publisher.length +
+  l.authors.length +
   (l.priceMin != null ? 1 : 0) +
   (l.priceMax != null ? 1 : 0) +
   (l.sale ? 1 : 0);
 
 export const hasFilters = (l: Listing) => filterCount(l) > 0;
 
-type ListFilter = 'language' | 'format' | 'availability' | 'publisher';
+type ListFilter = 'language' | 'format' | 'availability' | 'publisher' | 'authors';
 
 /** The listing without one filter value (or a price bound), back on page 1: the target of an applied-filter chip. */
 export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax' | 'sale', value?: string): Listing {
@@ -183,6 +188,7 @@ export const withoutFilters = (l: Listing): Listing => ({
   format: [],
   availability: [],
   publisher: [],
+  authors: [],
   page: 1,
 });
 

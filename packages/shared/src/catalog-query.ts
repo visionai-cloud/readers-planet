@@ -64,6 +64,8 @@ export const listQuerySchema = z.preprocess(
       format: list(z.enum(BOOK_FORMATS)).optional(),
       availability: list(z.enum(AVAILABILITY_FILTERS)).optional(),
       publisher: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
+      /** Books by any of these authors (AUTHOR role): the listing's Author filter. `author` scopes an author's page. */
+      authors: list(z.string().regex(SLUG_PATTERN).max(120)).optional(),
       priceMin: paisa.optional(),
       priceMax: paisa.optional(),
       /** Only editions on sale (a sale price below the normal one): the "High discounts" link. */

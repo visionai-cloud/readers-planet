@@ -100,9 +100,12 @@ export function FilterFields({
   listing,
   facets,
   idPrefix,
+  authors = true,
 }: {
   /** The listing's path, for the price shortcuts' links. */
   basePath: string;
+  /** The Author filter: not on an author's own page. */
+  authors?: boolean;
   listing: Listing;
   facets: NonNullable<WorkList['facets']>;
   idPrefix: string;
@@ -126,6 +129,7 @@ export function FilterFields({
         name="format"
         options={options(facets.format, listing.format, (v) => formatLabel(v as BookFormat))}
       />
+      {authors && <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />}
       <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
       <Facet
         title="Offers"

@@ -82,7 +82,8 @@ enter it, and never makes it up.
     desktop keeps numbered pages, as its design does)
 - [x] Filters (phone sheet and desktop sidebar): facets fold open and shut; the design's order; On sale (Offers) with
   its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
-- [ ] Filters: an Author facet (needs a multi-author filter in the API), and Customer rating. Next.
+- [x] Filters: an Author filter (`?authors=`, any of them, counted like the others; not on an author's own page).
+- [ ] Filters: Customer rating (Goodreads ratings are typed by staff for some books only). Later.
 - [x] Author page:
   - initials avatar, Urdu name, books and editions count
   - bio clamped to three lines, with Read more
@@ -172,8 +173,11 @@ enter it, and never makes it up.
   - Checkout on desktop: phone and name, city and area side by side; the summary with covers, edition and You save.
   - Book: the author card's initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
   - All categories: Find a category.
-- [ ] Desktop, next: Track's horizontal timeline and columns; Print on demand's landing sections (How it works, example
-  prices from the real rates); Delivery as a table. Not built: phone-code sign-in, Look inside, reviews, Readers also
+- [x] Desktop, second pass: Track's form on one row, the steps across the page (green as far as the order has got),
+  Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
+  out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
+  days per zone and a rate table (cities, not the staff-only zone names).
+- [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
   bought, alerts, the checkout's own header and footer, the social feed (client content).
 - [ ] Compare the 18 admin screens with the admin.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,

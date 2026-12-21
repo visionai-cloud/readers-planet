@@ -321,6 +321,8 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 | `format` | `PAPERBACK,HARDCOVER` | Edition formats |
 | `availability` | `in_stock,on_order` | `in_stock`, `on_order`, `preorder`, `out_of_stock` |
 | `publisher` | `sample-publisher-a` | Publisher slugs |
+| `authors` | `james-clear,umera-ahmed` | Books by any of these authors (AUTHOR role): the Author filter. `author` (one) scopes an author's page |
+| `sale` | `true` | Only books on sale (a sale price below the normal one) |
 | `priceMin`, `priceMax` | `50000` | Paisa, compared with the price the shopper pays (sale price if any) |
 | `sort` | `newest` | `relevance` (default when searching; needs `q`), `newest` (default otherwise), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
 | `page`, `pageSize` | `2`, `24` | Page 1–500; 1–48 per page (default 24). Past the last page → `404` |
@@ -331,8 +333,9 @@ Response: `{ items, total, page, pageSize, pageCount, facets, category? }`.
   filters: one that can be bought first, then the default, then the cheapest. It has `price` (`pricePaisa`, and
   `wasPaisa` / `percentOff` when on sale; the percentage is rounded down) and `availability` (`state`, `canBuy`,
   `etaDays` or `releaseDate`).
-- `facets.language|format|availability|publisher`: `[{ value, count, label? }]`. Each facet counts as if its own
-  filter were not applied, so other values stay visible after one is picked.
+- `facets.language|format|availability|publisher|author`: `[{ value, count, label? }]` (`label`: a publisher's or an
+  author's name). Each facet counts as if its own filter were not applied, so other values stay visible after one is
+  picked. `facets.onSale`: how many of the books on the list are on sale.
 - `category` (when filtering by one): `{ path, name, nameUr, breadcrumb, children[{ path, name, nameUr, workCount }] }`.
 
 Page numbers rather than cursors: category pages need stable `?page=N` URLs for shoppers and search engines, and

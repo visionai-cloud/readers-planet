@@ -53,6 +53,8 @@ export interface WorksQuery extends ListingFilter {
   /** An author's slug (AUTHOR role only). */
   author?: string;
   publisher?: string[];
+  /** Books by any of these authors (the Author filter). */
+  authors?: string[];
   /** Paisa. */
   priceMin?: number;
   priceMax?: number;
