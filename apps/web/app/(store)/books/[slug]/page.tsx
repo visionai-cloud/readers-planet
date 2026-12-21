@@ -34,14 +34,14 @@ import { editionLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
 import { authorHref, bookHref, booksHref, categoryHref, helpHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
-import { stockStatus, type StockTone } from '@/lib/stock';
+import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { WishlistButton } from '@/components/store/wishlist-button';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
-const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
+const DOT = STOCK_DOT;
 const SHELF_SIZE = 7;
 
 /**

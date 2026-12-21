@@ -3,7 +3,7 @@
 import type { AccountProfile } from '@rp/shared/account';
 import { useSyncExternalStore } from 'react';
 import { accountSend } from './account-client';
-import { readGuestWishlist, toggleGuestWishlist, writeGuestWishlist } from './guest-wishlist';
+import { notMerged, readGuestWishlist, stillShown, toggleGuestWishlist, writeGuestWishlist } from './guest-wishlist';
 
 // Who is signed in, and which books are on their wishlist, shared by the header, the hearts on books and checkout.
 // Store pages are the same for everyone (cached), so this is asked of the API in the browser, once per page load.
@@ -37,20 +37,22 @@ async function load() {
   try {
     let { customer, wishlist } = await session();
     if (!customer) return set(signedOut());
-    // Books saved as a guest, in this browser: into the account, then off the browser.
-    const guest = readGuestWishlist();
-    if (guest.length) {
+    // Books saved as a guest, in this browser: into the account, then off the browser. Only those sent are cleared:
+    // a heart pressed meanwhile (kept in the browser while this loads) goes in on the next round.
+    for (let round = 0; round < 3; round++) {
+      const guest = readGuestWishlist();
+      if (!guest.length) break;
       const merged = await accountSend('POST', 'wishlist/merge', { slugs: guest });
-      if (merged.ok) {
-        writeGuestWishlist([]);
-        ({ customer, wishlist } = await session());
-        if (!customer) return set(signedOut());
-      }
+      if (!merged.ok) break;
+      writeGuestWishlist(notMerged(readGuestWishlist(), guest));
+      ({ customer, wishlist } = await session());
+      if (!customer) return set(signedOut());
     }
     set({ status: 'signed-in', profile: customer, wishlist: new Set(wishlist) });
   } catch {
-    // The API can't be reached: shown as signed out, and asked again on the next page load.
-    set(signedOut());
+    // The API can't be reached: not known who is signed in (an account's page keeps what it was rendered with).
+    // Hearts keep books in this browser meanwhile; it is asked again on the next page load.
+    set({ status: 'loading', profile: null, wishlist: new Set(readGuestWishlist()) });
   }
 }
 
@@ -105,4 +107,17 @@ export async function setWishlisted(slug: string, on: boolean): Promise<Wishlist
   if (state.wishlist === wishlist) set(before);
   if (res.status === 401) void refreshAccount();
   return { ok: false, message: res.message };
+}
+
+/**
+ * The guest wishlist page's books that the shop still shows: hidden or removed ones drop off the browser's list, so
+ * they stop counting. Nothing changes for a signed-in customer.
+ */
+export function keepShownOnly(shown: string[]) {
+  if (state.status === 'signed-in') return;
+  const list = readGuestWishlist();
+  const kept = stillShown(list, shown);
+  if (kept.length === list.length) return;
+  writeGuestWishlist(kept);
+  set({ ...state, profile: null, wishlist: new Set(kept) } as AccountState);
 }

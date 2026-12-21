@@ -2,11 +2,11 @@
 
 import type { WorkCard } from '@rp/shared/catalog';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { inStockEditions, wishlistShareText } from '@/lib/account';
 import { addCopies } from '@/lib/cart';
-import { useAccount } from '@/lib/use-account';
+import { keepShownOnly, useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { showToast } from '../toast';
 
@@ -91,4 +91,10 @@ export function WishlistEmptied() {
       Your wishlist is empty. Tap the heart on any book to keep it here.
     </p>
   );
+}
+
+/** On a guest's wishlist page: books the shop no longer shows drop off this browser's list, so they stop counting. */
+export function KeepShownOnly({ slugs }: { slugs: string[] }) {
+  useEffect(() => keepShownOnly(slugs), [slugs]);
+  return null;
 }

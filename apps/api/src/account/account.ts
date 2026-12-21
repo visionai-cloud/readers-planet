@@ -224,7 +224,13 @@ export async function mergeWishlist(db: PrismaClient, userId: string, slugs: str
       .map((slug) => bySlug.get(slug))
       .filter((id): id is string => !!id && !have.has(id))
       .slice(0, Math.max(0, room));
-    if (add.length) await tx.wishlistItem.createMany({ data: add.map((workId) => ({ userId, workId })) });
+    // The guest's order (newest first) kept: each a millisecond older than the one before.
+    const now = Date.now();
+    if (add.length) {
+      await tx.wishlistItem.createMany({
+        data: add.map((workId, i) => ({ userId, workId, createdAt: new Date(now - i) })),
+      });
+    }
     return { added: add.length };
   });
 }

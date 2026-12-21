@@ -11,14 +11,14 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { removeFromCart, setQuantity } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { bookHref } from '@/lib/routes';
-import { stockStatus } from '@/lib/stock';
+import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
 import { orderBlocked } from '@/lib/checkout-client';
 import { useQuote } from './use-quote';
 
-const DOT = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' } as const;
+const DOT = STOCK_DOT;
 
 /** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
 export function CartView() {

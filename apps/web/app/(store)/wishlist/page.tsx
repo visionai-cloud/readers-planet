@@ -2,15 +2,9 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import {
-  WishlistActions,
-  WishlistEmptied,
-  WishlistHeading,
-  WishlistItem,
-} from '@/components/store/account/wishlist-parts';
-import { BookCard } from '@/components/store/book-card';
+import { KeepShownOnly, WishlistActions, WishlistHeading } from '@/components/store/account/wishlist-parts';
+import { WishlistGrid } from '@/components/store/account/wishlist-grid';
 import { buttonVariants } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { currentCustomer } from '@/lib/account-server';
 import { getCards } from '@/lib/api';
 import { GUEST_WISHLIST_COOKIE, parseGuestWishlist } from '@/lib/guest-wishlist';
@@ -56,30 +50,8 @@ export default async function WishlistPage() {
           </Link>
         </div>
       </section>
-      {items.length === 0 ? (
-        <Empty className="border border-line bg-surface py-12">
-          <EmptyHeader>
-            <EmptyTitle className="text-lg font-bold">Your wishlist is empty</EmptyTitle>
-            <EmptyDescription>Tap the heart on any book to keep it here for later.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Link href="/books" className={buttonVariants()}>
-              Browse books
-            </Link>
-          </EmptyContent>
-        </Empty>
-      ) : (
-        <>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] lg:gap-x-6 lg:gap-y-9">
-            {items.map((book, i) => (
-              <WishlistItem key={book.slug} slug={book.slug}>
-                <BookCard book={book} eager={i < 4} />
-              </WishlistItem>
-            ))}
-          </ul>
-          <WishlistEmptied />
-        </>
-      )}
+      <KeepShownOnly slugs={items.map((b) => b.slug)} />
+      <WishlistGrid items={items} />
     </div>
   );
 }

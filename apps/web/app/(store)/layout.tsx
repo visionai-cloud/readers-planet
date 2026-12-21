@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/store/site-footer';
 import { PhoneChrome } from '@/components/store/phone-chrome';
 import { SiteHeader, StoreStrip } from '@/components/store/site-header';
+import { QuickViewHost } from '@/components/store/quick-view';
 import { Toaster } from '@/components/store/toast';
 import { WhatsAppButton } from '@/components/store/whatsapp-button';
 import { getNavCategories, getPaymentMethods, getPrintOffer, getStoreContent } from '@/lib/api';
@@ -42,6 +43,7 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       />
       {whatsapp && <WhatsAppButton number={whatsapp} />}
       <Toaster />
+      <QuickViewHost />
     </>
   );
 }

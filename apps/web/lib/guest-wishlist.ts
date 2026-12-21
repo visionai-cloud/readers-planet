@@ -21,6 +21,12 @@ export function toggleGuestWishlist(list: string[], slug: string, on: boolean): 
   return { list: [slug, ...list], full: false };
 }
 
+/** What stays in the browser after `merged` went into the account: a book saved meanwhile waits for the next merge. */
+export const notMerged = (list: string[], merged: string[]) => list.filter((s) => !merged.includes(s));
+
+/** The books the shop still shows (`shown`), in the list's order: hidden or removed ones drop off. */
+export const stillShown = (list: string[], shown: string[]) => list.filter((s) => shown.includes(s));
+
 /** The Set-Cookie value (for document.cookie) keeping `list` for a year, or clearing the cookie when it is empty. */
 export function guestWishlistCookie(list: string[], secure: boolean): string {
   const value = list.length ? `${list.join('.')}; Path=/; Max-Age=${YEAR}` : '; Path=/; Max-Age=0';

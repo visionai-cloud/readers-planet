@@ -3,101 +3,121 @@
 import { formatPKR } from '@rp/shared';
 import type { WorkDetail } from '@rp/shared/catalog';
 import { ratingLabel } from '@rp/shared/content';
-import { MAX_CART_LINES, MAX_QUANTITY } from '@rp/shared/cart';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { editionHref } from '@/lib/book';
-import { tryAddToCart } from '@/lib/cart';
 import { quickChoices } from '@/lib/quick-view';
-import { stockStatus, type StockTone } from '@/lib/stock';
+import { bookHref } from '@/lib/routes';
+import { STOCK_DOT, stockStatus } from '@/lib/stock';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
-import { showToast } from './toast';
+import { addWithToast, CARD_ACTION } from './card-action';
 import { WishlistButton } from './wishlist-button';
 
-const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
-const ACTION = { in_stock: 'Add to cart', on_order: 'Order now', preorder: 'Pre-order' } as const;
-
 type Loaded = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; work: WorkDetail };
+type Target = { slug: string; title: string; author: string | undefined; editionId: string };
+
+// One Quick view for the whole page (in the store layout), opened by any card's button: a page of 48 cards carries one
+// dialog, not 48. Books already opened are kept for this page's life, so opening one again doesn't fetch it again.
+let target: Target | null = null;
+const listeners = new Set<() => void>();
+const loadedWorks = new Map<string, WorkDetail>();
+const setTarget = (next: Target | null) => {
+  target = next;
+  for (const l of listeners) l();
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/**
+ * A card's Quick view button (design: BookCard.dc.html): on its cover, shown on hover or keyboard focus, and only
+ * where there is a mouse or trackpad (on a touch screen it would be an invisible target over the cover).
+ */
+export function QuickViewButton({ className, ...book }: Target & { className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={() => setTarget(book)}
+      className={cn(
+        'absolute inset-x-[22px] bottom-3 hidden h-[38px] items-center justify-center rounded-lg bg-ink/90 text-sm font-semibold text-paper opacity-0 transition-opacity duration-120 group-hover:opacity-100 focus-visible:opacity-100 lg:pointer-fine:flex motion-reduce:transition-none',
+        className,
+      )}
+    >
+      Quick view<span className="sr-only"> of {book.title}</span>
+    </button>
+  );
+}
 
 /**
  * Quick view (design: QuickView.dc.html): the book's cover, price, editions, stock and Add to cart in a dialog over
- * the list, with the way to its full page. Desktop: a button on the card's cover, shown on hover or keyboard focus.
- * The book's details load when it opens.
+ * the list, with the way to its full page. Mounted once, in the store layout; its details load when it opens.
  */
-export function QuickView({
-  slug,
-  title,
-  author,
-  editionId,
-  className,
-}: {
-  slug: string;
-  title: string;
-  author: string | undefined;
-  editionId: string;
-  className?: string;
-}) {
-  const [open, setOpen] = useState(false);
+export function QuickViewHost() {
+  const open = useSyncExternalStore(
+    subscribe,
+    () => target,
+    () => null,
+  );
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
 
-  const load = async () => {
+  useEffect(() => {
+    if (!open) return;
+    const known = loadedWorks.get(open.slug);
+    if (known) return setLoaded({ state: 'ready', work: known });
     setLoaded({ state: 'loading' });
-    try {
-      const res = await fetch(`/api/v1/works/${encodeURIComponent(slug)}`, { headers: { accept: 'application/json' } });
-      if (!res.ok) throw new Error(String(res.status));
-      setLoaded({ state: 'ready', work: (await res.json()) as WorkDetail });
-    } catch {
-      setLoaded({ state: 'failed' });
-    }
-  };
+    const controller = new AbortController();
+    fetch(`/api/v1/works/${encodeURIComponent(open.slug)}`, {
+      headers: { accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        const work = (await res.json()) as WorkDetail;
+        loadedWorks.set(open.slug, work);
+        setLoaded({ state: 'ready', work });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoaded({ state: 'failed' });
+      });
+    return () => controller.abort();
+  }, [open]);
 
+  const close = () => setTarget(null);
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          void load();
-        }}
-        className={cn(
-          'absolute inset-x-[22px] bottom-3 hidden h-[38px] items-center justify-center rounded-lg bg-ink/90 text-sm font-semibold text-paper opacity-0 transition-opacity duration-120 group-hover:opacity-100 focus-visible:opacity-100 lg:flex motion-reduce:transition-none',
-          className,
-        )}
-      >
-        Quick view<span className="sr-only"> of {title}</span>
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={!!open} onOpenChange={(o) => !o && close()}>
+      {open && (
         <DialogContent className="max-w-[900px] md:grid md:grid-cols-[minmax(0,392px)_1fr]">
-          {loaded.state === 'ready' ? (
-            <Details work={loaded.work} editionId={editionId} onAdded={() => setOpen(false)} />
+          {loaded.state === 'ready' && loaded.work.slug === open.slug ? (
+            <Details key={open.slug} work={loaded.work} editionId={open.editionId} onAdded={close} />
           ) : (
             <>
               <div aria-hidden className="hidden bg-soft md:block" />
               <div className="flex flex-col gap-3 p-6 pr-16 md:p-9 md:pr-20">
-                <DialogTitle className="text-[28px] leading-tight font-bold md:text-[32px]">{title}</DialogTitle>
-                {author && <p>by {author}</p>}
-                {loaded.state === 'loading' ? (
-                  <p role="status" className="text-ink-3">
-                    Loading…
-                  </p>
-                ) : (
+                <DialogTitle className="text-[28px] leading-tight font-bold md:text-[32px]">{open.title}</DialogTitle>
+                {open.author && <p>by {open.author}</p>}
+                {loaded.state === 'failed' ? (
                   <p role="alert" className="flex flex-col items-start gap-2 text-ink-2">
                     This book’s details couldn’t be loaded.
-                    <Link href={`/books/${encodeURIComponent(slug)}`} className="font-semibold text-ink underline">
+                    <Link href={bookHref(open.slug)} className="font-semibold text-ink underline">
                       Open its page
                     </Link>
+                  </p>
+                ) : (
+                  <p role="status" className="text-ink-3">
+                    Loading…
                   </p>
                 )}
               </div>
             </>
           )}
         </DialogContent>
-      </Dialog>
-    </>
+      )}
+    </Dialog>
   );
 }
 
@@ -108,30 +128,12 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
   const { update } = useCart();
   const author = work.contributors.find((c) => c.role === 'AUTHOR')?.name;
   const stock = stockStatus(chosen.availability);
-  const action = chosen.availability.canBuy ? ACTION[chosen.availability.state as keyof typeof ACTION] : undefined;
+  const action = chosen.availability.canBuy ? CARD_ACTION[chosen.availability.state] : undefined;
   const rating = work.rating && ratingLabel(work.rating);
   const { price } = chosen;
 
   const add = () => {
-    let outcome: ReturnType<typeof tryAddToCart>['outcome'] = 'added';
-    update((cart) => {
-      const result = tryAddToCart(cart, chosen.id);
-      outcome = result.outcome;
-      return result.cart;
-    });
-    if (outcome === 'added') {
-      showToast({ text: `${work.title} added`, done: true, action: { label: 'View cart', href: '/cart' } });
-      onAdded();
-    } else {
-      showToast({
-        text:
-          outcome === 'most-copies'
-            ? `You have ${MAX_QUANTITY} copies of ${work.title}, the most for one order.`
-            : `Your cart has ${MAX_CART_LINES} different books, the most for one order.`,
-        done: false,
-        action: { label: 'View cart', href: '/cart' },
-      });
-    }
+    if (addWithToast(update, chosen.id, work.title)) onAdded();
   };
 
   return (
@@ -204,7 +206,7 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
         )}
         <div className="flex flex-col gap-1 text-[15px]">
           <p className="flex items-center gap-2">
-            <span aria-hidden className={cn('size-2 rounded-full', DOT[stock.tone])} />
+            <span aria-hidden className={cn('size-2 rounded-full', STOCK_DOT[stock.tone])} />
             {stock.label}
           </p>
           <p className="text-ink-2">Cash on delivery available.</p>

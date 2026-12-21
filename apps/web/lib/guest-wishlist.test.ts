@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GUEST_WISHLIST_COOKIE, guestWishlistCookie, parseGuestWishlist, toggleGuestWishlist } from './guest-wishlist';
+import {
+  GUEST_WISHLIST_COOKIE,
+  guestWishlistCookie,
+  notMerged,
+  parseGuestWishlist,
+  stillShown,
+  toggleGuestWishlist,
+} from './guest-wishlist';
 
 describe('parseGuestWishlist', () => {
   it('reads the books in the cookie, newest first, once each, ignoring anything that isn’t a book address', () => {
@@ -34,5 +41,15 @@ describe('guestWishlistCookie', () => {
     );
     expect(guestWishlistCookie(['dune'], true)).toMatch(/; Secure$/);
     expect(guestWishlistCookie([], false)).toBe(`${GUEST_WISHLIST_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`);
+  });
+});
+
+describe('after signing in, and on the wishlist page', () => {
+  it('clears only the books taken into the account: one saved meanwhile stays, to be taken in next', () => {
+    expect(notMerged(['new-one', 'dune', 'ikigai'], ['dune', 'ikigai'])).toEqual(['new-one']);
+  });
+
+  it('keeps only books the shop still shows, in their order', () => {
+    expect(stillShown(['gone', 'dune', 'hidden', 'ikigai'], ['ikigai', 'dune'])).toEqual(['dune', 'ikigai']);
   });
 });

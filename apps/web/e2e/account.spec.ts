@@ -91,6 +91,14 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   await page.goto('/wishlist');
   await expect(page).toHaveURL('/account/wishlist');
 
+  // If the store can't tell who is signed in (a bad connection), the account's list stays as the page showed it.
+  await page.route('**/api/v1/session', (route) => route.abort('internetdisconnected'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await page.unroute('**/api/v1/session');
+  await page.reload();
+
   // Off the list from its own heart: the card goes, and the list says it's empty.
   await page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).click();
   await expect(page.getByText('Removed Atomic Habits from your wishlist')).toBeVisible();
@@ -99,6 +107,18 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   await page.reload();
   await expect(page.getByText('Your wishlist is empty')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a book the shop no longer shows drops off a guest’s wishlist', async ({ page, context }) => {
+  await context.addCookies([
+    { name: 'rp-wishlist', value: 'no-longer-sold.atomic-habits', url: 'http://localhost:3000' },
+  ]);
+  await page.goto('/wishlist');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await expect(page.getByRole('link', { name: 'Wishlist, 1 book' })).toBeVisible();
+  await expect
+    .poll(async () => (await context.cookies()).find((c) => c.name === 'rp-wishlist')?.value)
+    .toBe('atomic-habits');
 });
 
 test('signed in at checkout, the order shows in the account and the address is kept for next time', async ({
