@@ -1,7 +1,6 @@
 import { formatPakistaniMobile } from '@rp/shared';
 import type { CategoryNode } from '@rp/shared/catalog';
 import Link from 'next/link';
-import { navRow } from '@/lib/categories';
 import { PRINT_HREF, REQUEST_BOOK_HREF } from '@/lib/routes';
 import { WHATSAPP_GREETING, whatsappHref } from '@/lib/store';
 import { CartLink } from './cart-link';
@@ -63,7 +62,8 @@ export function SiteHeader({ categories, print }: { categories: CategoryNode[]; 
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-x-[26px] px-8 text-[15px] font-medium">
           <MegaMenu categories={categories} />
           <NavLinks
-            links={[...navRow(categories), ...(print ? [{ label: 'Print on demand', href: PRINT_HREF }] : [])]}
+            departments={categories.map((c) => ({ name: c.name, path: c.path }))}
+            links={print ? [{ label: 'Print on demand', href: PRINT_HREF }] : []}
           />
         </div>
       </nav>

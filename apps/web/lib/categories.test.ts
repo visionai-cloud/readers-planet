@@ -1,6 +1,6 @@
 import type { CategoryNode } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { allOf, browsableCategories, categoryCount, navRow, popularCategories } from './categories';
+import { allOf, bookCount, browsableCategories, categoryCount, navRow, popularCategories } from './categories';
 
 const node = (path: string, workCount: number, children: CategoryNode[] = []): CategoryNode => ({
   path,
@@ -69,11 +69,43 @@ describe('navRow', () => {
     ]);
   });
 
+  it('always shows the department the shopper is in, with its underline, on narrow screens too', () => {
+    // Fifth: shown on narrow screens in place of the fourth.
+    expect(navRow(depts, '/categories/children/ages-4-7').map((l) => [l.label, l.wideOnly])).toEqual([
+      ['Fiction', false],
+      ['Urdu books', false],
+      ['Non-fiction', false],
+      ['Islamic', true],
+      ['Children', false],
+      ['Young adult', true],
+    ]);
+    // Past the sixth: it takes the sixth's place.
+    expect(navRow(depts, '/categories/comics').map((l) => [l.label, l.wideOnly])).toEqual([
+      ['Fiction', false],
+      ['Urdu books', false],
+      ['Non-fiction', false],
+      ['Islamic', true],
+      ['Children', true],
+      ['Comics', false],
+    ]);
+    // Within the first four, or not in a category: as usual.
+    expect(navRow(depts, '/categories/islamic')).toEqual(navRow(depts));
+    expect(navRow(depts, '/books')).toEqual(navRow(depts));
+  });
+
   it('shows every department when there are only a few', () => {
     expect(navRow(depts.slice(0, 3)).map((l) => [l.label, l.wideOnly])).toEqual([
       ['Fiction', false],
       ['Urdu books', false],
       ['Non-fiction', false],
     ]);
+  });
+});
+
+describe('bookCount', () => {
+  it('counts books in words, with thousands grouped', () => {
+    expect(bookCount(1)).toBe('1 book');
+    expect(bookCount(0)).toBe('0 books');
+    expect(bookCount(1234)).toBe('1,234 books');
   });
 });

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { watchForErrors } from './errors';
 
 test('home page shows the shelves from the catalog, without errors, out of search engines', async ({ page }) => {
@@ -161,7 +161,7 @@ test('desktop: Browse categories opens the mega menu under the nav, not the phon
 
   // Tabbing on past its last link closes it.
   await trigger.press('Enter');
-  await menu.getByRole('link', { name: /^See all \d+ categories A–Z$/ }).focus();
+  await menu.getByRole('link', { name: 'Authors A–Z' }).focus();
   await page.keyboard.press('Tab');
   await expect(menu).toBeHidden();
 
@@ -170,6 +170,75 @@ test('desktop: Browse categories opens the mega menu under the nav, not the phon
   await menu.getByRole('link', { name: 'Pakistani writing in English' }).click();
   await expect(page).toHaveURL('/categories/fiction/pakistani-writing-in-english');
   await expect(menu).toBeHidden();
+});
+
+test.describe('desktop: the mega menu after review', () => {
+  test.skip(({ isMobile }) => isMobile, 'Desktop only');
+  const open = async (page: Page) => {
+    const trigger = page
+      .getByRole('navigation', { name: 'Categories' })
+      .getByRole('button', { name: 'Browse categories' });
+    await trigger.click();
+    return { trigger, menu: page.getByRole('region', { name: 'Browse categories' }) };
+  };
+
+  test('a link to the page already open still closes it', async ({ page }) => {
+    await page.goto('/categories');
+    const { menu } = await open(page);
+    await menu.getByRole('link', { name: /^See all \d+ categories A–Z$/ }).click();
+    await expect(menu).toBeHidden();
+  });
+
+  test('it links to the authors', async ({ page }) => {
+    await page.goto('/');
+    const { menu } = await open(page);
+    await menu.getByRole('link', { name: 'Authors A–Z' }).click();
+    await expect(page).toHaveURL('/authors');
+  });
+
+  test('tabbing back from the shelves keeps the department chosen', async ({ page }) => {
+    await page.goto('/');
+    const { menu } = await open(page);
+    await menu.getByRole('button', { name: /^Urdu books/ }).press('Enter');
+    const heading = menu.getByRole('link', { name: 'Urdu books', exact: true });
+    await expect(heading).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(heading).toBeVisible();
+    await expect(menu.getByRole('button', { name: /^Urdu books/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('crossing other departments on the way to the shelves doesn’t switch', async ({ page }) => {
+    await page.goto('/');
+    const { menu } = await open(page);
+    const fiction = menu.getByRole('button', { name: /^Fiction/ });
+    await expect(fiction).toHaveAttribute('aria-current', 'true');
+    // From Fiction, quickly down across the rows below it and right, into the shelves.
+    const from = (await fiction.boundingBox())!;
+    const last = (await menu
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('button') })
+      .last()
+      .boundingBox())!;
+    await page.mouse.move(from.x + 40, from.y + from.height / 2);
+    await page.mouse.move(from.x + from.width + 120, last.y + last.height / 2, { steps: 6 });
+    await expect(menu.getByRole('link', { name: 'Fiction', exact: true })).toBeVisible();
+    await expect(fiction).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('scrolling the page closes it', async ({ page }) => {
+    await page.goto('/');
+    const { menu } = await open(page);
+    await page.mouse.move(700, 850);
+    await page.mouse.wheel(0, 600);
+    await expect(menu).toBeHidden();
+  });
+});
+
+test('phones: the shelves inside each shelf on All categories are big enough to tap', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones only');
+  await page.goto('/categories');
+  const box = (await page.getByRole('link', { name: 'Habits and productivity' }).boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
 });
 
 test('desktop: before its script runs, Browse categories leads to every category', async ({ browser, isMobile }) => {

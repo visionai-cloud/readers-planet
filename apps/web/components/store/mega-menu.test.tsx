@@ -33,6 +33,8 @@ describe('Shelves', () => {
       ['Self-help', '/categories/non-fiction/self-help'],
       ['History', '/categories/non-fiction/history'],
       ['See all 3 categories A–Z', '/categories'],
+      // Desktop's way to the authors.
+      ['Authors A–Z', '/authors'],
     ]);
     expect(html).toContain('3 books');
     expect(html).toContain('1 book<');
@@ -48,7 +50,7 @@ describe('Shelves', () => {
         total={8}
       />,
     );
-    const shown = links(html).slice(2, -1);
+    const shown = links(html).slice(2, -2);
     expect(shown).toEqual([
       ['History', '/categories/non-fiction/history'],
       ['Subcontinent', '/categories/non-fiction/history/subcontinent'],
@@ -61,6 +63,23 @@ describe('Shelves', () => {
     ]);
     expect(html).not.toContain('Mughals');
     expect(html).not.toContain('6 books');
+  });
+
+  it('names each View all after its shelf, keeping proper nouns’ capitals', () => {
+    const html = renderToStaticMarkup(
+      <Shelves
+        dept={node('fiction', 'Fiction', 2, [
+          node('fiction/pakistani-writing-in-english', 'Pakistani writing in English', 2, [
+            node('fiction/pakistani-writing-in-english/novels', 'Novels', 2),
+          ]),
+        ])}
+        total={3}
+      />,
+    );
+    expect(links(html)).toContainEqual([
+      'View all Pakistani writing in English',
+      '/categories/fiction/pakistani-writing-in-english',
+    ]);
   });
 
   it('gives a department with no shelves its book count', () => {
