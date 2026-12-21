@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getWorks, orNotFound } from '@/lib/api';
+import { getListingWorks, orNotFound } from '@/lib/api';
 import { listingQuery, readListing, type SearchParams } from '@/lib/listing';
 
 type Props = { searchParams: Promise<SearchParams> };
@@ -34,7 +34,7 @@ export default async function SearchPage({ searchParams }: Props) {
     );
   }
 
-  const data = await orNotFound(getWorks(listingQuery(listing)));
+  const data = await orNotFound(getListingWorks(listingQuery(listing), listing.upto));
 
   return (
     <ListingView

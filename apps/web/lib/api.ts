@@ -100,6 +100,24 @@ const getWorksAt = cache((path: string) => apiGet<WorkListResponse>(path));
 export const getWorks = (q: WorksQuery) => getWorksAt(worksPath(q));
 
 /**
+ * A listing's books: its page, or with phones' Show more books (`upto`) pages 1 to N together. Page 1 comes first
+ * (with the filter counts and how many pages there are); the rest follow at once, without counts, to the last there is.
+ */
+export async function getListingWorks(
+  q: WorksQuery,
+  upto: number | undefined,
+  fetchPage: (q: WorksQuery) => Promise<WorkListResponse> = getWorks,
+): Promise<WorkListResponse> {
+  const first = await fetchPage(q);
+  if (!upto || upto < 2) return first;
+  const last = Math.min(upto, first.pageCount ?? 1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, last - 1) }, (_, i) => fetchPage({ ...q, page: i + 2, facets: false })),
+  );
+  return { ...first, items: [...first.items, ...rest.flatMap((r) => r.items)] };
+}
+
+/**
  * For optional parts of a page: an API failure is logged and gives null, so the rest of the page still renders.
  * Next's own control-flow errors (connection() during `next build`, notFound()…) are rethrown, never swallowed.
  */

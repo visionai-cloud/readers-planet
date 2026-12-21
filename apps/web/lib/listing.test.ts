@@ -9,6 +9,7 @@ import {
   pageItems,
   readListing,
   withoutValue,
+  shownSoFar,
 } from './listing';
 
 describe('readListing', () => {
@@ -262,5 +263,37 @@ describe('search text outside the search page', () => {
       alternates: { canonical: 'https://readersplanet.pk/books' },
       robots: { index: false },
     });
+  });
+});
+
+describe('Show more books (upto)', () => {
+  it('reads pages 1 to N together, from 2 to 10, and starts from page 1', () => {
+    expect(readListing({ upto: '3' }).upto).toBe(3);
+    expect(readListing({ upto: '3', page: '5' })).toMatchObject({ upto: 3, page: 1 });
+    for (const bad of ['1', '11', 'x', '-2']) expect(readListing({ upto: bad }).upto, bad).toBeUndefined();
+  });
+
+  it('keeps it in links, after the filters', () => {
+    expect(listingHref('/books', readListing({ upto: '2', language: 'ur' }))).toBe('/books?language=ur&upto=2');
+  });
+
+  it('is a variant for search engines: the plain listing is canonical, and it stays out of results', () => {
+    const meta = listingMetadata('https://rp.pk', {
+      title: 'Fiction',
+      description: '',
+      path: '/categories/fiction',
+      listing: readListing({ upto: '3' }),
+      allowIndexing: true,
+    });
+    expect(meta.alternates?.canonical).toBe('https://rp.pk/categories/fiction');
+    expect(meta.robots).toEqual({ index: false, follow: true });
+  });
+
+  it('says how far through the list a phone has got', () => {
+    expect(shownSoFar(readListing({ upto: '2' }), 24 * 2, 100)).toEqual({ shown: 48, next: 3, more: true });
+    expect(shownSoFar(readListing({}), 24, 30)).toEqual({ shown: 24, next: 2, more: true });
+    expect(shownSoFar(readListing({ upto: '2' }), 30, 30)).toEqual({ shown: 30, next: 3, more: false });
+    // Past ten pages, phones go on with numbered pages.
+    expect(shownSoFar(readListing({ upto: '10' }), 240, 500).more).toBe(false);
   });
 });

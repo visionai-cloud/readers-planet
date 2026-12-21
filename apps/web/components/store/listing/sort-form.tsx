@@ -9,8 +9,21 @@ const SORTS = [
   ['title', 'Title A–Z'],
 ] as const;
 
-/** The sort menu. It carries the current filters as hidden fields, and applies as soon as a sort is picked. */
-export function SortForm({ action, listing, id }: { action: string; listing: Listing; id: string }) {
+/**
+ * The sort menu. It carries the current filters as hidden fields, and applies as soon as a sort is picked. `prefixed`
+ * (phones, design: m-category.html): each choice reads "Sort: …", since the label isn't shown.
+ */
+export function SortForm({
+  action,
+  listing,
+  id,
+  prefixed = false,
+}: {
+  action: string;
+  listing: Listing;
+  id: string;
+  prefixed?: boolean;
+}) {
   // Every filter rides along, from the same serialization as links; the select supplies the sort.
   const { sort: _, ...hidden } = listingParams(listing);
   return (
@@ -33,7 +46,7 @@ export function SortForm({ action, listing, id }: { action: string; listing: Lis
       >
         {(listing.q ? [['relevance', 'Most relevant'] as const, ...SORTS] : SORTS).map(([value, label]) => (
           <option key={value} value={value}>
-            {label}
+            {prefixed ? `Sort: ${label}` : label}
           </option>
         ))}
       </select>

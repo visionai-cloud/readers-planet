@@ -9,6 +9,8 @@ import { queryString, type ListingFilter } from './routes';
 // or an edited URL still shows books.
 
 export const PAGE_SIZE = 24;
+/** Phones' "Show more books" shows pages 1 to N together, up to this many; past it, numbered pages go on. */
+export const MAX_UPTO = 10;
 /** The API serves pages 1–500. */
 const MAX_PAGE = 500;
 /** The API accepts up to 20 values per filter. */
@@ -35,6 +37,8 @@ export interface Listing {
   /** Only books on sale. */
   sale?: true;
   page: number;
+  /** Phones' "Show more books": pages 1 to `upto` together (2 to MAX_UPTO); `page` is then 1. */
+  upto?: number;
 }
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -77,6 +81,11 @@ export function readListing(sp: SearchParams, { search = false } = {}): Listing 
   if (sort !== defaultSort && sort !== 'relevance' && isOneOf(LIST_SORTS)(sort)) listing.sort = sort as ListingSort;
   const page = one(sp.page);
   if (/^\d+$/.test(page) && Number(page) >= 1 && Number(page) <= MAX_PAGE) listing.page = Number(page);
+  const upto = one(sp.upto);
+  if (/^\d+$/.test(upto) && Number(upto) >= 2 && Number(upto) <= MAX_UPTO) {
+    listing.upto = Number(upto);
+    listing.page = 1;
+  }
 
   let [min, max] = [price(sp.priceMin), price(sp.priceMax)];
   if (min != null && max != null && min > max) [min, max] = [max, min];
@@ -88,7 +97,8 @@ export function readListing(sp: SearchParams, { search = false } = {}): Listing 
 
 /** The API query for one page of the listing, with filter counts. */
 export function listingQuery(l: Listing, category?: string): WorksQuery {
-  return { ...(category ? { category } : {}), ...l, pageSize: PAGE_SIZE, facets: true };
+  const { upto: _upto, ...query } = l;
+  return { ...(category ? { category } : {}), ...query, pageSize: PAGE_SIZE, facets: true };
 }
 
 const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisaToRupees(paisa));
@@ -113,7 +123,16 @@ export function listingParams(l: Listing): Record<string, string | undefined> {
 
 /** The listing's URL: only what is set, page 1 left out. */
 export const listingHref = (base: string, l: Listing) =>
-  base + queryString({ ...listingParams(l), page: l.page > 1 ? l.page : undefined });
+  base + queryString({ ...listingParams(l), page: l.page > 1 ? l.page : undefined, upto: l.upto });
+
+/**
+ * How far through the list a phone has got with Show more books: how many books show, the `upto` that shows the next
+ * page too, and whether there is more to show that way (past MAX_UPTO, numbered pages go on).
+ */
+export function shownSoFar(l: Listing, shown: number, total: number) {
+  const next = Math.max(l.upto ?? 1, l.page) + 1;
+  return { shown, next, more: shown < total && next <= MAX_UPTO };
+}
 
 /**
  * The URL a submitted filter or sort form leads to: its fields read like a URL and written back like a link, so
@@ -190,7 +209,7 @@ export function listingMetadata(
     allowIndexing,
   }: { title: string; description: string; path: string; listing: Listing; allowIndexing: boolean },
 ): Metadata {
-  const variant = hasFilters(listing) || listing.sort != null || listing.q != null;
+  const variant = hasFilters(listing) || listing.sort != null || listing.q != null || listing.upto != null;
   const canonical = new URL(variant ? path : listingHref(path, listing), origin);
   return {
     title,

@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   description: 'See where your Readers Planet order is: confirmed, with the courier, or delivered.',
 };
 
-export default function TrackPage() {
+type Props = { searchParams: Promise<{ number?: string | string[] }> };
+
+/** Tracking by order number and phone. `?number=` fills in the number (an order page's Track this order). */
+export default async function TrackPage({ searchParams }: Props) {
+  const raw = (await searchParams).number;
+  const number =
+    typeof raw === 'string' && /^(RP-?)?\d{1,10}$/i.test(raw.trim()) ? raw.trim().toUpperCase() : undefined;
   return (
     <>
       <BackBar title="Track your order" backHref="/" backLabel="the shop" />
@@ -16,7 +22,7 @@ export default function TrackPage() {
           <h1 className="font-serif text-3xl font-bold">Track your order</h1>
           <p className="text-ink-2">Enter your order number and the mobile number you ordered with.</p>
         </div>
-        <TrackForm />
+        <TrackForm number={number} />
       </div>
     </>
   );

@@ -12,7 +12,7 @@ import {
 import type { WorkCard } from '@rp/shared/catalog';
 import { workCards } from '../catalog/listing';
 import { visibleWork } from '../catalog/visibility';
-import { linkToken } from '../checkout/checkout';
+import { linkToken, orderByLink } from '../checkout/checkout';
 import { ApiProblem } from '../errors';
 
 // A signed-in customer's own things: profile, orders, saved addresses and wishlist. Every function takes the
@@ -89,6 +89,20 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
       coverPath: i.edition?.coverPath ?? null,
     })),
   }));
+}
+
+/**
+ * A guest order taken into the account, by whoever has its link (number and secret): ordering as a guest, then
+ * creating an account from the order page. An order already in another account stays there.
+ */
+export async function claimOrder(db: PrismaClient, userId: string, number: number, token: string) {
+  const id = await orderByLink(db, number, token);
+  if (!id) throw NOT_FOUND('Order');
+  const taken = await db.order.updateMany({ where: { id, OR: [{ userId: null }, { userId }] }, data: { userId } });
+  if (!taken.count) {
+    throw new ApiProblem(409, 'ORDER_IN_ANOTHER_ACCOUNT', 'This order is already in another account.');
+  }
+  return { number };
 }
 
 // ─── Addresses ──────────────────────────────────────────────────────────────────

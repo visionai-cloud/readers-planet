@@ -171,6 +171,29 @@ test('signed in at checkout, the order shows in the account and the address is k
   expect(errors).toEqual([]);
 });
 
+test('a guest who creates an account from the order page finds the order in it', async ({ page }) => {
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await page.getByLabel('Mobile number').fill(`03${String(run + 7).slice(-9)}`);
+  await page.getByLabel('Full name').fill('E2E account claimer');
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 9');
+  await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('Delivery to Lahore');
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+  const number = /\/orders\/(\d+)/.exec(page.url())![1];
+
+  await page.getByRole('link', { name: 'Create my account' }).click();
+  await createAccount(page, 'claim', 'E2E account claimer');
+  await expect(page.getByText(`Order RP-${number} is in your account`)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/orders/${number}\\?t=[^&]+$`));
+  await expect(page.getByRole('heading', { name: 'Save your details for next time?' })).toHaveCount(0);
+  await page.goto('/account');
+  await expect(page.getByRole('article', { name: `Order RP-${number}` })).toContainText('Atomic Habits');
+});
+
 test('a forgotten password is reset from the emailed link, and the old one stops working', async ({
   page,
   request,

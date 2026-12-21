@@ -503,6 +503,29 @@ describe('orders', () => {
       paymentMethod: 'COD',
     });
 
+  it('takes a guest order into the account with the order’s own link, once, and only for whoever has it', async () => {
+    const guest = browserFor(app);
+    const placed = (await order(guest)).json<{ number: number; token: string }>();
+    const b = await signedUpCustomer(app);
+    const claim = (who: Browser, token = placed.token) =>
+      who('POST', '/api/v1/account/orders/claim', { number: placed.number, token });
+
+    expect((await claim(b, 'x'.repeat(32))).statusCode).toBe(404);
+    expect((await browserFor(app)('POST', '/api/v1/account/orders/claim', placed)).statusCode).toBe(401);
+    const res = await claim(b);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ number: placed.number });
+    expect((await b('GET', '/api/v1/account/orders')).json<{ orders: AccountOrderSummary[] }>().orders).toHaveLength(1);
+    // Again: no change. Someone else with the link: refused, the order stays where it is.
+    expect((await claim(b)).statusCode).toBe(200);
+    const other = await signedUpCustomer(app);
+    const taken = await claim(other);
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json()).toMatchObject({ error: { code: 'ORDER_IN_ANOTHER_ACCOUNT' } });
+    const staff = await enrolledStaff(app, db);
+    expect((await claim(staff)).statusCode).toBe(401);
+  });
+
   it('lists a signed-in customer’s orders, each with the link to its own page', async () => {
     const b = await signedUpCustomer(app);
     const placed = await order(b);

@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { OrderProgress } from './order-progress';
 
 /** Find an order by its number and phone, and show where it is. */
-export function TrackForm() {
+export function TrackForm({ number }: { number?: string }) {
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -58,6 +58,7 @@ export function TrackForm() {
             id="number"
             error={errors.number}
             label="Order number"
+            defaultValue={number}
             placeholder="RP-10532"
             autoCapitalize="characters"
             spellCheck={false}

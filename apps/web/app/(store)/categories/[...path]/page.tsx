@@ -2,9 +2,9 @@ import { MAX_CATEGORY_LEVELS } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getWorks, orNotFound } from '@/lib/api';
+import { getListingWorks, orNotFound } from '@/lib/api';
 import { listingHref, listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
-import { categoryHref } from '@/lib/routes';
+import { CATEGORIES_HREF, categoryHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
 type Props = { params: Promise<{ path: string[] }>; searchParams: Promise<SearchParams> };
@@ -19,7 +19,7 @@ async function load({ params, searchParams }: Props) {
   const path = segments.join('/');
   const listing = readListing(await searchParams);
   // A category staff renamed or moved: its old address redirects to the new one for good, page and filters kept.
-  const data = await orNotFound(getWorks(listingQuery(listing, path)), (now) =>
+  const data = await orNotFound(getListingWorks(listingQuery(listing, path), listing.upto), (now) =>
     listingHref(categoryHref(now), listing),
   );
   if (!data.category) notFound();
@@ -55,6 +55,7 @@ export default async function CategoryPage(props: Props) {
         basePath={categoryHref(path)}
         title={category.name}
         topic={`I’m looking for a book in ${category.name}`}
+        seeAllHref={`${CATEGORIES_HREF}#${path.split('/')[0]}`}
         titleUr={category.nameUr}
         trail={trail}
         listing={listing}
