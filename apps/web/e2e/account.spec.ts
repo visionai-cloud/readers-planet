@@ -39,6 +39,23 @@ test('the account pages need signing in, and come back to the page asked for', a
   await expect(page.getByRole('link', { name: 'Your account, E2E account holder' })).toBeVisible();
 });
 
+test('a sign-out that doesn’t reach the shop says so, and stays signed in rather than pretend', async ({ page }) => {
+  await page.goto('/sign-in');
+  await createAccount(page, 'signout');
+  await expect(page).toHaveURL('/account');
+  await page.route('**/api/account/auth/sign-out', (route) => route.abort('internetdisconnected'));
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('navigation', { name: 'Your account' }).getByRole('alert')).toContainText(
+    'You’re still signed in',
+  );
+  await expect(page).toHaveURL('/account');
+
+  await page.unroute('**/api/account/auth/sign-out');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
+});
+
 test('a customer creates an account and keeps books on a wishlist', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto('/categories/non-fiction');

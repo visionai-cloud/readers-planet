@@ -25,10 +25,17 @@ export async function accountGet<T>(path: string, here: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Who is signed in (null for nobody), once per request: the account layout and its page share it. */
+/** Who is signed in (null for nobody), once per request: the account layout and its pages share one request. */
 export const currentCustomer = cache(async (): Promise<AccountProfile | null> => {
   const res = await accountFetch('');
   if (res.status === 401) return null;
   if (!res.ok) throw await apiErrorOf(res);
   return (await res.json()) as AccountProfile;
 });
+
+/** The signed-in customer for account page `here` (shared with the layout); signed out, to sign-in and back. */
+export async function customerFor(here: string): Promise<AccountProfile> {
+  const customer = await currentCustomer();
+  if (!customer) redirect(signInHref(here));
+  return customer;
+}

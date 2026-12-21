@@ -37,6 +37,15 @@ describe('accountAuth', () => {
     expect(res).toMatchObject({ ok: false, code: 'INVALID_EMAIL_OR_PASSWORD', status: 401 });
   });
 
+  it('gives the server’s own words for a sign-up it refuses (the form checks the same rules)', async () => {
+    const res = await accountAuth(
+      'sign-up/email',
+      {},
+      reply(400, { code: 'INVALID_SIGN_UP', message: 'Enter your name' }),
+    );
+    expect(res).toMatchObject({ ok: false, message: 'Enter your name.' });
+  });
+
   it('says when the shop can’t be reached', async () => {
     const down = vi.fn(async () => {
       throw new TypeError('offline');
@@ -90,5 +99,21 @@ describe('afterSignIn', () => {
     expect(afterSignIn('/\\evil.example')).toBe('/account');
     expect(afterSignIn('/sign-in?next=/x')).toBe('/account');
     expect(afterSignIn('/reset-password')).toBe('/account');
+  });
+
+  it('never leads off the store, however the address is disguised', () => {
+    // Browsers drop tabs and newlines from addresses: `/\t/evil.com` would become `//evil.com`.
+    for (const next of [
+      '/\t/evil.com',
+      '/\n/evil.com',
+      '/\r/evil.com',
+      '/%09/evil.com',
+      '\\evil.com',
+      '/\\/evil.com',
+    ]) {
+      expect(afterSignIn(next), JSON.stringify(next)).toBe(next === '/%09/evil.com' ? '/%09/evil.com' : '/account');
+    }
+    // The page asked for keeps its query and fragment.
+    expect(afterSignIn('/books?language=ur#top')).toBe('/books?language=ur#top');
   });
 });

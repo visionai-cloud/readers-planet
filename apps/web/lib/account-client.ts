@@ -40,12 +40,14 @@ export async function accountAuth<T = unknown>(
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(body),
     });
-    const data = (await res.json().catch(() => null)) as (T & { code?: string }) | null;
+    const data = (await res.json().catch(() => null)) as (T & { code?: string; message?: string }) | null;
     if (res.ok) return { ok: true, data: data as T };
     const code = data?.code ?? undefined;
+    // The API's sign-up check speaks in the form's own words (the same rules as the form).
+    const own = code === 'INVALID_SIGN_UP' && data?.message ? `${data.message}.` : null;
     return {
       ok: false,
-      message: accountAuthMessage(res.status, code ?? null),
+      message: own ?? accountAuthMessage(res.status, code ?? null),
       errors: {},
       status: res.status,
       ...(code ? { code } : {}),
@@ -93,12 +95,22 @@ export async function accountSend<T = unknown>(
   }
 }
 
+const HERE = 'https://store.invalid';
+
 /**
- * Where to go after signing in: `next` when it is a page of this store (a path, not another site or the sign-in
- * pages themselves), else the account.
+ * Where to go after signing in: `next` when it is a page of this store, else the account. The address is resolved as
+ * a browser would (which drops tabs and newlines, and reads `\\` as `/`), so `/\t/evil.com` can't lead off the store.
+ * The sign-in pages themselves lead to the account.
  */
 export function afterSignIn(next: string | null | undefined): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return '/account';
-  if (/^\/(sign-in|forgot-password|reset-password)(\/|\?|$)/.test(next)) return '/account';
-  return next;
+  if (!next?.startsWith('/')) return '/account';
+  let url: URL;
+  try {
+    url = new URL(next, HERE);
+  } catch {
+    return '/account';
+  }
+  if (url.origin !== HERE) return '/account';
+  if (/^\/(sign-in|forgot-password|reset-password)(\/|$)/.test(url.pathname)) return '/account';
+  return url.pathname + url.search + url.hash;
 }

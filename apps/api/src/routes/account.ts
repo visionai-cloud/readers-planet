@@ -1,6 +1,5 @@
 import type { PrismaClient } from '@rp/db';
 import { addressInputSchema, profilePatchSchema, type AddressInput, type ProfilePatch } from '@rp/shared/account';
-import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -18,10 +17,7 @@ import {
 } from '../account/account';
 import type { CategoryCache } from '../catalog/categories';
 import type { CustomerAuth } from '../customer-auth';
-
-const READS = new Set(['GET', 'HEAD']);
-const deny = (reply: FastifyReply, status: number, code: string, message: string) =>
-  reply.status(status).header('cache-control', 'no-store').send({ error: { code, message } });
+import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
 /**
  * The signed-in customer, or null: from the customer sign-in cookie (customer-auth.ts). A renewed session cookie is
@@ -29,12 +25,7 @@ const deny = (reply: FastifyReply, status: number, code: string, message: string
  */
 export function customerSession(auth: CustomerAuth) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const { headers, response: session } = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-      returnHeaders: true,
-    });
-    const renewed = headers.getSetCookie();
-    if (renewed.length > 0) reply.header('set-cookie', renewed);
+    const session = renewed(reply, await auth.api.getSession(sessionHeaders(request)));
     if (!session || session.user.role !== 'CUSTOMER') return null;
     return { id: session.user.id };
   };
@@ -42,12 +33,12 @@ export function customerSession(auth: CustomerAuth) {
 
 /** Every account route: a signed-in customer, and changes only from the store itself (not another site's form). */
 export function customerGuard(auth: CustomerAuth, siteUrl: string) {
-  const site = new URL(siteUrl).origin;
+  const allowed = fromSite(siteUrl);
   const whoIs = customerSession(auth);
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const customer = await whoIs(request, reply);
     if (!customer) return deny(reply, 401, 'UNAUTHENTICATED', 'Sign in to continue.');
-    if (!READS.has(request.method) && request.headers.origin !== site) {
+    if (!allowed(request)) {
       return deny(reply, 403, 'CROSS_SITE', 'Changes must come from the store itself.');
     }
     request.customer = customer;
@@ -68,9 +59,9 @@ export const accountRoutes: FastifyPluginAsync<{
   const me = (request: FastifyRequest) => request.customer!.id;
   const visibleIds = async () => (await categories.get()).visible.map((c) => c.id);
 
-  app.get('/', async (request) => accountProfile(db, me(request)));
+  app.get('/', async (request) => accountProfile(db, me(request), await visibleIds()));
   app.patch('/', { schema: { body: profilePatchSchema } }, async (request) =>
-    updateProfile(db, me(request), request.body as ProfilePatch),
+    updateProfile(db, me(request), request.body as ProfilePatch, await visibleIds()),
   );
 
   app.get('/orders', async (request) => ({ orders: await accountOrders(db, me(request), secret) }));
@@ -88,7 +79,7 @@ export const accountRoutes: FastifyPluginAsync<{
   });
 
   app.get('/wishlist', async (request) => ({ items: await wishlist(db, me(request), await visibleIds()) }));
-  app.get('/wishlist/slugs', async (request) => ({ slugs: await wishlistSlugs(db, me(request)) }));
+  app.get('/wishlist/slugs', async (request) => ({ slugs: await wishlistSlugs(db, me(request), await visibleIds()) }));
   app.put('/wishlist/:slug', { schema: { params: slugParams } }, async (request, reply) => {
     await addToWishlist(db, me(request), (request.params as { slug: string }).slug, await visibleIds());
     return reply.status(204).send();
@@ -105,13 +96,18 @@ export const accountRoutes: FastifyPluginAsync<{
  */
 export const sessionRoutes: FastifyPluginAsync<{
   db: PrismaClient;
+  categories: CategoryCache;
   whoIs: ReturnType<typeof customerSession>;
-}> = async (app, { db, whoIs }) => {
+}> = async (app, { db, categories, whoIs }) => {
   app.get('/session', async (request, reply) => {
     reply.header('cache-control', 'no-store');
     const customer = await whoIs(request, reply);
     if (!customer) return { customer: null, wishlist: [] };
-    const [profile, slugs] = await Promise.all([accountProfile(db, customer.id), wishlistSlugs(db, customer.id)]);
+    const visible = (await categories.get()).visible.map((c) => c.id);
+    const [profile, slugs] = await Promise.all([
+      accountProfile(db, customer.id, visible),
+      wishlistSlugs(db, customer.id, visible),
+    ]);
     return { customer: profile, wishlist: slugs };
   });
 };

@@ -19,16 +19,35 @@ import { ApiProblem } from '../errors';
 // customer's id from their session (routes/account.ts), never from the request.
 
 const NOT_FOUND = (what: string) => new ApiProblem(404, 'NOT_FOUND', `${what} not found`);
+type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
 
-export async function accountProfile(db: PrismaClient, userId: string): Promise<AccountProfile> {
-  const user = await db.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { name: true, email: true, phone: true, _count: { select: { wishlist: true } } },
-  });
-  return { name: user.name, email: user.email ?? '', phone: user.phone, wishlistCount: user._count.wishlist };
+/** One change at a time to a customer's addresses or wishlist, so their rules (one default, the limits) hold. */
+const lockCustomer = (tx: Tx, userId: string) =>
+  tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+
+/**
+ * The wishlist's books that shoppers can still see (categoryIds: the visible categories). A book staff hide stays on
+ * the list, uncounted, and comes back if they show it again.
+ */
+const visibleWishlist = (db: PrismaClient | Tx, userId: string, categoryIds: string[]) =>
+  db.$queryRaw<{ workId: string; slug: string }[]>`
+    SELECT w.id AS "workId", w.slug FROM "WishlistItem" i JOIN "Work" w ON w.id = i."workId"
+    WHERE i."userId" = ${userId}::uuid AND ${visibleWork('w', categoryIds)}`;
+
+export async function accountProfile(db: PrismaClient, userId: string, categoryIds: string[]): Promise<AccountProfile> {
+  const [user, wished] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true, phone: true } }),
+    visibleWishlist(db, userId, categoryIds),
+  ]);
+  return { name: user.name, email: user.email ?? '', phone: user.phone, wishlistCount: wished.length };
 }
 
-export async function updateProfile(db: PrismaClient, userId: string, patch: ProfilePatch): Promise<AccountProfile> {
+export async function updateProfile(
+  db: PrismaClient,
+  userId: string,
+  patch: ProfilePatch,
+  categoryIds: string[],
+): Promise<AccountProfile> {
   if (patch.phone) {
     const other = await db.user.findUnique({ where: { phone: patch.phone }, select: { id: true } });
     if (other && other.id !== userId) {
@@ -38,7 +57,7 @@ export async function updateProfile(db: PrismaClient, userId: string, patch: Pro
     }
   }
   await db.user.update({ where: { id: userId }, data: { name: patch.name, phone: patch.phone } });
-  return accountProfile(db, userId);
+  return accountProfile(db, userId, categoryIds);
 }
 
 /** The customer's orders, newest first (the latest 100), each with the link to its own page. */
@@ -98,8 +117,7 @@ export async function listAddresses(db: PrismaClient, userId: string): Promise<A
 /** A new address. The first one is the default whatever was asked; a new default replaces the old one. */
 export async function createAddress(db: PrismaClient, userId: string, input: AddressInput): Promise<AccountAddress> {
   return db.$transaction(async (tx) => {
-    // One at a time per customer, so the limit holds however many requests arrive at once.
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+    await lockCustomer(tx, userId);
     const count = await tx.address.count({ where: { userId } });
     if (count >= MAX_ADDRESSES) {
       throw new ApiProblem(
@@ -122,6 +140,7 @@ export async function updateAddress(
   input: AddressInput,
 ): Promise<AccountAddress> {
   return db.$transaction(async (tx) => {
+    await lockCustomer(tx, userId);
     const current = await tx.address.findFirst({ where: { id, userId }, select: { isDefault: true } });
     if (!current) throw NOT_FOUND('Address');
     const isDefault = current.isDefault || input.isDefault;
@@ -135,6 +154,7 @@ export async function updateAddress(
 /** Removes an address. If it was the default, the newest remaining one takes its place. */
 export async function deleteAddress(db: PrismaClient, userId: string, id: string): Promise<void> {
   await db.$transaction(async (tx) => {
+    await lockCustomer(tx, userId);
     const removed = await tx.address.findFirst({ where: { id, userId }, select: { isDefault: true } });
     if (!removed) throw NOT_FOUND('Address');
     await tx.address.delete({ where: { id } });
@@ -164,10 +184,9 @@ export async function wishlist(db: PrismaClient, userId: string, categoryIds: st
   );
 }
 
-/** Which books are on it (slugs), for the hearts on cards and book pages. */
-export async function wishlistSlugs(db: PrismaClient, userId: string): Promise<string[]> {
-  const rows = await db.wishlistItem.findMany({ where: { userId }, select: { work: { select: { slug: true } } } });
-  return rows.map((r) => r.work.slug);
+/** Which books shoppers can see are on it (slugs), for the hearts on cards and book pages. */
+export async function wishlistSlugs(db: PrismaClient, userId: string, categoryIds: string[]): Promise<string[]> {
+  return (await visibleWishlist(db, userId, categoryIds)).map((r) => r.slug);
 }
 
 /** Adds a book shoppers can see. Adding one already there changes nothing. */
@@ -176,10 +195,10 @@ export async function addToWishlist(db: PrismaClient, userId: string, slug: stri
     SELECT w.id FROM "Work" w WHERE w.slug = ${slug} AND ${visibleWork('w', categoryIds)}`;
   if (!work) throw NOT_FOUND('Book');
   await db.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+    await lockCustomer(tx, userId);
     const there = await tx.wishlistItem.findUnique({ where: { userId_workId: { userId, workId: work.id } } });
     if (there) return;
-    if ((await tx.wishlistItem.count({ where: { userId } })) >= MAX_WISHLIST) {
+    if ((await visibleWishlist(tx, userId, categoryIds)).length >= MAX_WISHLIST) {
       throw new ApiProblem(409, 'WISHLIST_FULL', `Your wishlist holds up to ${MAX_WISHLIST} books. Remove one first.`);
     }
     await tx.wishlistItem.create({ data: { userId, workId: work.id } });

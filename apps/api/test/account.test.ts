@@ -17,16 +17,27 @@ const db = createPrismaClient(inject('databaseUrl'));
 const outbox = join(mkdtempSync(join(tmpdir(), 'account-mail-')), 'outbox.jsonl');
 const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH, mailer: outboxMailer(outbox) });
 const noMail: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
+const slowMail: FastifyInstance = buildApp({
+  db,
+  logLevel: 'silent',
+  auth: TEST_AUTH,
+  mailer: { send: () => new Promise(() => {}) },
+});
+const failingMail: FastifyInstance = buildApp({
+  db,
+  logLevel: 'silent',
+  auth: TEST_AUTH,
+  mailer: { send: async () => Promise.reject(new Error('Resend is down')) },
+});
 afterAll(async () => {
-  await Promise.all([app.close(), noMail.close()]);
+  await Promise.all([app.close(), noMail.close(), slowMail.close(), failingMail.close()]);
   await db.$disconnect();
 });
 
 let editions: Awaited<ReturnType<typeof loadCatalogFixtures>>['editions'];
 beforeEach(async () => {
   ({ editions } = await loadCatalogFixtures(db));
-  app.categoryCache.invalidate();
-  noMail.categoryCache.invalidate();
+  for (const a of [app, noMail, slowMail, failingMail]) a.categoryCache.invalidate();
 });
 
 const mail = () =>
@@ -86,7 +97,36 @@ describe('customer sign-in', () => {
       name: 'Short',
     });
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toMatchObject({ code: 'PASSWORD_TOO_SHORT' });
+    expect(res.json()).toMatchObject({ code: 'INVALID_SIGN_UP', message: 'Use at least 8 characters' });
+  });
+
+  it('checks the name on the server too: an empty or very long one is refused', async () => {
+    for (const name of ['', '   ', 'x'.repeat(101)]) {
+      const res = await browserFor(app)('POST', '/api/account/auth/sign-up/email', {
+        email: `named-${name.length}@example.test`,
+        password: PASSWORD,
+        name,
+      });
+      expect(res.statusCode, JSON.stringify(name)).toBe(400);
+      expect(await db.user.findUnique({ where: { email: `named-${name.length}@example.test` } })).toBeNull();
+    }
+  });
+
+  it('counts customers’ wrong passwords apart from staff sign-in, so customers can’t lock staff out', async () => {
+    await createStaff(db, { email: 'office@example.test', name: 'Office', password: PASSWORD });
+    await signedUpCustomer(app, 'typo@example.test');
+    // One address (the shop's network): the customer gets their own limit, staff can still sign in.
+    const shared = browserFor(app);
+    for (let i = 0; i < 6; i++) {
+      await shared('POST', '/api/account/auth/sign-in/email', { email: 'typo@example.test', password: 'wrong one' });
+    }
+    const limited = await shared('POST', '/api/account/auth/sign-in/email', {
+      email: 'typo@example.test',
+      password: 'wrong one',
+    });
+    expect(limited.statusCode).toBe(429);
+    const staff = await shared('POST', '/api/auth/sign-in/email', { email: 'office@example.test', password: PASSWORD });
+    expect(staff.statusCode).toBe(200);
   });
 
   it('keeps staff and customers apart: each sign-in refuses the other’s accounts like a wrong password', async () => {
@@ -167,10 +207,12 @@ describe('customer sign-in', () => {
 });
 
 describe('password reset', () => {
-  const resetLink = (to: string) => {
-    const sent = mail().filter((m) => m.to === to);
-    const url = sent.at(-1)?.text.match(/https?:\/\/\S+/)?.[0];
-    if (!url) throw new Error(`No reset email to ${to}`);
+  const resetLink = async (to: string) => {
+    await expect.poll(() => mail().some((m) => m.to === to)).toBe(true);
+    const url = mail()
+      .filter((m) => m.to === to)
+      .at(-1)!
+      .text.match(/https?:\/\/\S+/)![0];
     return new URL(url);
   };
 
@@ -183,7 +225,7 @@ describe('password reset', () => {
     expect(asked.statusCode).toBe(200);
 
     // The emailed link goes through the API, which sends the browser to the store's reset page with the token.
-    const link = resetLink('forgetful@example.test');
+    const link = await resetLink('forgetful@example.test');
     expect(link.pathname).toMatch(/^\/api\/account\/auth\/reset-password\//);
     const opened = await browserFor(app)('GET', link.pathname + link.search);
     expect(opened.statusCode).toBe(302);
@@ -208,6 +250,45 @@ describe('password reset', () => {
       password: 'a brand new password',
     });
     expect(fresh.statusCode).toBe(200);
+  });
+
+  it('answers at once and the same way whether the email arrives, is slow or fails, so it reveals no accounts', async () => {
+    for (const a of [slowMail, failingMail]) {
+      await signedUpCustomer(a, `${a === slowMail ? 'slow' : 'failing'}@example.test`);
+      const started = Date.now();
+      const res = await browserFor(a)('POST', '/api/account/auth/request-password-reset', {
+        email: `${a === slowMail ? 'slow' : 'failing'}@example.test`,
+        redirectTo: `${SITE}/reset-password`,
+      });
+      const unknown = await browserFor(a)('POST', '/api/account/auth/request-password-reset', {
+        email: 'nobody-here@example.test',
+        redirectTo: `${SITE}/reset-password`,
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(unknown.json());
+      expect(Date.now() - started).toBeLessThan(3000);
+    }
+  });
+
+  it('a customer’s reset link doesn’t work through the staff sign-in (which signs no one out)', async () => {
+    const customer = await signedUpCustomer(app, 'crossover@example.test');
+    await browserFor(app)('POST', '/api/account/auth/request-password-reset', {
+      email: 'crossover@example.test',
+      redirectTo: `${SITE}/reset-password`,
+    });
+    const link = await resetLink('crossover@example.test');
+    const token = link.pathname.split('/').at(-1)!;
+    const staffSide = await browserFor(app)('POST', '/api/auth/reset-password', {
+      token,
+      newPassword: 'changed through the staff side',
+    });
+    expect(staffSide.statusCode).toBe(404);
+    expect((await customer('GET', '/api/v1/account')).statusCode).toBe(200);
+    const old = await browserFor(app)('POST', '/api/account/auth/sign-in/email', {
+      email: 'crossover@example.test',
+      password: PASSWORD,
+    });
+    expect(old.statusCode).toBe(200);
   });
 
   it('sends nothing to a staff address, and answers the same as for any address', async () => {
@@ -289,6 +370,25 @@ describe('addresses', () => {
     expect((await list(b)).map((a) => [a.label, a.isDefault])).toEqual([['Office', true]]);
   });
 
+  it('makes addresses the default at the same time without an error', async () => {
+    const b = await signedUpCustomer(app);
+    const ids: string[] = [];
+    for (const label of ['Home', 'Office', 'Other']) {
+      ids.push((await b('POST', '/api/v1/account/addresses', address({ label }))).json<AccountAddress>().id);
+    }
+    for (let round = 0; round < 8; round++) {
+      const results = await Promise.all([
+        b('PUT', `/api/v1/account/addresses/${ids[1]}`, address({ label: 'Office', isDefault: true })),
+        b('PUT', `/api/v1/account/addresses/${ids[2]}`, address({ label: 'Other', isDefault: true })),
+        b('DELETE', `/api/v1/account/addresses/${ids[0]}`),
+      ]);
+      expect(results.map((r) => r.statusCode).filter((c) => c >= 300 && c !== 404)).toEqual([]);
+      ids[0] = (await b('POST', '/api/v1/account/addresses', address({ label: 'Home' }))).json<AccountAddress>().id;
+    }
+    const mine = (await b('GET', '/api/v1/account/addresses')).json<{ addresses: AccountAddress[] }>().addresses;
+    expect(mine.filter((a) => a.isDefault)).toHaveLength(1);
+  });
+
   it('keeps each customer’s addresses their own', async () => {
     const a = await signedUpCustomer(app);
     const mine = (await a('POST', '/api/v1/account/addresses', address())).json<AccountAddress>();
@@ -339,6 +439,18 @@ describe('wishlist', () => {
     await b('PUT', '/api/v1/account/wishlist/the-thriller');
     await db.work.update({ where: { slug: 'the-thriller' }, data: { isActive: false } });
     expect(await items(b)).toEqual([]);
+  });
+
+  it('counts only books shoppers can still see', async () => {
+    const b = await signedUpCustomer(app);
+    await b('PUT', '/api/v1/account/wishlist/atomic-habits');
+    await b('PUT', '/api/v1/account/wishlist/the-thriller');
+    await db.work.update({ where: { slug: 'the-thriller' }, data: { isActive: false } });
+    expect((await b('GET', '/api/v1/account')).json<AccountProfile>().wishlistCount).toBe(1);
+    expect((await b('GET', '/api/v1/session')).json()).toMatchObject({
+      customer: { wishlistCount: 1 },
+      wishlist: ['atomic-habits'],
+    });
   });
 
   it('keeps each customer’s wishlist their own', async () => {

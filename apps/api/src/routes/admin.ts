@@ -1,4 +1,3 @@
-import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import type { PrismaClient } from '@rp/db';
 import type { Auth } from '../auth';
@@ -8,17 +7,13 @@ import { adminCatalogRoutes } from './admin-catalog';
 import { adminContentRoutes } from './admin-content';
 import { adminOrderRoutes } from './admin-orders';
 import { adminPrintRoutes } from './admin-print';
+import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
 export interface Staff {
   id: string;
   email: string;
   name: string;
 }
-
-const deny = (reply: FastifyReply, status: number, code: string, message: string) =>
-  reply.status(status).header('cache-control', 'no-store').send({ error: { code, message } });
-
-const READS = new Set(['GET', 'HEAD']);
 
 /**
  * The gate in front of every admin route, in this order (docs/API.md):
@@ -32,15 +27,9 @@ const READS = new Set(['GET', 'HEAD']);
  * A renewed session cookie (Better Auth extends a session in use every hour) is passed on to the browser.
  */
 export function staffGuard(auth: Auth, siteUrl: string) {
-  const site = new URL(siteUrl).origin;
+  const allowed = fromSite(siteUrl);
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    const { headers, response: session } = await auth.api.getSession({
-      headers: fromNodeHeaders(request.headers),
-      returnHeaders: true,
-    });
-    const renewed = headers.getSetCookie();
-    if (renewed.length > 0) reply.header('set-cookie', renewed);
-
+    const session = renewed(reply, await auth.api.getSession(sessionHeaders(request)));
     if (!session) return deny(reply, 401, 'UNAUTHENTICATED', 'Sign in to continue.');
     const { user } = session;
     if (user.role !== 'ADMIN') return deny(reply, 403, 'FORBIDDEN', 'This area is for staff.');
@@ -50,7 +39,7 @@ export function staffGuard(auth: Auth, siteUrl: string) {
     if (!session.session.twoFactorVerified) {
       return deny(reply, 403, 'SIGN_IN_AGAIN', 'Sign in again with your authenticator app code.');
     }
-    if (!READS.has(request.method) && request.headers.origin !== site) {
+    if (!allowed(request)) {
       return deny(reply, 403, 'CROSS_SITE', 'Changes must come from the admin itself.');
     }
     request.staff = { id: user.id, email: user.email, name: user.name };

@@ -26,10 +26,19 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
+  // Signed out only once the shop says so: on a shared phone, "signed out" while still signed in would be worse than
+  // an error.
   const signOut = async () => {
     setLeaving(true);
-    await accountAuth('sign-out', {});
+    setProblem(null);
+    const res = await accountAuth('sign-out', {});
+    if (!res.ok) {
+      setLeaving(false);
+      setProblem(`You’re still signed in. ${res.message}`);
+      return;
+    }
     await refreshAccount();
     router.replace('/');
     router.refresh();
@@ -62,6 +71,9 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
           </button>
         </li>
       </ul>
+      <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm font-semibold text-bad empty:hidden">
+        {problem}
+      </p>
     </nav>
   );
 }

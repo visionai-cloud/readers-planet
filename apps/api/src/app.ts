@@ -89,7 +89,13 @@ export function buildApp({
   const categories = categoryCache(db);
   app.decorate('categoryCache', categories);
   app.register(catalogRoutes, { prefix: '/api/v1', db, categories });
-  const customerAuth = createCustomerAuth(db, authSettings, mailer);
+  const customerAuth = createCustomerAuth(db, authSettings, mailer, (error) => {
+    app.log.error({ err: error }, 'password reset email not sent');
+    reportError?.(error instanceof Error ? error : new Error(String(error)), {
+      method: 'POST',
+      route: '/api/account/auth/request-password-reset',
+    });
+  });
   app.register(checkoutRoutes, {
     prefix: '/api/v1',
     db,
@@ -110,7 +116,7 @@ export function buildApp({
     path: '/account/auth/*',
   });
   app.decorate('requireCustomer', customerGuard(customerAuth, authSettings.siteUrl));
-  app.register(sessionRoutes, { prefix: '/api/v1', db, whoIs: customerSession(customerAuth) });
+  app.register(sessionRoutes, { prefix: '/api/v1', db, categories, whoIs: customerSession(customerAuth) });
   app.register(accountRoutes, { prefix: '/api/v1/account', db, categories, secret: authSettings.secret });
   app.decorate('requireStaff', staffGuard(auth, authSettings.siteUrl));
   app.register(adminRoutes, { prefix: '/api/v1/admin', db, covers, receipts, printFiles });
