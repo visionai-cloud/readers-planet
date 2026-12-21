@@ -142,6 +142,14 @@ export const editionInputSchema = z
  */
 export const editionPatchSchema = z.object(editionFields).partial().strict();
 
+/**
+ * PUT /api/v1/admin/catalog/editions/:id/stock, from the books list: the new count, and the count staff saw (`was`), so
+ * a copy an order took meanwhile isn't counted back in.
+ */
+export const editionStockSchema = z
+  .object({ stockQty: editionFields.stockQty, was: z.number().int().min(0).max(MAX_STOCK) })
+  .strict();
+
 /** POST /api/v1/admin/catalog/contributors */
 export const contributorInputSchema = z
   .object({ name: text(200), nameUr: optionalText(200), aliases: z.array(text(200)).max(20).optional() })
@@ -252,6 +260,7 @@ export type WorkPatch = z.infer<typeof workPatchSchema>;
 export type EditionInput = z.infer<typeof editionInputSchema>;
 export type EditionPatch = z.infer<typeof editionPatchSchema>;
 export type AdminWorksQuery = z.infer<typeof adminWorksQuerySchema>;
+export type EditionStock = z.infer<typeof editionStockSchema>;
 
 // Response shapes of the admin catalog API.
 
@@ -311,9 +320,14 @@ export interface AdminWorkSummary {
   titleUr: string | null;
   isActive: boolean;
   authors: { id: string; name: string }[];
+  /** The default edition's cover, or else the first edition's that has one. */
+  coverPath: string | null;
+  /** The primary category's names from the top (`['Non-fiction', 'Self-help']`); null without one. */
+  category: string[] | null;
   editions: Pick<
     AdminEdition,
     | 'id'
+    | 'publisher'
     | 'format'
     | 'languageCode'
     | 'isbn13'

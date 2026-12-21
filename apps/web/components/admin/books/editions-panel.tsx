@@ -31,18 +31,29 @@ const SUPPLY_LABELS: Record<Supply, string> = {
 
 type Editing = { edition?: AdminEdition } | null;
 
-/** A book's editions: each with its price, stock and state, and a side panel to add or edit one. */
-export function EditionsPanel({ work }: { work: AdminWork }) {
-  const [editing, setEditing] = useState<Editing>(null);
+/**
+ * A book's editions: each with its price, stock and state, and a side panel to add or edit one. `openEdition` (from
+ * the books list's Edit edition link) opens that edition's panel at once.
+ */
+export function EditionsPanel({ work, openEdition }: { work: AdminWork; openEdition?: string }) {
+  const [editing, setEditing] = useState<Editing>(() => {
+    const edition = work.editions.find((e) => e.id === openEdition);
+    return edition ? { edition } : null;
+  });
   const dirty = useRef(false);
   const open = (edition?: AdminEdition) => {
     dirty.current = false;
     setEditing({ edition });
   };
   // Esc, the backdrop and the close button ask first when the panel has unsaved changes.
+  const shut = () => {
+    setEditing(null);
+    // Reloading the editor after closing shouldn't open the panel again.
+    if (openEdition) window.history.replaceState(null, '', window.location.pathname);
+  };
   const close = () => {
     if (dirty.current && !window.confirm(DISCARD_QUESTION)) return;
-    setEditing(null);
+    shut();
   };
   const onDirtyChange = useCallback((d: boolean) => {
     dirty.current = d;
@@ -116,7 +127,7 @@ export function EditionsPanel({ work }: { work: AdminWork }) {
               key={editing.edition?.id ?? 'new'}
               work={work}
               edition={editing.edition}
-              onDone={() => setEditing(null)}
+              onDone={shut}
               onDirtyChange={onDirtyChange}
             />
           )}

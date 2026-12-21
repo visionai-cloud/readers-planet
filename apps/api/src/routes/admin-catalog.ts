@@ -10,6 +10,7 @@ import {
   directoryQuerySchema,
   editionInputSchema,
   editionPatchSchema,
+  editionStockSchema,
   lookupQuerySchema,
   MAX_COVER_BYTES,
   publisherInputSchema,
@@ -24,6 +25,7 @@ import {
   type DirectoryQuery,
   type EditionInput,
   type EditionPatch,
+  type EditionStock,
   type PublisherPatch,
   type WorkInput,
   type WorkPatch,
@@ -41,6 +43,7 @@ import {
   getAdminWork,
   notFound,
   listAdminWorks,
+  setEditionStock,
   updateEdition,
   updateWork,
 } from '../catalog/admin';
@@ -131,6 +134,21 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
     const edition = await updateEdition(db, (request.params as Id).id, request.body as EditionPatch);
     changed();
     return edition;
+  });
+
+  app.put('/editions/:id/stock', { schema: { params: idParams, body: editionStockSchema } }, async (request, reply) => {
+    const result = await setEditionStock(db, (request.params as Id).id, request.body as EditionStock);
+    if ('changed' in result) {
+      return reply.status(409).send({
+        error: {
+          code: 'STOCK_CHANGED',
+          message: `The stock changed to ${result.changed} meanwhile (an order may have taken a copy). Check it and set it again.`,
+          stockQty: result.changed,
+        },
+      });
+    }
+    changed();
+    return result.edition;
   });
 
   app.get('/contributors', { schema: { querystring: lookupQuerySchema } }, async (request) => ({

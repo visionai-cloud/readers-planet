@@ -1,18 +1,21 @@
 import type { AdminCategory, AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
 import { describe, expect, it } from 'vitest';
 import {
+  bookEditHref,
   booksApiPath,
   booksHref,
   categoryLabel,
   coverContentType,
   coverFileProblem,
   editionFieldErrors,
+  editionBadge,
   editionFromForm,
   editionState,
   editionToForm,
   fieldErrors,
   languageOptions,
   parseBooksQuery,
+  parseStock,
   workFromForm,
   workToForm,
 } from './admin-books';
@@ -95,6 +98,40 @@ describe('editionState', () => {
       tone: 'out',
     });
     expect(editionState(edition({ isActive: false }))).toEqual({ label: 'Hidden', tone: 'out' });
+  });
+});
+
+describe('editionBadge', () => {
+  it('names the state in a word or two for the list, beside the stock count it can leave out', () => {
+    expect(editionBadge(edition({ stockQty: 24 }))).toEqual({ label: 'In stock', tone: 'ok' });
+    expect(editionBadge(edition({ stockQty: 2 }))).toEqual({ label: 'Low', tone: 'warn' });
+    expect(editionBadge(edition({ stockQty: 0 }))).toEqual({ label: 'Out of stock', tone: 'bad' });
+    expect(editionBadge(edition({ stockQty: 0, supply: 'ON_ORDER' }))).toEqual({ label: 'On order', tone: 'info' });
+    expect(editionBadge(edition({ stockQty: 0, supply: 'PREORDER' }))).toEqual({ label: 'Pre-order', tone: 'info' });
+    expect(editionBadge(edition({ stockQty: 0, supply: 'OUT_OF_PRINT' }))).toEqual({
+      label: 'Out of print',
+      tone: 'neutral',
+    });
+    expect(editionBadge(edition({ stockQty: 9, isActive: false }))).toEqual({ label: 'Hidden', tone: 'neutral' });
+  });
+});
+
+describe('parseStock', () => {
+  it('takes a whole number of copies, spaces around it allowed', () => {
+    expect(parseStock('0')).toBe(0);
+    expect(parseStock(' 12 ')).toBe(12);
+    expect(parseStock('1000000')).toBe(1_000_000);
+  });
+
+  it('refuses anything else', () => {
+    for (const bad of ['', ' ', '-1', '1.5', '1e3', '12a', '1,000', '1000001']) expect(parseStock(bad)).toBeNull();
+  });
+});
+
+describe('bookEditHref', () => {
+  it('opens the book, or one of its editions straight away', () => {
+    expect(bookEditHref('w1')).toBe('/admin/books/w1');
+    expect(bookEditHref('w1', 'e 1')).toBe('/admin/books/w1?edition=e+1');
   });
 });
 

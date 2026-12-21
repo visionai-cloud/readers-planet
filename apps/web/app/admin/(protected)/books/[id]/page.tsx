@@ -6,9 +6,10 @@ import { EditionsPanel } from '@/components/admin/books/editions-panel';
 import { WorkFormView } from '@/components/admin/books/work-form';
 import { buttonVariants } from '@/components/ui/button';
 import { adminGet, adminGetById } from '@/lib/admin-session';
+import type { SearchParams } from '@/lib/listing';
 import { bookHref } from '@/lib/routes';
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> };
 
 /**
  * The book for the editor; the admin's 404 page when the id is unknown. Memoized per request, so the metadata and the
@@ -22,8 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Edit a book: its details, people and categories, then its editions. */
-export default async function EditBookPage({ params }: Props) {
-  const { id } = await params;
+export default async function EditBookPage({ params, searchParams }: Props) {
+  const [{ id }, { edition }] = await Promise.all([params, searchParams]);
   const [work, { categories }] = await Promise.all([
     load(id),
     adminGet<{ categories: AdminCategory[] }>('v1/admin/catalog/categories'),
@@ -54,7 +55,7 @@ export default async function EditBookPage({ params }: Props) {
           </a>
         )}
       </div>
-      <EditionsPanel work={work} />
+      <EditionsPanel work={work} openEdition={typeof edition === 'string' ? edition : undefined} />
       <WorkFormView work={work} categories={categories} />
     </div>
   );

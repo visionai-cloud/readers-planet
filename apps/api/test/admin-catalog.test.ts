@@ -379,3 +379,84 @@ describe('after the second look', () => {
     expect((await browserFor(app)('GET', `/api/v1/works/${work.slug}`)).statusCode).toBe(200);
   });
 });
+
+describe('the books list', () => {
+  it('shows each book’s cover, its category trail and each edition’s publisher', async () => {
+    const { work, edition: ed } = await bookWithEdition();
+    await db.edition.update({ where: { id: ed.id }, data: { coverPath: 'covers/atomic.webp' } });
+    const plain = (await newBook({ title: 'No Category', categories: undefined, contributors: [] })).json();
+    await staff(
+      'POST',
+      `${A}/works/${plain.id}/editions`,
+      edition({ titleAsPrinted: 'No Category', publisherId: null }),
+    );
+
+    const items = (await staff('GET', `${A}/works`)).json().items as {
+      id: string;
+      coverPath: string | null;
+      category: string[] | null;
+      editions: { publisher: { name: string } | null }[];
+    }[];
+    const listed = items.find((i) => i.id === work.id)!;
+    expect(listed).toMatchObject({ coverPath: 'covers/atomic.webp', category: ['Fiction', 'Classics'] });
+    expect(listed.editions[0]!.publisher).toEqual({ id: publisher.id, name: 'Sample Publisher' });
+    expect(items.find((i) => i.id === plain.id)).toMatchObject({ coverPath: null, category: null });
+    expect(items.find((i) => i.id === plain.id)!.editions[0]!.publisher).toBeNull();
+  });
+
+  it('shows the first category when none is marked primary, as the store does', async () => {
+    const { work } = await bookWithEdition();
+    await db.workCategory.updateMany({ where: { workId: work.id }, data: { isPrimary: false } });
+    const listed = (await staff('GET', `${A}/works`)).json().items.find((i: { id: string }) => i.id === work.id);
+    expect(listed.category).toEqual(['Fiction', 'Classics']);
+  });
+});
+
+describe('setting stock from the books list', () => {
+  const setStock = (who: Browser, id: string, body: object) => who('PUT', `${A}/editions/${id}/stock`, body);
+
+  it('is for staff only', async () => {
+    const { edition: ed } = await bookWithEdition();
+    expect((await setStock(browserFor(app), ed.id, { stockQty: 5, was: 12 })).statusCode).toBe(401);
+    const shopper = await signedUpCustomer(app);
+    expect((await setStock(shopper, ed.id, { stockQty: 5, was: 12 })).statusCode).toBe(401);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: ed.id } })).stockQty).toBe(12);
+  });
+
+  it('sets the count when it is still what staff saw', async () => {
+    const { edition: ed } = await bookWithEdition();
+    const res = await setStock(staff, ed.id, { stockQty: 5, was: 12 });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: ed.id, stockQty: 5 });
+    expect((await db.edition.findUniqueOrThrow({ where: { id: ed.id } })).stockQty).toBe(5);
+  });
+
+  it('refuses when the count changed meanwhile (an order took a copy), and says what it is now', async () => {
+    const { edition: ed } = await bookWithEdition();
+    await db.edition.update({ where: { id: ed.id }, data: { stockQty: 11 } });
+    const res = await setStock(staff, ed.id, { stockQty: 20, was: 12 });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toMatchObject({ code: 'STOCK_CHANGED', stockQty: 11 });
+    expect((await db.edition.findUniqueOrThrow({ where: { id: ed.id } })).stockQty).toBe(11);
+  });
+
+  it('checks the count, and knows only real editions', async () => {
+    const { edition: ed } = await bookWithEdition();
+    expect((await setStock(staff, ed.id, { stockQty: -1, was: 12 })).statusCode).toBe(400);
+    expect((await setStock(staff, ed.id, { stockQty: 1.5, was: 12 })).statusCode).toBe(400);
+    expect((await setStock(staff, ed.id, { stockQty: 3 })).statusCode).toBe(400);
+    const missing = '0190a8e2-0000-7000-8000-000000000000';
+    expect((await setStock(staff, missing, { stockQty: 3, was: 0 })).statusCode).toBe(404);
+  });
+
+  it('refuses changes sent from another site', async () => {
+    const { edition: ed } = await bookWithEdition();
+    const res = await staff(
+      'PUT',
+      `${A}/editions/${ed.id}/stock`,
+      { stockQty: 5, was: 12 },
+      { origin: 'https://evil.example' },
+    );
+    expect(res.statusCode).toBe(403);
+  });
+});

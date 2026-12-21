@@ -159,3 +159,13 @@ enter it, and never makes it up.
 
 - [ ] Compare the 30 desktop screens with the store at desktop width.
 - [ ] Compare the 18 admin screens with the admin.
+- [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
+  Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
+  edition" opening that edition, and "Showing N–M of T". Not built: bulk selection and its actions, the Category /
+  Language / Format / Publisher / Missing data filters, the Editions only and Bulk edit grid views, and the import box on
+  the list (import stays on its own page).
+- [x] Settings (admin settings.html): store details in the design's three-column card; a Payments table showing what
+  checkout offers now (cash on delivery from the delivery zones, bank transfer from the accounts; JazzCash and Easypaisa
+  waiting for merchant accounts; cards not in v1); print on demand's state with a link to its rates. Not built: tabs
+  (each part keeps its own page), WhatsApp and SMS messages (we send none yet), and staff roles (every staff account can
+  do everything today).

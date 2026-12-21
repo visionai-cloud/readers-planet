@@ -4,9 +4,10 @@ import { storeSettingsSchema, type StoreSettings } from '@rp/shared/content';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
-import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
+import { SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { SettingsCard } from './settings-card';
 
 type Form = Record<keyof StoreSettings, string>;
 
@@ -76,35 +77,31 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
   };
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="flex max-w-3xl flex-col gap-6">
-      <FormSection title="Contact" description="In the footer and at the end of each help page.">
-        <div className="grid gap-5 md:grid-cols-2">
+    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <SettingsCard title="Contact and business" note="In the footer, the help pages and at the foot of every page">
+        <div className="grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+          <TextField {...field('legalName')} label="Registered name" maxLength={200} />
+          <TextField {...field('ntn')} label="NTN" maxLength={40} />
+          <TextField {...field('supportEmail')} label="Support email" type="email" spellCheck={false} maxLength={200} />
+          <TextArea {...field('address')} label="Shop address" hint="For the Contact and Our shop pages." rows={2} />
           <TextField
             {...field('supportHours')}
             label="Hours you answer"
             hint="Like Mon–Sat, 10 am – 7 pm. The WhatsApp number is set on the server."
             maxLength={100}
           />
-          <TextField {...field('supportEmail')} label="Support email" type="email" spellCheck={false} maxLength={200} />
+          <TextField
+            {...field('returnDays')}
+            label="Days to return a book"
+            hint="The homepage shows “N-day returns” once this is set and the Returns page is published."
+            inputMode="numeric"
+            maxLength={2}
+          />
         </div>
-        <TextArea {...field('address')} label="Shop address" hint="For the Contact and Our shop pages." rows={3} />
-      </FormSection>
+      </SettingsCard>
 
-      <FormSection
-        title="Returns"
-        description="The homepage shows “N-day returns” once this is set and the Returns and refunds page is published."
-      >
-        <TextField
-          {...field('returnDays')}
-          label="Days to return a book"
-          inputMode="numeric"
-          maxLength={2}
-          className="max-w-60"
-        />
-      </FormSection>
-
-      <FormSection title="Social media" description="Full links. Each one shows under Follow us in the footer.">
-        <div className="grid gap-5 md:grid-cols-2">
+      <SettingsCard title="Social media" note="Full links. Each one shows under Follow us in the footer">
+        <div className="grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
           <TextField
             {...field('instagram')}
             type="url"
@@ -142,14 +139,7 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
             maxLength={300}
           />
         </div>
-      </FormSection>
-
-      <FormSection title="Business" description="At the foot of every page.">
-        <div className="grid gap-5 md:grid-cols-2">
-          <TextField {...field('legalName')} label="Registered name" maxLength={200} />
-          <TextField {...field('ntn')} label="NTN" maxLength={40} />
-        </div>
-      </FormSection>
+      </SettingsCard>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
