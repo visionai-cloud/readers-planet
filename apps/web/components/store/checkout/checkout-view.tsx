@@ -40,9 +40,9 @@ type Form = typeof EMPTY;
 /**
  * Checkout: contact, address, then how to pay. Delivery is priced for the city as soon as it is chosen; the order is
  * checked again (prices, stock, delivery) when it is placed. Signed in, the form starts from the customer's details
- * and default address, the order shows in their account, and a new address can be saved to it.
+ * and default address, the order shows in their account, and a new address can be saved to it. `policies`: the
+ * published terms and returns pages, for the line under Place order (none until published).
  */
-/** `policies`: the published terms and returns pages, for the line under Place order (none until published). */
 export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);

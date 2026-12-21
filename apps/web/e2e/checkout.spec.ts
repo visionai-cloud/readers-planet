@@ -140,6 +140,8 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(lines).toHaveCount(2);
+    // And back from Undo to the book's own Remove (Undo went with the toast).
+    await expect(page.getByRole('button', { name: 'Remove Atomic Habits' })).toBeFocused();
 
     // Save for later: onto this browser's wishlist, out of the cart; Undo reverses both.
     await page.getByRole('button', { name: 'Save for later Home Fire' }).click();

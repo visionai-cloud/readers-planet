@@ -218,7 +218,7 @@ export interface ContributorProfile {
   bio: string | null;
   photoPath: string | null;
   workCount: number;
-  /** Editions on sale across those books. */
+  /** Active editions of those books, as their book pages list them (out of stock and out of print included). */
   editionCount: number;
   series: {
     slug: string;

@@ -5,6 +5,7 @@ import { MAX_QUANTITY } from '@rp/shared/cart';
 import type { QuoteLine } from '@rp/shared/checkout';
 import { MinusIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useRef } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -21,6 +22,15 @@ import { showToast } from '../toast';
 import { useQuote } from './use-quote';
 
 const DOT = STOCK_DOT;
+
+/** Focuses the element once it is on the page (the toast's Undo, a restored line): tries for about half a second. */
+function focusWhenShown(selector: string, tries = 30) {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el) el.focus();
+    else if (tries > 0) focusWhenShown(selector, tries - 1);
+  });
+}
 
 /** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
 export function CartView() {
@@ -43,7 +53,8 @@ export function CartView() {
 
   /**
    * Takes a book out of the cart; Undo in the toast puts it back where it was, and runs `undo` (the wishlist save).
-   * Pressed from the keyboard, focus goes to Undo: the button pressed goes with the book.
+   * Pressed from the keyboard, focus goes to Undo (the button pressed goes with the book), and from Undo back to the
+   * book's Remove (Undo goes with the toast).
    */
   const takeOut = (line: QuoteLine, text: string, byKeyboard: boolean, undo?: () => void) => {
     const index = cart.findIndex((c) => c.editionId === line.editionId);
@@ -56,24 +67,36 @@ export function CartView() {
       action: {
         label: 'Undo',
         onClick: () => {
+          const hadFocus = document.activeElement?.hasAttribute('data-toast-action') ?? false;
           update((c) => restoreToCart(c, item, index));
           undo?.();
+          if (hadFocus) focusWhenShown(`[data-remove="${line.editionId}"]`);
         },
       },
     });
-    if (byKeyboard) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-toast-action]')?.focus());
+    if (byKeyboard) focusWhenShown('[data-toast-action]');
   };
   const remove = (line: QuoteLine, byKeyboard: boolean) => takeOut(line, `Removed ${line.title}`, byKeyboard);
-  // Save for later: onto the wishlist (the account's, or this browser's), out of the cart.
+  // Save for later: onto the wishlist (the account's, or this browser's), out of the cart. Once per book at a time (a
+  // double tap saves once). Undo takes it off the wishlist only if it wasn't there before; while the account is still
+  // loading that isn't known, so Undo leaves it there.
+  const saving = useRef(new Set<string>());
   const saveForLater = async (line: QuoteLine, byKeyboard: boolean) => {
-    const wasSaved = account.wishlist.has(line.slug);
-    if (!wasSaved) {
-      const res = await setWishlisted(line.slug, true);
-      if (!res.ok) return showToast({ text: res.message, done: false });
+    if (saving.current.has(line.editionId)) return;
+    saving.current.add(line.editionId);
+    try {
+      const known = account.status !== 'loading';
+      const wasSaved = known && account.wishlist.has(line.slug);
+      if (!wasSaved) {
+        const res = await setWishlisted(line.slug, true);
+        if (!res.ok) return showToast({ text: res.message, done: false });
+      }
+      takeOut(line, `Saved ${line.title} for later`, byKeyboard, () => {
+        if (known && !wasSaved) void setWishlisted(line.slug, false);
+      });
+    } finally {
+      saving.current.delete(line.editionId);
     }
-    takeOut(line, `Saved ${line.title} for later`, byKeyboard, () => {
-      if (!wasSaved) void setWishlisted(line.slug, false);
-    });
   };
 
   if (!ready || (cart.length > 0 && quote === undefined)) {
@@ -315,12 +338,12 @@ export function CartLine({
               Change to {line.maxQuantity}
             </Button>
           )}
-          <div className="ml-auto flex flex-col items-end">
+          <div className="ml-auto flex flex-col items-end gap-2">
             {onSaveForLater && (
               <button
                 type="button"
                 onClick={(e) => onSaveForLater(e.detail === 0)}
-                className="inline-flex min-h-9 items-center text-sm font-semibold hover:underline"
+                className="inline-flex min-h-11 items-center text-sm font-semibold hover:underline lg:min-h-9"
               >
                 Save for later<span className="sr-only"> {line.title}</span>
               </button>
@@ -328,7 +351,8 @@ export function CartLine({
             <button
               type="button"
               onClick={(e) => onRemove(e.detail === 0)}
-              className="inline-flex min-h-9 items-center text-sm font-semibold text-bad hover:underline"
+              data-remove={line.editionId}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-bad hover:underline lg:min-h-9"
             >
               Remove<span className="sr-only"> {line.title}</span>
             </button>

@@ -126,6 +126,9 @@ test('an author’s All books chips narrow the list in one tap, counting all the
   await chips.getByRole('link', { name: 'Urdu 13' }).click();
   await expect(page).toHaveURL('/authors/e2e-more-author?language=ur');
   await expect(page.getByRole('article')).toHaveCount(13);
+  // The header keeps the author's totals; the count shown is still announced to screen readers.
+  await expect(page.getByText('130 books · 130 editions')).toBeVisible();
+  await expect(page.getByText('13 books shown')).toBeAttached();
   // Still counted from all their books, the current chip marked.
   await expect(chips.getByRole('link', { name: 'Urdu 13' })).toHaveAttribute('aria-current', 'page');
   await expect(chips.getByRole('link', { name: 'In stock 120' })).toHaveAttribute(

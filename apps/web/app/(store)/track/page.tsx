@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { BackBar } from '@/components/store/book/back-bar';
 import { TrackForm } from '@/components/store/checkout/track-form';
 import { getStoreContent } from '@/lib/api';
-import { helpHref } from '@/lib/routes';
+import { publishedHelpHref } from '@/lib/site-links';
 import { storeConfig } from '@/lib/store';
 
 export const metadata: Metadata = {
@@ -15,7 +15,7 @@ type Props = { searchParams: Promise<{ number?: string | string[] }> };
 /** Tracking by order number and phone. `?number=` fills in the number (an order page's Track this order). */
 export default async function TrackPage({ searchParams }: Props) {
   const [{ number: raw }, { pages }] = await Promise.all([searchParams, getStoreContent()]);
-  const returnsHref = pages.some((p) => p.slug === 'returns') ? helpHref('returns') : null;
+  const returnsHref = publishedHelpHref(pages, 'returns');
   const number =
     typeof raw === 'string' && /^(RP-?)?\d{1,10}$/i.test(raw.trim()) ? raw.trim().toUpperCase() : undefined;
   return (

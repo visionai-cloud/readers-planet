@@ -60,7 +60,8 @@ interface ListingViewProps {
   empty?: { title: string; description: string; action: { label: string; href: string } };
   /** Phones: the last chip after the narrower categories, to all of them (a category's department on All categories). */
   seeAllHref?: string;
-  /** Under the title instead of the listing's count: an author's books and editions in all. */
+  /** Under the title instead of the listing's count: an author's books and editions in all (the count shown is still
+   * announced to screen readers). */
   summary?: string;
   /** Chips that filter the list in one tap, under an "All books" heading (an author's languages and In stock). */
   quickFilters?: QuickFilter[];
@@ -116,9 +117,18 @@ export function ListingView({
                 {titleUr}
               </span>
             )}
-            <p aria-live="polite" className={cn('text-[15px] text-ink-3', badge && 'max-lg:basis-full')}>
+            <p
+              aria-live={summary ? undefined : 'polite'}
+              className={cn('text-[15px] text-ink-3', badge && 'max-lg:basis-full')}
+            >
               {summary ?? books(total)}
             </p>
+            {/* With a summary (an author's totals), the count of books shown is still announced as filters change. */}
+            {summary && (
+              <p aria-live="polite" className="sr-only">
+                {books(total)} shown
+              </p>
+            )}
           </div>
         </div>
 

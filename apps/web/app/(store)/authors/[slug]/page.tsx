@@ -32,9 +32,14 @@ async function load({ params, searchParams }: Props) {
   // redirects there for good, before the books' own 404 for that address can show the not-found page.
   const books = getListingWorks({ ...listingQuery(listing), author: slug }, listing.upto);
   books.catch(() => {});
+  // The chips count every book of theirs: with a filter set, the counts come from one more, unfiltered, ask, made at
+  // the same time.
+  const counts = hasFilters(listing)
+    ? optional(getWorks({ author: slug, pageSize: 1 }), 'the author’s book counts').then((r) => r?.facets ?? null)
+    : null;
   const author = await orNotFound(getContributor(slug), (now) => listingHref(authorHref(now), listing));
   const data = await orNotFound(books);
-  return { slug, listing, author, data };
+  return { slug, listing, author, data, facets: counts ? await counts : data.facets };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -52,11 +57,7 @@ const count = new Intl.NumberFormat('en');
 const plural = (n: number, one: string, many: string) => `${count.format(n)} ${n === 1 ? one : many}`;
 
 export default async function AuthorPage(props: Props) {
-  const { slug, listing, author, data } = await load(props);
-  // The chips count every book of theirs: with a filter set, the counts come from one more, unfiltered, ask.
-  const facets = hasFilters(listing)
-    ? ((await optional(getWorks({ author: slug, pageSize: 1 }), 'the author’s book counts'))?.facets ?? null)
-    : data.facets;
+  const { slug, listing, author, data, facets } = await load(props);
   const trail = [
     { name: 'Home', path: '/' },
     { name: author.name, path: authorHref(slug) },
