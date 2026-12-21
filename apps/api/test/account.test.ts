@@ -453,6 +453,29 @@ describe('wishlist', () => {
     });
   });
 
+  it('takes in the books a guest saved before signing in, once each, only ones shoppers can see', async () => {
+    const b = await signedUpCustomer(app);
+    await b('PUT', '/api/v1/account/wishlist/atomic-habits');
+    const res = await b('POST', '/api/v1/account/wishlist/merge', {
+      slugs: ['peer-e-kamil', 'atomic-habits', 'inactive-book', 'no-such-book'],
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ added: 1 });
+    expect((await items(b)).map((c) => c.slug).sort()).toEqual(['atomic-habits', 'peer-e-kamil']);
+    expect((await browserFor(app)('POST', '/api/v1/account/wishlist/merge', { slugs: [] })).statusCode).toBe(401);
+    // A staff session is for the admin only: it has no customer wishlist to merge into.
+    const staff = await enrolledStaff(app, db);
+    expect((await staff('POST', '/api/v1/account/wishlist/merge', { slugs: ['atomic-habits'] })).statusCode).toBe(401);
+    const tooMany = Array.from({ length: 51 }, (_, i) => `book-${i}`);
+    expect((await b('POST', '/api/v1/account/wishlist/merge', { slugs: tooMany })).statusCode).toBe(400);
+  });
+
+  it('keeps the guest’s order, newest first, when taking their books in', async () => {
+    const b = await signedUpCustomer(app);
+    await b('POST', '/api/v1/account/wishlist/merge', { slugs: ['the-thriller', 'peer-e-kamil', 'atomic-habits'] });
+    expect((await items(b)).map((c) => c.slug)).toEqual(['the-thriller', 'peer-e-kamil', 'atomic-habits']);
+  });
+
   it('keeps each customer’s wishlist their own', async () => {
     const a = await signedUpCustomer(app);
     await a('PUT', '/api/v1/account/wishlist/atomic-habits');

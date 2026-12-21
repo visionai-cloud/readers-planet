@@ -1,4 +1,4 @@
-import type { CategoryNode, ContributorProfile, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
+import type { CategoryNode, ContributorProfile, WorkCard, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import type { PaymentMethods } from '@rp/shared/payments';
 import type { CustomerPrintJob, PrintOffer } from '@rp/shared/print';
@@ -80,6 +80,20 @@ export async function orNotFound<T>(promise: Promise<T>, movedTo?: (slug: string
 
 /** The delivery rates staff set, for the delivery page. */
 export const getDeliveryZones = () => apiGet<DeliveryZones>('v1/delivery-zones').then((r) => r.zones);
+/**
+ * Cards for these books (a guest's wishlist), in that order; books shoppers can't see are left out. Not kept in the
+ * data cache: each guest's list is its own address, rarely asked for twice.
+ */
+export const getCards = (
+  slugs: string[],
+  opts: { fetchImpl?: typeof fetch; requestTime?: () => Promise<void> } = {},
+) =>
+  slugs.length
+    ? apiGet<{ items: WorkCard[] }>(`v1/cards?${new URLSearchParams({ slugs: slugs.join(',') })}`, {
+        ...opts,
+        revalidate: 0,
+      }).then((r) => r.items)
+    : Promise.resolve([]);
 export const getCategories = () => apiGet<{ categories: CategoryNode[] }>('v1/categories').then((r) => r.categories);
 // Memoized per request by path, so a page and its generateMetadata share one call.
 const getWorksAt = cache((path: string) => apiGet<WorkListResponse>(path));

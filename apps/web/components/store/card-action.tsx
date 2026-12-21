@@ -13,7 +13,7 @@ const BUTTON =
   'mt-1.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-[1.5px] px-3 text-sm font-bold transition-[transform,background-color] duration-160 ease-spring active:scale-[.97] motion-reduce:active:scale-100 lg:text-[15px] lg:font-semibold';
 
 /** The button under a book's card: what pressing it does depends on the stock (store.js STOCK). */
-const CARD_ACTION: Partial<Record<Availability['state'], string>> = {
+export const CARD_ACTION: Partial<Record<Availability['state'], string>> = {
   in_stock: 'Add to cart',
   on_order: 'Order now',
   preorder: 'Pre-order',
@@ -58,25 +58,7 @@ export function CardAction({
   }
 
   const add = () => {
-    let outcome: ReturnType<typeof tryAddToCart>['outcome'] = 'added';
-    update((cart) => {
-      const result = tryAddToCart(cart, editionId);
-      outcome = result.outcome;
-      return result.cart;
-    });
-    if (outcome === 'added') {
-      setAdded(true);
-      showToast({ text: `${title} added`, done: true, action: { label: 'View cart', href: '/cart' } });
-    } else {
-      showToast({
-        text:
-          outcome === 'most-copies'
-            ? `You have ${MAX_QUANTITY} copies of ${title}, the most for one order.`
-            : `Your cart has ${MAX_CART_LINES} different books, the most for one order.`,
-        done: false,
-        action: { label: 'View cart', href: '/cart' },
-      });
-    }
+    if (addWithToast(update, editionId, title)) setAdded(true);
   };
 
   return (
@@ -101,4 +83,30 @@ export function CardAction({
       )}
     </button>
   );
+}
+
+/**
+ * Puts one copy in the cart and says so in a toast with the way to the cart; or says why it couldn't (the most copies
+ * of one book, or of different books, for one order). True when it was added. For the card and Quick view.
+ */
+export function addWithToast(update: ReturnType<typeof useCart>['update'], editionId: string, title: string): boolean {
+  let outcome: ReturnType<typeof tryAddToCart>['outcome'] = 'added';
+  update((cart) => {
+    const result = tryAddToCart(cart, editionId);
+    outcome = result.outcome;
+    return result.cart;
+  });
+  if (outcome === 'added') {
+    showToast({ text: `${title} added`, done: true, action: { label: 'View cart', href: '/cart' } });
+    return true;
+  }
+  showToast({
+    text:
+      outcome === 'most-copies'
+        ? `You have ${MAX_QUANTITY} copies of ${title}, the most for one order.`
+        : `Your cart has ${MAX_CART_LINES} different books, the most for one order.`,
+    done: false,
+    action: { label: 'View cart', href: '/cart' },
+  });
+  return false;
 }

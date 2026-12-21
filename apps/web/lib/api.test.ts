@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiGet, getCustomerOrder, NO_STORE_CONTENT, optional, orNotFound, worksPath } from './api';
+import { ApiError, apiGet, getCards, getCustomerOrder, NO_STORE_CONTENT, optional, orNotFound, worksPath } from './api';
 
 const requestTime = async () => {};
 const json = (status: number, body: unknown) =>
@@ -130,5 +130,22 @@ describe('NO_STORE_CONTENT', () => {
     expect(NO_STORE_CONTENT.pages).toEqual([]);
     expect(Object.values(NO_STORE_CONTENT.settings).every((v) => v === null)).toBe(true);
     expect(Object.keys(NO_STORE_CONTENT.settings)).toContain('returnDays');
+  });
+});
+
+describe('getCards', () => {
+  it('asks for the books in order and keeps nothing in the data cache (each guest’s list is its own)', async () => {
+    const fetchImpl = vi.fn(async () => Response.json({ items: [{ slug: 'dune' }] })) as unknown as typeof fetch &
+      ReturnType<typeof vi.fn>;
+    await expect(getCards(['dune', 'ikigai'], { fetchImpl, requestTime })).resolves.toEqual([{ slug: 'dune' }]);
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit & { next: { revalidate: number } }];
+    expect(url).toBe('http://localhost:4000/api/v1/cards?slugs=dune%2Cikigai');
+    expect(init.next.revalidate).toBe(0);
+  });
+
+  it('asks nothing for an empty list', async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    await expect(getCards([], { fetchImpl, requestTime })).resolves.toEqual([]);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

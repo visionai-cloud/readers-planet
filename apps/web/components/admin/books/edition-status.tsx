@@ -1,8 +1,8 @@
 import type { AdminEdition } from '@rp/shared/catalog-admin';
 import { editionState } from '@/lib/admin-books';
-import type { StockTone } from '@/lib/stock';
+import { STOCK_DOT } from '@/lib/stock';
 
-const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
+const DOT = STOCK_DOT;
 
 /** An edition's state as a dot and its words (the words alone carry the meaning). */
 export function EditionStatus({ edition }: { edition: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'> }) {

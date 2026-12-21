@@ -3,7 +3,7 @@
 import { HeartIcon, UserIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ACCOUNT_HREF, SIGN_IN_HREF, signInHref, WISHLIST_HREF } from '@/lib/routes';
+import { ACCOUNT_HREF, SAVED_HREF, SIGN_IN_HREF, signInHref } from '@/lib/routes';
 import { useAccount } from '@/lib/use-account';
 
 const LINK =
@@ -42,13 +42,13 @@ export function AccountLink() {
   );
 }
 
-/** Desktop: Wishlist, with how many books are on it once signed in. */
+/** Desktop: Wishlist, with how many books are on it (in the account, or a guest's in this browser). */
 export function WishlistLink() {
   const account = useAccount();
-  const count = account.status === 'signed-in' ? account.profile.wishlistCount : 0;
+  const count = account.status === 'signed-in' ? account.profile.wishlistCount : account.wishlist.size;
   return (
     <Link
-      href={WISHLIST_HREF}
+      href={SAVED_HREF}
       aria-label={count ? `Wishlist, ${count === 1 ? '1 book' : `${count} books`}` : 'Wishlist'}
       className={LINK}
     >

@@ -22,7 +22,10 @@ test.afterAll(() =>
 );
 
 async function createAccount(page: Page, who: string, name = 'E2E account holder') {
-  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Sign in or create an account' })
+    .getByRole('button', { name: 'Create account' })
+    .click();
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email address').fill(email(who));
   await page.getByLabel('Password').fill(PASSWORD);
@@ -56,38 +59,66 @@ test('a sign-out that doesn’t reach the shop says so, and stays signed in rath
   await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
 });
 
-test('a customer creates an account and keeps books on a wishlist', async ({ page }) => {
+test('a guest keeps a wishlist on the device, and creating an account keeps it for good', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto('/categories/non-fiction');
-  const save = page.getByRole('link', { name: 'Save Atomic Habits to wishlist' }).first();
-  await save.click();
-  await expect(page).toHaveURL(/^.*\/sign-in\?next=%2Fcategories%2Fnon-fiction$/);
-  await createAccount(page, 'wishlist');
-  await expect(page).toHaveURL('/categories/non-fiction');
-
   const heart = page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).first();
   await expect(heart).toHaveAttribute('aria-pressed', 'false');
   await heart.click();
   await expect(heart).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Saved Atomic Habits to your wishlist')).toBeVisible();
+  await expect(page.getByText('Saved Atomic Habits on this device')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Wishlist, 1 book' })).toBeVisible();
 
+  // Kept in this browser: the wishlist page shows it, and says how to keep it.
   await page.getByRole('link', { name: 'Wishlist, 1 book' }).click();
-  await expect(page).toHaveURL('/account/wishlist');
+  await expect(page).toHaveURL('/wishlist');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
   await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved on this device' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Share list on WhatsApp' })).toHaveAttribute(
     'href',
     /^https:\/\/wa\.me\/\?text=My%20Readers%20Planet%20wishlist%3A/,
   );
 
+  // Creating an account takes it in: the account's wishlist has it, and the browser's is cleared.
+  await page.getByRole('link', { name: 'Create account' }).click();
+  await createAccount(page, 'wishlist');
+  await expect(page).toHaveURL('/account/wishlist');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  expect((await page.context().cookies()).find((c) => c.name === 'rp-wishlist')).toBeUndefined();
+  // The public address now leads to the account's.
+  await page.goto('/wishlist');
+  await expect(page).toHaveURL('/account/wishlist');
+
+  // If the store can't tell who is signed in (a bad connection), the account's list stays as the page showed it.
+  await page.route('**/api/v1/session', (route) => route.abort('internetdisconnected'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await page.unroute('**/api/v1/session');
+  await page.reload();
+
   // Off the list from its own heart: the card goes, and the list says it's empty.
   await page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).click();
+  await expect(page.getByText('Removed Atomic Habits from your wishlist')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (0)');
   await page.reload();
   await expect(page.getByText('Your wishlist is empty')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('a book the shop no longer shows drops off a guest’s wishlist', async ({ page, context }) => {
+  await context.addCookies([
+    { name: 'rp-wishlist', value: 'no-longer-sold.atomic-habits', url: 'http://localhost:3000' },
+  ]);
+  await page.goto('/wishlist');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
+  await expect(page.getByRole('link', { name: 'Wishlist, 1 book' })).toBeVisible();
+  await expect
+    .poll(async () => (await context.cookies()).find((c) => c.name === 'rp-wishlist')?.value)
+    .toBe('atomic-habits');
 });
 
 test('signed in at checkout, the order shows in the account and the address is kept for next time', async ({

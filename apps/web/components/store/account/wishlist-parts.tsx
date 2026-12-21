@@ -2,18 +2,18 @@
 
 import type { WorkCard } from '@rp/shared/catalog';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { inStockEditions, wishlistShareText } from '@/lib/account';
 import { addCopies } from '@/lib/cart';
-import { useAccount } from '@/lib/use-account';
+import { keepShownOnly, useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { showToast } from '../toast';
 
 /** Whether a book is still on the wishlist: until the account loads, what the page was rendered with. */
 function useStillOn(slug: string) {
   const account = useAccount();
-  return account.status !== 'signed-in' || account.wishlist.has(slug);
+  return account.status === 'loading' || account.wishlist.has(slug);
 }
 
 /** A card on the wishlist page, gone once its heart takes it off. */
@@ -24,7 +24,7 @@ export function WishlistItem({ slug, children }: { slug: string; children: React
 /** "Wishlist (4)", counting what is left on it. */
 export function WishlistHeading({ initial }: { initial: number }) {
   const account = useAccount();
-  const n = account.status === 'signed-in' ? account.wishlist.size : initial;
+  const n = account.status === 'loading' ? initial : account.wishlist.size;
   return (
     <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">
       Wishlist <span className="font-serif text-xl font-semibold text-ink-3 lg:text-2xl">({n})</span>
@@ -37,7 +37,7 @@ export function WishlistActions({ cards, origin }: { cards: WorkCard[]; origin: 
   const account = useAccount();
   const { update } = useCart();
   const [busy, setBusy] = useState(false);
-  const left = account.status === 'signed-in' ? cards.filter((c) => account.wishlist.has(c.slug)) : cards;
+  const left = account.status === 'loading' ? cards : cards.filter((c) => account.wishlist.has(c.slug));
   const ready = inStockEditions(left);
 
   const addAll = () => {
@@ -85,10 +85,16 @@ export function WishlistActions({ cards, origin }: { cards: WorkCard[]; origin: 
 /** Said once the last book has been taken off, in place of the cards. */
 export function WishlistEmptied() {
   const account = useAccount();
-  if (account.status !== 'signed-in' || account.wishlist.size > 0) return null;
+  if (account.status === 'loading' || account.wishlist.size > 0) return null;
   return (
     <p role="status" className="rounded-[14px] border border-line bg-surface px-5 py-8 text-center text-ink-2">
       Your wishlist is empty. Tap the heart on any book to keep it here.
     </p>
   );
+}
+
+/** On a guest's wishlist page: books the shop no longer shows drop off this browser's list, so they stop counting. */
+export function KeepShownOnly({ slugs }: { slugs: string[] }) {
+  useEffect(() => keepShownOnly(slugs), [slugs]);
+  return null;
 }

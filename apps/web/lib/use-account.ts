@@ -3,9 +3,11 @@
 import type { AccountProfile } from '@rp/shared/account';
 import { useSyncExternalStore } from 'react';
 import { accountSend } from './account-client';
+import { notMerged, readGuestWishlist, stillShown, toggleGuestWishlist, writeGuestWishlist } from './guest-wishlist';
 
 // Who is signed in, and which books are on their wishlist, shared by the header, the hearts on books and checkout.
 // Store pages are the same for everyone (cached), so this is asked of the API in the browser, once per page load.
+// A guest's wishlist is kept in their browser (guest-wishlist.ts) and taken into the account when they sign in.
 
 export type AccountState =
   | { status: 'loading'; profile: null; wishlist: ReadonlySet<string> }
@@ -14,7 +16,7 @@ export type AccountState =
 
 const EMPTY: ReadonlySet<string> = new Set();
 const LOADING: AccountState = { status: 'loading', profile: null, wishlist: EMPTY };
-const SIGNED_OUT: AccountState = { status: 'signed-out', profile: null, wishlist: EMPTY };
+const signedOut = (): AccountState => ({ status: 'signed-out', profile: null, wishlist: new Set(readGuestWishlist()) });
 
 let state: AccountState = LOADING;
 let loading: Promise<void> | null = null;
@@ -25,15 +27,32 @@ const set = (next: AccountState) => {
   for (const l of listeners) l();
 };
 
+async function session() {
+  const res = await fetch('/api/v1/session', { headers: { accept: 'application/json' }, cache: 'no-store' });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.json()) as { customer: AccountProfile | null; wishlist: string[] };
+}
+
 async function load() {
   try {
-    const res = await fetch('/api/v1/session', { headers: { accept: 'application/json' }, cache: 'no-store' });
-    if (!res.ok) throw new Error(String(res.status));
-    const { customer, wishlist } = (await res.json()) as { customer: AccountProfile | null; wishlist: string[] };
-    set(customer ? { status: 'signed-in', profile: customer, wishlist: new Set(wishlist) } : SIGNED_OUT);
+    let { customer, wishlist } = await session();
+    if (!customer) return set(signedOut());
+    // Books saved as a guest, in this browser: into the account, then off the browser. Only those sent are cleared:
+    // a heart pressed meanwhile (kept in the browser while this loads) goes in on the next round.
+    for (let round = 0; round < 3; round++) {
+      const guest = readGuestWishlist();
+      if (!guest.length) break;
+      const merged = await accountSend('POST', 'wishlist/merge', { slugs: guest });
+      if (!merged.ok) break;
+      writeGuestWishlist(notMerged(readGuestWishlist(), guest));
+      ({ customer, wishlist } = await session());
+      if (!customer) return set(signedOut());
+    }
+    set({ status: 'signed-in', profile: customer, wishlist: new Set(wishlist) });
   } catch {
-    // The API can't be reached: shown as signed out, and asked again on the next page load.
-    set(SIGNED_OUT);
+    // The API can't be reached: not known who is signed in (an account's page keeps what it was rendered with).
+    // Hearts keep books in this browser meanwhile; it is asked again on the next page load.
+    set({ status: 'loading', profile: null, wishlist: new Set(readGuestWishlist()) });
   }
 }
 
@@ -58,12 +77,25 @@ export function useAccount(): AccountState {
   );
 }
 
+export type WishlistResult = { ok: true; guest: boolean } | { ok: false; message: string };
+
 /**
- * Puts a book on the wishlist or takes it off, shown at once and undone if the API refuses. The answer says why it
- * failed, for a toast.
+ * Puts a book on the wishlist or takes it off, shown at once. Signed in, it is saved to the account, and undone if the
+ * API refuses. Otherwise (a guest, or not known yet) it is kept in this browser, and taken into the account on sign-in.
  */
-export async function setWishlisted(slug: string, on: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (state.status !== 'signed-in') return { ok: false, message: 'Sign in to keep a wishlist.' };
+export async function setWishlisted(slug: string, on: boolean): Promise<WishlistResult> {
+  if (state.status !== 'signed-in') {
+    const { list, full } = toggleGuestWishlist(readGuestWishlist(), slug, on);
+    if (full) {
+      return {
+        ok: false,
+        message: 'Your wishlist on this device is full. Sign in to keep up to 200 books.',
+      };
+    }
+    writeGuestWishlist(list);
+    set({ ...state, profile: null, wishlist: new Set(list) } as AccountState);
+    return { ok: true, guest: true };
+  }
   const before = state;
   const wishlist = new Set(before.wishlist);
   if (on) wishlist.add(slug);
@@ -71,8 +103,21 @@ export async function setWishlisted(slug: string, on: boolean): Promise<{ ok: tr
   const count = before.profile.wishlistCount + wishlist.size - before.wishlist.size;
   set({ ...before, wishlist, profile: { ...before.profile, wishlistCount: count } });
   const res = await accountSend(on ? 'PUT' : 'DELETE', `wishlist/${encodeURIComponent(slug)}`);
-  if (res.ok) return { ok: true };
+  if (res.ok) return { ok: true, guest: false };
   if (state.wishlist === wishlist) set(before);
   if (res.status === 401) void refreshAccount();
   return { ok: false, message: res.message };
+}
+
+/**
+ * The guest wishlist page's books that the shop still shows: hidden or removed ones drop off the browser's list, so
+ * they stop counting. Nothing changes for a signed-in customer.
+ */
+export function keepShownOnly(shown: string[]) {
+  if (state.status === 'signed-in') return;
+  const list = readGuestWishlist();
+  const kept = stillShown(list, shown);
+  if (kept.length === list.length) return;
+  writeGuestWishlist(kept);
+  set({ ...state, profile: null, wishlist: new Set(kept) } as AccountState);
 }

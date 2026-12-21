@@ -1,8 +1,8 @@
 import type { FulfilmentStatus, OrderStatus, PaymentMethod, PaymentStatus } from '@rp/shared/admin-orders';
 import { orderStatus } from '@/lib/admin-orders';
-import type { StockTone } from '@/lib/stock';
+import { STOCK_DOT } from '@/lib/stock';
 
-const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
+const DOT = STOCK_DOT;
 
 /** An order's state as a dot and its words (the words alone carry the meaning). */
 export function OrderStatusLabel({

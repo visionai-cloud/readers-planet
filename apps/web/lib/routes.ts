@@ -15,6 +15,8 @@ export const SIGN_IN_HREF = '/sign-in';
 export const FORGOT_PASSWORD_HREF = '/forgot-password';
 export const ACCOUNT_HREF = '/account';
 export const WISHLIST_HREF = '/account/wishlist';
+/** The wishlist for anyone: a guest's (kept in their browser), or for a signed-in customer, their account's. */
+export const SAVED_HREF = '/wishlist';
 export const ADDRESSES_HREF = '/account/addresses';
 export const PROFILE_HREF = '/account/profile';
 /** The sign-in page, coming back to `next` (a page of the store) afterwards. */

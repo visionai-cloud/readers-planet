@@ -1,5 +1,11 @@
 import type { PrismaClient } from '@rp/db';
-import { addressInputSchema, profilePatchSchema, type AddressInput, type ProfilePatch } from '@rp/shared/account';
+import {
+  addressInputSchema,
+  profilePatchSchema,
+  wishlistMergeSchema,
+  type AddressInput,
+  type ProfilePatch,
+} from '@rp/shared/account';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -9,6 +15,7 @@ import {
   createAddress,
   deleteAddress,
   listAddresses,
+  mergeWishlist,
   removeFromWishlist,
   updateAddress,
   updateProfile,
@@ -80,6 +87,9 @@ export const accountRoutes: FastifyPluginAsync<{
 
   app.get('/wishlist', async (request) => ({ items: await wishlist(db, me(request), await visibleIds()) }));
   app.get('/wishlist/slugs', async (request) => ({ slugs: await wishlistSlugs(db, me(request), await visibleIds()) }));
+  app.post('/wishlist/merge', { schema: { body: wishlistMergeSchema } }, async (request) =>
+    mergeWishlist(db, me(request), (request.body as { slugs: string[] }).slugs, await visibleIds()),
+  );
   app.put('/wishlist/:slug', { schema: { params: slugParams } }, async (request, reply) => {
     await addToWishlist(db, me(request), (request.params as { slug: string }).slug, await visibleIds());
     return reply.status(204).send();

@@ -205,6 +205,36 @@ export async function addToWishlist(db: PrismaClient, userId: string, slug: stri
   });
 }
 
+/**
+ * A guest's saved books (slugs), taken in on sign-in: the ones shoppers can see and not on the list yet, while there
+ * is room. Says how many were added.
+ */
+export async function mergeWishlist(db: PrismaClient, userId: string, slugs: string[], categoryIds: string[]) {
+  if (slugs.length === 0) return { added: 0 };
+  return db.$transaction(async (tx) => {
+    await lockCustomer(tx, userId);
+    const found = await tx.$queryRaw<{ id: string; slug: string }[]>`
+      SELECT w.id, w.slug FROM "Work" w WHERE w.slug = ANY(${slugs}::text[]) AND ${visibleWork('w', categoryIds)}`;
+    const have = new Set(
+      (await tx.wishlistItem.findMany({ where: { userId }, select: { workId: true } })).map((r) => r.workId),
+    );
+    const room = MAX_WISHLIST - (await visibleWishlist(tx, userId, categoryIds)).length;
+    const bySlug = new Map(found.map((w) => [w.slug, w.id]));
+    const add = [...new Set(slugs)]
+      .map((slug) => bySlug.get(slug))
+      .filter((id): id is string => !!id && !have.has(id))
+      .slice(0, Math.max(0, room));
+    // The guest's order (newest first) kept: each a millisecond older than the one before.
+    const now = Date.now();
+    if (add.length) {
+      await tx.wishlistItem.createMany({
+        data: add.map((workId, i) => ({ userId, workId, createdAt: new Date(now - i) })),
+      });
+    }
+    return { added: add.length };
+  });
+}
+
 /** Removes a book. Removing one that isn't there changes nothing. */
 export async function removeFromWishlist(db: PrismaClient, userId: string, slug: string) {
   await db.wishlistItem.deleteMany({ where: { userId, work: { slug } } });

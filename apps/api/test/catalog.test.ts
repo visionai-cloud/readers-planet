@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { TEST_AUTH } from './test-env';
 import { loadCatalogFixtures } from './catalog-fixtures';
+import { enrolledStaff, signedUpCustomer } from './session';
 
 // Public catalog routes. CLAUDE.md asks for no-login, customer and admin cases on every route; sign-in arrives in
 // Phase 3 (Better Auth), so only the no-login case can run today. The other two are marked below as todo.
@@ -317,5 +318,36 @@ describe('GET /api/v1/works/:slug', () => {
       await db.edition.deleteMany({ where: { workId: w.id } });
       await db.work.delete({ where: { id: w.id } });
     }
+  });
+});
+
+describe('GET /api/v1/cards', () => {
+  const cards = (slugs: string) =>
+    app.inject({ method: 'GET', url: `/api/v1/cards?slugs=${encodeURIComponent(slugs)}` });
+
+  it('gives the cards for these books, in the order asked, leaving out any shoppers can’t see', async () => {
+    const res = await cards('peer-e-kamil,inactive-book,atomic-habits,no-such-book,hidden-only,peer-e-kamil');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
+    const { items } = res.json() as { items: { slug: string; edition: { id: string } }[] };
+    expect(items.map((c) => c.slug)).toEqual(['peer-e-kamil', 'atomic-habits']);
+  });
+
+  it('answers the same whoever asks: signed out, a customer or staff', async () => {
+    const url = '/api/v1/cards?slugs=atomic-habits';
+    const anonymous = (await app.inject({ method: 'GET', url })).json();
+    const customer = await signedUpCustomer(app);
+    const staff = await enrolledStaff(app, db);
+    expect((await customer('GET', url)).json()).toEqual(anonymous);
+    expect((await staff('GET', url)).json()).toEqual(anonymous);
+  });
+
+  it('takes at most 50 books, and ignores what isn’t a book address', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `book-${i}`).join(',');
+    expect((await cards(`${many},atomic-habits`)).json()).toEqual({ items: [] });
+    expect((await cards('../admin,atomic-habits')).json().items.map((c: { slug: string }) => c.slug)).toEqual([
+      'atomic-habits',
+    ]);
+    expect((await cards('')).json()).toEqual({ items: [] });
   });
 });

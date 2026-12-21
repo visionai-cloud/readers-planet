@@ -35,7 +35,7 @@ export default async function SignInPage({ searchParams }: Props) {
           <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] text-ink-2">
             <li>See every order you’ve placed, and its progress</li>
             <li>Save addresses for faster checkout</li>
-            <li>Keep a wishlist of books for later</li>
+            <li>Keep your wishlist on every device</li>
           </ul>
         </aside>
       </div>
