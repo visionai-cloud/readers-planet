@@ -67,7 +67,7 @@ test('staff add a book with its author, category and an edition, and it goes on 
 
   // Found by its title in the list.
   await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
-  await expect(page.getByRole('status')).toHaveText(`1 book matching “${TITLE}”`);
+  await expect(page.getByText(`1 book matching “${TITLE}”`)).toBeVisible();
   await expect(page.getByRole('link', { name: TITLE })).toBeVisible();
 
   // On the store, at the address made from its title.
@@ -77,6 +77,45 @@ test('staff add a book with its author, category and an edition, and it goes on 
   await expect(page.getByText('Rs 1,250', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: `E2E author ${run}` }).first()).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('staff set the stock from the list, and open an edition from it', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await enrolledStaff(page);
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: /^Edit edition/ }) });
+  await expect(row.getByText('In stock')).toBeVisible();
+  const stock = page.getByRole('textbox', { name: new RegExp(`^Stock, ${TITLE}`) });
+  await expect(stock).toHaveValue('7');
+
+  await stock.fill('2');
+  await stock.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Stock saved: 2' })).toBeAttached();
+  await expect(row.getByText('Low')).toBeVisible();
+  await page.reload();
+  await expect(stock).toHaveValue('2');
+
+  // An order took a copy since the list was loaded: the count isn't overwritten, and the field shows it as it is now.
+  sql(`UPDATE "Edition" SET "stockQty" = 1 WHERE "workId" IN (SELECT id FROM "Work" WHERE title = '${TITLE}')`);
+  await stock.fill('9');
+  await stock.press('Tab');
+  await expect(row.getByRole('alert')).toContainText('The stock changed to 1 meanwhile');
+  await expect(stock).toHaveValue('1');
+  await expect(stock).toHaveAttribute('aria-invalid', 'true');
+  // Escape puts back the count shown.
+  await stock.fill('abc');
+  await stock.press('Escape');
+  await expect(stock).toHaveValue('1');
+
+  await row.getByRole('link', { name: /^Edit edition/ }).click();
+  await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}\?edition=[0-9a-f-]{36}$/);
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel('Copies in stock')).toHaveValue('1');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/admin\/books\/[0-9a-f-]{36}$/);
+  // Accepted 409 answers show in the console as failed requests; anything else is a real error.
+  expect(errors.filter((e) => !/^409 .*\/stock$/.test(e))).toEqual([]);
 });
 
 test('staff change a price and the stock, and hide an edition', async ({ page }) => {

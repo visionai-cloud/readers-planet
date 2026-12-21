@@ -23,6 +23,11 @@ test.afterAll(cleanUp);
 test('staff set the store’s hours and publish the returns page', async ({ page }) => {
   await enrolledStaff(page);
   await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Store details' }).click();
+  // How customers can pay, as the store offers it now, with where each is changed.
+  const cod = page.getByRole('row', { name: /^Cash on delivery/ });
+  await expect(cod.getByText('On', { exact: true })).toBeVisible();
+  await expect(cod.getByRole('link', { name: 'Delivery zones' })).toHaveAttribute('href', '/admin/delivery-zones');
+  await expect(page.getByRole('row', { name: /^JazzCash/ })).toContainText('Waits for the merchant account');
   await page.getByLabel('Hours you answer').fill('Mon–Sat, 10 am – 7 pm');
   await page.getByLabel('Days to return a book').fill('7');
   await page.getByRole('button', { name: 'Save details' }).click();

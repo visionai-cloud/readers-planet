@@ -123,4 +123,19 @@ describe('a failed admin request', () => {
       code: 'ORDER_CHANGED',
     });
   });
+
+  it('carries what else the error says (the stock as it is now), apart from the words and fields', async () => {
+    const fetchImpl = async () =>
+      json(409, { error: { code: 'STOCK_CHANGED', message: 'Changed to 11', stockQty: 11 } });
+    const res = await adminApi('PUT', 'catalog/editions/e1/stock', { stockQty: 5, was: 12 }, fetchImpl);
+    expect(res).toEqual({
+      ok: false,
+      code: 'STOCK_CHANGED',
+      message: 'Changed to 11',
+      errors: {},
+      details: { stockQty: 11 },
+    });
+    const plain = await adminApi('PUT', 'x', {}, async () => json(409, { error: { code: 'C', message: 'm' } }));
+    expect(plain).not.toHaveProperty('details');
+  });
 });

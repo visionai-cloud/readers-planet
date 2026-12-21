@@ -6,6 +6,7 @@ import {
   COVER_TOO_LARGE,
   MAX_COVER_BYTES,
   LOW_STOCK,
+  MAX_STOCK,
   type AdminCategory,
   editionInputSchema,
   workInputSchema,
@@ -17,13 +18,16 @@ import {
 } from '@rp/shared/catalog-admin';
 import { languageName } from './edition';
 import type { SearchParams } from './listing';
+import type { BadgeTone } from './admin-orders';
 import type { StockTone } from './stock';
 
 // The admin's books screens: list addresses, edition status, and the book and edition forms (strings in, the API's
 // request shapes out). Validation is the API's own schemas (@rp/shared/catalog-admin), with messages for people.
 
 export const BOOKS_PATH = '/admin/books';
-export const bookEditHref = (id: string) => `${BOOKS_PATH}/${id}`;
+/** A book's editor; with an edition, its panel opens straight away. */
+export const bookEditHref = (id: string, editionId?: string) =>
+  `${BOOKS_PATH}/${id}` + (editionId ? `?${new URLSearchParams({ edition: editionId })}` : '');
 
 const LIST_DEFAULTS = adminWorksQuerySchema.parse({});
 
@@ -52,6 +56,40 @@ function listQuery(q: Partial<AdminWorksQuery>): string {
 
 export const booksHref = (q: Partial<AdminWorksQuery>) => BOOKS_PATH + listQuery(q);
 export const booksApiPath = (q: AdminWorksQuery) => 'v1/admin/catalog/works' + listQuery(q);
+
+/**
+ * An edition's state as the books list's pill (design: admin books.html): a word or two, since the count sits beside
+ * it in its own column.
+ */
+export function editionBadge(e: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'>): {
+  label: string;
+  tone: BadgeTone;
+} {
+  if (!e.isActive) return { label: 'Hidden', tone: 'neutral' };
+  if (e.stockQty > 0) {
+    return e.stockQty <= LOW_STOCK && e.supply === 'STOCKED'
+      ? { label: 'Low', tone: 'warn' }
+      : { label: 'In stock', tone: 'ok' };
+  }
+  switch (e.supply) {
+    case 'ON_ORDER':
+      return { label: 'On order', tone: 'info' };
+    case 'PREORDER':
+      return { label: 'Pre-order', tone: 'info' };
+    case 'OUT_OF_PRINT':
+      return { label: 'Out of print', tone: 'neutral' };
+    case 'STOCKED':
+      return { label: 'Out of stock', tone: 'bad' };
+  }
+}
+
+/** A stock count typed in the books list: a whole number of copies up to the API's limit, or null. */
+export function parseStock(value: string): number | null {
+  const v = value.trim();
+  if (!/^\d{1,7}$/.test(v)) return null;
+  const n = Number(v);
+  return n <= MAX_STOCK ? n : null;
+}
 
 /** An edition's state in the admin's tables: what staff act on (hidden, low, out), worded, with a tone. */
 export function editionState(e: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'>): {

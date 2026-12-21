@@ -162,6 +162,8 @@ counts follow at once; other storefront pages follow within a minute (their own 
   first: `{ items, total, page, pageSize, pageCount }`. `q` matches the title or an edition's printed title (English, or
   Urdu folded as the store's search folds it), an author's name or other spelling, or an ISBN in any form, hidden
   editions included. `%` and `_` are matched literally. `stock=low` is an active stocked edition with 1–5 copies, `out` one with none.
+  Each book carries `coverPath` (the default edition's cover, or else the first edition's that has one) and `category`
+  (the primary category's names from the top, `["Fiction", "Classics"]`, or `null`); each edition its `publisher`.
 - `GET /works/:id`: one book for the editor: fields, `contributors` (in order, with roles), `categories`
   (`{ primary, others }`) and every edition, hidden ones included.
 - `POST /works` (201) and `PATCH /works/:id`: the book's fields. `contributors` and `categories` replace the whole list
@@ -173,6 +175,9 @@ counts follow at once; other storefront pages follow within a minute (their own 
   ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
   first edition is its default; making another the default unsets the old one. A book always has a default: unticking
   it on the default edition is `400` (make another edition the default instead).
+- `PUT /editions/:id/stock` (`editionStockSchema`: `{ stockQty, was }`), from the books list: sets the count only while
+  it is still `was`, the count staff saw. If an order took a copy meanwhile it is `409 STOCK_CHANGED`, with the count as
+  it is now in `error.stockQty`, and nothing changes.
 - `GET /contributors?q=`, `POST /contributors` (201); `GET /publishers?q=`, `POST /publishers` (201): finding and adding
   people (by name, Urdu name or other spelling, matched as the store's search matches them, closest first) and
   publishers (by name or Urdu name) for the editor. Up to 20 each.

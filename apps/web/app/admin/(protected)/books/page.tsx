@@ -1,14 +1,17 @@
 import type { AdminWorkList } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { formatPKR } from '@rp/shared';
+import { Badge } from '@/components/admin/badge';
+import { StockInput } from '@/components/admin/books/stock-input';
 import { inputClass } from '@/components/forms/fields';
-import { EditionPrice } from '@/components/admin/books/edition-price';
-import { EditionStatus } from '@/components/admin/books/edition-status';
+import { BookCover } from '@/components/store/book-cover';
 import { buttonVariants } from '@/components/ui/button';
-import { bookEditHref, booksApiPath, booksHref, parseBooksQuery } from '@/lib/admin-books';
+import { bookEditHref, booksApiPath, booksHref, editionBadge, parseBooksQuery } from '@/lib/admin-books';
 import { adminGet } from '@/lib/admin-session';
-import { editionLabel } from '@/lib/edition';
+import { formatLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
+import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Books and editions' };
 
@@ -17,6 +20,7 @@ const STATUS = [
   { value: 'active', label: 'Shown on the store' },
   { value: 'hidden', label: 'Hidden' },
 ];
+const FILTER = 'h-10 w-auto text-sm';
 const STOCK = [
   { value: 'any', label: 'Any stock' },
   { value: 'low', label: 'Low (1–5 left)' },
@@ -29,28 +33,43 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
   const list = await adminGet<AdminWorkList>(booksApiPath(query));
   const filtered = Boolean(query.q) || query.status !== 'all' || query.stock !== 'any';
 
+  const first = (list.page - 1) * list.pageSize + 1;
+  const books = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'book' : 'books'}`;
+  const shown =
+    list.items.length === 0
+      ? null
+      : list.pageCount === 1
+        ? books(list.total)
+        : `Showing ${first.toLocaleString('en')}–${(first + list.items.length - 1).toLocaleString('en')} of ${books(list.total)}`;
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-serif text-3xl font-bold text-balance">Books and editions</h1>
-          <p className="text-ink-2">
-            A book is the work itself; each edition is a language, format or publisher you stock and sell.
+          <h1 className="font-serif text-[26px] leading-tight font-bold text-balance">Books and editions</h1>
+          <p className="text-sm text-ink-2">
+            A <strong>book</strong> is the work itself; each <strong>edition</strong> is a language, format or publisher
+            you stock and sell.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/admin/books/import" className={buttonVariants({ variant: 'outline' })}>
+        <div className="flex flex-wrap gap-2.5">
+          <Link href="/admin/books/import" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             Import from a spreadsheet
           </Link>
-          <Link href="/admin/books/new" className={buttonVariants()}>
+          <Link href="/admin/books/new" className={buttonVariants({ size: 'sm' })}>
             Add a book
           </Link>
         </div>
       </div>
 
-      <form method="get" action="/admin/books" className="flex flex-wrap items-end gap-3" role="search">
-        <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-1.5">
-          <label htmlFor="q" className="text-sm font-bold">
+      <div className="rounded-xl border border-line bg-surface">
+        <form
+          method="get"
+          action="/admin/books"
+          className="flex flex-wrap items-center gap-2.5 border-b border-line p-3.5"
+          role="search"
+        >
+          <label htmlFor="q" className="sr-only">
             Search
           </label>
           <input
@@ -58,152 +77,201 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
             name="q"
             type="search"
             defaultValue={query.q}
-            placeholder="Title, author or ISBN…"
+            placeholder="Title, author or ISBN"
             maxLength={100}
-            className={inputClass}
+            className={cn(inputClass, 'h-10 min-w-[min(100%,280px)] flex-1 text-sm sm:max-w-[300px]')}
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="status" className="text-sm font-bold">
-            Shown
+          <label htmlFor="status" className="sr-only">
+            Shown on the store
           </label>
-          <select id="status" name="status" defaultValue={query.status} className={inputClass}>
+          <select id="status" name="status" defaultValue={query.status} className={cn(inputClass, FILTER)}>
             {STATUS.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="stock" className="text-sm font-bold">
+          <label htmlFor="stock" className="sr-only">
             Stock
           </label>
-          <select id="stock" name="stock" defaultValue={query.stock} className={inputClass}>
+          <select id="stock" name="stock" defaultValue={query.stock} className={cn(inputClass, FILTER)}>
             {STOCK.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </select>
-        </div>
-        <button type="submit" className={buttonVariants({ variant: 'dark' })}>
-          Search
-        </button>
-        {filtered && (
-          <Link href="/admin/books" className={buttonVariants({ variant: 'link' })}>
-            Clear
-          </Link>
-        )}
-      </form>
-
-      <p className="text-sm text-ink-3" role="status">
-        {list.total === 1 ? '1 book' : `${list.total.toLocaleString('en')} books`}
-        {query.q ? ` matching “${query.q}”` : ''}
-      </p>
-
-      {list.items.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-6">
-          <p className="font-semibold">
-            {list.total > 0
-              ? 'No books on this page.'
-              : filtered
-                ? 'No books match this search.'
-                : 'No books yet. Add the first one.'}
-          </p>
-          {list.total > 0 ? (
-            <Link
-              href={booksHref({ ...query, page: 1 })}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Go to the first page
+          <button type="submit" className={buttonVariants({ variant: 'dark', size: 'sm' })}>
+            Search
+          </button>
+          {filtered && (
+            <Link href="/admin/books" className={buttonVariants({ variant: 'link', size: 'sm' })}>
+              Clear
             </Link>
-          ) : filtered ? (
-            <Link href="/admin/books" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              Show every book
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line text-ink-3">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Book / edition</th>
-                <th className="hidden px-3 py-2.5 font-semibold md:table-cell">ISBN</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Price</th>
-                <th className="hidden px-3 py-2.5 text-right font-semibold sm:table-cell">Stock</th>
-                <th className="px-3 py-2.5 font-semibold sm:px-4">State</th>
-              </tr>
-            </thead>
-            {list.items.map((work) => (
-              <tbody key={work.id} className="border-b border-line last:border-b-0">
-                <tr className="bg-soft/60">
-                  <th scope="rowgroup" colSpan={5} className="px-4 py-3 text-left font-normal">
-                    <Link href={bookEditHref(work.id)} className="font-serif text-base font-bold hover:underline">
-                      {work.title}
-                    </Link>
-                    {work.titleUr && (
-                      <span lang="ur" dir="rtl" className="ml-3 font-urdu text-ink-2">
-                        {work.titleUr}
-                      </span>
-                    )}
-                    <span className="block text-ink-3">
-                      {[
-                        work.authors.map((a) => a.name).join(', ') || 'No author yet',
-                        work.editions.length === 1 ? '1 edition' : `${work.editions.length} editions`,
-                        work.isActive ? null : 'Hidden from the store',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </th>
+          )}
+        </form>
+
+        {list.items.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 p-6">
+            <p className="font-semibold" role="status">
+              {list.total > 0
+                ? 'No books on this page.'
+                : filtered
+                  ? 'No books match this search.'
+                  : 'No books yet. Add the first one.'}
+            </p>
+            {list.total > 0 ? (
+              <Link
+                href={booksHref({ ...query, page: 1 })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                Go to the first page
+              </Link>
+            ) : filtered ? (
+              <Link href="/admin/books" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                Show every book
+              </Link>
+            ) : null}
+          </div>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-[920px] text-left text-sm">
+              <thead className="border-b border-line bg-soft/60 text-xs text-ink-2">
+                <tr>
+                  <th className="py-2.5 pr-3 pl-4 font-bold">Book / edition</th>
+                  <th className="px-3 py-2.5 font-bold">Language, format</th>
+                  <th className="px-3 py-2.5 font-bold">Publisher</th>
+                  <th className="px-3 py-2.5 font-bold">ISBN</th>
+                  <th className="px-3 py-2.5 text-right font-bold">Price</th>
+                  <th className="px-3 py-2.5 text-right font-bold">Sale</th>
+                  <th className="px-3 py-2.5 text-right font-bold">Stock</th>
+                  <th className="py-2.5 pr-4 pl-3 font-bold">Status</th>
                 </tr>
-                {work.editions.map((e) => (
-                  <tr key={e.id} className="border-t border-line">
-                    <td className="py-2.5 pr-3 pl-6 sm:pl-8">
-                      {editionLabel(e.format, e.languageCode) || 'Edition'}
-                      {e.isDefault && work.editions.length > 1 && <span className="text-ink-3"> (default)</span>}
-                    </td>
-                    <td className="hidden px-3 py-2.5 tabular-nums md:table-cell">{e.isbn13 ?? '—'}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
-                      <EditionPrice edition={e} />
-                    </td>
-                    <td className="hidden px-3 py-2.5 text-right tabular-nums sm:table-cell">{e.stockQty}</td>
-                    <td className="px-3 py-2.5 sm:px-4">
-                      <EditionStatus edition={e} />
-                    </td>
+              </thead>
+              {list.items.map((work) => (
+                <tbody key={work.id} className="border-b border-line last:border-b-0">
+                  <tr className="bg-soft/40">
+                    <th scope="rowgroup" colSpan={8} className="py-2.5 pr-4 pl-4 text-left font-normal">
+                      <div className="flex items-center gap-3">
+                        <BookCover
+                          slug={work.slug}
+                          title={work.title}
+                          titleUr={work.titleUr}
+                          coverPath={work.coverPath}
+                          sizes="30px"
+                          bare
+                          className="w-[30px] shrink-0 shadow-[0_1px_2px_rgb(0_0_0/0.15)]"
+                        />
+                        <div className="min-w-0">
+                          <Link
+                            href={bookEditHref(work.id)}
+                            className="font-serif text-[15px] font-bold underline underline-offset-2 hover:decoration-2"
+                          >
+                            {work.title}
+                          </Link>
+                          {work.titleUr && (
+                            <span lang="ur" dir="rtl" className="ml-2 font-urdu text-ink-2">
+                              {work.titleUr}
+                            </span>
+                          )}
+                          {work.authors.length > 0 && (
+                            <span className="text-ink-2"> by {work.authors.map((a) => a.name).join(', ')}</span>
+                          )}
+                          <span className="block text-xs text-ink-3">
+                            {[
+                              work.editions.length === 1 ? '1 edition' : `${work.editions.length} editions`,
+                              work.category ? work.category.join(' › ') : 'No category yet',
+                              work.isActive ? null : 'Hidden from the store',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        </div>
+                      </div>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      )}
+                  {work.editions.map((e) => {
+                    const label = `${languageName(e.languageCode)}, ${formatLabel(e.format)}`;
+                    const badge = editionBadge(e);
+                    return (
+                      <tr key={e.id} className="border-t border-line">
+                        <td className="py-2 pr-3 pl-[58px] whitespace-nowrap">
+                          <Link
+                            href={bookEditHref(work.id, e.id)}
+                            className="font-semibold underline underline-offset-2 hover:decoration-2"
+                          >
+                            Edit edition<span className="sr-only">: {label}</span>
+                          </Link>
+                          {e.isDefault && work.editions.length > 1 && (
+                            <span className="ml-2 text-xs text-ink-3">Default</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">{label}</td>
+                        <td className="max-w-[180px] truncate px-3 py-2">{e.publisher?.name ?? '—'}</td>
+                        <td className="px-3 py-2 tabular-nums">{e.isbn13 ?? '—'}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{formatPKR(e.pricePaisa)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {e.salePricePaisa == null ? (
+                            <>
+                              <span aria-hidden>—</span>
+                              <span className="sr-only">No sale</span>
+                            </>
+                          ) : (
+                            formatPKR(e.salePricePaisa)
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <StockInput editionId={e.id} stockQty={e.stockQty} label={`${work.title}, ${label}`} />
+                        </td>
+                        <td className="py-2 pr-4 pl-3">
+                          <Badge tone={badge.tone}>{badge.label}</Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        )}
 
-      {list.pageCount > 1 && (
-        <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
-          {list.page > 1 && (
-            <Link
-              href={booksHref({ ...query, page: list.page - 1 })}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Previous
-            </Link>
-          )}
-          <span className="text-sm text-ink-2">
-            Page {list.page} of {list.pageCount}
-          </span>
-          {list.page < list.pageCount && (
-            <Link
-              href={booksHref({ ...query, page: list.page + 1 })}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              Next
-            </Link>
-          )}
-        </nav>
-      )}
+        {shown && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+            <p className="text-sm text-ink-2" role="status">
+              {shown}
+              {query.q ? ` matching “${query.q}”` : ''}
+            </p>
+            {list.pageCount > 1 && (
+              <nav aria-label="Pages" className="flex gap-2">
+                {list.page > 1 ? (
+                  <Link
+                    href={booksHref({ ...query, page: list.page - 1 })}
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    Previous
+                  </Link>
+                ) : (
+                  <span aria-hidden className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'opacity-50')}>
+                    Previous
+                  </span>
+                )}
+                {list.page < list.pageCount ? (
+                  <Link
+                    href={booksHref({ ...query, page: list.page + 1 })}
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    Next
+                  </Link>
+                ) : (
+                  <span aria-hidden className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'opacity-50')}>
+                    Next
+                  </span>
+                )}
+              </nav>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

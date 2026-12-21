@@ -9,6 +9,7 @@ import {
   type AdminWorksQuery,
   type EditionInput,
   type EditionPatch,
+  type EditionStock,
   type WorkInput,
   type WorkPatch,
   LOW_STOCK,
@@ -305,6 +306,21 @@ export async function updateEdition(db: PrismaClient, id: string, patch: Edition
 }
 
 /**
+ * Sets an edition's stock from the books list, only while it is still the count staff saw (`was`): an order may have
+ * taken a copy since the list was loaded. `{ changed }` gives the count as it is now.
+ */
+export async function setEditionStock(
+  db: PrismaClient,
+  id: string,
+  { stockQty, was }: EditionStock,
+): Promise<{ edition: AdminEdition } | { changed: number }> {
+  const { count } = await db.edition.updateMany({ where: { id, stockQty: was }, data: { stockQty } });
+  const edition = await db.edition.findUnique({ where: { id }, include: editionInclude });
+  if (!edition) throw notFound('Edition');
+  return count === 1 ? { edition: toAdminEdition(edition) } : { changed: edition.stockQty };
+}
+
+/**
  * Books matching staff's search, hidden ones included: title or printed title (English, or Urdu folded as the store's
  * search folds it), an author's name or other spelling, or an ISBN in any form (hidden editions too). The store's search
  * (search.ts) skips hidden editions; staff need them.
@@ -321,6 +337,17 @@ async function searchAdminWorks(db: PrismaClient, q: string): Promise<string[]> 
     SELECT wc."workId" FROM "WorkContributor" wc
     WHERE wc."contributorId" IN (SELECT c.id FROM "Contributor" c WHERE ${contributorMatch(s)})`;
   return rows.map((r) => r.id);
+}
+
+/** Names along each category path (`fiction/classics` → Fiction, Classics), from one query for every path given. */
+async function categoryTrails(db: PrismaClient, paths: string[]): Promise<(path: string) => string[]> {
+  const prefixes = (path: string) => path.split('/').map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+  const wanted = [...new Set(paths.flatMap(prefixes))];
+  const rows = wanted.length
+    ? await db.category.findMany({ where: { path: { in: wanted } }, select: { path: true, name: true } })
+    : [];
+  const names = new Map(rows.map((r) => [r.path, r.name]));
+  return (path) => prefixes(path).map((p) => names.get(p) ?? p.split('/').at(-1)!);
 }
 
 /** Staff's book list: every book, hidden ones included, newest first; search by title, author or ISBN. */
@@ -342,10 +369,15 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
       take: q.pageSize,
       include: {
         contributors: { where: { role: 'AUTHOR' }, orderBy: { position: 'asc' }, include: { contributor: true } },
-        editions: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] },
+        editions: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], include: editionInclude },
+        categories: { where: { isPrimary: true }, select: { category: { select: { path: true } } } },
       },
     }),
   ]);
+  const trail = await categoryTrails(
+    db,
+    works.flatMap((w) => w.categories.map((c) => c.category.path)),
+  );
   return {
     items: works.map((w) => ({
       id: w.id,
@@ -354,8 +386,11 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
       titleUr: w.titleUr,
       isActive: w.isActive,
       authors: w.contributors.map((c) => ({ id: c.contributor.id, name: c.contributor.name })),
+      coverPath: w.editions.find((e) => e.coverPath)?.coverPath ?? null,
+      category: w.categories[0] ? trail(w.categories[0].category.path) : null,
       editions: w.editions.map((e) => ({
         id: e.id,
+        publisher: e.publisher,
         format: e.format,
         languageCode: e.languageCode,
         isbn13: e.isbn13,

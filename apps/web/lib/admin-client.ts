@@ -1,7 +1,15 @@
 import { fieldErrors } from './admin-books';
 
 export type SendResult<T> =
-  { ok: true; data: T } | { ok: false; message: string; errors: Record<string, string>; code?: string };
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      message: string;
+      errors: Record<string, string>;
+      code?: string;
+      /** Anything else the error says, such as the stock as it is now (STOCK_CHANGED). */
+      details?: Record<string, unknown>;
+    };
 
 const SIGNED_OUT = 'You’ve been signed out. Sign in again in another tab, then save again.';
 
@@ -32,12 +40,13 @@ async function request<T>(
     const data = (await res.json().catch(() => null)) as
       (T & { error?: { code?: string; message?: string; issues?: { path: string; message: string }[] } }) | null;
     if (res.ok) return { ok: true, data: data as T };
-    const error = data?.error;
+    const { code, message, issues, ...details } = data?.error ?? {};
     return {
       ok: false,
-      message: failureMessage(res.status, error?.code, error?.message),
-      errors: fieldErrors(error?.issues),
-      ...(error?.code ? { code: error.code } : {}),
+      message: failureMessage(res.status, code, message),
+      errors: fieldErrors(issues),
+      ...(code ? { code } : {}),
+      ...(Object.keys(details).length ? { details } : {}),
     };
   } catch {
     return { ok: false, message: 'The admin can’t be reached. Check your connection and try again.', errors: {} };
