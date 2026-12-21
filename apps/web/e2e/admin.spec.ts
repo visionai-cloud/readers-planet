@@ -164,10 +164,18 @@ test('a session that never entered a code is asked to sign in again', async ({ b
   await expect(early.getByText('For your security, sign in again with your authenticator app code.')).toBeVisible();
 });
 
-test('a customer account sees that the admin is for staff', async ({ page }) => {
+test('a customer account can’t sign in to the admin: refused like a wrong password', async ({ page }) => {
   const email = createStaff();
   sql(`UPDATE "User" SET role = 'CUSTOMER' WHERE email = '${email}';`);
   await signInWithPassword(page, email);
+  await expect(page.locator('form').getByRole('alert')).toHaveText('That email and password don’t match. Try again.');
+  await expect(page).toHaveURL('/admin/sign-in');
+});
+
+test('a staff member whose account stops being staff sees that the admin is for staff', async ({ page }) => {
+  const { email } = await enrolledStaff(page);
+  sql(`UPDATE "User" SET role = 'CUSTOMER' WHERE email = '${email}';`);
+  await page.goto('/admin');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This area is for staff');
 });
 

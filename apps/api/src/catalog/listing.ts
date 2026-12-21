@@ -205,3 +205,22 @@ async function hydrate(db: PrismaClient, rows: { workId: string; editionId: stri
     ];
   });
 }
+
+/**
+ * Cards for these works, in the order given (a customer's wishlist): each work still visible to shoppers, with the
+ * edition a listing would show for it. Works no longer visible are left out.
+ */
+export async function workCards(db: PrismaClient, workIds: string[], categoryIds: string[]): Promise<WorkCard[]> {
+  if (workIds.length === 0) return [];
+  const rows = await db.$queryRaw<{ workId: string; editionId: string }[]>`
+    SELECT DISTINCT ON (e."workId") e."workId", e.id AS "editionId"
+    ${FROM}
+    WHERE e."workId" = ANY(${workIds}::uuid[]) AND e."isActive"
+      AND ${visibleWork('w', categoryIds, { editionJoined: true })}
+    ORDER BY e."workId", (${AVAILABILITY} IN ('in_stock', 'on_order', 'preorder')) DESC, e."isDefault" DESC, ${PAY} ASC, e.id`;
+  const byWork = new Map(rows.map((r) => [r.workId, r]));
+  return hydrate(
+    db,
+    workIds.flatMap((id) => byWork.get(id) ?? []),
+  );
+}

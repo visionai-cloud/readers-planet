@@ -174,7 +174,7 @@ describe('admin routes', () => {
     expect(res.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } });
   });
 
-  it('are staff only: a customer account is refused', async () => {
+  it('are staff only: a customer account can’t sign in here at all', async () => {
     await createUserWithPassword(db, {
       email: 'shopper@example.test',
       name: 'Shopper',
@@ -182,7 +182,18 @@ describe('admin routes', () => {
       role: 'CUSTOMER',
     });
     const b = browser();
-    await signIn(b, 'shopper@example.test');
+    const res = await signIn(b, 'shopper@example.test');
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toMatchObject({ code: 'INVALID_EMAIL_OR_PASSWORD' });
+    expect((await me(b)).statusCode).toBe(401);
+  });
+
+  it('are staff only: a session whose account stops being staff is refused', async () => {
+    await createStaff(db, { email: 'staff@example.test', name: 'Ayesha', password: PASSWORD });
+    const b = browser();
+    await enrol(b);
+    expect((await me(b)).statusCode).toBe(200);
+    await db.user.update({ where: { email: 'staff@example.test' }, data: { role: 'CUSTOMER' } });
     const res = await me(b);
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });

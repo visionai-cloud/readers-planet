@@ -13,8 +13,10 @@ author facet, and the admin's books list, book editor and settings
 layouts, which work but are less dense than the design.
 
 Owner's decisions (2026-12-17):
-- **Customer accounts:** deferred. Sign in, account orders, saved addresses, wishlist and "Save for later" stay out, and
-  the header shows Track order instead.
+- **Customer accounts:** deferred on 2026-12-17, then built on 2026-12-18 with email and password: Sign in and
+  Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Still out: the
+  design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
+  in the account, and Write a review / Return or replace on orders.
 - **Print on demand:** build now.
 - **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
   link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The
@@ -28,7 +30,8 @@ enter it, and never makes it up.
 ## Shell (every page)
 
 - [x] Top strip: "Track order" link on the right.
-- [x] Header: logo beside Menu. Cart labelled "Cart", with a count badge and the label "Cart, N items". No Sign in.
+- [x] Header: logo beside Menu. Cart labelled "Cart", with a count badge and the label "Cart, N items". Sign in (the
+  customer's name once signed in) and, on desktop, Wishlist with its count.
 - [ ] Compact back bar on the book, author, search, cart, checkout and track pages: back arrow, page title, search,
       cart.
 - [x] Menu:

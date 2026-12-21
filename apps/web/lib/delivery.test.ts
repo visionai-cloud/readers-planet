@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deliveryDays, freeDelivery, zonePlaces, zoneRate } from './delivery';
+import { deliveryDays, freeDelivery, zonePlaces, zoneRate, namedCities } from './delivery';
 
 const zone = { firstKgPaisa: 15_000, extraKgPaisa: 5_000, freeOverPaisa: null as number | null };
 
@@ -40,5 +40,17 @@ describe('freeDelivery', () => {
     expect(freeDelivery([zone(300_000), zone(null)])).toEqual({ overPaisa: 300_000, everywhere: false });
     expect(freeDelivery([zone(null)])).toBeNull();
     expect(freeDelivery([])).toBeNull();
+  });
+});
+
+describe('namedCities', () => {
+  it('lists every city a zone names once, A to Z, whatever its capitals or spaces', () => {
+    expect(
+      namedCities([
+        { cities: ['Lahore', 'Islamabad'] },
+        { cities: [] },
+        { cities: [' karachi', 'lahore ', 'Rawalpindi'] },
+      ]),
+    ).toEqual(['Islamabad', 'karachi', 'Lahore', 'Rawalpindi']);
   });
 });

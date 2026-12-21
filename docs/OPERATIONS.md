@@ -9,11 +9,26 @@ them.
 | Service | What it does | Settings (besides the database) |
 |---|---|---|
 | `web` | Next.js storefront and admin | `SITE_URL`, `API_INTERNAL_URL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`; build args `COVERS_BASE_URL`, `ALLOW_INDEXING`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` |
-| `api` | Fastify API under `/api` | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `SITE_URL`, `TRUST_PROXY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT` |
+| `api` | Fastify API under `/api` | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `SITE_URL`, `TRUST_PROXY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `RESEND_API_KEY`, `EMAIL_FROM` |
 | `worker` | Background jobs (pg-boss): cancels bank-transfer orders not paid in 48 hours, every 5 minutes | `DATABASE_URL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT` |
 | `migrate` | Applies Prisma migrations, then exits | `DIRECT_URL` |
 
 Logs: `docker compose logs -f api worker web`. A crashed container restarts on its own (`restart: unless-stopped`).
+
+## Customer email (Resend)
+
+Customers' password reset links are sent through Resend. Until it is set up, the store's Forgot password page says it
+can't send reset emails and offers WhatsApp instead; everything else about accounts works.
+
+1. Create a Resend account (free: 3,000 emails a month) and add the store's domain. Add the DNS records it lists
+   (SPF, DKIM) in Cloudflare, as DNS only, and wait until Resend shows the domain verified.
+2. Create an API key with sending access only, for that domain.
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` (like `Readers Planet <hello@readersplanet.pk>`, on the verified domain) for
+   the `api` service, then restart it. Both or neither: the API refuses to start with one alone.
+4. Check: Forgot password on the store, with your own account's email.
+
+`RESEND_API_URL` exists only for the end-to-end tests (a stand-in); leave it unset. `EMAIL_OUTBOX` (a file instead of
+sending) is for local development and is refused in production.
 
 ## Error tracking (Sentry)
 

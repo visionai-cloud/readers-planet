@@ -10,6 +10,7 @@ import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
+import { WishlistButton } from './wishlist-button';
 
 const DOT: Record<StockTone, string> = { ok: 'bg-ok', warn: 'bg-warn', pre: 'bg-pre', out: 'bg-faint' };
 
@@ -42,17 +43,25 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
   return (
     <article className="flex min-w-0 flex-col">
       {/* The title link below is the one in the tab order; the cover is a larger tap target for the same page. */}
-      <Link href={href} tabIndex={-1} aria-hidden className="flex px-1.5 lg:px-2.5">
-        <BookCover
+      <div className="relative">
+        <Link href={href} tabIndex={-1} aria-hidden className="flex px-1.5 lg:px-2.5">
+          <BookCover
+            slug={book.slug}
+            title={book.title}
+            titleUr={book.titleUr}
+            author={book.authors[0]?.name}
+            coverPath={edition.coverPath}
+            sizes="(min-width: 1024px) 190px, 128px"
+            eager={eager}
+          />
+        </Link>
+        <WishlistButton
           slug={book.slug}
           title={book.title}
-          titleUr={book.titleUr}
-          author={book.authors[0]?.name}
-          coverPath={edition.coverPath}
-          sizes="(min-width: 1024px) 190px, 128px"
-          eager={eager}
+          variant="overlay"
+          className="absolute top-1.5 right-3 lg:top-2 lg:right-[18px]"
         />
-      </Link>
+      </div>
       <div
         aria-hidden
         className="-mx-2 h-2 bg-shelf shadow-[0_8px_10px_-8px_color-mix(in_srgb,var(--color-ink)_40%,transparent)] lg:-mx-3 lg:h-2.5"

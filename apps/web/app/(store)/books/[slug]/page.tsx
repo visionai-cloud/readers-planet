@@ -37,6 +37,7 @@ import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 import { stockStatus, type StockTone } from '@/lib/stock';
 import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { WishlistButton } from '@/components/store/wishlist-button';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 
@@ -292,17 +293,20 @@ export default async function BookPage(props: Props) {
                 coverPath: edition.coverPath,
               }}
             />
-            {whatsapp && (
-              <a
-                href={whatsappHref(whatsapp, whatsappText(topic))}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden min-h-11 items-center gap-2 self-start text-[15px] font-semibold text-whatsapp hover:underline lg:inline-flex"
-              >
-                <WhatsAppGlyph className="size-5" />
-                Ask about this book on WhatsApp
-              </a>
-            )}
+            <div className="flex flex-wrap items-center gap-x-6">
+              <WishlistButton slug={work.slug} title={work.title} variant="full" className="-ml-2" />
+              {whatsapp && (
+                <a
+                  href={whatsappHref(whatsapp, whatsappText(topic))}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden min-h-11 items-center gap-2 text-[15px] font-semibold text-whatsapp hover:underline lg:inline-flex"
+                >
+                  <WhatsAppGlyph className="size-5" />
+                  Ask about this book on WhatsApp
+                </a>
+              )}
+            </div>
             <DeliveryBox editionId={edition.id} free={free} returns={returns} />
           </div>
         </div>

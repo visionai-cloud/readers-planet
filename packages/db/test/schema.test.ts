@@ -124,6 +124,40 @@ describe('order rules', () => {
   });
 });
 
+describe('customer rules', () => {
+  const address = (userId: string, isDefault: boolean) =>
+    db.address.create({
+      data: {
+        userId,
+        recipientName: 'A',
+        phone: '+923001234567',
+        city: 'Lahore',
+        area: 'Gulberg',
+        line1: '1',
+        isDefault,
+      },
+    });
+
+  it('allows each customer one default address', async () => {
+    const [a, b] = await Promise.all(
+      ['a', 'b'].map((x) => db.user.create({ data: { name: x, email: `${x}@example.com` } })),
+    );
+    await address(a!.id, true);
+    await address(a!.id, false);
+    await address(b!.id, true);
+    await expect(address(a!.id, true)).rejects.toThrow();
+  });
+
+  it('keeps a book on a wishlist once, and drops it with the customer or the book', async () => {
+    const user = await db.user.create({ data: { name: 'C', email: 'c@example.com' } });
+    const w = await work();
+    await db.wishlistItem.create({ data: { userId: user.id, workId: w.id } });
+    await expect(db.wishlistItem.create({ data: { userId: user.id, workId: w.id } })).rejects.toThrow();
+    await db.work.delete({ where: { id: w.id } });
+    expect(await db.wishlistItem.count()).toBe(0);
+  });
+});
+
 describe('coupon rules', () => {
   it('needs a percentage between 1 and 100 for PERCENT coupons', async () => {
     await expect(db.coupon.create({ data: { code: 'BAD0', kind: 'PERCENT' } })).rejects.toThrow();

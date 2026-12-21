@@ -12,9 +12,10 @@ message. A body over a route's size limit is `413 TOO_LARGE`.
 `GET /api/health`: `200 { status: "ok", version, checks: { database: "ok" } }`, or `503` when the database is down.
 Never cached.
 
-## Sign-in (`/api/auth/*`, Better Auth)
+## Staff sign-in (`/api/auth/*`, Better Auth)
 
-Staff only for now; customer sign-in comes in Phase 3. There is no public sign-up: accounts are created with
+Staff only: customers sign in under `/api/account/auth` (below), and each sign-in refuses the other's accounts with the
+same answer as a wrong password. There is no public sign-up here: accounts are created with
 `pnpm --filter @rp/api create-staff --email … --name "…"` (the password is asked for, never passed as a flag). On a
 server, run it in the API container, so the production database URL never leaves it:
 `docker compose exec -it api node dist/scripts/create-staff.mjs --email … --name "…"`.
@@ -33,6 +34,44 @@ Cookies are `rp.*`, httpOnly, `SameSite=Lax`, and Secure whenever `SITE_URL` is 
 use. Sign-in and two-factor attempts are limited to 5 a minute per client address (Fastify's `request.ip`: set
 `TRUST_PROXY` to the proxies in front of the API), counted in the database. Behind Cloudflare, Caddy must pass the
 visitor's address (`CF-Connecting-IP`) on, or every visitor shares the edge's limit (see docs/ARCHITECTURE.md).
+
+## Customer sign-in (`/api/account/auth/*`, Better Auth)
+
+A second Better Auth instance (`apps/api/src/customer-auth.ts`): open sign-up with an email address and password, no
+authenticator step, cookies `rp-account.*` (httpOnly, `SameSite=Lax`, Secure on https), sessions of 30 days renewed
+daily. Staff accounts are refused at sign-in. Errors are Better Auth's `{ code, message }`; never cached.
+
+- `POST /api/account/auth/sign-up/email` `{ name, email, password }`: creates a `CUSTOMER` and signs in. Passwords are
+  8–128 characters. Sending `role` (or any field the API doesn't take) is refused (`FIELD_NOT_ALLOWED`).
+- `POST /api/account/auth/sign-in/email` `{ email, password }`; `POST /api/account/auth/sign-out`.
+- `POST /api/account/auth/request-password-reset` `{ email, redirectTo }`: emails a link valid for an hour (the same
+  answer whether or not the address has an account; nothing is sent to staff). The link goes through
+  `GET /api/account/auth/reset-password/:token`, which sends the browser to `redirectTo?token=…` (or `?error=INVALID_TOKEN`).
+  Without email configured it answers `400 RESET_PASSWORD_DISABLED`, and the store offers WhatsApp instead.
+- `POST /api/account/auth/reset-password` `{ token, newPassword }`: signs every browser out.
+- `POST /api/account/auth/change-password` `{ currentPassword, newPassword, revokeOtherSessions }`.
+
+Limits per client address, counted in the database: sign-in 5 a minute, sign-up 10 an hour, reset requests 5 an hour.
+
+## Customer account (`/api/v1/account/*`, signed-in customers only, `cache-control: no-store`)
+
+No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Changes must come from the store itself
+(`Origin` equal to `SITE_URL`), else `403 CROSS_SITE`.
+
+- `GET /api/v1/session` (any visitor, always 200): `{ customer: AccountProfile | null, wishlist: string[] }`, for the
+  header and the hearts on books.
+- `GET /api/v1/account` → `{ name, email, phone, wishlistCount }`; `PATCH /api/v1/account` `{ name, phone }` (phone in
+  any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
+- `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
+  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again).
+- `GET /api/v1/account/addresses` → `{ addresses }` (default first); `POST` (201), `PUT /:id`, `DELETE /:id` (204).
+  The first address is the default; a new default replaces the old one; removing the default makes the newest left
+  the default. At most 10 (`409 TOO_MANY_ADDRESSES`). Another customer's address is `404`.
+- `GET /api/v1/account/wishlist` → `{ items: WorkCard[] }` (books still visible, newest first);
+  `GET /api/v1/account/wishlist/slugs` → `{ slugs }`; `PUT` and `DELETE /api/v1/account/wishlist/:slug` (204, both
+  idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`).
+
+`POST /api/v1/orders` with a customer session records the order as theirs.
 
 ## Admin (`/api/v1/admin/*`, staff only, `cache-control: no-store`)
 

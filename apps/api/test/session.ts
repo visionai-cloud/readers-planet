@@ -48,3 +48,15 @@ export async function enrolledStaff(app: FastifyInstance, db: PrismaClient, emai
   if (verified.statusCode !== 200) throw new Error(`Staff set-up failed: ${verified.body}`);
   return b;
 }
+
+/** A customer who created an account (email and password) and is signed in: the browser to call /api/v1/account with. */
+export async function signedUpCustomer(
+  app: FastifyInstance,
+  email = `customer-${++clients}@example.test`,
+  name = 'Ayesha Khan',
+) {
+  const b = browserFor(app);
+  const res = await b('POST', '/api/account/auth/sign-up/email', { email, password: PASSWORD, name });
+  if (res.statusCode !== 200) throw new Error(`Sign-up failed: ${res.body}`);
+  return b;
+}

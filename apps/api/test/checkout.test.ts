@@ -4,8 +4,7 @@ import type { CheckoutQuote, CustomerOrder, PlacedOrder } from '@rp/shared/check
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { createUserWithPassword } from '../src/staff';
-import { browserFor, enrolledStaff, PASSWORD } from './session';
+import { enrolledStaff, signedUpCustomer } from './session';
 import { TEST_AUTH } from './test-env';
 import { Writable } from 'node:stream';
 
@@ -371,14 +370,7 @@ describe('placing an order', () => {
   it('works the same for a signed-in customer or staff member, and their session shows no one else’s order', async () => {
     await db.edition.update({ where: { id: stocked.id }, data: { stockQty: 50 } });
     const staff = await enrolledStaff(app, db);
-    await createUserWithPassword(db, {
-      email: 'shopper@example.test',
-      name: 'S',
-      password: PASSWORD,
-      role: 'CUSTOMER',
-    });
-    const shopper = browserFor(app);
-    await shopper('POST', '/api/auth/sign-in/email', { email: 'shopper@example.test', password: PASSWORD });
+    const shopper = await signedUpCustomer(app);
     const placed = (await order([{ editionId: stocked.id, quantity: 1 }])).json() as PlacedOrder;
     for (const who of [staff, shopper]) {
       expect(

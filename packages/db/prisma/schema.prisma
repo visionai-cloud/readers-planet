@@ -73,6 +73,7 @@ model Work {
   contributors WorkContributor[]
   categories   WorkCategory[]
   series       SeriesWork[]
+  wishedBy     WishlistItem[]
   oldSlugs     WorkSlug[]
 
   @@index([originalWorkId])
@@ -295,6 +296,7 @@ model User {
 
   addresses  Address[]
   orders     Order[]
+  wishlist   WishlistItem[]
   sessions   Session[]
   accounts   Account[]
   twoFactors TwoFactor[]
@@ -381,6 +383,18 @@ model RateLimit {
   lastRequest BigInt
 }
 
+/// A book a customer keeps for later (Account › Wishlist). The book, not one edition: the page shows its default edition.
+model WishlistItem {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workId    String   @db.Uuid
+  work      Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, workId])
+  @@index([workId])
+}
+
 model Address {
   id            String   @id @default(uuid(7)) @db.Uuid
   userId        String   @db.Uuid
@@ -392,6 +406,7 @@ model Address {
   area          String
   line1         String
   landmark      String?
+  /// At most one per customer (partial unique index Address_one_default_per_user, in SQL).
   isDefault     Boolean  @default(false)
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @db.Timestamptz(3)

@@ -1,19 +1,24 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyPluginAsync } from 'fastify';
-import { CLIENT_IP_HEADER, type Auth } from '../auth';
+import { CLIENT_IP_HEADER } from '../auth';
 
 /**
- * Better Auth's endpoints under /api/auth: the Fastify request becomes a Fetch Request, and the answer is copied back.
- * Errors keep Better Auth's own shape (`{ code, message }`), which its client expects.
+ * A Better Auth instance's endpoints (staff under /api/auth, customers under /api/account/auth): the Fastify request
+ * becomes a Fetch Request, and the answer is copied back. Errors keep Better Auth's own shape (`{ code, message }`).
  */
-export const authRoutes: FastifyPluginAsync<{ auth: Auth; siteUrl: string }> = async (app, { auth, siteUrl }) => {
+export const authRoutes: FastifyPluginAsync<{
+  auth: { handler: (request: Request) => Promise<Response> };
+  siteUrl: string;
+  /** The endpoints' path under the plugin's prefix, ending in `/*`. */
+  path: string;
+}> = async (app, { auth, siteUrl, path }) => {
   // Better Auth reads the body itself: pass it on exactly as sent (any type, or empty), instead of Fastify's JSON parse.
   app.removeAllContentTypeParsers();
   app.addContentTypeParser('*', { parseAs: 'string' }, (_request, body, done) => done(null, body));
 
   app.route({
     method: ['GET', 'POST'],
-    url: '/auth/*',
+    url: path,
     async handler(request, reply) {
       const headers = fromNodeHeaders(request.headers);
       // The client's address as Fastify sees it (trusting only the configured proxies): rate limits key on it, and a

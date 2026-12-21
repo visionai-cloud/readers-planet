@@ -155,20 +155,21 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
  * The order link's secret, from the checkout's id and the server's secret: the same checkout always gets the same
  * link (a repeated submit returns a link that works), and only the server can make one.
  */
-const linkToken = (secret: string, checkoutId: string) =>
+export const linkToken = (secret: string, checkoutId: string) =>
   createHmac('sha256', secret).update(`order-link:${checkoutId}`).digest('base64url').slice(0, 32);
 
 /**
  * Places a cash-on-delivery order from the cart, priced and checked again inside one transaction. Stock is held at
  * once, rows locked in id order (so two orders can't deadlock): a book kept in stock (or out of print) must have every
  * copy asked for; one ordered in or on pre-order takes what is on the shelf and orders the rest. Each line records
- * the copies it took. The same checkout sent again returns its order, unless the cart or number changed.
+ * the copies it took. The same checkout sent again returns its order, unless the cart or number changed. A signed-in
+ * customer's order is theirs (`userId`): it shows in their account.
  */
 export async function placeOrder(
   db: PrismaClient,
   visible: VisibleCategory[],
   req: OrderRequest,
-  { clientIp, secret }: { clientIp: string; secret: string },
+  { clientIp, secret, userId = null }: { clientIp: string; secret: string; userId?: string | null },
 ): Promise<{ created: boolean; order: PlacedOrder }> {
   const token = linkToken(secret, req.checkoutId);
   const placedBefore = async () => {
@@ -257,6 +258,7 @@ export async function placeOrder(
         const order = await tx.order.create({
           data: {
             checkoutId: req.checkoutId,
+            userId,
             accessTokenHash: sha256(token),
             clientIp,
             customerName: req.customerName,
