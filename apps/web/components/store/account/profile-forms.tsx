@@ -10,7 +10,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountAuth, accountSend } from '@/lib/account-client';
 import { refreshAccount } from '@/lib/use-account';
@@ -19,6 +19,7 @@ import { refreshAccount } from '@/lib/use-account';
 export function ProfileForm({ profile }: { profile: AccountProfile }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone ? formatPakistaniMobile(profile.phone) : '');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -37,7 +38,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});
@@ -47,7 +48,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setSaved('Saved.');
@@ -100,6 +101,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
 /** A new password, with the current one. Other browsers signed in to the account are signed out. */
 export function PasswordForm() {
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -120,14 +122,14 @@ export function PasswordForm() {
       found.newPassword = `Use ${CUSTOMER_PASSWORD_MIN} to ${CUSTOMER_PASSWORD_MAX} characters`;
     }
     setErrors(found);
-    if (Object.keys(found).length) return focusFirstError(formRef);
+    if (Object.keys(found).length) return focusFirstError();
     setPending(true);
     const res = await accountAuth('change-password', { currentPassword, newPassword, revokeOtherSessions: true });
     setPending(false);
     if (!res.ok) {
       if (res.code === 'INVALID_PASSWORD') setErrors({ currentPassword: res.message });
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     formEl.reset();

@@ -3,7 +3,7 @@
 import { bankAccountInputSchema, formatIban, type AdminBankAccount } from '@rp/shared/payments';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -30,6 +30,7 @@ const toForm = (a?: AdminBankAccount): Form => ({
 export function BankAccountEditor({ account }: { account?: AdminBankAccount }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<Form>(() => toForm(account));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export function BankAccountEditor({ account }: { account?: AdminBankAccount }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);

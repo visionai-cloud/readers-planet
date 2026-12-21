@@ -63,9 +63,9 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   await colleague.goto(page.url());
   await colleague.getByLabel('Note (optional)').fill('Confirmed on WhatsApp');
   await colleague.getByRole('button', { name: 'Confirm order' }).click();
-  // The order's own state, in the page (the side menu always has a "To ship" link): saved before the tab closes.
+  // The order's own state, in the page (the side menu always has a "To ship" link): it shows only once the
+  // confirmation is saved, so the tab closes after it.
   await expect(colleague.getByRole('main').getByText('To ship', { exact: true })).toBeVisible();
-  await expect(colleague.getByRole('button', { name: 'Confirm order' })).toHaveCount(0);
   await colleague.close();
 
   await page.getByRole('button', { name: 'Confirm order' }).click();

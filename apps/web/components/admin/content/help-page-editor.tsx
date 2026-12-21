@@ -3,7 +3,7 @@
 import { helpPageInputSchema } from '@rp/shared/content';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useRef, useState, type FormEvent } from 'react';
-import { focusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
+import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { HelpBody } from '@/components/store/help-body';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ type Form = { title: string; body: string; isPublished: boolean };
 export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   // What was last saved: compared with the form for the unsaved-changes guard, updated on save.
   const [initial, setInitial] = useState<Form>({ title: page.title, body: page.body, isPublished: page.isPublished });
   const [form, setForm] = useState<Form>(() => ({ title: page.title, body: page.body, isPublished: page.isPublished }));
@@ -48,7 +49,7 @@ export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -57,7 +58,7 @@ export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

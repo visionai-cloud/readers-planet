@@ -3,7 +3,7 @@
 import { publisherPatchSchema, type AdminPublisher } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -17,6 +17,7 @@ const toForm = (p: AdminPublisher): Form => ({ name: p.name, nameUr: p.nameUr ??
 export function PublisherEditor({ publisher }: { publisher: AdminPublisher }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const [form, setForm] = useState<Form>(() => toForm(publisher));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function PublisherEditor({ publisher }: { publisher: AdminPublisher }) {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setPending(true);
@@ -55,7 +56,7 @@ export function PublisherEditor({ publisher }: { publisher: AdminPublisher }) {
     if (!res.ok) {
       setErrors(res.errors);
       setError(res.message);
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});

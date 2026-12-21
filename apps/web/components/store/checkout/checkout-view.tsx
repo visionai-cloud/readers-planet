@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { formatPakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
-import { focusFirstError } from '@/components/forms/form-guard';
+import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { isSavedAddress } from '@/lib/account';
 import { accountSend } from '@/lib/account-client';
@@ -44,6 +44,7 @@ type Form = typeof EMPTY;
 export function CheckoutView() {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFocusFirstError(formRef);
   const { cart, ready, update } = useCart();
   // Once per cart: submitting it twice (a double tap, a retry after a lost answer) places one order; a changed cart
   // is a new checkout.
@@ -183,7 +184,7 @@ export function CheckoutView() {
       for (const issue of parsed.error.issues) found[String(issue.path[0])] ??= issue.message;
       setErrors(found);
       setError('Check the highlighted fields.');
-      focusFirstError(formRef);
+      focusFirstError();
       return;
     }
     setErrors({});
@@ -217,7 +218,7 @@ export function CheckoutView() {
       retry();
       loadPaymentMethods();
     }
-    focusFirstError(formRef);
+    focusFirstError();
   };
 
   const submitDisabled = pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
