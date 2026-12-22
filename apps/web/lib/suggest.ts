@@ -66,3 +66,28 @@ export function shorterSearches(q: string): string[] {
   }
   return out;
 }
+
+/** How many shorter searches a page that found nothing shows, and the most it asks for. */
+const CLOSEST = 2;
+const MOST_TRIES = 4;
+
+/**
+ * The closest matches for a search that found nothing: shorter searches (shorterSearches), asked two at a time, longest
+ * first, stopping once two have books (at most four asked). `search` gives a search's books, or null when it failed.
+ */
+export async function closestMatches<T>(
+  q: string,
+  search: (q: string) => Promise<{ total: number | null; items: T[] } | null>,
+): Promise<{ q: string; total: number; items: T[] }[]> {
+  const tries = shorterSearches(q).slice(0, MOST_TRIES);
+  const closest: { q: string; total: number; items: T[] }[] = [];
+  for (let i = 0; i < tries.length && closest.length < CLOSEST; i += CLOSEST) {
+    const pair = tries.slice(i, i + CLOSEST);
+    const found = await Promise.all(pair.map(search));
+    pair.forEach((text, j) => {
+      const total = found[j]?.total ?? 0;
+      if (total > 0 && closest.length < CLOSEST) closest.push({ q: text, total, items: found[j]!.items });
+    });
+  }
+  return closest;
+}

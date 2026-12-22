@@ -32,7 +32,7 @@ export function CategoryFinder({ categories }: { categories: CategoryNode[] }) {
         {searching ? `${found.length} ${found.length === 1 ? 'category' : 'categories'} found` : ''}
       </p>
       {searching && (
-        <ul className="flex flex-col rounded-[10px] border border-line bg-surface py-1">
+        <ul aria-label="Categories found" className="flex flex-col rounded-[10px] border border-line bg-surface py-1">
           {found.length === 0 ? (
             <li className="px-3.5 py-2.5 text-sm text-ink-3">No category has that name.</li>
           ) : (

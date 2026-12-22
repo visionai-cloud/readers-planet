@@ -90,7 +90,13 @@ export default async function AuthorPage(props: Props) {
         quickFilters={quickFilters(authorHref(slug), listing, facets, author.workCount)}
         intro={
           (author.bio || author.series.length > 0 || whatsapp) && (
-            <div className="mt-3 flex max-w-3xl flex-col gap-4">
+            // With only the WhatsApp button (desktop only), phones get no empty space here.
+            <div
+              className={cn(
+                'mt-3 flex max-w-3xl flex-col gap-4',
+                !author.bio && author.series.length === 0 && 'max-lg:hidden',
+              )}
+            >
               {author.bio && (
                 <ReadMore lines={3}>
                   <p className="whitespace-pre-line">{author.bio}</p>

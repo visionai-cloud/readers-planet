@@ -14,6 +14,8 @@ const REQUIRED = <span className="font-normal text-ink-3">(required)</span>;
 /** `title`: filled in already (from a search that found nothing). */
 export function RequestForm({ title }: { title?: string }) {
   const [sent, setSent] = useState<{ title: string; replyBy: string } | null>(null);
+  // The title from the search fills in the first request only: Request another book starts blank.
+  const [prefill, setPrefill] = useState(title);
   const [replyBy, setReplyBy] = useState<string>('whatsapp');
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -66,7 +68,15 @@ export function RequestForm({ title }: { title?: string }) {
         <p>
           We’ll look for <strong>{sent.title}</strong> and reply by {via} with a price and a delivery date.
         </p>
-        <Button type="button" variant="outline" className="self-start" onClick={() => setSent(null)}>
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          onClick={() => {
+            setPrefill(undefined);
+            setSent(null);
+          }}
+        >
           Request another book
         </Button>
       </section>
@@ -84,7 +94,7 @@ export function RequestForm({ title }: { title?: string }) {
         id="title"
         label={<>Book title {REQUIRED}</>}
         error={errors.title}
-        defaultValue={title}
+        defaultValue={prefill}
         maxLength={300}
         required
       />

@@ -63,6 +63,17 @@ test('the published page shows in the store and its footer', async ({ page }) =>
   expect((await page.goto('/help/no-such-page'))?.status()).toBe(404);
 });
 
+test('a request filled in from a search starts the next request blank', async ({ page }) => {
+  const title = `E2E requested book prefill ${run}`;
+  await page.goto(`/request-a-book?title=${encodeURIComponent(title)}`);
+  await expect(page.getByLabel(/Book title/)).toHaveValue(title);
+  await page.getByLabel(/Mobile number/).fill(`03${String(run + 1).slice(-9)}`);
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('heading', { name: 'Request sent' })).toBeFocused();
+  await page.getByRole('button', { name: 'Request another book' }).click();
+  await expect(page.getByLabel(/Book title/)).toHaveValue('');
+});
+
 test('a shopper asks for a book, and staff mark it found', async ({ page }) => {
   await page.goto('/request-a-book');
   await page.getByRole('button', { name: 'Send request' }).click();
