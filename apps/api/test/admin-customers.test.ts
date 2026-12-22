@@ -66,6 +66,7 @@ describe('customers', () => {
     expect((await browserFor(app)('GET', URL)).statusCode).toBe(401);
     expect((await (await signedUpCustomer(app))('GET', URL)).statusCode).toBe(401);
     expect((await browserFor(app)('GET', `${URL}/export`)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', `${URL}/export`)).statusCode).toBe(401);
     expect((await staff('GET', `${URL}?sort=name`)).statusCode).toBe(400);
   });
 
@@ -183,7 +184,7 @@ describe('customers', () => {
       city: 'Karachi',
       placedAt: '2026-12-01T20:00:00Z',
       outcome: 'DELIVERED',
-      total: 109_500,
+      total: 109_550,
     });
     await order({ phone: '+923002220002', city: 'Multan', placedAt: '2026-12-02T10:00:00Z' });
 
@@ -194,7 +195,8 @@ describe('customers', () => {
     expect(res.body.split('\r\n')).toEqual([
       '﻿Customer,Phone,Email,City,Account,Orders,Delivered,Refused,Cancelled,Spent (Rs),First order,Last order',
       // Days in Pakistan: 20:00 UTC is the next morning there.
-      '"Hamza, Ali",0300 1110001,h@example.test,Karachi,No,1,1,0,0,1095,2026-12-02,2026-12-02',
+      // Rupees from whole paisa, never through a float.
+      '"Hamza, Ali",0300 1110001,h@example.test,Karachi,No,1,1,0,0,1095.50,2026-12-02,2026-12-02',
       '',
     ]);
   });
