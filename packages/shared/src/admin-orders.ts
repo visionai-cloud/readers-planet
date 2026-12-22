@@ -69,11 +69,24 @@ export const ORDER_VIEWS = ['to-confirm', 'to-verify', 'awaiting-payment', 'to-s
 export type OrderView = (typeof ORDER_VIEWS)[number];
 
 /** GET /api/v1/admin/orders */
+/** A day, `2026-12-01` (read as Pakistan's day). */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Like 2026-12-01')
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'Not a date');
+
 export const adminOrdersQuerySchema = z.object({
   view: z.enum(ORDER_VIEWS).default('to-confirm'),
   /** An order number (`RP-10532` or `10532`), a phone number, or a name. */
   q: z.string().trim().min(1).max(100).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
+  /** Filters (design: orders.html): how it's paid, the city (any case), the days placed (Pakistan's days). */
+  payment: z.enum(['COD', 'BANK_TRANSFER']).optional(),
+  city: z.string().trim().min(1).max(60).optional(),
+  from: day.optional(),
+  to: day.optional(),
+  /** Each list's own order unless set. */
+  sort: z.enum(['oldest', 'newest']).optional(),
 });
 export type AdminOrdersQuery = z.infer<typeof adminOrdersQuerySchema>;
 
@@ -111,6 +124,18 @@ export const shipSchema = z
     trackingNo: optionalText(60),
   })
   .strict();
+/** POST /api/v1/admin/orders/bulk-ship: confirmed orders handed to one courier at once (no tracking numbers). */
+export const bulkShipSchema = z
+  .object({ ids: z.array(z.uuid()).min(1, 'Choose the orders').max(100), courier: shipSchema.shape.courier })
+  .strict();
+/** GET /api/v1/admin/orders/many?ids=a,b: several orders in full (packing slips), at most 100. */
+export const manyOrdersQuerySchema = z.object({
+  ids: z
+    .string()
+    .transform((v) => v.split(',').filter(Boolean))
+    .pipe(z.array(z.uuid()).min(1).max(100)),
+});
+
 /** The receipt staff opened: a newer one sent meanwhile makes the step "changed". */
 export const verifyPaymentSchema = z.object({ paymentId: z.uuid() }).strict();
 export const rejectPaymentSchema = z

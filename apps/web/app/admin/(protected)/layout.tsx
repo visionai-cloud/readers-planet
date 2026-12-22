@@ -48,7 +48,7 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
         <AdminSidebar counts={counts} footer={footer} />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-[60px] items-center gap-3 border-b border-line bg-surface px-4 lg:gap-4 lg:px-7">
+        <header className="sticky top-0 z-10 flex h-[60px] items-center gap-3 border-b border-line bg-surface px-4 lg:gap-4 lg:px-7 print:hidden">
           <Suspense>
             <AdminMenu counts={counts} footer={footer} />
           </Suspense>

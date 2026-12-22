@@ -27,13 +27,34 @@ export function parseOrdersQuery(params: SearchParams): AdminOrdersQuery {
     const parsed = adminOrdersQuerySchema.shape[key].safeParse(one(params[key]));
     return parsed.success && parsed.data !== undefined ? { [key]: parsed.data } : {};
   };
-  return { ...DEFAULTS, ...field('view'), ...field('q'), ...field('page') };
+  return {
+    ...DEFAULTS,
+    ...field('view'),
+    ...field('q'),
+    ...field('page'),
+    ...field('payment'),
+    ...field('city'),
+    ...field('from'),
+    ...field('to'),
+    ...field('sort'),
+  };
+}
+
+/** The filters, in a fixed order (so one list has one address). */
+const FILTERS = ['payment', 'city', 'from', 'to', 'sort'] as const;
+function setFilters(params: URLSearchParams, q: Partial<AdminOrdersQuery>) {
+  for (const key of FILTERS) {
+    const value = q[key];
+    if (value) params.set(key, value);
+  }
+  return params;
 }
 
 export function ordersHref(q: Partial<AdminOrdersQuery>): string {
   const params = new URLSearchParams();
   if (q.view && q.view !== DEFAULTS.view) params.set('view', q.view);
   if (q.q) params.set('q', q.q);
+  setFilters(params, q);
   if (q.page && q.page !== 1) params.set('page', String(q.page));
   const s = params.toString();
   return `/admin/orders${s ? `?${s}` : ''}`;
@@ -41,13 +62,16 @@ export function ordersHref(q: Partial<AdminOrdersQuery>): string {
 
 /** The list on screen as a CSV file, every page of it (same-site, with the session cookie). */
 export const ordersExportHref = (q: AdminOrdersQuery) =>
-  `/api/v1/admin/orders/export?${new URLSearchParams({ view: q.view, ...(q.q ? { q: q.q } : {}) })}`;
+  `/api/v1/admin/orders/export?${setFilters(new URLSearchParams({ view: q.view, ...(q.q ? { q: q.q } : {}) }), q)}`;
 
 export const ordersApiPath = (q: AdminOrdersQuery) => {
   const params = new URLSearchParams({ view: q.view, page: String(q.page) });
   if (q.q) params.set('q', q.q);
-  return `v1/admin/orders?${params}`;
+  return `v1/admin/orders?${setFilters(params, q)}`;
 };
+
+/** Whether any filter is set (the Clear link). */
+export const hasOrderFilters = (q: AdminOrdersQuery) => FILTERS.some((key) => q[key]);
 
 /** Where an order is, in staff's words, with a tone (never the only signal: the words are always shown). */
 export function orderStatus(o: {

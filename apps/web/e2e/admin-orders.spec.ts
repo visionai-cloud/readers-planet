@@ -112,6 +112,39 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   await expect(page.getByRole('button', { name: /^Mark|^Confirm|^Cancel/ })).toHaveCount(0);
 });
 
+test('staff filter the list to ship, print packing slips for two orders and hand them to a courier', async ({
+  page,
+}) => {
+  const first = await placeOrder(page.request, 'E2E admin order bulk', 4);
+  const second = await placeOrder(page.request, 'E2E admin order bulk', 5);
+  // Both confirmed with the customer already.
+  sql(`UPDATE "Order" SET status = 'CONFIRMED', "confirmedAt" = now() WHERE number IN (${first}, ${second})`);
+  await enrolledStaff(page);
+  await page.goto('/admin/orders?view=to-ship');
+  await page.getByPlaceholder('City').fill('lahore');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page).toHaveURL('/admin/orders?view=to-ship&city=lahore');
+
+  for (const n of [first, second]) await page.getByRole('checkbox', { name: `Select RP-${n}` }).check();
+  const bar = page.getByRole('region', { name: 'Orders ticked' });
+  await expect(bar).toContainText('2 orders ticked');
+
+  const [slips] = await Promise.all([
+    page.waitForEvent('popup'),
+    bar.getByRole('button', { name: 'Print packing slips' }).click(),
+  ]);
+  await expect(slips.getByRole('article')).toHaveCount(2);
+  await expect(slips.getByRole('article', { name: `Packing slip RP-${first}` })).toContainText(
+    /Collect Rs [\d,]+ cash on delivery/,
+  );
+  await slips.close();
+
+  await bar.getByLabel('Courier').fill('TCS');
+  await bar.getByRole('button', { name: 'Hand to courier' }).click();
+  await expect(page.getByText('2 handed to TCS.')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: `Select RP-${first}` })).toHaveCount(0);
+});
+
 test('staff export a list of orders as a CSV file', async ({ page }) => {
   const number = await placeOrder(page.request, 'E2E admin order export', 3);
   await enrolledStaff(page);

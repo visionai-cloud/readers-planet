@@ -44,6 +44,30 @@ const VIEWS: Record<AdminOrdersQuery['view'], { where: Prisma.OrderWhereInput; o
   all: { where: {}, oldestFirst: false },
 };
 
+/** Pakistan's midnight starting a day (`2026-12-01`), whatever the server's time zone. */
+const pakistanDay = (day: string) => new Date(`${day}T00:00:00+05:00`);
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
+/** The lists' filters (design: orders.html): how it's paid, the city (any case), the days placed in Pakistan. */
+function filters(q: AdminOrdersQuery): Prisma.OrderWhereInput {
+  return {
+    ...(q.payment ? { paymentMethod: q.payment } : {}),
+    ...(q.city ? { shipCity: { equals: q.city, mode: 'insensitive' as const } } : {}),
+    ...(q.from || q.to
+      ? {
+          placedAt: {
+            ...(q.from ? { gte: pakistanDay(q.from) } : {}),
+            ...(q.to ? { lt: new Date(pakistanDay(q.to).getTime() + ONE_DAY) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** A list's order: its own (oldest first for the working lists), unless staff chose one. */
+const orderOf = (q: AdminOrdersQuery) =>
+  ({ placedAt: (q.sort ? q.sort === 'oldest' : VIEWS[q.view].oldestFirst) ? 'asc' : 'desc' }) as const;
+
 /**
  * An order number (`RP-10532`, `10532`), a phone number in any form (`0300 1234567`, `300 1234567`, `+92…`), its last
  * digits (`4567`), or part of a name.
@@ -113,10 +137,9 @@ const KARACHI = new Intl.DateTimeFormat('en-CA', {
  * oldest or newest first as the list is. Times in Pakistan; totals in rupees.
  */
 export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<string> {
-  const view = VIEWS[q.view];
   const rows = await db.order.findMany({
-    where: { ...view.where, ...(q.q ? search(q.q) : {}) },
-    orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+    where: { ...VIEWS[q.view].where, ...filters(q), ...(q.q ? search(q.q) : {}) },
+    orderBy: orderOf(q),
     take: EXPORT_MAX,
     include: { items: { select: { quantity: true } } },
   });
@@ -139,12 +162,11 @@ export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promi
 }
 
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
-  const view = VIEWS[q.view];
-  const where: Prisma.OrderWhereInput = { ...view.where, ...(q.q ? search(q.q) : {}) };
+  const where: Prisma.OrderWhereInput = { ...VIEWS[q.view].where, ...filters(q), ...(q.q ? search(q.q) : {}) };
   const [rows, total, counts] = await Promise.all([
     db.order.findMany({
       where,
-      orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+      orderBy: orderOf(q),
       skip: (q.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { items: { select: { quantity: true } } },
@@ -411,6 +433,38 @@ export async function shipOrder(
     }
     throw error;
   }
+}
+
+/**
+ * Several confirmed orders handed to one courier at once (design: orders.html's bulk actions), each its own step: one
+ * that moved on meanwhile (or isn't ready) is skipped, not an error for the rest. Order numbers, in the order asked.
+ */
+export async function bulkShip(db: PrismaClient, ids: string[], staffId: string, courier: string) {
+  const done = new Set<string>();
+  for (const id of ids) {
+    try {
+      await shipOrder(db, id, staffId, { courier, trackingNo: null });
+      done.add(id);
+    } catch (error) {
+      if (!(error instanceof ApiProblem && (error.code === 'ORDER_CHANGED' || error.code === 'NOT_FOUND'))) throw error;
+    }
+  }
+  const numbers = new Map(
+    (await db.order.findMany({ where: { id: { in: ids } }, select: { id: true, number: true } })).map((o) => [
+      o.id,
+      o.number,
+    ]),
+  );
+  const known = ids.filter((id) => numbers.has(id));
+  return {
+    shipped: known.filter((id) => done.has(id)).map((id) => numbers.get(id)!),
+    skipped: known.filter((id) => !done.has(id)).map((id) => numbers.get(id)!),
+  };
+}
+
+/** Several orders in full (packing slips), in the order asked; unknown ones left out. */
+export async function manyOrders(db: PrismaClient, ids: string[]): Promise<AdminOrder[]> {
+  return (await Promise.all(ids.map((id) => getOrder(db, id)))).filter((o): o is AdminOrder => o != null);
 }
 
 /** Delivered: the order is complete, and for cash on delivery the cash is collected. */

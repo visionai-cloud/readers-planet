@@ -16,7 +16,7 @@ import { adminApi } from '@/lib/admin-client';
 import { useHydrated } from '@/lib/use-hydrated';
 
 // Couriers staff use most, offered as they type; any other name is fine.
-const COURIERS = ['TCS', 'Leopards', 'PostEx', 'M&P', 'Trax', 'Pakistan Post'];
+export const COURIERS = ['TCS', 'Leopards', 'PostEx', 'M&P', 'Trax', 'Pakistan Post'];
 
 /**
  * One step on an order: its form, its button, and what happened. The page reloads the order afterwards. The button

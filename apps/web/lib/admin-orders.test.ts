@@ -5,6 +5,7 @@ import {
   deliveryBadge,
   historyBadges,
   queueCells,
+  ordersApiPath,
   ordersExportHref,
   ordersHref,
   orderStatus,
@@ -230,5 +231,38 @@ describe('queueCells (the COD queue’s columns)', () => {
       { label: '1 refused before', tone: 'bad' },
     ]);
     expect(queueCells(queue({ history: { orders: 1, delivered: 0, refused: 0 } })).flags).toEqual([]);
+  });
+});
+
+describe('the lists’ filters', () => {
+  it('are read from the address, each bad one dropped on its own', () => {
+    expect(
+      parseOrdersQuery({
+        view: 'all',
+        payment: 'COD',
+        city: ' Karachi ',
+        from: '2026-12-01',
+        to: 'yesterday',
+        sort: 'oldest',
+      }),
+    ).toEqual({ view: 'all', page: 1, payment: 'COD', city: 'Karachi', from: '2026-12-01', sort: 'oldest' });
+  });
+
+  it('travel in the list’s links, the API path and the export, in one order', () => {
+    const q = parseOrdersQuery({
+      view: 'all',
+      q: 'sana',
+      payment: 'COD',
+      city: 'Lahore',
+      from: '2026-12-01',
+      sort: 'oldest',
+    });
+    expect(ordersHref(q)).toBe('/admin/orders?view=all&q=sana&payment=COD&city=Lahore&from=2026-12-01&sort=oldest');
+    expect(ordersApiPath(q)).toBe(
+      'v1/admin/orders?view=all&page=1&q=sana&payment=COD&city=Lahore&from=2026-12-01&sort=oldest',
+    );
+    expect(ordersExportHref(q)).toBe(
+      '/api/v1/admin/orders/export?view=all&q=sana&payment=COD&city=Lahore&from=2026-12-01&sort=oldest',
+    );
   });
 });

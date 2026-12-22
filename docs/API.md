@@ -105,12 +105,17 @@ The signed-in staff member: `{ id, email, name }`.
 Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the order as it is now.
 
 - `GET /orders?view=to-confirm|to-verify|awaiting-payment|to-ship|shipped|all&q=&page=`: the lists staff work from (50 a page; the working lists
-  oldest first, `all` newest first), with `counts` of each working list. `q` is an order number (`RP-10532` or
+  oldest first, `all` newest first; `sort=oldest|newest` to change it), with `counts` of each working list. Filters:
+  `payment=COD|BANK_TRANSFER`, `city` (any case), `from` and `to` (`2026-12-01`, Pakistan's days placed). `q` is an order number (`RP-10532` or
   `10532`), a phone number in any form (or its last digits), or part of a name. Each order carries `queue`: its
   confirmation `calls`, the `lastCall` (`{ outcome, at }`) and the customer's other orders by the same number
   (`history: { orders, delivered, refused }`), for the COD queue.
 - `GET /orders/counts`: `{ toConfirm, toVerify, awaitingPayment, toShip, shipped }` alone (the admin's home).
-- `GET /orders/export?view=&q=`: the same list as CSV, every page of it (up to 20,000 orders), for Excel: a byte order
+- `GET /orders/many?ids=a,b`: up to 100 orders in full, in the order asked (packing slips); unknown ones left out.
+- `POST /orders/bulk-ship` (`{ ids, courier }`, 1–100 orders): confirmed orders handed to one courier at once, each its
+  own step without a tracking number: `{ shipped, skipped }` (order numbers; skipped ones had moved on or weren't
+  ready).
+- `GET /orders/export?view=&q=` (and the filters above): the same list as CSV, every page of it (up to 20,000 orders), for Excel: a byte order
   mark, Pakistan times, totals in rupees, and text that would run as a formula kept as text. `text/csv`, downloaded
   as `orders-<view>-<date>.csv`.
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),

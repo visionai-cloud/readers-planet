@@ -70,8 +70,9 @@ export function WishlistButton({
       aria-pressed={overlay ? on : undefined}
       aria-label={overlay ? `Save ${title} to wishlist` : undefined}
       onClick={toggle}
-      // Before the page's script runs a press would do nothing and be lost: the heart waits for it.
-      disabled={!hydrated}
+      // Before the page's script runs a press would do nothing; before the account has loaded the heart can't tell
+      // whether the book is saved (a press would save it again rather than remove it): it waits for both.
+      disabled={!hydrated || account.status === 'loading'}
       className={cn(look, className)}
     >
       {heart}
