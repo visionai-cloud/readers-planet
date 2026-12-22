@@ -285,6 +285,35 @@ describe('confirmation calls', () => {
     });
   });
 
+  it('refuses a call that loses a race with confirming the order, logging nothing', async () => {
+    const order = await shopperOrder(undefined, { phone: '0300 7700009' });
+    // A colleague's confirm holds the order while the call comes in, then commits.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const confirming = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id}::uuid FOR UPDATE`;
+      locked();
+      await held;
+      await tx.order.update({ where: { id: order.id }, data: { status: 'CONFIRMED', confirmedAt: new Date() } });
+    });
+    await isLocked;
+    const calling = call(staff, order.id, { outcome: 'no-answer' });
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await confirming;
+    expect((await calling).statusCode).toBe(409);
+    expect(await db.orderEvent.count({ where: { orderId: order.id, type: 'call' } })).toBe(0);
+  });
+
+  it('carries the queue on the COD confirmation list only', async () => {
+    await shopperOrder();
+    expect((await toConfirm())[0]!.queue).toBeDefined();
+    const all = (await staff('GET', `${A}/orders?view=all`)).json() as AdminOrderList;
+    expect(all.items[0]!.queue).toBeUndefined();
+  });
+
   it('counts the customer’s earlier orders and refusals in the queue', async () => {
     const phone = { phone: '0300 7700002' };
     const earlier = await shopperOrder(undefined, phone);

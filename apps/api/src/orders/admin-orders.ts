@@ -152,7 +152,8 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
     db.order.count({ where }),
     orderCounts(db),
   ]);
-  const queue = await queueOf(db, rows);
+  // The calls and the customer's history: the COD confirmation list's columns only.
+  const queue = q.view === 'to-confirm' ? await queueOf(db, rows) : new Map();
   return {
     items: rows.map((o) => ({ ...orderSummary(o), queue: queue.get(o.id) })),
     total,
@@ -440,18 +441,23 @@ export async function deliverOrder(db: PrismaClient, id: string, staffId: string
  * who called: the COD queue counts them (design: cod-queue.html). Only while the order waits to be confirmed.
  */
 export async function recordCall(db: PrismaClient, id: string, staffId: string, { outcome, note }: CallInput) {
-  const order = await db.order.findUnique({ where: { id }, select: { status: true, paymentMethod: true } });
-  if (!order) throw NOT_FOUND();
-  if (order.status !== 'PENDING_CONFIRMATION' || order.paymentMethod !== 'COD') throw CHANGED();
   const label = CALL_OUTCOME_LABELS[outcome];
-  await db.orderEvent.create({
-    data: {
-      orderId: id,
-      type: 'call',
-      message: note ? `${label}: ${note}` : label,
-      actorUserId: staffId,
-      data: { outcome },
-    },
+  // The order is held while it's checked and the call saved: a colleague confirming or cancelling it at the same time
+  // waits for the call, or finishes first and the call is refused.
+  await db.$transaction(async (tx) => {
+    const [order] = await tx.$queryRaw<{ status: string; paymentMethod: string }[]>`
+      SELECT status, "paymentMethod" FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!order) throw NOT_FOUND();
+    if (order.status !== 'PENDING_CONFIRMATION' || order.paymentMethod !== 'COD') throw CHANGED();
+    await tx.orderEvent.create({
+      data: {
+        orderId: id,
+        type: 'call',
+        message: note ? `${label}: ${note}` : label,
+        actorUserId: staffId,
+        data: { outcome },
+      },
+    });
   });
 }
 
