@@ -119,8 +119,8 @@ covered by `packages/db/test/`.
     `Publisher`; `Series` with `SeriesWork` reading order.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
-- **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164, `requiresPrepayment` after
-  refused COD parcels), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
+- **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164; `requiresPrepayment` is unused: the
+  prepay rule below is per phone number), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
   while signed in has the customer's `userId` and shows in their account; guests still track by number and phone.
 - **Sign-in (Better Auth):** `Session`, `Account` (the scrypt password hash), `Verification`, `TwoFactor` (the
   authenticator secret and backup codes, encrypted) and `RateLimit`. Staff accounts are created with
@@ -154,6 +154,9 @@ An order has three independent statuses:
 - A COD order can't be booked with a courier until it is `CONFIRMED`; a prepaid order can't be booked
   until it is `PAID`. COD payment becomes `PAID` when the courier remits the cash.
 - Stock is held when the order is created.
+- A parcel the courier brings back (refused at the door, not home) is marked returned by staff: the order is
+  `CANCELLED` with fulfilment `RETURNED_TO_ORIGIN`, and its copies go back on the shelf. A phone number with 2 or more
+  returned parcels must pay first: checkout refuses cash on delivery for it (`mustPayFirst`, `409 PREPAY_REQUIRED`).
 - Cancelling an order puts back the copies it took from the shelf (`OrderItem.stockTaken`), once.
 - A bank-transfer order must be paid within 48 hours (`Order.payBy`; a rejected receipt gives 48 hours from the
   rejection). The worker (pg-boss, every 5 minutes) cancels orders still `UNPAID` after that and puts their stock back.

@@ -9,6 +9,7 @@ import {
   type CallInput,
   noteSchema,
   rejectPaymentSchema,
+  returnSchema,
   verifyPaymentSchema,
   shipSchema,
   zoneInputSchema,
@@ -35,6 +36,7 @@ import {
   createZone,
   deleteZone,
   deliverOrder,
+  returnOrder,
   getOrder,
   bulkShip,
   exportOrders,
@@ -124,6 +126,12 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
   app.post('/orders/:id/deliver', { schema: { params: idParams } }, async (request) => {
     const { id } = request.params as Id;
     await deliverOrder(db, id, staffId(request));
+    return current(id);
+  });
+
+  app.post('/orders/:id/return', { schema: { params: idParams, body: returnSchema } }, async (request) => {
+    const { id } = request.params as Id;
+    await returnOrder(db, id, staffId(request), (request.body as z.infer<typeof returnSchema>).reason);
     return current(id);
   });
 

@@ -7,7 +7,7 @@ import {
   type AdminOrder,
   type CallOutcome as CallOutcomeValue,
 } from '@rp/shared/admin-orders';
-import { orderLabel } from '@rp/shared/checkout';
+import { orderLabel, PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { FormSection, SaveStatus, TextArea, TextField } from '@/components/forms/fields';
@@ -224,8 +224,9 @@ export function OrderActions({ order }: { order: AdminOrder }) {
           confirmQuestion={`Have you sent ${formatPKR(order.totalPaisa)} back to the customer?`}
         >
           <p className="text-sm text-ink-2">
-            This order was paid, then cancelled: send {formatPKR(order.totalPaisa)} back to the customer, then mark it
-            refunded.
+            {order.fulfilmentStatus === 'RETURNED_TO_ORIGIN'
+              ? `This order was paid, and the parcel came back. If you refund it, send ${formatPKR(order.totalPaisa)} back to the customer, then mark it refunded.`
+              : `This order was paid, then cancelled: send ${formatPKR(order.totalPaisa)} back to the customer, then mark it refunded.`}
           </p>
         </OrderStep>
       )}
@@ -256,6 +257,35 @@ export function OrderActions({ order }: { order: AdminOrder }) {
           button={order.paymentMethod === 'COD' ? 'Mark delivered, cash collected' : 'Mark delivered'}
           pendingLabel="Saving…"
         />
+      )}
+      {can('return') && (
+        <details className="rounded-[10px] border border-line p-4">
+          <summary className="cursor-pointer font-semibold">The parcel came back</summary>
+          <div className="pt-4">
+            <OrderStep
+              {...step}
+              path="return"
+              body={(f) => ({ reason: f.get('return-reason') })}
+              button="Mark returned"
+              pendingLabel="Saving…"
+              variant="outline"
+              confirmQuestion="Mark this parcel returned? The order closes and its copies go back into stock."
+            >
+              <p className="text-sm text-ink-2">
+                Once the courier brings it back. After {PREPAY_AFTER_REFUSALS} returned parcels, checkout stops offering
+                this number cash on delivery: it pays first.
+              </p>
+              <TextArea
+                id="return-reason"
+                label="What happened?"
+                hint="Like “refused at the door” or “not home after three tries”."
+                rows={2}
+                maxLength={300}
+                required
+              />
+            </OrderStep>
+          </div>
+        </details>
       )}
       {can('cancel') && (
         <details className="rounded-[10px] border border-line p-4">

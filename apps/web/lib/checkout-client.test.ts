@@ -55,6 +55,18 @@ describe('submitOrder', () => {
     await expect(
       submitOrder(order, async () => json(409, { error: { code: 'CART_CHANGED', message: 'Only 1 left' } })),
     ).resolves.toEqual({ ok: false, message: 'Only 1 left', errors: {}, cartChanged: true });
+    // Parcels to the number came back: it pays first, so the page offers bank transfer instead.
+    await expect(
+      submitOrder(order, async () =>
+        json(409, { error: { code: 'PREPAY_REQUIRED', message: 'Pay by bank transfer instead.' } }),
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      message: 'Pay by bank transfer instead.',
+      errors: {},
+      cartChanged: false,
+      payFirst: true,
+    });
     await expect(
       submitOrder(order, async () => json(429, { error: { code: 'TOO_MANY_ORDERS', message: 'Message us' } })),
     ).resolves.toMatchObject({ ok: false, message: 'Message us', cartChanged: false });

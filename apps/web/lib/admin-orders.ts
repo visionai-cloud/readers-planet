@@ -13,6 +13,7 @@ import {
   type PaymentStatus,
   type ZoneInput,
 } from '@rp/shared/admin-orders';
+import { mustPayFirst } from '@rp/shared/checkout';
 import type { SearchParams } from './listing';
 import type { StockTone } from './stock';
 
@@ -83,6 +84,10 @@ export function orderStatus(o: {
   label: string;
   tone: StockTone;
 } {
+  // The parcel came back (which closes the order). Paid first: whether to refund is the shop's call, so only "paid".
+  if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') {
+    return o.paymentStatus === 'PAID' ? { label: 'Returned, paid', tone: 'warn' } : { label: 'Returned', tone: 'out' };
+  }
   if (o.status === 'CANCELLED') {
     return o.paymentStatus === 'PAID'
       ? { label: 'Cancelled, refund owed', tone: 'warn' }
@@ -95,7 +100,6 @@ export function orderStatus(o: {
   }
   if (o.status === 'PENDING_CONFIRMATION') return { label: 'To confirm', tone: 'warn' };
   if (o.status === 'COMPLETED' || o.fulfilmentStatus === 'DELIVERED') return { label: 'Delivered', tone: 'ok' };
-  if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') return { label: 'Returned', tone: 'out' };
   if (o.fulfilmentStatus === 'SHIPPED' || o.fulfilmentStatus === 'PARTIALLY_SHIPPED')
     return { label: 'Shipped', tone: 'pre' };
   return { label: 'To ship', tone: 'pre' };
@@ -114,6 +118,8 @@ const EVENTS: Record<string, string> = {
   cancelled: 'Cancelled',
   shipped: 'Handed to the courier',
   delivered: 'Delivered',
+  // Refused at the door, not home, a wrong address: the event's message says which.
+  returned: 'Parcel came back',
   note: 'Note',
   receipt_sent: 'Receipt sent by the customer',
   payment_verified: 'Payment received',
@@ -213,9 +219,12 @@ export function zoneFromForm(
 /** A badge's colour in the admin's lists (components/admin/badge.tsx). */
 export type BadgeTone = 'ok' | 'warn' | 'info' | 'neutral' | 'bad';
 
+/** Two parcels to the number came back: checkout takes no more cash on delivery from it (`mustPayFirst`). */
+const PREPAY_ONLY = { label: 'Prepay only', tone: 'bad' as const };
+
 /**
  * The COD queue's columns for an order (design: cod-queue.html): the calls made so far, the last call's outcome, and
- * flags from the customer's other orders (new, returning, refused before).
+ * flags from the customer's other orders (new, returning, refused before, prepay only).
  */
 export function queueCells(q: NonNullable<AdminOrderSummary['queue']>): {
   attempt: { label: string; tone: BadgeTone };
@@ -232,6 +241,7 @@ export function queueCells(q: NonNullable<AdminOrderSummary['queue']>): {
       ...(q.history.orders === 0 ? [{ label: 'New customer', tone: 'info' as const }] : []),
       ...(q.history.delivered > 0 ? [{ label: 'Returning customer', tone: 'ok' as const }] : []),
       ...(q.history.refused > 0 ? [{ label: `${q.history.refused} refused before`, tone: 'bad' as const }] : []),
+      ...(mustPayFirst(q.history.refused) ? [PREPAY_ONLY] : []),
     ],
   };
 }
@@ -246,6 +256,7 @@ export function historyBadges(h: AdminOrder['history']): { label: string; tone: 
     { label: `${h.orders} other ${h.orders === 1 ? 'order' : 'orders'}`, tone: 'neutral' as const },
     ...(h.delivered ? [{ label: `${h.delivered} delivered`, tone: 'ok' as const }] : []),
     ...(h.refused ? [{ label: `${h.refused} refused at the door`, tone: 'bad' as const }] : []),
+    ...(mustPayFirst(h.refused) ? [PREPAY_ONLY] : []),
     ...(h.cancelled ? [{ label: `${h.cancelled} cancelled`, tone: 'neutral' as const }] : []),
   ];
 }

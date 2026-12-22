@@ -2,6 +2,7 @@
 
 import { formatPakistaniMobile, formatPKR } from '@rp/shared';
 import type { AdminCustomer } from '@rp/shared/admin-customers';
+import { mustPayFirst, PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
 import Link from 'next/link';
 import { createContext, use, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/admin/badge';
@@ -88,7 +89,10 @@ export function CustomerTable({ items }: { items: AdminCustomer[] }) {
                 </td>
                 <td className="px-3 py-3">
                   {c.refused > 0 ? (
-                    <Badge tone="bad">{c.refused} refused</Badge>
+                    <span className="flex flex-wrap gap-1">
+                      <Badge tone="bad">{c.refused} refused</Badge>
+                      {mustPayFirst(c.refused) && <Badge tone="bad">Prepay only</Badge>}
+                    </span>
                   ) : (
                     <span className="text-ink-3">None</span>
                   )}
@@ -130,6 +134,7 @@ export function CustomerPanel() {
               {c.name}
             </h2>
             {c.refused > 0 && <Badge tone="bad">{c.refused} refused</Badge>}
+            {mustPayFirst(c.refused) && <Badge tone="bad">Prepay only</Badge>}
           </div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-ink-3">Phone</dt>
@@ -144,6 +149,19 @@ export function CustomerPanel() {
             <dd>
               <span className="font-bold tabular-nums">{formatPKR(c.spentPaisa)}</span>
               <span className="block text-xs text-ink-3">on delivered orders</span>
+            </dd>
+            <dt className="text-ink-3">Payment</dt>
+            <dd>
+              {mustPayFirst(c.refused) ? (
+                <>
+                  Prepay only: no cash on delivery
+                  <span className="block text-xs text-ink-3">
+                    Set by itself after {PREPAY_AFTER_REFUSALS} refused parcels. Checkout offers bank transfer.
+                  </span>
+                </>
+              ) : (
+                'Cash on delivery or bank transfer'
+              )}
             </dd>
             <dt className="text-ink-3">Account</dt>
             <dd>{c.account ? 'Has an account' : 'Guest, no account'}</dd>

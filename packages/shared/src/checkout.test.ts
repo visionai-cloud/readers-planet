@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deliveryFee,
   firstName,
+  mustPayFirst,
   orderRequestSchema,
   quoteRequestSchema,
   trackRequestSchema,
@@ -44,6 +45,15 @@ const zones: Zone[] = [
     etaMaxDays: 6,
   },
 ];
+
+describe('mustPayFirst', () => {
+  it('takes cash on delivery until two parcels to the number came back', () => {
+    expect(mustPayFirst(0)).toBe(false);
+    expect(mustPayFirst(1)).toBe(false);
+    expect(mustPayFirst(2)).toBe(true);
+    expect(mustPayFirst(5)).toBe(true);
+  });
+});
 
 describe('zoneFor', () => {
   it('finds a city’s zone whatever its case or spacing, and sends any other city to the catch-all zone', () => {

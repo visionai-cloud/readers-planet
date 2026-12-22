@@ -16,16 +16,19 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
     db.$queryRaw<
       { todayOrders: number; todaySales: bigint | null; avg30: number | null; returned: number; sent: number }[]
     >`
+      -- Sales leave cancelled orders out; parcels sent count the returned ones, which are cancelled too.
       SELECT
-        count(*) FILTER (WHERE ("placedAt" AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date)::int
+        count(*) FILTER (WHERE status <> 'CANCELLED'
+          AND ("placedAt" AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date)::int
           AS "todayOrders",
-        sum("totalPaisa") FILTER (WHERE ("placedAt" AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date)
+        sum("totalPaisa") FILTER (WHERE status <> 'CANCELLED'
+          AND ("placedAt" AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date)
           AS "todaySales",
-        (round(avg("totalPaisa") / 100) * 100)::int AS avg30,
+        (round(avg("totalPaisa") FILTER (WHERE status <> 'CANCELLED') / 100) * 100)::int AS avg30,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS returned,
         count(*) FILTER (WHERE "fulfilmentStatus" IN ('SHIPPED', 'PARTIALLY_SHIPPED', 'DELIVERED', 'RETURNED_TO_ORIGIN'))::int
           AS sent
-      FROM "Order" WHERE status <> 'CANCELLED' AND "placedAt" > now() - interval '30 days'`,
+      FROM "Order" WHERE "placedAt" > now() - interval '30 days'`,
     db.$queryRaw<{ date: string; cod: number; online: number }[]>`
       WITH days AS (
         SELECT generate_series((now() AT TIME ZONE 'Asia/Karachi')::date - 13, (now() AT TIME ZONE 'Asia/Karachi')::date,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adminOrdersQuerySchema,
   allowedActions,
+  returnSchema,
   shipSchema,
   whatsappConfirmHref,
   zoneInputSchema,
@@ -37,9 +38,24 @@ describe('allowedActions', () => {
       'cancel',
     ]);
     expect(allowedActions({ status: 'CONFIRMED', fulfilmentStatus: 'UNFULFILLED' })).toEqual(['ship', 'cancel']);
-    expect(allowedActions({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' })).toEqual(['deliver']);
+    // With the courier: delivered, or the parcel came back (refused at the door, not home).
+    expect(allowedActions({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' })).toEqual(['deliver', 'return']);
     expect(allowedActions({ status: 'COMPLETED', fulfilmentStatus: 'DELIVERED' })).toEqual([]);
     expect(allowedActions({ status: 'CANCELLED', fulfilmentStatus: 'UNFULFILLED' })).toEqual([]);
+  });
+
+  it('closes a returned parcel: nothing left for cash on delivery, a refund to settle if it was paid', () => {
+    const returned = { status: 'CANCELLED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' } as const;
+    expect(allowedActions({ ...returned, paymentMethod: 'COD', paymentStatus: 'UNPAID' })).toEqual([]);
+    expect(allowedActions({ ...returned, paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID' })).toEqual([
+      'mark-refunded',
+    ]);
+  });
+
+  it('asks what happened to a parcel that came back', () => {
+    expect(returnSchema.parse({ reason: ' Refused at the door ' })).toEqual({ reason: 'Refused at the door' });
+    expect(returnSchema.safeParse({ reason: ' ' }).success).toBe(false);
+    expect(returnSchema.safeParse({ reason: 'x'.repeat(301) }).success).toBe(false);
   });
 });
 

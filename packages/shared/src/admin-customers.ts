@@ -49,5 +49,11 @@ export interface AdminCustomerList {
   page: number;
   pageCount: number;
   /** Over every customer, whatever the filters. */
-  summary: { customers: number; withAccount: number; refused: number };
+  summary: {
+    customers: number;
+    withAccount: number;
+    refused: number;
+    /** Customers who must pay first: two parcels or more came back (`mustPayFirst`). */
+    prepayOnly: number;
+  };
 }

@@ -3,7 +3,7 @@ import { sql } from './db';
 import { enrolledStaff } from './staff';
 
 // Paying by bank transfer, end to end: staff add the shop's account, a shopper orders and sends the receipt, staff
-// open it and mark the payment received. It runs after the store's other tests (it takes stock), and cleans up.
+// open it and mark the payment received; a number whose parcels came back twice must pay this way. It runs after the store's other tests (it takes stock), and cleans up.
 
 test.describe.configure({ mode: 'serial' });
 const run = Date.now();
@@ -16,6 +16,7 @@ const cleanUp = () =>
          FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
                WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E bank shopper%' GROUP BY i."editionId") AS taken
          WHERE taken."editionId" = e.id;
+       DELETE FROM "Shipment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%';
        DELETE FROM "BankAccount" WHERE "bankName" LIKE 'E2E Bank%';`);
@@ -112,4 +113,75 @@ test('a bank account hidden during checkout stops being offered, and the shopper
   await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+});
+
+test('a number whose parcels came back twice pays first: checkout offers it bank transfer only', async ({ page }) => {
+  // Two orders worked through to their return, then a checkout.
+  test.setTimeout(90_000);
+  const phone = `0345${String(run).slice(-7)}`;
+  // The test before hid the shop's account: shown again, so bank transfer is offered.
+  sql(`UPDATE "BankAccount" SET "isActive" = true WHERE "bankName" = '${bank}'`);
+  const book = await (await page.request.get('/api/v1/works/atomic-habits')).json();
+  const placeCod = async () => {
+    const res = await page.request.post('/api/v1/orders', {
+      data: {
+        checkoutId: crypto.randomUUID(),
+        items: [{ editionId: book.editions[0].id, quantity: 1 }],
+        customerName: 'E2E bank shopper returns',
+        phone,
+        city: 'Lahore',
+        area: 'Gulberg III',
+        line1: 'House 12, Street 4',
+        paymentMethod: 'COD',
+      },
+    });
+    expect(res.status()).toBe(201);
+    return ((await res.json()) as { number: number }).number;
+  };
+  const parcels = [await placeCod(), await placeCod()];
+
+  // Staff send each, and mark it returned when the courier brings it back.
+  await enrolledStaff(page);
+  for (const [i, number] of parcels.entries()) {
+    await page.goto(`/admin/orders?view=all&q=RP-${number}`);
+    await page.getByRole('link', { name: `RP-${number}` }).click();
+    await page.getByRole('button', { name: 'Confirm order' }).click();
+    await page.getByLabel('Courier').fill('TCS');
+    await page.getByRole('button', { name: 'Mark shipped' }).click();
+    await page.getByText('The parcel came back').click();
+    await page.getByLabel('What happened?').fill(i === 0 ? 'Refused at the door' : 'Not home after three tries');
+    page.once('dialog', (d) => void d.accept());
+    await page.getByRole('button', { name: 'Mark returned' }).click();
+    const timeline = page.getByRole('list', { name: 'What has happened to this order' });
+    await expect(timeline).toContainText('Parcel came back');
+  }
+  // The second order's page: the number's first refusal is beside the customer's name (a refusal, not a cancellation).
+  const history = page.getByRole('list', { name: 'Other orders from this number' });
+  await expect(history).toContainText('1 refused at the door');
+  await expect(history).not.toContainText('cancelled');
+
+  await page.goto(`/admin/customers?q=${phone}`);
+  await expect(page.getByRole('row').filter({ hasText: 'E2E bank shopper returns' })).toContainText('Prepay only');
+
+  // The number's next order: cash on delivery is refused, and bank transfer chosen for the next try.
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await page.getByLabel('Mobile number').fill(phone);
+  await page.getByLabel('Full name').fill('E2E bank shopper returns');
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 12, Street 4');
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(
+    page.getByText(
+      'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. Pay by bank transfer instead.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: /^Bank transfer/ })).toBeChecked();
+
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+  await expect(page.getByText('Waiting for your bank transfer')).toBeVisible();
 });

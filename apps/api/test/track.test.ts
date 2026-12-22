@@ -107,6 +107,7 @@ describe('tracking an order', () => {
           shippedAt: null,
           deliveredAt: null,
           cancelledAt: null,
+          returned: false,
           courier: null,
           trackingNo: null,
         },

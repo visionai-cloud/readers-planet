@@ -1,7 +1,8 @@
 import { formatPKR } from '@rp/shared';
 import type { CustomerOrder, OrderProgress } from '@rp/shared/checkout';
 
-// Where an order has got to, as its customer reads it: four steps, or the steps so far and a cancellation.
+// Where an order has got to, as its customer reads it: four steps, or the steps so far and a cancellation (or the
+// parcel coming back).
 
 export interface ProgressStep {
   label: string;
@@ -58,6 +59,7 @@ type Tracked = {
 /** Where the order is, in one line, agreeing with its steps. */
 export function orderHeadline(order: Tracked): string {
   const p = order.progress;
+  if (p.returned) return 'Returned to us';
   if (order.status === 'CANCELLED') {
     return p.notPaidInTime ? 'Cancelled: payment not received in time' : 'Cancelled';
   }
@@ -85,6 +87,29 @@ export function progressSteps(
   const placed: ProgressStep = { label: 'Order placed', detail: time(p.placedAt), state: 'done' };
   // Cash on delivery: we confirm with the customer. Bank transfer: the payment received confirms the order.
   const confirmLabel = order.paymentMethod === 'BANK_TRANSFER' ? 'Payment received' : 'Confirmed with you';
+  const courier = p.courier
+    ? [`${p.courier}${p.trackingNo ? `, tracking number ${p.trackingNo}` : ''}`, p.shippedAt && time(p.shippedAt)]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+  // Sent, then brought back by the courier (refused at the door, not home): the journey, then that it came back.
+  if (p.returned) {
+    return [
+      placed,
+      ...(p.confirmedAt ? [{ label: confirmLabel, detail: time(p.confirmedAt), state: 'done' as const }] : []),
+      { label: 'With the courier', detail: courier, state: 'done' },
+      {
+        label: 'Returned to us',
+        detail: [
+          p.cancelledAt && time(p.cancelledAt),
+          'The courier brought the parcel back. Message us on WhatsApp if you didn’t expect this',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        state: 'cancelled',
+      },
+    ];
+  }
   if (order.status === 'CANCELLED') {
     return [
       placed,
@@ -103,11 +128,6 @@ export function progressSteps(
       },
     ];
   }
-  const courier = p.courier
-    ? [`${p.courier}${p.trackingNo ? `, tracking number ${p.trackingNo}` : ''}`, p.shippedAt && time(p.shippedAt)]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
   const state = (done: boolean, current: boolean): ProgressStep['state'] =>
     done ? 'done' : current ? 'current' : 'upcoming';
   return [

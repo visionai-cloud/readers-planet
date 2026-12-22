@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from '@rp/db';
 import { formatPakistaniMobile, paisaToRupees } from '@rp/shared';
 import type { AdminCustomer, AdminCustomerList, AdminCustomersQuery } from '@rp/shared/admin-customers';
+import { PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
 import { search } from './admin-orders';
 import { toCsv } from './csv';
 
@@ -21,7 +22,8 @@ const CUSTOMERS = Prisma.sql`
     count(*)::int AS orders,
     count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
     count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
-    count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
+    -- A parcel that came back closes its order too: counted as refused, not cancelled.
+    count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled,
     coalesce(sum("totalPaisa") FILTER (WHERE "fulfilmentStatus" = 'DELIVERED'), 0)::bigint AS spent,
     min("placedAt") AS first,
     max("placedAt") AS last
@@ -86,13 +88,14 @@ export async function listCustomers(db: PrismaClient, q: AdminCustomersQuery): P
       WITH c AS (${CUSTOMERS}) SELECT * FROM c WHERE ${where}
       ORDER BY ${ORDER_BY[q.sort]}, phone LIMIT ${PAGE_SIZE} OFFSET ${(q.page - 1) * PAGE_SIZE}`,
     // The page's total and the whole shop's summary in one pass.
-    db.$queryRaw<{ total: number; customers: number; withAccount: number; refused: number }[]>`
+    db.$queryRaw<{ total: number; customers: number; withAccount: number; refused: number; prepayOnly: number }[]>`
       WITH c AS (${CUSTOMERS})
       SELECT count(*) FILTER (WHERE ${where})::int AS total, count(*)::int AS customers,
-        count(*) FILTER (WHERE account)::int AS "withAccount", count(*) FILTER (WHERE refused > 0)::int AS refused
+        count(*) FILTER (WHERE account)::int AS "withAccount", count(*) FILTER (WHERE refused > 0)::int AS refused,
+        count(*) FILTER (WHERE refused >= ${PREPAY_AFTER_REFUSALS})::int AS "prepayOnly"
       FROM c`,
   ]);
-  const { total, ...summary } = counts ?? { total: 0, customers: 0, withAccount: 0, refused: 0 };
+  const { total, ...summary } = counts ?? { total: 0, customers: 0, withAccount: 0, refused: 0, prepayOnly: 0 };
   return { items: rows.map(customer), total, page: q.page, pageCount: Math.ceil(total / PAGE_SIZE), summary };
 }
 

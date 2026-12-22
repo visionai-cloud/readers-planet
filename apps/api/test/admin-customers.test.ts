@@ -49,9 +49,12 @@ const order = (o: {
       placedAt: new Date(o.placedAt),
       ...(o.outcome === 'CANCELLED'
         ? { status: 'CANCELLED' as const }
-        : o.outcome
-          ? { status: 'CONFIRMED' as const, fulfilmentStatus: o.outcome }
-          : {}),
+        : o.outcome === 'RETURNED_TO_ORIGIN'
+          ? // A parcel that came back closes its order (admin-orders.ts returnOrder).
+            { status: 'CANCELLED' as const, fulfilmentStatus: o.outcome }
+          : o.outcome
+            ? { status: 'COMPLETED' as const, fulfilmentStatus: o.outcome }
+            : {}),
     },
   });
 
@@ -95,7 +98,7 @@ describe('customers', () => {
 
     const { items, total, summary } = await list();
     expect(total).toBe(2);
-    expect(summary).toEqual({ customers: 2, withAccount: 1, refused: 1 });
+    expect(summary).toEqual({ customers: 2, withAccount: 1, refused: 1, prepayOnly: 0 });
     // Latest order first.
     expect(items.map((c) => c.name)).toEqual(['Sana Iqbal', 'Hamza Ali']);
     expect(items[1]).toEqual({
@@ -113,6 +116,22 @@ describe('customers', () => {
       lastOrderAt: '2026-12-14T10:00:00.000Z',
     });
     expect(items[0]).toMatchObject({ account: false, email: null, orders: 1, spentPaisa: 0 });
+  });
+
+  it('counts who must pay first: two parcels or more came back', async () => {
+    for (const day of ['01', '02']) {
+      await order({ phone: '+923001110001', placedAt: `2026-12-${day}T10:00:00Z`, outcome: 'RETURNED_TO_ORIGIN' });
+    }
+    await order({ phone: '+923002220002', placedAt: '2026-12-03T10:00:00Z', outcome: 'RETURNED_TO_ORIGIN' });
+    await order({ phone: '+923003330003', placedAt: '2026-12-04T10:00:00Z', outcome: 'DELIVERED' });
+
+    const { items, summary } = await list();
+    expect(summary).toEqual({ customers: 3, withAccount: 0, refused: 2, prepayOnly: 1 });
+    expect(items.map((c) => [c.phone, c.refused, c.cancelled])).toEqual([
+      ['+923003330003', 0, 0],
+      ['+923002220002', 1, 0],
+      ['+923001110001', 2, 0],
+    ]);
   });
 
   it('finds a customer by name, phone in any form, its last digits, or one of their order numbers', async () => {

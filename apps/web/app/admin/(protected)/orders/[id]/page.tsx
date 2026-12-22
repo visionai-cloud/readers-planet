@@ -28,8 +28,14 @@ const RECEIPT_STATUS: Record<AdminOrder['payments'][number]['status'], string> =
   REFUNDED: 'Refunded',
 };
 
-/** What the total line says: paid, to collect, to be paid, or nothing owed (cancelled). */
+/** What the total line says: paid, to collect, to be paid, or nothing owed (cancelled, or the parcel came back). */
 function totalLabel(order: AdminOrder) {
+  // A parcel that came back: whether a paid one is refunded is the shop's call, so it isn't said to be owed.
+  if (order.fulfilmentStatus === 'RETURNED_TO_ORIGIN') {
+    if (order.paymentStatus === 'PAID') return 'Total paid (the parcel came back)';
+    if (order.paymentStatus === 'REFUNDED') return 'Total, refunded';
+    return 'Total (the parcel came back: nothing collected)';
+  }
   if (order.status === 'CANCELLED') {
     if (order.paymentStatus === 'PAID') return 'Total paid: refund owed';
     if (order.paymentStatus === 'REFUNDED') return 'Total, refunded';

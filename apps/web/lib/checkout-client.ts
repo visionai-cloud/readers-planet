@@ -22,7 +22,14 @@ export async function fetchQuote(
 
 export type OrderResult =
   | { ok: true; order: PlacedOrder }
-  | { ok: false; message: string; errors: Record<string, string>; cartChanged: boolean };
+  | {
+      ok: false;
+      message: string;
+      errors: Record<string, string>;
+      cartChanged: boolean;
+      /** Parcels to the number came back: no cash on delivery for it, it pays first. */
+      payFirst?: boolean;
+    };
 
 /** Places the order. A failure says what to do: fix a field, check the cart again, or try again later. */
 export async function submitOrder(order: OrderRequest, fetchImpl: typeof fetch = fetch): Promise<OrderResult> {
@@ -50,7 +57,13 @@ export async function submitOrder(order: OrderRequest, fetchImpl: typeof fetch =
         cartChanged: false,
       };
     }
-    return { ok: false, message: error.message, errors: {}, cartChanged: error.code === 'CART_CHANGED' };
+    return {
+      ok: false,
+      message: error.message,
+      errors: {},
+      cartChanged: error.code === 'CART_CHANGED',
+      ...(error.code === 'PREPAY_REQUIRED' ? { payFirst: true } : {}),
+    };
   } catch {
     return {
       ok: false,
