@@ -301,12 +301,26 @@ describe('working several orders at once', () => {
   });
 
   it('gives several orders in full, for packing slips, in the order asked', async () => {
-    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
-    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 2 }]);
-    const res = await staff('GET', `${A}/orders/many?ids=${b.id},${a.id},00000000-0000-4000-8000-000000000000`);
+    const same = { phone: '0300 7700021' };
+    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], same);
+    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 2 }], same);
+    const c = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await db.order.update({ where: { id: a.id }, data: { fulfilmentStatus: 'DELIVERED' } });
+    expect((await staff('POST', `${A}/orders/${a.id}/notes`, { message: 'Fragile' })).statusCode).toBe(200);
+    const res = await staff('GET', `${A}/orders/many?ids=${b.id},${a.id},${c.id},00000000-0000-4000-8000-000000000000`);
     expect(res.statusCode).toBe(200);
-    expect((res.json() as { orders: AdminOrder[] }).orders.map((o) => o.number)).toEqual([b.number, a.number]);
+    const orders = (res.json() as { orders: AdminOrder[] }).orders;
+    expect(orders.map((o) => o.number)).toEqual([b.number, a.number, c.number]);
+    // Each in full, as its own page has it: lines, and the customer's other orders less itself.
+    expect(orders.map((o) => o.items.map((i) => i.quantity))).toEqual([[2], [1], [1]]);
+    expect(orders.map((o) => o.history)).toEqual([
+      { orders: 1, delivered: 1, refused: 0, cancelled: 0 },
+      { orders: 1, delivered: 0, refused: 0, cancelled: 0 },
+      { orders: 0, delivered: 0, refused: 0, cancelled: 0 },
+    ]);
+    for (const o of orders) expect(o).toEqual(await detail(o.id));
     expect((await browserFor(app)('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
   });
 });
 

@@ -185,29 +185,52 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
   };
 }
 
-export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder | null> {
-  const o = await db.order.findUnique({
-    where: { id },
-    include: {
-      items: { orderBy: { id: 'asc' } },
-      shipments: { orderBy: { bookedAt: 'asc' } },
-      payments: { orderBy: { createdAt: 'asc' } },
-      events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
-    },
-  });
-  if (!o) return null;
-  const actorIds = [...new Set(o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : [])))];
-  const [users, [history]] = await Promise.all([
+/** What an order's own page shows: its lines, shipments, payments and timeline. */
+const IN_FULL = {
+  items: { orderBy: { id: 'asc' } },
+  shipments: { orderBy: { bookedAt: 'asc' } },
+  payments: { orderBy: { createdAt: 'asc' } },
+  events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
+} satisfies Prisma.OrderInclude;
+type FullOrder = Prisma.OrderGetPayload<{ include: typeof IN_FULL }>;
+
+/**
+ * Orders in full, however many: who did each step, and each customer's other orders by the same number (design:
+ * order-detail.html: staff weigh a COD order by them), in two queries for them all.
+ */
+async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder[]> {
+  if (orders.length === 0) return [];
+  const actorIds = [...new Set(orders.flatMap((o) => o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : []))))];
+  const [users, phones] = await Promise.all([
     db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
-    // The customer's other orders by the same number (design: order-detail.html): staff weigh a COD order by them.
-    db.$queryRaw<{ orders: number; delivered: number; refused: number; cancelled: number }[]>`
-      SELECT count(*)::int AS orders,
+    db.$queryRaw<{ phone: string; orders: number; delivered: number; refused: number; cancelled: number }[]>`
+      SELECT phone, count(*)::int AS orders,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
         count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
-      FROM "Order" WHERE phone = ${o.phone} AND id <> ${o.id}::uuid`,
+      FROM "Order" WHERE phone = ANY(${[...new Set(orders.map((o) => o.phone))]}::text[]) GROUP BY phone`,
   ]);
   const actors = new Map(users.map((u) => [u.id, u.name]));
+  const byPhone = new Map(phones.map((p) => [p.phone, p]));
+  return orders.map((o) => {
+    const p = byPhone.get(o.phone) ?? { orders: 1, delivered: 0, refused: 0, cancelled: 0 };
+    // The number's orders less this one.
+    const history = {
+      orders: p.orders - 1,
+      delivered: p.delivered - (o.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
+      refused: p.refused - (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
+      cancelled: p.cancelled - (o.status === 'CANCELLED' ? 1 : 0),
+    };
+    return adminOrder(o, actors, history);
+  });
+}
+
+export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder | null> {
+  const o = await db.order.findUnique({ where: { id }, include: IN_FULL });
+  return o ? (await inFull(db, [o]))[0]! : null;
+}
+
+function adminOrder(o: FullOrder, actors: Map<string, string>, history: AdminOrder['history']): AdminOrder {
   return {
     id: o.id,
     number: o.number,
@@ -264,7 +287,7 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
       at: e.createdAt.toISOString(),
     })),
     actions: allowedActions(o),
-    history: history!,
+    history,
   };
 }
 
@@ -465,7 +488,9 @@ export async function bulkShip(db: PrismaClient, ids: string[], staffId: string,
 
 /** Several orders in full (packing slips), in the order asked; unknown ones left out. */
 export async function manyOrders(db: PrismaClient, ids: string[]): Promise<AdminOrder[]> {
-  return (await Promise.all(ids.map((id) => getOrder(db, id)))).filter((o): o is AdminOrder => o != null);
+  const found = await inFull(db, await db.order.findMany({ where: { id: { in: ids } }, include: IN_FULL }));
+  const byId = new Map(found.map((o) => [o.id, o]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 /** Delivered: the order is complete, and for cash on delivery the cash is collected. */

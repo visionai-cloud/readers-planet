@@ -143,6 +143,8 @@ test('staff filter the list to ship, print packing slips for two orders and hand
   await bar.getByRole('button', { name: 'Hand to courier' }).click();
   await expect(page.getByText('2 handed to TCS.')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: `Select RP-${first}` })).toHaveCount(0);
+  // The orders handed over left the list, and with them the ticks.
+  await expect(bar).toBeHidden();
 });
 
 test('staff export a list of orders as a CSV file', async ({ page }) => {
