@@ -80,6 +80,26 @@ test('desktop: On sale and the price shortcuts narrow the list, and show when th
   await expect(sidebar.getByRole('checkbox', { name: /^On sale \d/ })).toBeChecked();
 });
 
+test('desktop: the Author filter narrows the list to their books, and its chip names them', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await sidebar.getByRole('checkbox', { name: /^James Clear \d/ }).check();
+  await expect(page).toHaveURL('/books?authors=james-clear');
+  const books = results(page);
+  await expect(books.first()).toBeVisible();
+  for (const book of await books.all()) await expect(book).toContainText('James Clear');
+  await expect(
+    page
+      .getByRole('list', { name: 'Filters applied' })
+      .getByRole('link', { name: /^James Clear/ })
+      .last(),
+  ).toBeVisible();
+});
+
 test('phone: the filter sheet updates its count as boxes are ticked, and its button shows the books', async ({
   page,
   isMobile,

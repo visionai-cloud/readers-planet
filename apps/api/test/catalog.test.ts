@@ -173,6 +173,45 @@ describe('GET /api/v1/works', () => {
     expect(body.facets.onSale).toBe(0);
   });
 
+  it('filters by authors, any of them, and counts each author under the other filters', async () => {
+    const all = (await get('/api/v1/works?pageSize=48')).body;
+    expect(all.facets.author).toContainEqual({ value: 'james-clear', label: 'James Clear', count: 2 });
+    const clear = (await get('/api/v1/works?authors=james-clear')).body;
+    expect(slugs(clear).sort()).toEqual(['atomic-habits', 'atomic-habits-urdu']);
+    // Their counts stay as if no author were picked, so another can be added.
+    expect(clear.facets.author).toEqual(all.facets.author);
+    const two = (await get('/api/v1/works?authors=james-clear,umera-ahmed')).body;
+    expect(slugs(two).sort()).toEqual(['atomic-habits', 'atomic-habits-urdu', 'peer-e-kamil']);
+    // Other facets count only those authors' books.
+    expect((await get('/api/v1/works?authors=umera-ahmed')).body.facets.language).toEqual([{ value: 'ur', count: 1 }]);
+    expect((await get('/api/v1/works?authors=Not_A_Slug')).status).toBe(400);
+  });
+
+  it('lists the 30 authors with the most books, plus any picked, and none on an author’s own page', async () => {
+    const thriller = await db.work.findUniqueOrThrow({ where: { slug: 'the-thriller' } });
+    const many = await Promise.all(
+      Array.from({ length: 32 }, (_, i) =>
+        db.contributor.create({ data: { slug: `zz-author-${i + 10}`, name: `Zz Author ${i + 10}` } }),
+      ),
+    );
+    try {
+      await db.workContributor.createMany({
+        data: many.map((c) => ({ workId: thriller.id, contributorId: c.id, role: 'AUTHOR' as const })),
+      });
+      const top = (await get('/api/v1/works?pageSize=48')).body.facets.author as { value: string; count: number }[];
+      expect(top).toHaveLength(30);
+      expect(top[0]).toMatchObject({ value: 'james-clear', count: 2 });
+      expect(top.some((a) => a.value === 'zz-author-41')).toBe(false);
+      const picked = (await get('/api/v1/works?pageSize=48&authors=zz-author-41')).body.facets.author;
+      expect(picked).toHaveLength(31);
+      expect(picked).toContainEqual({ value: 'zz-author-41', label: 'Zz Author 41', count: 1 });
+      expect((await get('/api/v1/works?author=james-clear')).body.facets.author).toEqual([]);
+    } finally {
+      await db.workContributor.deleteMany({ where: { contributorId: { in: many.map((c) => c.id) } } });
+      await db.contributor.deleteMany({ where: { id: { in: many.map((c) => c.id) } } });
+    }
+  });
+
   it('counts the books on sale, for the On sale filter', async () => {
     expect((await get('/api/v1/works?category=fiction')).body.facets.onSale).toBe(1);
     const sale = (await get('/api/v1/works?category=fiction&sale=true')).body;
