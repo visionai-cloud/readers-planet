@@ -10,12 +10,13 @@ import { notMerged, readGuestWishlist, stillShown, toggleGuestWishlist, writeGue
 // A guest's wishlist is kept in their browser (guest-wishlist.ts) and taken into the account when they sign in.
 
 export type AccountState =
-  | { status: 'loading'; profile: null; wishlist: ReadonlySet<string> }
+  /** Not known: still asking (`checking`), or the API couldn't be reached (asked again on the next page load). */
+  | { status: 'loading'; checking: boolean; profile: null; wishlist: ReadonlySet<string> }
   | { status: 'signed-out'; profile: null; wishlist: ReadonlySet<string> }
   | { status: 'signed-in'; profile: AccountProfile; wishlist: ReadonlySet<string> };
 
 const EMPTY: ReadonlySet<string> = new Set();
-const LOADING: AccountState = { status: 'loading', profile: null, wishlist: EMPTY };
+const LOADING: AccountState = { status: 'loading', checking: true, profile: null, wishlist: EMPTY };
 const signedOut = (): AccountState => ({ status: 'signed-out', profile: null, wishlist: new Set(readGuestWishlist()) });
 
 let state: AccountState = LOADING;
@@ -52,7 +53,7 @@ async function load() {
   } catch {
     // The API can't be reached: not known who is signed in (an account's page keeps what it was rendered with).
     // Hearts keep books in this browser meanwhile; it is asked again on the next page load.
-    set({ status: 'loading', profile: null, wishlist: new Set(readGuestWishlist()) });
+    set({ status: 'loading', checking: false, profile: null, wishlist: new Set(readGuestWishlist()) });
   }
 }
 
@@ -76,6 +77,15 @@ export function useAccount(): AccountState {
     () => LOADING,
   );
 }
+
+/** The account as it stands, outside React. */
+export const readAccount = () => state;
+
+/**
+ * Whether a heart waits: while the account is being asked for, a press can't tell whether the book is saved (it would
+ * save it again rather than remove it). Once the API answers, or can't be reached, the heart works.
+ */
+export const heartWaits = (account: AccountState) => account.status === 'loading' && account.checking;
 
 export type WishlistResult = { ok: true; guest: boolean } | { ok: false; message: string };
 

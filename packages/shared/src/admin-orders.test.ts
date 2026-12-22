@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allowedActions, shipSchema, whatsappConfirmHref, zoneInputSchema } from './admin-orders';
+import {
+  adminOrdersQuerySchema,
+  allowedActions,
+  shipSchema,
+  whatsappConfirmHref,
+  zoneInputSchema,
+} from './admin-orders';
 
 describe('allowedActions for bank transfer', () => {
   const bank = (
@@ -100,5 +106,17 @@ describe('a delivery zone', () => {
       ['cities', 'Each city is listed once'],
       ['etaMaxDays', 'The longest delivery time can’t be shorter than the shortest'],
     ]);
+  });
+});
+
+describe('adminOrdersQuerySchema days', () => {
+  it('takes real days only, never rolling an impossible one over to the next month', () => {
+    const ok = (from: string) => adminOrdersQuerySchema.safeParse({ from }).success;
+    expect(ok('2026-12-01')).toBe(true);
+    expect(ok('2028-02-29')).toBe(true);
+    expect(ok('2026-02-29')).toBe(false);
+    expect(ok('2026-02-31')).toBe(false);
+    expect(ok('2026-13-01')).toBe(false);
+    expect(ok('2026-12-1')).toBe(false);
   });
 });

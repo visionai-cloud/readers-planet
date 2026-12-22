@@ -301,12 +301,26 @@ describe('working several orders at once', () => {
   });
 
   it('gives several orders in full, for packing slips, in the order asked', async () => {
-    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
-    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 2 }]);
-    const res = await staff('GET', `${A}/orders/many?ids=${b.id},${a.id},00000000-0000-4000-8000-000000000000`);
+    const same = { phone: '0300 7700021' };
+    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], same);
+    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 2 }], same);
+    const c = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await db.order.update({ where: { id: a.id }, data: { fulfilmentStatus: 'DELIVERED' } });
+    expect((await staff('POST', `${A}/orders/${a.id}/notes`, { message: 'Fragile' })).statusCode).toBe(200);
+    const res = await staff('GET', `${A}/orders/many?ids=${b.id},${a.id},${c.id},00000000-0000-4000-8000-000000000000`);
     expect(res.statusCode).toBe(200);
-    expect((res.json() as { orders: AdminOrder[] }).orders.map((o) => o.number)).toEqual([b.number, a.number]);
+    const orders = (res.json() as { orders: AdminOrder[] }).orders;
+    expect(orders.map((o) => o.number)).toEqual([b.number, a.number, c.number]);
+    // Each in full, as its own page has it: lines, and the customer's other orders less itself.
+    expect(orders.map((o) => o.items.map((i) => i.quantity))).toEqual([[2], [1], [1]]);
+    expect(orders.map((o) => o.history)).toEqual([
+      { orders: 1, delivered: 1, refused: 0, cancelled: 0 },
+      { orders: 1, delivered: 0, refused: 0, cancelled: 0 },
+      { orders: 0, delivered: 0, refused: 0, cancelled: 0 },
+    ]);
+    for (const o of orders) expect(o).toEqual(await detail(o.id));
     expect((await browserFor(app)('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
   });
 });
 
@@ -342,6 +356,35 @@ describe('confirmation calls', () => {
     });
   });
 
+  it('refuses a call that loses a race with confirming the order, logging nothing', async () => {
+    const order = await shopperOrder(undefined, { phone: '0300 7700009' });
+    // A colleague's confirm holds the order while the call comes in, then commits.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    const confirming = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id}::uuid FOR UPDATE`;
+      locked();
+      await held;
+      await tx.order.update({ where: { id: order.id }, data: { status: 'CONFIRMED', confirmedAt: new Date() } });
+    });
+    await isLocked;
+    const calling = call(staff, order.id, { outcome: 'no-answer' });
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await confirming;
+    expect((await calling).statusCode).toBe(409);
+    expect(await db.orderEvent.count({ where: { orderId: order.id, type: 'call' } })).toBe(0);
+  });
+
+  it('carries the queue on the COD confirmation list only', async () => {
+    await shopperOrder();
+    expect((await toConfirm())[0]!.queue).toBeDefined();
+    const all = (await staff('GET', `${A}/orders?view=all`)).json() as AdminOrderList;
+    expect(all.items[0]!.queue).toBeUndefined();
+  });
+
   it('counts the customer’s earlier orders and refusals in the queue', async () => {
     const phone = { phone: '0300 7700002' };
     const earlier = await shopperOrder(undefined, phone);
@@ -373,7 +416,12 @@ describe('confirmation calls', () => {
 describe('exporting orders', () => {
   it('gives staff a CSV of a list (every page), refusing anyone else', async () => {
     const order = await shopperOrder();
-    await shopperOrder([{ editionId: stocked.id, quantity: 1 }], { customerName: '=Sneaky, name' });
+    const sneaky = await shopperOrder([{ editionId: stocked.id, quantity: 1 }], { customerName: '=Sneaky, name' });
+    // Rupees and paisa: written from the whole paisa, never through a float.
+    await db.order.update({
+      where: { id: sneaky.id },
+      data: { subtotalPaisa: 94_550, shippingPaisa: 15_000, discountPaisa: 0, totalPaisa: 109_550 },
+    });
     const url = `${A}/orders/export?view=all`;
     expect((await browserFor(app)('GET', url)).statusCode).toBe(401);
     expect((await (await signedUpCustomer(app))('GET', url)).statusCode).toBe(401);
@@ -394,6 +442,7 @@ describe('exporting orders', () => {
     );
     // A name that would run as a formula is kept as text.
     expect(res.body).toContain('"\'=Sneaky, name"');
+    expect(lines.find((l) => l.includes('Sneaky'))).toContain(',1095.50,');
     // A list's own filter: none to ship yet.
     const toShip = await staff('GET', `${A}/orders/export?view=to-ship`);
     expect(

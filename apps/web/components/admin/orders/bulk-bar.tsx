@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { SaveStatus } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
@@ -12,18 +12,29 @@ import { COURIERS } from './order-actions';
 export const BULK_FORM = 'bulk-orders';
 const ticked = () => [...document.querySelectorAll<HTMLInputElement>(`input[form="${BULK_FORM}"][name="ids"]`)];
 
-/** The header's box: every order on the page, or none. */
-export function SelectAll() {
-  const hydrated = useHydrated();
-  const [all, setAll] = useState(false);
+/**
+ * Keeps a count of the boxes in step: on each tick, and whenever the page's rows change (`rows`, their ids), since rows
+ * removed or replaced (after handing orders over, or on another page) fire no change event.
+ */
+function useBoxes(rows: string, sync: () => void) {
   useEffect(() => {
-    const sync = () => {
-      const boxes = ticked();
-      setAll(boxes.length > 0 && boxes.every((b) => b.checked));
-    };
+    sync();
     document.addEventListener('change', sync);
     return () => document.removeEventListener('change', sync);
-  }, []);
+  }, [rows, sync]);
+}
+
+/** The header's box: every order on the page, or none. */
+export function SelectAll({ rows }: { rows: string }) {
+  const hydrated = useHydrated();
+  const [all, setAll] = useState(false);
+  useBoxes(
+    rows,
+    useCallback(() => {
+      const boxes = ticked();
+      setAll(boxes.length > 0 && boxes.every((b) => b.checked));
+    }, []),
+  );
   return (
     <input
       type="checkbox"
@@ -44,18 +55,17 @@ export function SelectAll() {
  * Work on the orders ticked (design: orders.html's bulk bar): their packing slips, to print; on the list to ship, hand
  * them all to one courier. Shown once one is ticked.
  */
-export function BulkBar({ handOver }: { handOver: boolean }) {
+export function BulkBar({ handOver, rows }: { handOver: boolean; rows: string }) {
   const router = useRouter();
   const [count, setCount] = useState(0);
   const [courier, setCourier] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  useEffect(() => {
-    const sync = () => setCount(ticked().filter((b) => b.checked).length);
-    document.addEventListener('change', sync);
-    return () => document.removeEventListener('change', sync);
-  }, []);
+  useBoxes(
+    rows,
+    useCallback(() => setCount(ticked().filter((b) => b.checked).length), []),
+  );
 
   const ship = async (e: FormEvent) => {
     e.preventDefault();
