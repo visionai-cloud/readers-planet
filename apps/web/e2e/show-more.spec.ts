@@ -3,20 +3,25 @@ import { expect, test } from './fixtures';
 
 // Phones' Show more books, on a category with more books than five pages: 130 sample books by one sample author,
 // added for the test and taken away after it. Runs with the tests that change the catalog.
+//
+// Their ids are the same every run (made from each book's number), not random. Added at the same moment, they list in id
+// order; with new ids each run, a listing the store still had cached from an earlier run (it serves a stale page once
+// while it fetches a fresh one) put other books first, so Show more's fresh list moved the books on screen and the
+// browser's scroll anchoring followed them, losing the shopper's place.
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const add = () =>
   sql(`WITH c AS (SELECT id FROM "Category" WHERE path = 'children/ages-0-3'),
             a AS (INSERT INTO "Contributor" (id, slug, name, "updatedAt")
-                  VALUES (gen_random_uuid(), 'e2e-more-author', 'E2E more author', now()) RETURNING id),
+                  VALUES (md5('e2e-more-author')::uuid, 'e2e-more-author', 'E2E more author', now()) RETURNING id),
             w AS (INSERT INTO "Work" (id, slug, title, "originalLanguage", "updatedAt")
-                  SELECT gen_random_uuid(), 'e2e-more-' || n, 'E2E more book ' || n, 'en', now()
+                  SELECT md5('e2e-more-work-' || n)::uuid, 'e2e-more-' || n, 'E2E more book ' || n, 'en', now()
                   FROM generate_series(1, 130) n RETURNING id, slug),
             e AS (INSERT INTO "Edition" (id, "workId", "titleAsPrinted", "languageCode", format, "pricePaisa",
                                          "stockQty", "isDefault", "updatedAt")
                   -- Every tenth in Urdu, every thirteenth out of stock: for the author's quick filters.
-                  SELECT gen_random_uuid(), w.id, 'E2E more book',
+                  SELECT md5('e2e-more-edition-' || w.slug)::uuid, w.id, 'E2E more book',
                          CASE WHEN split_part(w.slug, '-', 3)::int % 10 = 0 THEN 'ur' ELSE 'en' END, 'PAPERBACK', 50000,
                          CASE WHEN split_part(w.slug, '-', 3)::int % 13 = 0 THEN 0 ELSE 5 END, true, now() FROM w),
             wc AS (INSERT INTO "WorkContributor" ("workId", "contributorId", role) SELECT w.id, a.id, 'AUTHOR' FROM w, a)
