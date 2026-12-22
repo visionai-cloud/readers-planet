@@ -253,6 +253,66 @@ describe('the dashboard’s other figures', () => {
   });
 });
 
+describe('confirmation calls', () => {
+  const call = (who: Browser, id: string, body: object) => who('POST', `${A}/orders/${id}/call`, body);
+  const toConfirm = async () => ((await staff('GET', `${A}/orders?view=to-confirm`)).json() as AdminOrderList).items;
+
+  it('records a call that didn’t settle the order, for staff only, and the queue shows it', async () => {
+    const order = await shopperOrder(undefined, { phone: '0300 7700001' });
+    expect((await call(browserFor(app), order.id, { outcome: 'no-answer' })).statusCode).toBe(401);
+    expect((await call(await signedUpCustomer(app), order.id, { outcome: 'no-answer' })).statusCode).toBe(401);
+    expect((await call(staff, order.id, { outcome: 'answered' })).statusCode).toBe(400);
+
+    // Not contacted yet: no calls, and a first order.
+    expect((await toConfirm()).find((o) => o.id === order.id)?.queue).toEqual({
+      calls: 0,
+      lastCall: null,
+      history: { orders: 0, delivered: 0, refused: 0 },
+    });
+
+    expect((await call(staff, order.id, { outcome: 'no-answer' })).statusCode).toBe(200);
+    const res = await call(staff, order.id, { outcome: 'call-back', note: 'After 5 pm' });
+    expect(res.statusCode).toBe(200);
+    // On the timeline, with who called and what was said.
+    expect((res.json() as AdminOrder).events[0]).toMatchObject({
+      type: 'call',
+      message: 'Call back later: After 5 pm',
+      by: expect.any(String),
+    });
+    expect((await toConfirm()).find((o) => o.id === order.id)?.queue).toMatchObject({
+      calls: 2,
+      lastCall: { outcome: 'call-back', at: expect.any(String) },
+    });
+  });
+
+  it('counts the customer’s earlier orders and refusals in the queue', async () => {
+    const phone = { phone: '0300 7700002' };
+    const earlier = await shopperOrder(undefined, phone);
+    await db.order.update({ where: { id: earlier.id }, data: { fulfilmentStatus: 'RETURNED_TO_ORIGIN' } });
+    const now = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], phone);
+    expect((await toConfirm()).find((o) => o.id === now.id)?.queue?.history).toEqual({
+      orders: 1,
+      delivered: 0,
+      refused: 1,
+    });
+  });
+
+  it('is refused once the order is confirmed, or for an order paid ahead', async () => {
+    const order = await shopperOrder();
+    await staff('POST', `${A}/orders/${order.id}/confirm`, {});
+    const late = await call(staff, order.id, { outcome: 'no-answer' });
+    expect(late.statusCode).toBe(409);
+    expect(late.json()).toMatchObject({ error: { code: 'ORDER_CHANGED' } });
+    const bank = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await db.order.update({ where: { id: bank.id }, data: { paymentMethod: 'BANK_TRANSFER' } });
+    expect((await call(staff, bank.id, { outcome: 'no-answer' })).statusCode).toBe(409);
+    expect(
+      (await staff('POST', `${A}/orders/00000000-0000-4000-8000-000000000000/call`, { outcome: 'no-answer' }))
+        .statusCode,
+    ).toBe(404);
+  });
+});
+
 describe('exporting orders', () => {
   it('gives staff a CSV of a list (every page), refusing anyone else', async () => {
     const order = await shopperOrder();

@@ -87,6 +87,21 @@ const optionalText = (max: number) =>
     .transform((v) => v || null);
 
 export const confirmSchema = z.object({ note: optionalText(500) }).strict();
+
+/**
+ * A confirmation call that didn't settle the order (design: cod-queue.html). Confirmed and Customer cancelled are the
+ * confirm and cancel steps themselves.
+ */
+export const CALL_OUTCOMES = ['no-answer', 'call-back', 'wrong-number'] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
+  'no-answer': 'No answer',
+  'call-back': 'Call back later',
+  'wrong-number': 'Wrong number',
+};
+/** POST /api/v1/admin/orders/:id/call */
+export const callSchema = z.object({ outcome: z.enum(CALL_OUTCOMES), note: optionalText(300) }).strict();
+export type CallInput = z.infer<typeof callSchema>;
 export const cancelSchema = z
   .object({ reason: z.string().trim().min(1, 'Say why the order is cancelled').max(300) })
   .strict();
@@ -151,6 +166,13 @@ export interface AdminOrderSummary {
   fulfilmentStatus: FulfilmentStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
+  /** In the lists: the confirmation calls made (how many, the last one's outcome and time) and the customer's other
+   * orders by the same number. */
+  queue?: {
+    calls: number;
+    lastCall: { outcome: CallOutcome; at: string } | null;
+    history: { orders: number; delivered: number; refused: number };
+  };
 }
 
 export interface AdminOrderList {

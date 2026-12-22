@@ -1,7 +1,12 @@
 'use client';
 
 import { formatPKR } from '@rp/shared';
-import type { AdminOrder } from '@rp/shared/admin-orders';
+import {
+  CALL_OUTCOME_LABELS,
+  CALL_OUTCOMES,
+  type AdminOrder,
+  type CallOutcome as CallOutcomeValue,
+} from '@rp/shared/admin-orders';
 import { orderLabel } from '@rp/shared/checkout';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -78,6 +83,67 @@ export function OrderStep({
   );
 }
 
+/**
+ * A confirmation call that didn't settle the order (design: cod-queue.html's outcome buttons): no answer, call back
+ * later, wrong number, with an optional note. Saved on the timeline; the queue counts the calls.
+ */
+function CallOutcome({ id, onChanged }: { id: string; onChanged: (message: string) => void }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState<CallOutcomeValue | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const send = async (outcome: CallOutcomeValue) => {
+    if (pending) return;
+    setPending(outcome);
+    setError(null);
+    setSaved(null);
+    const res = await adminApi<AdminOrder>('POST', `orders/${id}/call`, { outcome, note: note.trim() || null });
+    setPending(null);
+    if (!res.ok) {
+      if (res.code === 'ORDER_CHANGED') {
+        onChanged(res.message);
+        router.refresh();
+        return;
+      }
+      setError(Object.values(res.errors)[0] ?? res.message);
+      return;
+    }
+    setNote('');
+    setSaved(`Saved: ${CALL_OUTCOME_LABELS[outcome]}.`);
+    router.refresh();
+  };
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-[10px] border border-line p-4">
+      <legend className="px-1 text-sm font-bold">The call didn’t settle it?</legend>
+      <TextField
+        id="call-note"
+        label="What they said (optional)"
+        hint="Like “call after 5 pm”."
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={300}
+      />
+      <div className="flex flex-wrap gap-2">
+        {CALL_OUTCOMES.map((outcome) => (
+          <Button
+            key={outcome}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!hydrated || pending != null}
+            onClick={() => void send(outcome)}
+          >
+            {pending === outcome ? 'Saving…' : CALL_OUTCOME_LABELS[outcome]}
+          </Button>
+        ))}
+      </div>
+      <SaveStatus error={error} saved={saved} />
+    </fieldset>
+  );
+}
+
 /** What staff can do with the order now, from the API's own list of allowed steps. */
 export function OrderActions({ order }: { order: AdminOrder }) {
   const [changed, setChanged] = useState<string | null>(null);
@@ -94,6 +160,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
         </p>
       )}
       {order.actions.length === 0 && <p className="text-ink-2">Nothing left to do on this order.</p>}
+      {can('confirm') && order.paymentMethod === 'COD' && <CallOutcome id={order.id} onChanged={setChanged} />}
       {can('confirm') && (
         <OrderStep
           {...step}
