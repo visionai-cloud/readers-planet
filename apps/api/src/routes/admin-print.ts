@@ -3,6 +3,7 @@ import { PRINT_STATUSES, printJobUpdateSchema, printRatesSchema, type PrintStatu
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
+  printBoard,
   printJobForStaff,
   printJobsForStaff,
   printSettingsForStaff,
@@ -28,6 +29,7 @@ export const adminPrintRoutes: FastifyPluginAsync<{ db: PrismaClient; files?: Pr
     { schema: { querystring: z.object({ status: z.enum(PRINT_STATUSES).optional() }) } },
     async (request) => printJobsForStaff(db, (request.query as { status?: PrintStatus }).status),
   );
+  app.get('/print/board', async () => printBoard(db));
   app.get('/print/jobs/:id', { schema: { params: idParams } }, async (request) =>
     printJobForStaff(db, files, (request.params as { id: string }).id),
   );

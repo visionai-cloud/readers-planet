@@ -178,6 +178,8 @@ Schemas: `@rp/shared/print`.
 - `GET /print/settings`, `PUT /print/settings` (`{ isOpen, rates }`): the rates (`printRatesSchema`: paisa per page by
   inside and paper, size multipliers in thousandths, binding and finish prices, page limits, discounts) and whether
   the store shows print on demand. Opening needs rates (`400 RATES_REQUIRED`).
+- `GET /print/board`: the jobs still being worked (`RECEIVED`, `NEEDS_FIX`, `AWAITING_PAYMENT`, `PRINTING`, `SHIPPED`),
+  `columns` by stage, oldest first, up to 50 each, with `paidAt` and `updatedAt`; and `counts` of every stage.
 - `GET /print/jobs?status=`: the 100 newest jobs and `counts` by stage. `GET /print/jobs/:id`: a job in full, with
   15-minute links to its files. `PATCH /print/jobs/:id` (`{ status, finalPaisa?, message?, staffNote? }`): move it on
   (`PRINT_MOVES`; others are `409 PRINT_JOB_CHANGED`) or, with the same status, change its notes. Asking for payment

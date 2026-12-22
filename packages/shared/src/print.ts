@@ -212,6 +212,26 @@ export interface CustomerPrintJob {
   city: string;
 }
 
+/** The stages staff work a job through: the print-jobs board's columns (design: admin/print-jobs.html). */
+export const PRINT_BOARD_STAGES = ['RECEIVED', 'NEEDS_FIX', 'AWAITING_PAYMENT', 'PRINTING', 'SHIPPED'] as const;
+export type PrintBoardStage = (typeof PRINT_BOARD_STAGES)[number];
+
+/** A job on the board, or in a list of finished ones. */
+export interface StaffPrintJobCard extends CustomerPrintJob {
+  id: string;
+  customerName: string;
+  phone: string;
+  paidAt: string | null;
+  /** Its last change: in most stages, when it got there. */
+  updatedAt: string;
+}
+
+/** GET /api/v1/admin/print/board: each stage's jobs, oldest first, and how many jobs are in every stage. */
+export interface PrintBoard {
+  columns: Record<PrintBoardStage, StaffPrintJobCard[]>;
+  counts: Record<PrintStatus, number>;
+}
+
 /** The admin's view of a job: everything, with links to its files. */
 export interface AdminPrintJob extends CustomerPrintJob {
   id: string;

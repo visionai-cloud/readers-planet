@@ -99,11 +99,19 @@ test('staff check the job and ask for payment; the customer sees the final price
     .getByRole('navigation', { name: 'Admin' })
     .getByRole('link', { name: /Print jobs/ })
     .click();
-  await page.getByRole('link', { name: /E2E Novel/ }).click();
+  // The board: the job waits in To check, marked, with its file sent.
+  const card = page.getByRole('region', { name: /^To check/ }).getByRole('link', { name: /E2E Novel/ });
+  await expect(card).toContainText('Files to check');
+  await card.click();
   await page.getByLabel('Final price (Rs)').fill('5,300');
   await page.getByLabel('Message for the customer').fill('Proof photo sent on WhatsApp. Delivery included.');
   await page.getByRole('button', { name: 'Send for payment' }).click();
   await expect(page.getByRole('status')).toHaveText('Moved to ready to pay.');
+  await page.goto('/admin/print');
+  await expect(page.getByRole('region', { name: /^Awaiting payment/ })).toContainText('E2E Novel');
+  // On a phone the board scrolls across by itself; the page doesn't.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
   await page.goto(jobUrl);
   await expect(page.getByText('Ready to pay', { exact: true })).toBeVisible();

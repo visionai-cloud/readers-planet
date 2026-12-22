@@ -199,7 +199,12 @@ enter it, and never makes it up.
     details beside the list, with WhatsApp and View orders. Not built: "Prepay only" after refusals (`User.
     requiresPrepayment` exists, but checkout doesn't use it; the rule is the shop's call), WhatsApp opt-in (we send no
     messages yet), notes on a customer, and "Print customers".
-  Already close: books list, settings. Agreed, next: the print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
+  - Print jobs: a board of the jobs being worked, one column per stage we have (to check, waiting for a new file,
+    awaiting payment, printing, with the courier), oldest first; cards with files to check marked; delivered and
+    cancelled jobs as lists. Chosen 2026-12-22: our stages, not the design's seven (no binding, quality check or ready
+    to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
+    checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
+  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
   authors, and the reviews, homepage shelves, promotions and reports pages.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
