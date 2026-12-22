@@ -191,8 +191,10 @@ enter it, and never makes it up.
     saved on its timeline; the queue shows the calls made, the last outcome, and flags (new customer, returning
     customer, refused before). Not built: the design's automatic WhatsApp confirmation and retry rules (we send no
     messages yet), and a "high value" flag (its amount is the shop's call).
-  Already close: books list, settings. Agreed, next: orders' filters and bulk actions, a customers page, the
-  print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
+  - Orders: filters (payment, city, the days placed, oldest or newest first), kept in the export; tick orders to print
+    their packing slips, or, on the list to ship, hand them to one courier at once. Not built: "Mark packed" (no packed
+    step in our orders), airway bills and booking through a courier's own system, the channel column.
+  Already close: books list, settings. Agreed, next: a customers page, the print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
   authors, and the reviews, homepage shelves, promotions and reports pages.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit

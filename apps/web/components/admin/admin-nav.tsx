@@ -106,7 +106,7 @@ function Brand() {
 /** Desktop: the dark sidebar, beside every admin page (design: design/admin/*.html). */
 export function AdminSidebar({ counts, footer }: { counts: AdminCounts | null; footer: React.ReactNode }) {
   return (
-    <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col overflow-y-auto bg-side lg:flex">
+    <aside className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col overflow-y-auto bg-side lg:flex print:hidden">
       <Brand />
       <NavLinks counts={counts} />
       <div className="mt-auto border-t border-surface/8 px-[18px] py-3.5 text-[13px] text-side-ink">{footer}</div>

@@ -3,7 +3,7 @@
 import { HeartIcon } from 'lucide-react';
 import { useState } from 'react';
 import { SAVED_HREF } from '@/lib/routes';
-import { setWishlisted, useAccount } from '@/lib/use-account';
+import { heartWaits, setWishlisted, useAccount } from '@/lib/use-account';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import { showToast } from './toast';
@@ -70,8 +70,9 @@ export function WishlistButton({
       aria-pressed={overlay ? on : undefined}
       aria-label={overlay ? `Save ${title} to wishlist` : undefined}
       onClick={toggle}
-      // Before the page's script runs a press would do nothing and be lost: the heart waits for it.
-      disabled={!hydrated}
+      // Before the page's script runs a press would do nothing; while the account is asked for, the heart can't tell
+      // whether the book is saved: it waits for both.
+      disabled={!hydrated || heartWaits(account)}
       className={cn(look, className)}
     >
       {heart}

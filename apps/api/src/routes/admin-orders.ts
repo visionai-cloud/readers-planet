@@ -2,8 +2,10 @@ import type { PrismaClient } from '@rp/db';
 import {
   adminOrdersQuerySchema,
   cancelSchema,
+  bulkShipSchema,
   callSchema,
   confirmSchema,
+  manyOrdersQuerySchema,
   type CallInput,
   noteSchema,
   rejectPaymentSchema,
@@ -34,8 +36,10 @@ import {
   deleteZone,
   deliverOrder,
   getOrder,
+  bulkShip,
   exportOrders,
   listOrders,
+  manyOrders,
   recordCall,
   listZones,
   markRefunded,
@@ -65,6 +69,15 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
   );
 
   app.get('/orders/counts', async () => orderCounts(db));
+
+  app.get('/orders/many', { schema: { querystring: manyOrdersQuerySchema } }, async (request) => ({
+    orders: await manyOrders(db, (request.query as z.infer<typeof manyOrdersQuerySchema>).ids),
+  }));
+
+  app.post('/orders/bulk-ship', { schema: { body: bulkShipSchema } }, async (request) => {
+    const { ids, courier } = request.body as z.infer<typeof bulkShipSchema>;
+    return bulkShip(db, ids, staffId(request), courier);
+  });
 
   app.get('/orders/export', { schema: { querystring: adminOrdersQuerySchema } }, async (request, reply) => {
     const q = request.query as AdminOrdersQuery;

@@ -44,6 +44,30 @@ const VIEWS: Record<AdminOrdersQuery['view'], { where: Prisma.OrderWhereInput; o
   all: { where: {}, oldestFirst: false },
 };
 
+/** Pakistan's midnight starting a day (`2026-12-01`), whatever the server's time zone. */
+const pakistanDay = (day: string) => new Date(`${day}T00:00:00+05:00`);
+const ONE_DAY = 24 * 60 * 60 * 1000;
+
+/** The lists' filters (design: orders.html): how it's paid, the city (any case), the days placed in Pakistan. */
+function filters(q: AdminOrdersQuery): Prisma.OrderWhereInput {
+  return {
+    ...(q.payment ? { paymentMethod: q.payment } : {}),
+    ...(q.city ? { shipCity: { equals: q.city, mode: 'insensitive' as const } } : {}),
+    ...(q.from || q.to
+      ? {
+          placedAt: {
+            ...(q.from ? { gte: pakistanDay(q.from) } : {}),
+            ...(q.to ? { lt: new Date(pakistanDay(q.to).getTime() + ONE_DAY) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** A list's order: its own (oldest first for the working lists), unless staff chose one. */
+const orderOf = (q: AdminOrdersQuery) =>
+  ({ placedAt: (q.sort ? q.sort === 'oldest' : VIEWS[q.view].oldestFirst) ? 'asc' : 'desc' }) as const;
+
 /**
  * An order number (`RP-10532`, `10532`), a phone number in any form (`0300 1234567`, `300 1234567`, `+92…`), its last
  * digits (`4567`), or part of a name.
@@ -113,10 +137,9 @@ const KARACHI = new Intl.DateTimeFormat('en-CA', {
  * oldest or newest first as the list is. Times in Pakistan; totals in rupees.
  */
 export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<string> {
-  const view = VIEWS[q.view];
   const rows = await db.order.findMany({
-    where: { ...view.where, ...(q.q ? search(q.q) : {}) },
-    orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+    where: { ...VIEWS[q.view].where, ...filters(q), ...(q.q ? search(q.q) : {}) },
+    orderBy: orderOf(q),
     take: EXPORT_MAX,
     include: { items: { select: { quantity: true } } },
   });
@@ -139,12 +162,11 @@ export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promi
 }
 
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
-  const view = VIEWS[q.view];
-  const where: Prisma.OrderWhereInput = { ...view.where, ...(q.q ? search(q.q) : {}) };
+  const where: Prisma.OrderWhereInput = { ...VIEWS[q.view].where, ...filters(q), ...(q.q ? search(q.q) : {}) };
   const [rows, total, counts] = await Promise.all([
     db.order.findMany({
       where,
-      orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+      orderBy: orderOf(q),
       skip: (q.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: { items: { select: { quantity: true } } },
@@ -163,29 +185,52 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
   };
 }
 
-export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder | null> {
-  const o = await db.order.findUnique({
-    where: { id },
-    include: {
-      items: { orderBy: { id: 'asc' } },
-      shipments: { orderBy: { bookedAt: 'asc' } },
-      payments: { orderBy: { createdAt: 'asc' } },
-      events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
-    },
-  });
-  if (!o) return null;
-  const actorIds = [...new Set(o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : [])))];
-  const [users, [history]] = await Promise.all([
+/** What an order's own page shows: its lines, shipments, payments and timeline. */
+const IN_FULL = {
+  items: { orderBy: { id: 'asc' } },
+  shipments: { orderBy: { bookedAt: 'asc' } },
+  payments: { orderBy: { createdAt: 'asc' } },
+  events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
+} satisfies Prisma.OrderInclude;
+type FullOrder = Prisma.OrderGetPayload<{ include: typeof IN_FULL }>;
+
+/**
+ * Orders in full, however many: who did each step, and each customer's other orders by the same number (design:
+ * order-detail.html: staff weigh a COD order by them), in two queries for them all.
+ */
+async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder[]> {
+  if (orders.length === 0) return [];
+  const actorIds = [...new Set(orders.flatMap((o) => o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : []))))];
+  const [users, phones] = await Promise.all([
     db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
-    // The customer's other orders by the same number (design: order-detail.html): staff weigh a COD order by them.
-    db.$queryRaw<{ orders: number; delivered: number; refused: number; cancelled: number }[]>`
-      SELECT count(*)::int AS orders,
+    db.$queryRaw<{ phone: string; orders: number; delivered: number; refused: number; cancelled: number }[]>`
+      SELECT phone, count(*)::int AS orders,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
         count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
-      FROM "Order" WHERE phone = ${o.phone} AND id <> ${o.id}::uuid`,
+      FROM "Order" WHERE phone = ANY(${[...new Set(orders.map((o) => o.phone))]}::text[]) GROUP BY phone`,
   ]);
   const actors = new Map(users.map((u) => [u.id, u.name]));
+  const byPhone = new Map(phones.map((p) => [p.phone, p]));
+  return orders.map((o) => {
+    const p = byPhone.get(o.phone) ?? { orders: 1, delivered: 0, refused: 0, cancelled: 0 };
+    // The number's orders less this one.
+    const history = {
+      orders: p.orders - 1,
+      delivered: p.delivered - (o.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
+      refused: p.refused - (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
+      cancelled: p.cancelled - (o.status === 'CANCELLED' ? 1 : 0),
+    };
+    return adminOrder(o, actors, history);
+  });
+}
+
+export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder | null> {
+  const o = await db.order.findUnique({ where: { id }, include: IN_FULL });
+  return o ? (await inFull(db, [o]))[0]! : null;
+}
+
+function adminOrder(o: FullOrder, actors: Map<string, string>, history: AdminOrder['history']): AdminOrder {
   return {
     id: o.id,
     number: o.number,
@@ -242,7 +287,7 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
       at: e.createdAt.toISOString(),
     })),
     actions: allowedActions(o),
-    history: history!,
+    history,
   };
 }
 
@@ -412,6 +457,40 @@ export async function shipOrder(
     }
     throw error;
   }
+}
+
+/**
+ * Several confirmed orders handed to one courier at once (design: orders.html's bulk actions), each its own step: one
+ * that moved on meanwhile (or isn't ready) is skipped, not an error for the rest. Order numbers, in the order asked.
+ */
+export async function bulkShip(db: PrismaClient, ids: string[], staffId: string, courier: string) {
+  const done = new Set<string>();
+  for (const id of ids) {
+    try {
+      await shipOrder(db, id, staffId, { courier, trackingNo: null });
+      done.add(id);
+    } catch (error) {
+      if (!(error instanceof ApiProblem && (error.code === 'ORDER_CHANGED' || error.code === 'NOT_FOUND'))) throw error;
+    }
+  }
+  const numbers = new Map(
+    (await db.order.findMany({ where: { id: { in: ids } }, select: { id: true, number: true } })).map((o) => [
+      o.id,
+      o.number,
+    ]),
+  );
+  const known = ids.filter((id) => numbers.has(id));
+  return {
+    shipped: known.filter((id) => done.has(id)).map((id) => numbers.get(id)!),
+    skipped: known.filter((id) => !done.has(id)).map((id) => numbers.get(id)!),
+  };
+}
+
+/** Several orders in full (packing slips), in the order asked; unknown ones left out. */
+export async function manyOrders(db: PrismaClient, ids: string[]): Promise<AdminOrder[]> {
+  const found = await inFull(db, await db.order.findMany({ where: { id: { in: ids } }, include: IN_FULL }));
+  const byId = new Map(found.map((o) => [o.id, o]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 /** Delivered: the order is complete, and for cash on delivery the cash is collected. */

@@ -253,6 +253,77 @@ describe('the dashboard’s other figures', () => {
   });
 });
 
+describe('filtering the lists', () => {
+  const numbers = async (query: string) =>
+    ((await staff('GET', `${A}/orders?view=all&${query}`)).json() as AdminOrderList).items.map((o) => o.number);
+
+  it('by payment, city and the day placed (Pakistan’s day), newest or oldest first', async () => {
+    const lahore = await shopperOrder();
+    const karachi = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    const old = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    // Delivered to Karachi (the test store only delivers to Lahore at checkout).
+    await db.order.updateMany({ where: { id: { in: [karachi.id, old.id] } }, data: { shipCity: 'Karachi' } });
+    // Placed at 11 pm in Karachi on 1 December: still 1 December there, though 2 December has begun nowhere else yet…
+    await db.order.update({ where: { id: old.id }, data: { placedAt: new Date('2026-12-01T18:00:00.000Z') } });
+    await db.order.update({ where: { id: karachi.id }, data: { paymentMethod: 'BANK_TRANSFER' } });
+
+    expect(await numbers('payment=COD')).toEqual([lahore.number, old.number]);
+    expect(await numbers('city=karachi')).toEqual([karachi.number, old.number]);
+    expect(await numbers('from=2026-12-01&to=2026-12-01')).toEqual([old.number]);
+    expect(await numbers('to=2026-11-30')).toEqual([]);
+    expect(await numbers('city=Karachi&sort=oldest')).toEqual([old.number, karachi.number]);
+    expect((await staff('GET', `${A}/orders?view=all&from=1st-dec`)).statusCode).toBe(400);
+    // The export takes the same filters.
+    const csv = (await staff('GET', `${A}/orders/export?view=all&city=Lahore`)).body;
+    expect(csv).toContain(`RP-${lahore.number},`);
+    expect(csv).not.toContain(`RP-${karachi.number},`);
+  });
+});
+
+describe('working several orders at once', () => {
+  it('hands the confirmed ones to the courier, and says which had moved on', async () => {
+    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    const notYet = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    for (const o of [a, b]) await staff('POST', `${A}/orders/${o.id}/confirm`, {});
+    const url = `${A}/orders/bulk-ship`;
+    const body = { ids: [a.id, b.id, notYet.id], courier: 'TCS' };
+    expect((await browserFor(app)('POST', url, body)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('POST', url, body)).statusCode).toBe(401);
+    expect((await staff('POST', url, { ids: [], courier: 'TCS' })).statusCode).toBe(400);
+
+    const res = await staff('POST', url, body);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ shipped: [a.number, b.number], skipped: [notYet.number] });
+    expect((await detail(a.id)).fulfilmentStatus).toBe('SHIPPED');
+    expect((await detail(a.id)).shipments).toMatchObject([{ courier: 'TCS', trackingNo: null }]);
+    expect((await detail(notYet.id)).status).toBe('PENDING_CONFIRMATION');
+  });
+
+  it('gives several orders in full, for packing slips, in the order asked', async () => {
+    const same = { phone: '0300 7700021' };
+    const a = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], same);
+    const b = await shopperOrder([{ editionId: onOrder.id, quantity: 2 }], same);
+    const c = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await db.order.update({ where: { id: a.id }, data: { fulfilmentStatus: 'DELIVERED' } });
+    expect((await staff('POST', `${A}/orders/${a.id}/notes`, { message: 'Fragile' })).statusCode).toBe(200);
+    const res = await staff('GET', `${A}/orders/many?ids=${b.id},${a.id},${c.id},00000000-0000-4000-8000-000000000000`);
+    expect(res.statusCode).toBe(200);
+    const orders = (res.json() as { orders: AdminOrder[] }).orders;
+    expect(orders.map((o) => o.number)).toEqual([b.number, a.number, c.number]);
+    // Each in full, as its own page has it: lines, and the customer's other orders less itself.
+    expect(orders.map((o) => o.items.map((i) => i.quantity))).toEqual([[2], [1], [1]]);
+    expect(orders.map((o) => o.history)).toEqual([
+      { orders: 1, delivered: 1, refused: 0, cancelled: 0 },
+      { orders: 1, delivered: 0, refused: 0, cancelled: 0 },
+      { orders: 0, delivered: 0, refused: 0, cancelled: 0 },
+    ]);
+    for (const o of orders) expect(o).toEqual(await detail(o.id));
+    expect((await browserFor(app)('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
+  });
+});
+
 describe('confirmation calls', () => {
   const call = (who: Browser, id: string, body: object) => who('POST', `${A}/orders/${id}/call`, body);
   const toConfirm = async () => ((await staff('GET', `${A}/orders?view=to-confirm`)).json() as AdminOrderList).items;
