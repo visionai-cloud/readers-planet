@@ -194,7 +194,12 @@ enter it, and never makes it up.
   - Orders: filters (payment, city, the days placed, oldest or newest first), kept in the export; tick orders to print
     their packing slips, or, on the list to ship, hand them to one courier at once. Not built: "Mark packed" (no packed
     step in our orders), airway bills and booking through a courier's own system, the channel column.
-  Already close: books list, settings. Agreed, next: a customers page, the print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
+  - Customers: everyone who has ordered, one per phone number: orders, spend on delivered orders, refusals, account or
+    guest, latest order; search, city, refused and account filters, three orders, Export CSV; the chosen customer's
+    details beside the list, with WhatsApp and View orders. Not built: "Prepay only" after refusals (`User.
+    requiresPrepayment` exists, but checkout doesn't use it; the rule is the shop's call), WhatsApp opt-in (we send no
+    messages yet), notes on a customer, and "Print customers".
+  Already close: books list, settings. Agreed, next: the print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
   authors, and the reviews, homepage shelves, promotions and reports pages.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit

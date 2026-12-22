@@ -47,7 +47,10 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
     },
     {
       title: 'Customers',
-      links: [{ href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests }],
+      links: [
+        { href: '/admin/customers', label: 'Customers', icon: 'users' },
+        { href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests },
+      ],
     },
     {
       title: 'Storefront',

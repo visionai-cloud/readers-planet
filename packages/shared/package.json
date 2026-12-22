@@ -8,6 +8,7 @@
     "./catalog": "./src/catalog.ts",
     "./catalog-query": "./src/catalog-query.ts",
     "./admin-orders": "./src/admin-orders.ts",
+    "./admin-customers": "./src/admin-customers.ts",
     "./cart": "./src/cart.ts",
     "./catalog-admin": "./src/catalog-admin.ts",
     "./catalog-import": "./src/catalog-import.ts",

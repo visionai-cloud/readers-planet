@@ -1,0 +1,201 @@
+import { createPrismaClient } from '@rp/db';
+import { resetTables } from '@rp/db/testing';
+import type { AdminCustomerList } from '@rp/shared/admin-customers';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { buildApp } from '../src/app';
+import { browserFor, enrolledStaff, type Browser, signedUpCustomer } from './session';
+import { TEST_AUTH } from './test-env';
+
+const db = createPrismaClient(inject('databaseUrl'));
+const app: FastifyInstance = buildApp({ db, logLevel: 'silent', auth: TEST_AUTH });
+afterAll(async () => {
+  await app.close();
+  await db.$disconnect();
+});
+
+const URL = '/api/v1/admin/customers';
+let staff: Browser;
+
+beforeEach(async () => {
+  await resetTables(db);
+  staff = await enrolledStaff(app, db, 'ayesha@example.test');
+});
+
+/** An order as it stands after its journey: only the fields the customers list reads matter here. */
+const order = (o: {
+  phone: string;
+  name?: string;
+  city?: string;
+  email?: string;
+  userId?: string;
+  total?: number;
+  outcome?: 'DELIVERED' | 'RETURNED_TO_ORIGIN' | 'CANCELLED';
+  placedAt: string;
+}) =>
+  db.order.create({
+    data: {
+      customerName: o.name ?? 'Hamza Ali',
+      phone: o.phone,
+      email: o.email,
+      userId: o.userId,
+      shipCity: o.city ?? 'Lahore',
+      shipArea: 'Gulberg III',
+      shipLine1: 'House 12',
+      paymentMethod: 'COD',
+      subtotalPaisa: (o.total ?? 100_000) - 15_000,
+      shippingPaisa: 15_000,
+      totalPaisa: o.total ?? 100_000,
+      placedAt: new Date(o.placedAt),
+      ...(o.outcome === 'CANCELLED'
+        ? { status: 'CANCELLED' as const }
+        : o.outcome
+          ? { status: 'CONFIRMED' as const, fulfilmentStatus: o.outcome }
+          : {}),
+    },
+  });
+
+const list = async (query = '') => {
+  const res = await staff('GET', `${URL}${query}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as AdminCustomerList;
+};
+
+describe('customers', () => {
+  it('is for staff only', async () => {
+    expect((await browserFor(app)('GET', URL)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', URL)).statusCode).toBe(401);
+    expect((await browserFor(app)('GET', `${URL}/export`)).statusCode).toBe(401);
+    expect((await staff('GET', `${URL}?sort=name`)).statusCode).toBe(400);
+  });
+
+  it('groups orders by phone number: name and city from the latest, spend from the delivered ones', async () => {
+    const account = await db.user.create({ data: { email: 'hamza@example.test', name: 'Hamza Ali' } });
+    await order({
+      phone: '+923001110001',
+      name: 'Hamza',
+      city: 'Karachi',
+      placedAt: '2026-11-01T10:00:00Z',
+      outcome: 'DELIVERED',
+      total: 250_000,
+    });
+    await order({
+      phone: '+923001110001',
+      name: 'Hamza Ali',
+      placedAt: '2026-12-10T10:00:00Z',
+      outcome: 'DELIVERED',
+      total: 120_000,
+      email: 'hamza@example.test',
+      userId: account.id,
+    });
+    await order({ phone: '+923001110001', placedAt: '2026-12-12T10:00:00Z', outcome: 'RETURNED_TO_ORIGIN' });
+    await order({ phone: '+923001110001', placedAt: '2026-12-14T10:00:00Z', outcome: 'CANCELLED' });
+    await order({ phone: '+923002220002', name: 'Sana Iqbal', city: 'Multan', placedAt: '2026-12-15T10:00:00Z' });
+
+    const { items, total, summary } = await list();
+    expect(total).toBe(2);
+    expect(summary).toEqual({ customers: 2, withAccount: 1, refused: 1 });
+    // Latest order first.
+    expect(items.map((c) => c.name)).toEqual(['Sana Iqbal', 'Hamza Ali']);
+    expect(items[1]).toEqual({
+      phone: '+923001110001',
+      name: 'Hamza Ali',
+      city: 'Lahore',
+      email: 'hamza@example.test',
+      account: true,
+      orders: 4,
+      delivered: 2,
+      refused: 1,
+      cancelled: 1,
+      spentPaisa: 370_000,
+      firstOrderAt: '2026-11-01T10:00:00.000Z',
+      lastOrderAt: '2026-12-14T10:00:00.000Z',
+    });
+    expect(items[0]).toMatchObject({ account: false, email: null, orders: 1, spentPaisa: 0 });
+  });
+
+  it('finds a customer by name, phone in any form, its last digits, or one of their order numbers', async () => {
+    const theirs = await order({ phone: '+923001110001', name: 'Hamza Ali', placedAt: '2026-12-01T10:00:00Z' });
+    await order({ phone: '+923001110001', name: 'Hamza', placedAt: '2026-12-02T10:00:00Z' });
+    await order({ phone: '+923002220002', name: 'Sana Iqbal', placedAt: '2026-12-03T10:00:00Z' });
+    const phones = async (q: string) => (await list(`?q=${encodeURIComponent(q)}`)).items.map((c) => c.phone);
+
+    expect(await phones('hamza ali')).toEqual(['+923001110001']);
+    expect(await phones('0300 1110001')).toEqual(['+923001110001']);
+    expect(await phones('0002')).toEqual(['+923002220002']);
+    // One of their orders: the customer with all their orders, not that order alone.
+    expect(await phones(`RP-${theirs.number}`)).toEqual(['+923001110001']);
+    expect((await list(`?q=RP-${theirs.number}`)).items[0]!.orders).toBe(2);
+    expect(await phones('nobody')).toEqual([]);
+  });
+
+  it('filters by city, refusals and account, and sorts by orders or spend', async () => {
+    const account = await db.user.create({ data: { email: 'sana@example.test', name: 'Sana' } });
+    await order({
+      phone: '+923001110001',
+      city: 'Karachi',
+      placedAt: '2026-12-01T10:00:00Z',
+      outcome: 'DELIVERED',
+      total: 300_000,
+    });
+    await order({
+      phone: '+923002220002',
+      city: 'karachi',
+      placedAt: '2026-12-02T10:00:00Z',
+      outcome: 'RETURNED_TO_ORIGIN',
+      userId: account.id,
+    });
+    await order({ phone: '+923002220002', city: 'Karachi', placedAt: '2026-12-03T10:00:00Z' });
+    await order({ phone: '+923003330003', city: 'Multan', placedAt: '2026-12-04T10:00:00Z', outcome: 'DELIVERED' });
+    const phones = async (q: string) => (await list(q)).items.map((c) => c.phone);
+
+    expect(await phones('?city=KARACHI')).toEqual(['+923002220002', '+923001110001']);
+    expect(await phones('?refused=1')).toEqual(['+923002220002']);
+    expect(await phones('?account=yes')).toEqual(['+923002220002']);
+    expect(await phones('?account=no')).toEqual(['+923003330003', '+923001110001']);
+    expect(await phones('?sort=orders')).toEqual(['+923002220002', '+923003330003', '+923001110001']);
+    expect(await phones('?sort=spent')).toEqual(['+923001110001', '+923003330003', '+923002220002']);
+    // Filters narrow the list, never the summary.
+    const filtered = await list('?city=Multan');
+    expect(filtered.total).toBe(1);
+    expect(filtered.summary.customers).toBe(3);
+  });
+
+  it('pages by 50, and still counts the customers past the last page', async () => {
+    for (let i = 0; i < 51; i++) {
+      await order({
+        phone: `+92300${String(1_000_000 + i)}`,
+        placedAt: `2026-12-01T10:${String(i).padStart(2, '0')}:00Z`,
+      });
+    }
+    const first = await list();
+    expect(first).toMatchObject({ total: 51, page: 1, pageCount: 2 });
+    expect(first.items).toHaveLength(50);
+    expect((await list('?page=2')).items.map((c) => c.phone)).toEqual(['+923001000000']);
+    expect(await list('?page=3')).toMatchObject({ items: [], total: 51 });
+  });
+
+  it('exports the list as CSV, every page of it, with the filters', async () => {
+    await order({
+      phone: '+923001110001',
+      name: 'Hamza, Ali',
+      email: 'h@example.test',
+      city: 'Karachi',
+      placedAt: '2026-12-01T20:00:00Z',
+      outcome: 'DELIVERED',
+      total: 109_500,
+    });
+    await order({ phone: '+923002220002', city: 'Multan', placedAt: '2026-12-02T10:00:00Z' });
+
+    const res = await staff('GET', `${URL}/export?city=Karachi`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="customers-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(res.body.split('\r\n')).toEqual([
+      '﻿Customer,Phone,Email,City,Account,Orders,Delivered,Refused,Cancelled,Spent (Rs),First order,Last order',
+      // Days in Pakistan: 20:00 UTC is the next morning there.
+      '"Hamza, Ali",0300 1110001,h@example.test,Karachi,No,1,1,0,0,1095,2026-12-02,2026-12-02',
+      '',
+    ]);
+  });
+});

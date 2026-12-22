@@ -72,7 +72,7 @@ const orderOf = (q: AdminOrdersQuery) =>
  * An order number (`RP-10532`, `10532`), a phone number in any form (`0300 1234567`, `300 1234567`, `+92…`), its last
  * digits (`4567`), or part of a name.
  */
-function search(q: string): Prisma.OrderWhereInput {
+export function search(q: string): Prisma.OrderWhereInput {
   const compact = q.replace(/[\s-]/g, '');
   const prefixed = /^rp-?(\d{1,10})$/i.exec(compact);
   // Beyond the column's range: no such order (rather than a database error).
