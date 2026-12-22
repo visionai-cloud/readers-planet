@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { formatPakistaniMobile, formatPKR, normalizePakistaniMobile } from '@rp/shared';
+import { formatPakistaniMobile, formatPKR, normalizePakistaniMobile, paisaToRupees } from '@rp/shared';
 import {
   allowedActions,
   CALL_OUTCOME_LABELS,
@@ -129,7 +129,7 @@ export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promi
       formatPakistaniMobile(o.phone),
       o.shipCity,
       o.items.reduce((n, i) => n + i.quantity, 0),
-      o.totalPaisa / 100,
+      paisaToRupees(o.totalPaisa),
       PAID_BY[o.paymentMethod] ?? words(o.paymentMethod),
       words(o.paymentStatus),
       words(o.status),

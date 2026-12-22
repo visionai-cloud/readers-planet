@@ -316,7 +316,12 @@ describe('confirmation calls', () => {
 describe('exporting orders', () => {
   it('gives staff a CSV of a list (every page), refusing anyone else', async () => {
     const order = await shopperOrder();
-    await shopperOrder([{ editionId: stocked.id, quantity: 1 }], { customerName: '=Sneaky, name' });
+    const sneaky = await shopperOrder([{ editionId: stocked.id, quantity: 1 }], { customerName: '=Sneaky, name' });
+    // Rupees and paisa: written from the whole paisa, never through a float.
+    await db.order.update({
+      where: { id: sneaky.id },
+      data: { subtotalPaisa: 94_550, shippingPaisa: 15_000, discountPaisa: 0, totalPaisa: 109_550 },
+    });
     const url = `${A}/orders/export?view=all`;
     expect((await browserFor(app)('GET', url)).statusCode).toBe(401);
     expect((await (await signedUpCustomer(app))('GET', url)).statusCode).toBe(401);
@@ -337,6 +342,7 @@ describe('exporting orders', () => {
     );
     // A name that would run as a formula is kept as text.
     expect(res.body).toContain('"\'=Sneaky, name"');
+    expect(lines.find((l) => l.includes('Sneaky'))).toContain(',1095.50,');
     // A list's own filter: none to ship yet.
     const toShip = await staff('GET', `${A}/orders/export?view=to-ship`);
     expect(

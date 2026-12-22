@@ -511,6 +511,25 @@ describe('dataCheck (the book editor’s Data check)', () => {
     ]);
   });
 
+  it('tells apart editions of the same format and language, by publisher, else by place', () => {
+    const missing = { isbn13: null, coverPath: 'covers/a.webp' };
+    const texts = (editions: AdminEdition[]) =>
+      dataCheck(work({ editions }))
+        .filter((c) => !c.ok)
+        .map((c) => c.text);
+    expect(
+      texts([
+        edition({ ...missing }),
+        edition({ ...missing, id: 'e2', publisher: { id: 'p2', name: 'Other Press' } }),
+        edition({ id: 'e3', format: 'HARDCOVER', coverPath: 'covers/c.webp' }),
+      ]),
+    ).toEqual(['Paperback, English (Sample Press) has no ISBN', 'Paperback, English (Other Press) has no ISBN']);
+    expect(texts([edition({ ...missing }), edition({ ...missing, id: 'e2' })])).toEqual([
+      'Paperback, English (edition 1) has no ISBN',
+      'Paperback, English (edition 2) has no ISBN',
+    ]);
+  });
+
   it('says why a book is off the store', () => {
     expect(dataCheck(work({ isActive: false }))[0]).toEqual({ ok: false, text: 'Hidden from the store' });
     expect(dataCheck(work({ editions: [edition({ isActive: false })] }))[0]).toEqual({
