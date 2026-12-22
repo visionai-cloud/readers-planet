@@ -62,3 +62,22 @@ function queryString(q: DirectoryQuery) {
 export const directoryHref = (base: string, q: DirectoryQuery) => base + queryString(q);
 export const directoryApiPath = (kind: 'contributors' | 'publishers', q: DirectoryQuery) =>
   `v1/admin/catalog/${kind}/list${queryString(q)}`;
+
+export interface CategoryTreeNode {
+  category: AdminCategory;
+  children: CategoryTreeNode[];
+}
+
+/**
+ * The flat list (tree order, as the API gives it) as a tree, for the admin's folding list (design: categories.html).
+ * A category whose parent isn't in the list stays at the top, so none goes missing.
+ */
+export function categoryTree(all: AdminCategory[]): CategoryTreeNode[] {
+  const nodes = new Map(all.map((c) => [c.id, { category: c, children: [] as CategoryTreeNode[] }]));
+  const roots: CategoryTreeNode[] = [];
+  for (const c of all) {
+    const parent = c.parentId ? nodes.get(c.parentId) : undefined;
+    (parent ? parent.children : roots).push(nodes.get(c.id)!);
+  }
+  return roots;
+}

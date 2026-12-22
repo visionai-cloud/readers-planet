@@ -59,6 +59,29 @@ test('an author given a new page address keeps the old one working', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: `E2E writer ${run}` })).toBeVisible();
 });
 
+test('the categories fold open by department, and Find a category goes to one’s editor', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto('/admin/categories');
+  const under = page.getByRole('list', { name: 'Under Fiction' });
+  await expect(under).toBeHidden();
+  // The department's row folds open (its name, not the Edit link beside it).
+  await page
+    .getByRole('list', { name: 'Categories' })
+    .locator('summary')
+    .filter({ hasText: /^Fiction\/categories\/fiction/ })
+    .click();
+  await expect(under).toBeVisible();
+  await expect(under.getByText('/categories/fiction/classics', { exact: true })).toBeVisible();
+
+  await page.getByLabel('Find a category').fill('class');
+  await page
+    .getByRole('list', { name: 'Categories found' })
+    .getByRole('link', { name: /^Classics/ })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/categories\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Classics');
+});
+
 test('a category given a new address keeps its old one working, and can’t be deleted while it has books', async ({
   page,
 }) => {

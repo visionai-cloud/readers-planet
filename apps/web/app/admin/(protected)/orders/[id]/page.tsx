@@ -4,11 +4,12 @@ import { orderLabel } from '@rp/shared/checkout';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { Badge } from '@/components/admin/badge';
 import { NoteForm, OrderActions } from '@/components/admin/orders/order-actions';
 import { OrderStatusLabel } from '@/components/admin/orders/order-status';
 import { FormSection } from '@/components/forms/fields';
 import { buttonVariants } from '@/components/ui/button';
-import { eventLabel, orderTime, shelfLabel } from '@/lib/admin-orders';
+import { eventLabel, historyBadges, orderTime, shelfLabel } from '@/lib/admin-orders';
 import { adminGetById } from '@/lib/admin-session';
 
 type Props = { params: Promise<{ id: string }> };
@@ -50,10 +51,14 @@ export default async function OrderPage({ params }: Props) {
   const phone = formatPakistaniMobile(order.phone);
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Breadcrumb" className="text-sm">
-        <Link href="/admin/orders" className="text-ink-2 underline-offset-4 hover:underline">
+      <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
+        <Link href="/admin/orders" className="underline-offset-4 hover:underline">
           Orders
         </Link>
+        <span aria-hidden> / </span>
+        <span aria-current="page" translate="no">
+          {orderLabel(order.number)}
+        </span>
       </nav>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
@@ -75,6 +80,13 @@ export default async function OrderPage({ params }: Props) {
               <p className="text-lg font-semibold break-words">{order.customerName}</p>
               <p className="tabular-nums">{phone}</p>
               {order.email && <p className="text-ink-2 break-all">{order.email}</p>}
+              <ul aria-label="Other orders from this number" className="flex flex-wrap gap-1.5 pt-1">
+                {historyBadges(order.history).map((b) => (
+                  <li key={b.label}>
+                    <Badge tone={b.tone}>{b.label}</Badge>
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="flex flex-wrap gap-3">
               <a href={`tel:${order.phone}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>

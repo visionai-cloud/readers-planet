@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  parseOrdersQuery,
+  paymentBadge,
   deliveryBadge,
-  eventLabel,
+  historyBadges,
+  ordersExportHref,
   ordersHref,
   orderStatus,
   orderTime,
-  parseOrdersQuery,
-  paymentBadge,
   shelfLabel,
+  eventLabel,
   zoneFromForm,
   zoneToForm,
 } from './admin-orders';
@@ -170,5 +172,31 @@ describe('paymentBadge and deliveryBadge', () => {
       label: 'Returned',
       tone: 'bad',
     });
+  });
+});
+
+describe('historyBadges (the customer’s other orders)', () => {
+  it('says a first order is one, and counts the others, a refusal at the door marked', () => {
+    expect(historyBadges({ orders: 0, delivered: 0, refused: 0, cancelled: 0 })).toEqual([
+      { label: 'First order', tone: 'neutral' },
+    ]);
+    expect(historyBadges({ orders: 4, delivered: 3, refused: 1, cancelled: 0 })).toEqual([
+      { label: '4 other orders', tone: 'neutral' },
+      { label: '3 delivered', tone: 'ok' },
+      { label: '1 refused at the door', tone: 'bad' },
+    ]);
+    expect(historyBadges({ orders: 1, delivered: 0, refused: 0, cancelled: 1 })).toEqual([
+      { label: '1 other order', tone: 'neutral' },
+      { label: '1 cancelled', tone: 'neutral' },
+    ]);
+  });
+});
+
+describe('ordersExportHref', () => {
+  it('exports the list on screen, every page, with its search', () => {
+    expect(ordersExportHref(parseOrdersQuery({ view: 'to-ship', q: 'Ayesha', page: '3' }))).toBe(
+      '/api/v1/admin/orders/export?view=to-ship&q=Ayesha',
+    );
+    expect(ordersExportHref(parseOrdersQuery({}))).toBe('/api/v1/admin/orders/export?view=to-confirm');
   });
 });

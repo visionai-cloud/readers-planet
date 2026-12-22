@@ -97,7 +97,9 @@ describe('a print job', () => {
     const res = await job({ copies: 10 });
     expect(res.statusCode).toBe(201);
     const { number, token } = res.json() as { number: number; token: string };
-    expect(number).toBe(2001);
+    // Job numbers start at 2001 (PJ-2001), not 1. Tables are emptied between tests but numbers keep counting, so other
+    // tests' jobs may come first.
+    expect(number).toBeGreaterThanOrEqual(2001);
     // Rs 560 a copy × 10, less 10%.
     expect((await db.printJob.findUniqueOrThrow({ where: { number } })).quotedPaisa).toBe(504_000);
     requests--;

@@ -4,6 +4,7 @@ import {
   addressPart,
   aliasesFromText,
   categoryAddress,
+  categoryTree,
   directoryApiPath,
   directoryHref,
   parentOptions,
@@ -21,6 +22,7 @@ const cat = (id: string, path: string, name: string, over: Partial<AdminCategory
   isActive: true,
   sortOrder: 0,
   workCount: 0,
+  totalCount: 0,
   ...over,
 });
 const tree = [
@@ -82,5 +84,19 @@ describe('addressPart', () => {
     expect(addressPart('', 'poetry')).toBe('poetry');
     expect(addressPart('  ')).toBe('');
     expect(addressPart('verse', 'poetry')).toBe('verse');
+  });
+});
+
+describe('categoryTree (the admin’s folding tree)', () => {
+  it('nests the list, in its order, each category with the categories under it', () => {
+    const nested = categoryTree(tree);
+    expect(nested.map((n) => n.category.id)).toEqual(['f', 'p', 'd6']);
+    expect(nested[0]!.children.map((n) => n.category.id)).toEqual(['c']);
+    expect(nested[0]!.children[0]!.children.map((n) => [n.category.id, n.children.length])).toEqual([['r', 0]]);
+    expect(nested[1]!.children).toEqual([]);
+  });
+
+  it('keeps a category whose parent is missing from the list at the top, so none goes missing', () => {
+    expect(categoryTree([cat('x', 'gone/x', 'Orphan', { parentId: 'gone' })]).map((n) => n.category.id)).toEqual(['x']);
   });
 });

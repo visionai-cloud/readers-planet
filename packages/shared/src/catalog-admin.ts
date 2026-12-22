@@ -364,6 +364,8 @@ export interface AdminCategory {
   sortOrder: number;
   /** Books listed in this category itself (not those below it). */
   workCount: number;
+  /** Books in this category or below it, each counted once. */
+  totalCount: number;
 }
 
 /** A person, in the admin's list and editor (…/contributors/list, …/contributors/:id). */

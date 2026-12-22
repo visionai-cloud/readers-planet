@@ -47,11 +47,17 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   const number = await placeOrder(page.request, 'E2E admin order one', 1);
   await enrolledStaff(page);
   await expect(page.getByRole('list', { name: 'Waiting for you' })).toContainText('to confirm by phone');
+  // The home's figures, the design's eight.
+  await expect(page.getByRole('list', { name: 'Figures' }).getByRole('listitem')).toHaveCount(8);
+  await expect(page.getByRole('list', { name: 'Figures' })).toContainText('COD confirmed');
 
   await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'COD confirmation' }).click();
   await expect(page.getByRole('link', { name: 'To confirm', exact: false })).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: `RP-${number}` }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`RP-${number}`);
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toHaveText(`Orders / RP-${number}`);
+  // What the customer's number has ordered before: a fresh number each run, so this is their first.
+  await expect(page.getByRole('list', { name: 'Other orders from this number' })).toHaveText('First order');
   await expect(page.getByRole('link', { name: /^WhatsApp/ })).toHaveAttribute(
     'href',
     /^https:\/\/wa\.me\/92\d{10}\?text=/,
@@ -88,6 +94,20 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText('Cash collected');
   await expect(page.getByText('Total, paid')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Mark|^Confirm|^Cancel/ })).toHaveCount(0);
+});
+
+test('staff export a list of orders as a CSV file', async ({ page }) => {
+  const number = await placeOrder(page.request, 'E2E admin order export', 3);
+  await enrolledStaff(page);
+  await page.goto('/admin/orders?view=all');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link', { name: 'Export CSV of this list' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^orders-all-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = await (await import('node:fs/promises')).readFile((await download.path())!, 'utf8');
+  expect(csv).toMatch(/^\uFEFFOrder,Placed,Customer,Phone,City,Books,Total \(Rs\),Payment,Paid,Status,Delivery\r\n/);
+  expect(csv).toContain(`RP-${number},`);
 });
 
 test('staff cancel an order with a reason, and find orders by number', async ({ page }) => {

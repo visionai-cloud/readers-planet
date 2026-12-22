@@ -210,6 +210,109 @@ describe('the dashboard', () => {
   });
 });
 
+describe('the dashboard’s other figures', () => {
+  it('gives the COD confirmation rate, print jobs printing, orders waiting for stock and today’s new customers', async () => {
+    const empty = (await staff('GET', `${A}/dashboard`)).json() as AdminDashboard;
+    expect(empty).toMatchObject({ codConfirmedPercent: null, printing: 0, awaitingStock: 0 });
+    const customersBefore = empty.newCustomers;
+
+    // Confirmed, cancelled before confirming, and still waiting (not decided, so not counted): 1 of 2, 50%.
+    const confirmed = await shopperOrder();
+    const refused = await shopperOrder([{ editionId: stocked.id, quantity: 1 }]);
+    await shopperOrder([{ editionId: stocked.id, quantity: 1 }]);
+    await staff('POST', `${A}/orders/${confirmed.id}/confirm`, {});
+    await staff('POST', `${A}/orders/${refused.id}/cancel`, { reason: 'No answer' });
+    // Three copies of a book we keep one of: two to order in.
+    await shopperOrder([{ editionId: onOrder.id, quantity: 3 }]);
+    await db.printJob.create({
+      data: {
+        requestId: crypto.randomUUID(),
+        accessTokenHash: 'a'.repeat(64),
+        title: 'Thesis',
+        customerName: 'Faisal R.',
+        phone: '+923001234599',
+        city: 'Lahore',
+        area: 'Gulberg III',
+        line1: 'House 1',
+        pages: 120,
+        size: 'A4',
+        binding: 'hardcover',
+        interior: 'bw',
+        paper: '80w',
+        finish: 'matte',
+        copies: 5,
+        quotedPaisa: 500_000,
+        status: 'PRINTING',
+      },
+    });
+    await signedUpCustomer(app);
+
+    const d = (await staff('GET', `${A}/dashboard`)).json() as AdminDashboard;
+    expect(d).toMatchObject({ codConfirmedPercent: 50, printing: 1, awaitingStock: 1 });
+    expect(d.newCustomers).toBe(customersBefore + 1);
+  });
+});
+
+describe('exporting orders', () => {
+  it('gives staff a CSV of a list (every page), refusing anyone else', async () => {
+    const order = await shopperOrder();
+    const sneaky = await shopperOrder([{ editionId: stocked.id, quantity: 1 }], { customerName: '=Sneaky, name' });
+    // Rupees and paisa: written from the whole paisa, never through a float.
+    await db.order.update({
+      where: { id: sneaky.id },
+      data: { subtotalPaisa: 94_550, shippingPaisa: 15_000, discountPaisa: 0, totalPaisa: 109_550 },
+    });
+    const url = `${A}/orders/export?view=all`;
+    expect((await browserFor(app)('GET', url)).statusCode).toBe(401);
+    expect((await (await signedUpCustomer(app))('GET', url)).statusCode).toBe(401);
+
+    const res = await staff('GET', url);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="orders-all-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const lines = res.body
+      .replace(/^\uFEFF/, '')
+      .trim()
+      .split('\r\n');
+    expect(lines[0]).toBe('Order,Placed,Customer,Phone,City,Books,Total (Rs),Payment,Paid,Status,Delivery');
+    expect(lines).toHaveLength(3);
+    expect(lines.find((l) => l.startsWith(`RP-${order.number},`))).toMatch(
+      /^RP-\d+,\d{4}-\d{2}-\d{2} \d{2}:\d{2},Hamza Ali,0300 \d{7},Lahore,2,[\d.]+,Cash on delivery,Unpaid,Pending confirmation,Unfulfilled$/,
+    );
+    // A name that would run as a formula is kept as text.
+    expect(res.body).toContain('"\'=Sneaky, name"');
+    expect(lines.find((l) => l.includes('Sneaky'))).toContain(',1095.50,');
+    // A list's own filter: none to ship yet.
+    const toShip = await staff('GET', `${A}/orders/export?view=to-ship`);
+    expect(
+      toShip.body
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .split('\r\n'),
+    ).toHaveLength(1);
+  });
+});
+
+describe('the customer’s other orders', () => {
+  it('counts the other orders from the same number: delivered, refused at the door, cancelled', async () => {
+    const phone = { phone: '0300 7654321' };
+    const first = await shopperOrder(undefined, phone);
+    const second = await shopperOrder([{ editionId: stocked.id, quantity: 1 }], phone);
+    const third = await shopperOrder([{ editionId: stocked.id, quantity: 1 }], phone);
+    await shopperOrder([{ editionId: onOrder.id, quantity: 1 }]);
+    await db.order.update({ where: { id: first.id }, data: { fulfilmentStatus: 'DELIVERED' } });
+    await db.order.update({ where: { id: second.id }, data: { fulfilmentStatus: 'RETURNED_TO_ORIGIN' } });
+    await staff('POST', `${A}/orders/${third.id}/cancel`, { reason: 'Ordered twice' });
+
+    const latest = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], phone);
+    expect((await detail(latest.id)).history).toEqual({ orders: 3, delivered: 1, refused: 1, cancelled: 1 });
+    // A first order: nothing to go on.
+    const other = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], { phone: '0300 7650000' });
+    expect((await detail(other.id)).history).toEqual({ orders: 0, delivered: 0, refused: 0, cancelled: 0 });
+  });
+});
+
 describe('working an order', () => {
   it('shows staff everything about it, and what they can do now', async () => {
     const order = await shopperOrder([

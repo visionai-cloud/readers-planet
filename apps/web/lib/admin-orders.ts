@@ -1,6 +1,7 @@
 import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import {
   adminOrdersQuerySchema,
+  type AdminOrder,
   zoneInputSchema,
   type AdminOrdersQuery,
   type AdminZone,
@@ -35,6 +36,10 @@ export function ordersHref(q: Partial<AdminOrdersQuery>): string {
   const s = params.toString();
   return `/admin/orders${s ? `?${s}` : ''}`;
 }
+
+/** The list on screen as a CSV file, every page of it (same-site, with the session cookie). */
+export const ordersExportHref = (q: AdminOrdersQuery) =>
+  `/api/v1/admin/orders/export?${new URLSearchParams({ view: q.view, ...(q.q ? { q: q.q } : {}) })}`;
 
 export const ordersApiPath = (q: AdminOrdersQuery) => {
   const params = new URLSearchParams({ view: q.view, page: String(q.page) });
@@ -180,6 +185,20 @@ export function zoneFromForm(
 
 /** A badge's colour in the admin's lists (components/admin/badge.tsx). */
 export type BadgeTone = 'ok' | 'warn' | 'info' | 'neutral' | 'bad';
+
+/**
+ * The customer's other orders by the same number, as labels beside their name (design: order-detail.html): a first
+ * order says so; a refusal at the door, what COD shops watch for, is marked.
+ */
+export function historyBadges(h: AdminOrder['history']): { label: string; tone: BadgeTone }[] {
+  if (h.orders === 0) return [{ label: 'First order', tone: 'neutral' }];
+  return [
+    { label: `${h.orders} other ${h.orders === 1 ? 'order' : 'orders'}`, tone: 'neutral' as const },
+    ...(h.delivered ? [{ label: `${h.delivered} delivered`, tone: 'ok' as const }] : []),
+    ...(h.refused ? [{ label: `${h.refused} refused at the door`, tone: 'bad' as const }] : []),
+    ...(h.cancelled ? [{ label: `${h.cancelled} cancelled`, tone: 'neutral' as const }] : []),
+  ];
+}
 
 /** How the order is paid, for the list's Payment column: the method and where its money is. */
 export function paymentBadge(o: { paymentMethod: PaymentMethod; paymentStatus: PaymentStatus; status: OrderStatus }): {

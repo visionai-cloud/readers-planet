@@ -108,9 +108,13 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   oldest first, `all` newest first), with `counts` of each working list. `q` is an order number (`RP-10532` or
   `10532`), a phone number in any form (or its last digits), or part of a name.
 - `GET /orders/counts`: `{ toConfirm, toVerify, awaitingPayment, toShip, shipped }` alone (the admin's home).
+- `GET /orders/export?view=&q=`: the same list as CSV, every page of it (up to 20,000 orders), for Excel: a byte order
+  mark, Pakistan times, totals in rupees, and text that would run as a formula kept as text. `text/csv`, downloaded
+  as `orders-<view>-<date>.csv`.
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
-  shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), and
-  `actions` allowed now.
+  shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
+  allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
+  cancelled }`; refused is returned to origin).
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
   `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
   to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
@@ -133,7 +137,10 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 
 - `GET /dashboard`: the admin's home: `today` (`{ orders, salesPaisa }`, Pakistan's day), `averageOrderPaisa` and
   `returnedPercent` over 30 days, `daily` (14 days of `{ date, cod, online }`), `lowStock` (stocked editions with 3
-  copies or fewer, best sellers first) and `latest` (the 6 newest orders). Cancelled orders never count.
+  copies or fewer, best sellers first) and `latest` (the 6 newest orders). Cancelled orders never count. Also
+  `codConfirmedPercent` (of the COD orders of 30 days staff have decided, the share confirmed), `printing` (print jobs
+  being printed), `awaitingStock` (orders not yet sent with a book to order in) and `newCustomers` (accounts opened
+  today).
 
 ### Store content (`/api/v1/admin`)
 
@@ -189,7 +196,8 @@ counts follow at once; other storefront pages follow within a minute (their own 
   people (by name, Urdu name or other spelling, matched as the store's search matches them, closest first) and
   publishers (by name or Urdu name) for the editor. Up to 20 each.
 - `GET /categories`: every category, hidden ones included, as a tree (depth first; siblings by sort order, then name),
-  each with its `slug`, `sortOrder` and `workCount` (books listed in it, not below it).
+  each with its `slug`, `sortOrder`, `workCount` (books listed in it, not below it) and `totalCount` (books in it or
+  below it, each once).
 - `POST /categories` (201, `categoryInputSchema`) and `PATCH /categories/:id` (`categoryPatchSchema`: the whole category,
   so a field left out is `400`, never reset): `name`, `nameUr?`, `slug?`, `parentId`,
   `sortOrder`, `isActive`): without a slug, one is made from the name, numbered if its parent already has it (`classics-2`; `category` for an

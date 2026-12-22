@@ -78,6 +78,18 @@ describe('categories', () => {
     ]);
   });
 
+  it('counts each book once in a category and everything below it', async () => {
+    // War and Peace, also listed straight under Classics: still one book there and in Fiction.
+    const work = await db.work.findFirstOrThrow();
+    await db.workCategory.create({ data: { workId: work.id, categoryId: classics.id } });
+    expect((await categories()).map((c) => [c.path, c.workCount, c.totalCount])).toEqual([
+      ['fiction', 0, 1],
+      ['fiction/classics', 1, 1],
+      ['fiction/classics/russian', 1, 1],
+      ['poetry', 0, 0],
+    ]);
+  });
+
   it('are added under a parent, with an address made from the name unless one is given', async () => {
     const urdu = await staff('POST', `${A}/categories`, {
       name: 'Urdu Poetry',
