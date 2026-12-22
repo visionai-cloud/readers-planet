@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { formatPKR, normalizePakistaniMobile } from '@rp/shared';
+import { formatPakistaniMobile, formatPKR, normalizePakistaniMobile } from '@rp/shared';
 import {
   allowedActions,
   type AdminOrder,
@@ -8,9 +8,10 @@ import {
   type AdminZone,
   type ZoneInput,
 } from '@rp/shared/admin-orders';
-import { cityKey } from '@rp/shared/checkout';
+import { cityKey, orderLabel } from '@rp/shared/checkout';
 import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
+import { toCsv } from './csv';
 
 // Staff's work on orders: lists to work from, one order in full, and the steps it goes through (confirm with the
 // customer, ship, deliver; or cancel before it ships). Every step is one conditional update, so two staff acting at
@@ -87,6 +88,52 @@ export const orderSummary = (o: Prisma.OrderGetPayload<{ include: { items: { sel
   paymentStatus: o.paymentStatus,
 });
 
+/** The most rows one export takes: years of orders for a shop this size, and a file Excel opens at once. */
+const EXPORT_MAX = 20_000;
+
+/** `PENDING_CONFIRMATION` → `Pending confirmation`. */
+const words = (value: string) => value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ');
+const PAID_BY: Record<string, string> = { COD: 'Cash on delivery', BANK_TRANSFER: 'Bank transfer' };
+const KARACHI = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Karachi',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/**
+ * A list of orders as CSV (design: orders.html, Export CSV): the same list and search as the page, every page of it,
+ * oldest or newest first as the list is. Times in Pakistan; totals in rupees.
+ */
+export async function exportOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<string> {
+  const view = VIEWS[q.view];
+  const rows = await db.order.findMany({
+    where: { ...view.where, ...(q.q ? search(q.q) : {}) },
+    orderBy: { placedAt: view.oldestFirst ? 'asc' : 'desc' },
+    take: EXPORT_MAX,
+    include: { items: { select: { quantity: true } } },
+  });
+  return toCsv([
+    ['Order', 'Placed', 'Customer', 'Phone', 'City', 'Books', 'Total (Rs)', 'Payment', 'Paid', 'Status', 'Delivery'],
+    ...rows.map((o) => [
+      orderLabel(o.number),
+      KARACHI.format(o.placedAt).replace(',', ''),
+      o.customerName,
+      formatPakistaniMobile(o.phone),
+      o.shipCity,
+      o.items.reduce((n, i) => n + i.quantity, 0),
+      o.totalPaisa / 100,
+      PAID_BY[o.paymentMethod] ?? words(o.paymentMethod),
+      words(o.paymentStatus),
+      words(o.status),
+      words(o.fulfilmentStatus),
+    ]),
+  ]);
+}
+
 export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise<AdminOrderList> {
   const view = VIEWS[q.view];
   const where: Prisma.OrderWhereInput = { ...view.where, ...(q.q ? search(q.q) : {}) };
@@ -122,12 +169,17 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
   });
   if (!o) return null;
   const actorIds = [...new Set(o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : [])))];
-  const actors = new Map(
-    (await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } })).map((u) => [
-      u.id,
-      u.name,
-    ]),
-  );
+  const [users, [history]] = await Promise.all([
+    db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
+    // The customer's other orders by the same number (design: order-detail.html): staff weigh a COD order by them.
+    db.$queryRaw<{ orders: number; delivered: number; refused: number; cancelled: number }[]>`
+      SELECT count(*)::int AS orders,
+        count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
+        count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
+        count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
+      FROM "Order" WHERE phone = ${o.phone} AND id <> ${o.id}::uuid`,
+  ]);
+  const actors = new Map(users.map((u) => [u.id, u.name]));
   return {
     id: o.id,
     number: o.number,
@@ -184,6 +236,7 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
       at: e.createdAt.toISOString(),
     })),
     actions: allowedActions(o),
+    history: history!,
   };
 }
 

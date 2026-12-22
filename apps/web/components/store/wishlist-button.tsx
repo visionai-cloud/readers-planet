@@ -4,6 +4,7 @@ import { HeartIcon } from 'lucide-react';
 import { useState } from 'react';
 import { SAVED_HREF } from '@/lib/routes';
 import { setWishlisted, useAccount } from '@/lib/use-account';
+import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 import { showToast } from './toast';
 
@@ -23,6 +24,7 @@ export function WishlistButton({
   className?: string;
 }) {
   const account = useAccount();
+  const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
   const on = account.wishlist.has(slug);
   // The heart alone: on a cover's corner (overlay), or a square beside Add to cart (icon, in Quick view).
@@ -68,6 +70,8 @@ export function WishlistButton({
       aria-pressed={overlay ? on : undefined}
       aria-label={overlay ? `Save ${title} to wishlist` : undefined}
       onClick={toggle}
+      // Before the page's script runs a press would do nothing and be lost: the heart waits for it.
+      disabled={!hydrated}
       className={cn(look, className)}
     >
       {heart}

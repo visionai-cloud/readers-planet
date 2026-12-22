@@ -108,6 +108,19 @@ export default async function AdminHome() {
               note="Of orders sent, last 30 days"
               warn={(data.returnedPercent ?? 0) >= 10}
             />
+            <Figure
+              label="COD confirmed"
+              value={data.codConfirmedPercent == null ? '—' : `${data.codConfirmedPercent}%`}
+              note="Of COD orders decided, last 30 days"
+            />
+            <Figure label="Print jobs printing" value={count.format(data.printing)} />
+            <Figure
+              label="Waiting for stock"
+              value={count.format(data.awaitingStock)}
+              note="Orders with a book to order in"
+              warn={data.awaitingStock > 0}
+            />
+            <Figure label="New customers" value={count.format(data.newCustomers)} note="Accounts opened today" />
           </ul>
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">

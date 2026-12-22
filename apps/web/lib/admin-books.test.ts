@@ -7,6 +7,7 @@ import {
   categoryLabel,
   coverContentType,
   coverFileProblem,
+  dataCheck,
   editionFieldErrors,
   editionBadge,
   editionFromForm,
@@ -411,6 +412,7 @@ describe('categoryLabel', () => {
     slug: id,
     sortOrder: 0,
     workCount: 0,
+    totalCount: 0,
   });
   const tree = [cat('a', 'Fiction', null), cat('b', 'Classics', 'a'), cat('c', 'Old', 'b', false)];
   const byId = new Map(tree.map((c) => [c.id, c]));
@@ -455,5 +457,65 @@ describe('cover file types', () => {
     for (const type of ['image/gif', 'image/svg+xml', 'image/heic', 'application/pdf']) {
       expect(coverFileProblem({ type, size: 1000 })).toBe('Choose a JPEG, PNG or WebP image.');
     }
+  });
+});
+
+describe('dataCheck (the book editor’s Data check)', () => {
+  const work = (over: Partial<AdminWork> = {}): AdminWork => ({
+    id: 'w1',
+    slug: 'atomic-habits',
+    title: 'Atomic Habits',
+    titleUr: null,
+    originalLanguage: 'en',
+    description: 'Small habits.',
+    isActive: true,
+    goodreads: null,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    contributors: [{ id: C1, slug: 'james-clear', name: 'James Clear', role: 'AUTHOR' }],
+    categories: { primary: { id: K1, path: 'non-fiction', name: 'Non-fiction' }, others: [] },
+    editions: [edition({ coverPath: 'covers/a.webp' })],
+    ...over,
+  });
+
+  it('says all is well with a complete book', () => {
+    expect(dataCheck(work()).every((c) => c.ok)).toBe(true);
+    expect(dataCheck(work()).map((c) => c.text)).toEqual([
+      'Shown on the store',
+      'Every edition has an ISBN',
+      'Every edition has a cover',
+      'Every edition has its weight',
+      'Every edition has its pages',
+      'Has a description',
+    ]);
+  });
+
+  it('names what is missing, and the edition it is missing from', () => {
+    const checks = dataCheck(
+      work({
+        description: null,
+        categories: { primary: null, others: [] },
+        editions: [
+          edition({ coverPath: 'covers/a.webp' }),
+          edition({ id: 'e2', format: 'HARDCOVER', isbn13: null, weightGrams: null, pages: null }),
+        ],
+      }),
+    );
+    expect(checks.filter((c) => !c.ok).map((c) => c.text)).toEqual([
+      'Not on the store: it needs a main category',
+      'Hardcover, English has no ISBN',
+      'Hardcover, English has no cover (a drawn one shows)',
+      'Hardcover, English has no weight: delivery counts it as 500 g',
+      'Hardcover, English has no page count',
+      'No description',
+    ]);
+  });
+
+  it('says why a book is off the store', () => {
+    expect(dataCheck(work({ isActive: false }))[0]).toEqual({ ok: false, text: 'Hidden from the store' });
+    expect(dataCheck(work({ editions: [edition({ isActive: false })] }))[0]).toEqual({
+      ok: false,
+      text: 'Not on the store: it needs an edition shown on the store',
+    });
   });
 });

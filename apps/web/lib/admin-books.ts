@@ -16,7 +16,7 @@ import {
   type EditionInput,
   type WorkInput,
 } from '@rp/shared/catalog-admin';
-import { languageName } from './edition';
+import { editionLabel, languageName } from './edition';
 import type { SearchParams } from './listing';
 import type { BadgeTone } from './admin-orders';
 import type { StockTone } from './stock';
@@ -438,4 +438,48 @@ export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
   }
   const { isDefault, ...rest } = parsed.data;
   return { ok: true, data: isDefault ? { ...rest, isDefault: true } : rest };
+}
+
+/**
+ * The book editor's Data check (design: book-edit.html): whether shoppers can see the book, and what its editions and
+ * description are missing, each named with the edition it's missing from. `ok: false` lines need staff.
+ */
+export function dataCheck(work: AdminWork): { ok: boolean; text: string }[] {
+  const shown = work.editions.filter((e) => e.isActive);
+  const visibility = !work.isActive
+    ? { ok: false, text: 'Hidden from the store' }
+    : !work.categories.primary
+      ? { ok: false, text: 'Not on the store: it needs a main category' }
+      : shown.length === 0
+        ? { ok: false, text: 'Not on the store: it needs an edition shown on the store' }
+        : { ok: true, text: 'Shown on the store' };
+  const name = (e: AdminEdition) => editionLabel(e.format, e.languageCode) || 'An edition';
+  const each = (missing: (e: AdminEdition) => boolean, all: string, one: (label: string) => string) => {
+    const lacking = work.editions.filter(missing);
+    return lacking.length === 0 ? [{ ok: true, text: all }] : lacking.map((e) => ({ ok: false, text: one(name(e)) }));
+  };
+  return [
+    visibility,
+    ...each(
+      (e) => !e.isbn13,
+      'Every edition has an ISBN',
+      (e) => `${e} has no ISBN`,
+    ),
+    ...each(
+      (e) => !e.coverPath,
+      'Every edition has a cover',
+      (e) => `${e} has no cover (a drawn one shows)`,
+    ),
+    ...each(
+      (e) => e.weightGrams == null,
+      'Every edition has its weight',
+      (e) => `${e} has no weight: delivery counts it as 500 g`,
+    ),
+    ...each(
+      (e) => e.pages == null,
+      'Every edition has its pages',
+      (e) => `${e} has no page count`,
+    ),
+    work.description?.trim() ? { ok: true, text: 'Has a description' } : { ok: false, text: 'No description' },
+  ];
 }

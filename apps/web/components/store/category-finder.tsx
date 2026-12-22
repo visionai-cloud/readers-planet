@@ -6,8 +6,11 @@ import { useId, useState } from 'react';
 import { findCategories } from '@/lib/categories';
 import { categoryHref } from '@/lib/routes';
 
-/** All categories' search box (design: AllCategories.dc.html): matching categories, each with its trail, as links. */
-export function CategoryFinder({ categories }: { categories: CategoryNode[] }) {
+/**
+ * All categories' search box (design: AllCategories.dc.html): matching categories, each with its trail, as links.
+ * `hrefs`: where each path leads instead of its store page (the admin's, to its editor).
+ */
+export function CategoryFinder({ categories, hrefs }: { categories: CategoryNode[]; hrefs?: Record<string, string> }) {
   const id = useId();
   const [q, setQ] = useState('');
   const found = findCategories(categories, q);
@@ -38,7 +41,10 @@ export function CategoryFinder({ categories }: { categories: CategoryNode[] }) {
           ) : (
             found.map((c) => (
               <li key={c.path}>
-                <Link href={categoryHref(c.path)} className="flex flex-col px-3.5 py-2 hover:bg-soft">
+                <Link
+                  href={hrefs?.[c.path] ?? categoryHref(c.path)}
+                  className="flex flex-col px-3.5 py-2 hover:bg-soft"
+                >
                   <span className="font-semibold">{c.name}</span>
                   {c.trail.length > 0 && <span className="text-[13px] text-ink-3">{c.trail.join(' › ')}</span>}
                 </Link>

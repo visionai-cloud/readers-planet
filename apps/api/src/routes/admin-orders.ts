@@ -32,6 +32,7 @@ import {
   deleteZone,
   deliverOrder,
   getOrder,
+  exportOrders,
   listOrders,
   listZones,
   markRefunded,
@@ -61,6 +62,16 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
   );
 
   app.get('/orders/counts', async () => orderCounts(db));
+
+  app.get('/orders/export', { schema: { querystring: adminOrdersQuerySchema } }, async (request, reply) => {
+    const q = request.query as AdminOrdersQuery;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    return reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', `attachment; filename="orders-${q.view}-${day}.csv"`)
+      .header('cache-control', 'no-store')
+      .send(await exportOrders(db, q));
+  });
   app.get('/dashboard', async () => dashboard(db));
   app.get('/counts', async () => waitingCounts(db));
 

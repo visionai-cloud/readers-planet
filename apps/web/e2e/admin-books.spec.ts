@@ -64,6 +64,8 @@ test('staff add a book with its author, category and an edition, and it goes on 
   await expect(editions).toContainText('Rs 1,250');
   await expect(editions).toContainText('7 in stock');
   await expect(editions).toContainText('Default');
+  // The Data check names what the new edition is missing (no ISBN or cover typed).
+  await expect(page.getByRole('region', { name: 'Data check' })).toContainText('has no ISBN');
 
   // Found by its title in the list.
   await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);

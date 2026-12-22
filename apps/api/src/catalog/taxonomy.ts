@@ -73,16 +73,26 @@ const CATEGORY_FIELDS = {
 
 /** Every category, hidden ones included, depth first: siblings by sort order, then name. */
 export async function adminCategories(db: PrismaClient | Tx): Promise<AdminCategory[]> {
-  const all = await db.category.findMany({
-    select: CATEGORY_FIELDS,
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-  });
+  const [all, totals] = await Promise.all([
+    db.category.findMany({
+      select: CATEGORY_FIELDS,
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    }),
+    // Each book once in a category and everything below it (paths are slugs: no LIKE wildcards in them).
+    db.$queryRaw<{ id: string; n: number }[]>`
+      SELECT c.id, count(DISTINCT wc."workId")::int AS n
+      FROM "Category" c
+        JOIN "Category" d ON d.path = c.path OR d.path LIKE c.path || '/%'
+        JOIN "WorkCategory" wc ON wc."categoryId" = d.id
+      GROUP BY c.id`,
+  ]);
+  const total = new Map(totals.map((t) => [t.id, t.n]));
   const children = new Map<string | null, typeof all>();
   for (const c of all) children.set(c.parentId, [...(children.get(c.parentId) ?? []), c]);
   const ordered: AdminCategory[] = [];
   const walk = (parentId: string | null) => {
     for (const { _count, ...c } of children.get(parentId) ?? []) {
-      ordered.push({ ...c, workCount: _count.works });
+      ordered.push({ ...c, workCount: _count.works, totalCount: total.get(c.id) ?? 0 });
       walk(c.id);
     }
   };
@@ -151,7 +161,10 @@ async function categoryById(tx: Tx, id: string): Promise<AdminCategory> {
   const found = await tx.category.findUnique({ where: { id }, select: CATEGORY_FIELDS });
   if (!found) throw notFound('Category');
   const { _count, ...c } = found;
-  return { ...c, workCount: _count.works };
+  const [total] = await tx.$queryRaw<{ n: number }[]>`
+    SELECT count(DISTINCT wc."workId")::int AS n FROM "WorkCategory" wc JOIN "Category" d ON d.id = wc."categoryId"
+    WHERE d.path = ${c.path} OR d.path LIKE ${`${c.path}/%`}`;
+  return { ...c, workCount: _count.works, totalCount: total?.n ?? 0 };
 }
 
 export const createCategory = (db: PrismaClient, input: CategoryInput): Promise<AdminCategory> =>

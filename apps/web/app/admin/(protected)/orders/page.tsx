@@ -11,6 +11,7 @@ import {
   ordersApiPath,
   ordersHref,
   orderTime,
+  ordersExportHref,
   parseOrdersQuery,
   paymentBadge,
 } from '@/lib/admin-orders';
@@ -46,11 +47,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const first = (list.page - 1) * 50 + 1;
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-serif text-[28px] font-bold text-balance">Orders</h1>
-        <p className="text-sm text-ink-3">
-          Each list below is a work queue. Payment and delivery are tracked separately.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-serif text-[28px] font-bold text-balance">Orders</h1>
+          <p className="text-sm text-ink-3">
+            Each list below is a work queue. Payment and delivery are tracked separately.
+          </p>
+        </div>
+        {/* A plain link: the browser downloads the file the API sends (design: orders.html). */}
+        <a href={ordersExportHref(query)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          Export CSV<span className="sr-only"> of this list</span>
+        </a>
       </div>
 
       <section aria-label="Orders" className="overflow-hidden rounded-xl border border-line bg-surface">

@@ -177,9 +177,20 @@ export interface AdminDashboard {
   lowStock: { editionId: string; workId: string; title: string; label: string; stockQty: number; sold7: number }[];
   /** The newest orders. */
   latest: AdminOrderSummary[];
+  /** Of the COD orders of the last 30 days staff have decided, the share confirmed (percent, one decimal); null with
+   * none. */
+  codConfirmedPercent: number | null;
+  /** Print jobs being printed now. */
+  printing: number;
+  /** Orders not yet sent that are waiting for a book to be ordered in. */
+  awaitingStock: number;
+  /** Customer accounts opened today (Pakistan time). */
+  newCustomers: number;
 }
 
 export interface AdminOrder extends AdminOrderSummary {
+  /** The customer's other orders by the same number: how many, delivered, refused at the door, cancelled. */
+  history: { orders: number; delivered: number; refused: number; cancelled: number };
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;

@@ -3,14 +3,16 @@ import type { AdminDashboard } from '@rp/shared/admin-orders';
 import { editionLabel } from '@rp/shared/edition';
 import { orderCounts, orderSummary } from './admin-orders';
 
-// The admin's home: today's orders and sales, the last two weeks, books running low, and the newest orders. Days are
+// The admin's home: today's orders and sales, the last two weeks, books running low, the newest orders, and the
+// figures under them (design: admin index.html): COD confirmation rate, print jobs printing, orders waiting for stock,
+// new customers. Days are
 // Pakistan days, whatever time zone the server runs in. Cancelled orders never count.
 
 const LOW_STOCK = 3;
 const LATEST = 6;
 
 export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
-  const [totals, daily, low, latest] = await Promise.all([
+  const [totals, daily, low, latest, more, printing] = await Promise.all([
     db.$queryRaw<
       { todayOrders: number; todaySales: bigint | null; avg30: number | null; returned: number; sent: number }[]
     >`
@@ -59,7 +61,26 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
       take: LATEST,
       include: { items: { select: { quantity: true } } },
     }),
+    // COD orders of the last 30 days that staff have decided (confirmed, or cancelled before confirming); orders still
+    // to be sent with a book to order in (fewer copies taken from stock than bought); customers who signed up today.
+    db.$queryRaw<{ codConfirmed: number; codDecided: number; awaitingStock: number; newCustomers: number }[]>`
+      SELECT
+        (SELECT count(*) FILTER (WHERE "confirmedAt" IS NOT NULL) FROM "Order"
+          WHERE "paymentMethod" = 'COD' AND status <> 'PENDING_CONFIRMATION'
+            AND "placedAt" > now() - interval '30 days')::int AS "codConfirmed",
+        (SELECT count(*) FROM "Order"
+          WHERE "paymentMethod" = 'COD' AND status <> 'PENDING_CONFIRMATION'
+            AND "placedAt" > now() - interval '30 days')::int AS "codDecided",
+        (SELECT count(*) FROM "Order" o
+          WHERE o.status <> 'CANCELLED' AND o."fulfilmentStatus" IN ('UNFULFILLED', 'PARTIALLY_SHIPPED')
+            AND EXISTS (SELECT 1 FROM "OrderItem" oi WHERE oi."orderId" = o.id AND oi."stockTaken" < oi.quantity)
+        )::int AS "awaitingStock",
+        (SELECT count(*) FROM "User" WHERE role = 'CUSTOMER'
+          AND ("createdAt" AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date)::int
+          AS "newCustomers"`,
+    db.printJob.count({ where: { status: 'PRINTING' } }),
   ]);
+  const m = more[0]!;
   const t = totals[0]!;
   return {
     today: { orders: t.todayOrders, salesPaisa: Number(t.todaySales ?? 0) },
@@ -71,6 +92,10 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
       label: editionLabel(format as Parameters<typeof editionLabel>[0], languageCode),
     })),
     latest: latest.map(orderSummary),
+    codConfirmedPercent: m.codDecided > 0 ? Math.round((m.codConfirmed / m.codDecided) * 1000) / 10 : null,
+    printing,
+    awaitingStock: m.awaitingStock,
+    newCustomers: m.newCustomers,
   };
 }
 

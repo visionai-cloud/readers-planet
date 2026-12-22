@@ -179,7 +179,17 @@ enter it, and never makes it up.
   days per zone and a rate table (cities, not the staff-only zone names).
 - [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
   bought, alerts, the checkout's own header and footer, the social feed (client content).
-- [ ] Compare the 18 admin screens with the admin.
+- [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
+  - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
+  - Order: a breadcrumb with its number; the customer's other orders by the same number (delivered, refused at the
+    door, cancelled), what staff weigh a COD order by.
+  - Orders: Export CSV of the list on screen.
+  - Categories: folded by department, books counted in a category and below it once each, Find a category.
+  - Book editor: a breadcrumb with its title; Data check (on the store or why not, and each edition's missing ISBN,
+    cover, weight and pages).
+  Already close: books list, settings. Not built yet (new workflows, to agree first): the COD queue's call attempts and
+  outcomes; payment checks beside the receipt and bank-statement matching; orders' filters and bulk actions; the
+  print-jobs board; merging duplicate authors; customers, reviews, homepage shelves, promotions and reports pages.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
   edition" opening that edition, and "Showing N–M of T". Not built: bulk selection and its actions, the Category /
