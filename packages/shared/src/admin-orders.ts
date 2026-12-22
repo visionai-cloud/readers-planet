@@ -15,13 +15,13 @@ export const FULFILMENT_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type FulfilmentStatus = (typeof FULFILMENT_STATUSES)[number];
 export type OrderAction =
-  'confirm' | 'verify-payment' | 'reject-payment' | 'cancel' | 'ship' | 'deliver' | 'mark-refunded';
+  'confirm' | 'verify-payment' | 'reject-payment' | 'cancel' | 'ship' | 'deliver' | 'return' | 'mark-refunded';
 export type { PaymentMethod, PaymentStatus } from './checkout';
 
 /**
  * What staff can do to an order now. Cash on delivery: confirm it with the customer. Bank transfer: once the customer
  * has sent a receipt, mark the payment received (which confirms the order) or reject the receipt. Then ship it, and
- * mark it delivered; cancel any time before it ships.
+ * mark it delivered, or returned when the courier brings the parcel back; cancel any time before it ships.
  */
 export function allowedActions(order: {
   status: OrderStatus;
@@ -38,7 +38,7 @@ export function allowedActions(order: {
   }
   if (order.status !== 'CONFIRMED') return [];
   if (order.fulfilmentStatus === 'UNFULFILLED') return ['ship', 'cancel'];
-  if (order.fulfilmentStatus === 'SHIPPED') return ['deliver'];
+  if (order.fulfilmentStatus === 'SHIPPED') return ['deliver', 'return'];
   return [];
 }
 
@@ -121,6 +121,13 @@ export const callSchema = z.object({ outcome: z.enum(CALL_OUTCOMES), note: optio
 export type CallInput = z.infer<typeof callSchema>;
 export const cancelSchema = z
   .object({ reason: z.string().trim().min(1, 'Say why the order is cancelled').max(300) })
+  .strict();
+/**
+ * POST /api/v1/admin/orders/:id/return: the courier brought the parcel back (refused at the door, not home, wrong
+ * address). It counts towards the number's refusals: see `mustPayFirst`.
+ */
+export const returnSchema = z
+  .object({ reason: z.string().trim().min(1, 'Say what happened to the parcel').max(300) })
   .strict();
 export const shipSchema = z
   .object({

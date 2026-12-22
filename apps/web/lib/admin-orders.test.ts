@@ -51,6 +51,19 @@ describe('orderStatus', () => {
       label: 'Cancelled',
       tone: 'out',
     });
+    // A parcel that came back closes its order: said as returned, and whether it had been paid.
+    expect(orderStatus({ status: 'CANCELLED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' })).toEqual({
+      label: 'Returned',
+      tone: 'out',
+    });
+    expect(
+      orderStatus({
+        status: 'CANCELLED',
+        fulfilmentStatus: 'RETURNED_TO_ORIGIN',
+        paymentMethod: 'BANK_TRANSFER',
+        paymentStatus: 'PAID',
+      }),
+    ).toEqual({ label: 'Returned, paid', tone: 'warn' });
     const bank = (paymentStatus: 'UNPAID' | 'AWAITING_VERIFICATION') =>
       orderStatus({
         status: 'PENDING_CONFIRMATION',
@@ -93,6 +106,7 @@ describe('eventLabel', () => {
     expect(eventLabel('payment_rejected')).toBe('Receipt rejected');
     expect(eventLabel('refunded')).toBe('Refunded');
     expect(eventLabel('expired')).toBe('Cancelled: not paid in time');
+    expect(eventLabel('returned')).toBe('Parcel came back');
     expect(eventLabel('something-new')).toBe('something-new');
   });
 });
@@ -192,6 +206,14 @@ describe('historyBadges (the customer’s other orders)', () => {
       { label: '1 cancelled', tone: 'neutral' },
     ]);
   });
+
+  it('says the number must pay first after two parcels came back', () => {
+    expect(historyBadges({ orders: 2, delivered: 0, refused: 2, cancelled: 0 })).toEqual([
+      { label: '2 other orders', tone: 'neutral' },
+      { label: '2 refused at the door', tone: 'bad' },
+      { label: 'Prepay only', tone: 'bad' },
+    ]);
+  });
 });
 
 describe('ordersExportHref', () => {
@@ -231,6 +253,11 @@ describe('queueCells (the COD queue’s columns)', () => {
       { label: '1 refused before', tone: 'bad' },
     ]);
     expect(queueCells(queue({ history: { orders: 1, delivered: 0, refused: 0 } })).flags).toEqual([]);
+    // Placed before the second parcel came back: ask for payment before sending it.
+    expect(queueCells(queue({ history: { orders: 2, delivered: 0, refused: 2 } })).flags).toEqual([
+      { label: '2 refused before', tone: 'bad' },
+      { label: 'Prepay only', tone: 'bad' },
+    ]);
   });
 });
 

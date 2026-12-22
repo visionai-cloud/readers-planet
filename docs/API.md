@@ -120,22 +120,26 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   as `orders-<view>-<date>.csv`.
 - `GET /customers?q=&city=&refused=1&account=yes|no&sort=recent|orders|spent&page=` (`@rp/shared/admin-customers`):
   every phone number that has ordered, 50 a page: the name, city and email from its latest order, whether any order
-  was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled`, `spentPaisa`
-  (delivered orders), `firstOrderAt` and `lastOrderAt`. `q` finds orders as the orders list does and shows their
-  customers whole. `summary` (`{ customers, withAccount, refused }`) is over everyone, whatever the filters.
+  was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled` (not counting
+  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt` and `lastOrderAt`. `q` finds orders as the orders
+  list does and shows their customers whole. `summary` (`{ customers, withAccount, refused, prepayOnly }`) is over
+  everyone, whatever the filters; `prepayOnly` counts the numbers with 2 or more refused parcels (`mustPayFirst`),
+  which checkout no longer takes cash on delivery from.
 - `GET /customers/export` (the same filters): the list as CSV, every page of it (up to 20,000), Pakistan's days, spend
   in rupees; downloaded as `customers-<date>.csv`.
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
-  cancelled }`; refused is returned to origin).
+  cancelled }`; refused is returned to origin, and not counted as cancelled too).
 - `POST /orders/:id/call` (`{ outcome: no-answer|call-back|wrong-number, note? }`): a confirmation call that didn't
   settle a COD order, on its timeline (`type: call`, with who called); confirmed and cancelled are the steps below.
   Only while the order waits to be confirmed (`409 ORDER_CHANGED` otherwise, and for orders paid ahead).
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
-  `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
-  to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,
-  which puts back the copies it took from the shelf. A bank-transfer order whose receipt waits to be checked can't be
+  `/deliver`, `/return` (`{ reason }`), `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one
+  shipment carrying the cash to collect); deliver a shipped one (completed, and paid for cash on delivery), or mark it
+  returned when the courier brings the parcel back (refused at the door, not home): the order is cancelled with
+  fulfilment `RETURNED_TO_ORIGIN`, its shipment returned, its copies back on the shelf, its payment unchanged, and the
+  number counts a refusal; cancel any order that hasn't shipped, which puts back the copies it took from the shelf. A bank-transfer order whose receipt waits to be checked can't be
   cancelled (`409 RECEIPT_WAITING`): staff mark the payment received or reject the receipt first, since the money may
   have arrived. Each step is one conditional update: an order that has moved
   since is `409 ORDER_CHANGED`, so two staff acting at once can't both move it, and stock goes back once.
@@ -283,7 +287,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   placed as it is (lines; no delivery to the city; no cash on delivery there).
 - `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
   has an active bank account; cash on delivery is refused where the city's zone doesn't allow it, which the quote shows
-  as `delivery.codAllowed`), and a
+  as `delivery.codAllowed`, and for a phone number with 2 or more parcels returned, `409 PREPAY_REQUIRED`, which
+  suggests bank transfer while the shop takes it; the number is checked as sent, so the quote can't be asked whose
+  parcels came back), and a
   `checkoutId` made once per checkout page). Priced and checked again in one transaction; stock is held at once (all
   copies of a book kept in stock, or what there is of one ordered in). `201 { number, token }`; the same `checkoutId`
   again is `200` with the same number and the same link (the token is derived from the checkout id with the server's

@@ -29,11 +29,12 @@ export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral';
 
 /** The order's state in a few words, for its badge, and the colour that goes with it. */
 export function orderBadge(o: OrderState): { label: string; tone: BadgeTone } {
+  // The parcel came back (which also closes the order).
+  if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') return { label: 'Returned to us', tone: 'neutral' };
   if (o.status === 'CANCELLED') {
     const refunded = o.paymentStatus === 'REFUNDED' || o.paymentStatus === 'PARTIALLY_REFUNDED';
     return { label: refunded ? 'Cancelled, refunded' : 'Cancelled', tone: 'neutral' };
   }
-  if (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN') return { label: 'Returned to us', tone: 'neutral' };
   if (o.status === 'COMPLETED' || o.fulfilmentStatus === 'DELIVERED') return { label: 'Delivered', tone: 'ok' };
   if (o.fulfilmentStatus === 'SHIPPED') return { label: 'Shipped', tone: 'info' };
   if (o.fulfilmentStatus === 'PARTIALLY_SHIPPED') return { label: 'Partly shipped', tone: 'info' };

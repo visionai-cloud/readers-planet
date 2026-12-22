@@ -6,7 +6,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { formatPakistaniMobile } from '@rp/shared';
+import { formatPakistaniMobile, normalizePakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
@@ -76,7 +76,12 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     [],
   );
   useEffect(loadPaymentMethods, [loadPaymentMethods]);
-  const codAvailable = quote?.delivery?.codAllowed ?? true;
+  // The number the shop refused cash on delivery for (parcels to it came back): it pays first. Only that number: the
+  // API checks whichever is sent.
+  const [payFirstFor, setPayFirstFor] = useState<string | null>(null);
+  const payFirst = payFirstFor !== null && normalizePakistaniMobile(form.phone) === payFirstFor;
+  const cityTakesCod = quote?.delivery?.codAllowed ?? true;
+  const codAvailable = cityTakesCod && !payFirst;
   const [chosen, setChosen] = useState<'COD' | 'BANK_TRANSFER'>('COD');
   // What is offered decides first: a choice of bank transfer lapses if staff hide the last account meanwhile.
   const method = !bankAvailable ? 'COD' : !codAvailable ? 'BANK_TRANSFER' : chosen;
@@ -218,6 +223,11 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     setPending(false);
     setErrors(result.errors);
     setError(result.message);
+    // Cash on delivery is off for this number: bank transfer is chosen for the next try (if the shop takes it now).
+    if (result.payFirst) {
+      setPayFirstFor(parsed.data.phone);
+      loadPaymentMethods();
+    }
     // The cart, delivery or how to pay changed (staff may have hidden the last bank account): check them all again.
     if (result.cartChanged) {
       retry();
@@ -393,7 +403,9 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               detail={
                 codAvailable
                   ? 'Pay the rider when your books arrive.'
-                  : `Not available in ${quote?.delivery?.city} yet: pay by bank transfer.`
+                  : !cityTakesCod
+                    ? `Not available in ${quote?.delivery?.city} yet: pay by bank transfer.`
+                    : 'Not available for this number, as earlier parcels to it came back to us: pay by bank transfer.'
               }
             />
             {bankAvailable && (
@@ -408,7 +420,10 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
           </fieldset>
           {!codAvailable && !bankAvailable && (
             <p role="alert" className="text-sm font-semibold text-bad">
-              We can’t take payment for {quote?.delivery?.city} right now. Message us on WhatsApp and we’ll help.
+              {cityTakesCod
+                ? 'We can’t take payment for this number right now.'
+                : `We can’t take payment for ${quote?.delivery?.city} right now.`}{' '}
+              Message us on WhatsApp and we’ll help.
             </p>
           )}
           <TextArea
@@ -426,6 +441,13 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
         <p className="min-w-0 flex-1">
           {waitReason ? (
             <span className="block text-[13px] leading-snug font-semibold text-bad">{waitReason}</span>
+          ) : payFirst ? (
+            // Why the way to pay changed, where phones see it (the full message is beside the summary's button).
+            <span className="block text-[13px] leading-snug font-semibold text-bad">
+              {bankAvailable
+                ? 'No cash on delivery for this number: bank transfer'
+                : 'No cash on delivery for this number: message us'}
+            </span>
           ) : (
             <span className="block text-[13px] text-ink-3">
               {method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}

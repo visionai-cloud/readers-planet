@@ -18,7 +18,7 @@ import { ApiProblem } from '../errors';
 import { toCsv } from './csv';
 
 // Staff's work on orders: lists to work from, one order in full, and the steps it goes through (confirm with the
-// customer, ship, deliver; or cancel before it ships). Every step is one conditional update, so two staff acting at
+// customer, ship, deliver or mark returned; or cancel before it ships). Every step is one conditional update, so two staff acting at
 // once can't both move an order, and a cancelled order puts its stock back exactly once.
 
 const PAGE_SIZE = 50;
@@ -207,7 +207,8 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
       SELECT phone, count(*)::int AS orders,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
-        count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled
+        -- A parcel that came back closes its order too: counted as refused, not cancelled.
+        count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled
       FROM "Order" WHERE phone = ANY(${[...new Set(orders.map((o) => o.phone))]}::text[]) GROUP BY phone`,
   ]);
   const actors = new Map(users.map((u) => [u.id, u.name]));
@@ -219,7 +220,7 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
       orders: p.orders - 1,
       delivered: p.delivered - (o.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
       refused: p.refused - (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
-      cancelled: p.cancelled - (o.status === 'CANCELLED' ? 1 : 0),
+      cancelled: p.cancelled - (o.status === 'CANCELLED' && o.fulfilmentStatus !== 'RETURNED_TO_ORIGIN' ? 1 : 0),
     };
     return adminOrder(o, actors, history);
   });
@@ -408,7 +409,7 @@ export async function cancelOrder(db: PrismaClient, id: string, staffId: string,
   );
 }
 
-/** Puts back the copies a cancelled order took from the shelf. Call once, in the transaction that cancels it. */
+/** Puts back the copies a cancelled (or returned) order took from the shelf. Call once, in the transaction that closes it. */
 export async function returnStock(tx: Tx, orderId: string) {
   // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
   const items = await tx.orderItem.findMany({
@@ -514,6 +515,27 @@ export async function deliverOrder(db: PrismaClient, id: string, staffId: string
     },
   );
 }
+
+/**
+ * The courier brought the parcel back (refused at the door, not home, a wrong address): the order closes, its copies go
+ * back on the shelf, and the number counts a refusal (two, and it must pay first: `mustPayFirst`). Nothing changes about
+ * payment: cash on delivery was never collected; a paid order's refund, if the shop makes one, is marked on its own.
+ */
+export const returnOrder = (db: PrismaClient, id: string, staffId: string, reason: string) =>
+  step(
+    db,
+    id,
+    { status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' },
+    { status: 'CANCELLED', cancelledAt: new Date(), fulfilmentStatus: 'RETURNED_TO_ORIGIN' },
+    { type: 'returned', message: reason, actorUserId: staffId },
+    async (tx) => {
+      await tx.shipment.updateMany({
+        where: { orderId: id, status: { notIn: ['DELIVERED', 'CANCELLED'] } },
+        data: { status: 'RETURNED_TO_ORIGIN' },
+      });
+      await returnStock(tx, id);
+    },
+  );
 
 /**
  * A confirmation call that didn't settle a COD order (no answer, call back later, wrong number), on its timeline with

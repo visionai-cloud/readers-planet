@@ -196,8 +196,10 @@ enter it, and never makes it up.
     step in our orders), airway bills and booking through a courier's own system, the channel column.
   - Customers: everyone who has ordered, one per phone number: orders, spend on delivered orders, refusals, account or
     guest, latest order; search, city, refused and account filters, three orders, Export CSV; the chosen customer's
-    details beside the list, with WhatsApp and View orders. Not built: "Prepay only" after refusals (`User.
-    requiresPrepayment` exists, but checkout doesn't use it; the rule is the shop's call), WhatsApp opt-in (we send no
+    details beside the list, with WhatsApp and View orders. "Prepay only" (chosen 2026-12-22): a number with 2 or more
+    refused parcels can't pay on delivery; checkout says so and switches to bank transfer, and the list, the panel, the
+    COD queue and the order page mark it. Staff record a refusal with "The parcel came back" on a shipped order. Not
+    built: a staff switch to set or lift prepay-only by hand (the design's checkbox), WhatsApp opt-in (we send no
     messages yet), notes on a customer, and "Print customers".
   - Print jobs: a board of the jobs being worked, one column per stage we have (to check, waiting for a new file,
     awaiting payment, printing, with the courier), oldest first; cards with files to check marked; delivered and

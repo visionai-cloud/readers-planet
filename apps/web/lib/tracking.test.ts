@@ -10,6 +10,7 @@ const base = {
   shippedAt: null,
   deliveredAt: null,
   cancelledAt: null,
+  returned: false,
   courier: null,
   trackingNo: null,
 };
@@ -67,6 +68,33 @@ describe('progressSteps', () => {
         state: 'cancelled',
       },
     ]);
+  });
+});
+
+describe('a parcel that came back', () => {
+  const returned = {
+    ...base,
+    confirmedAt: at(5),
+    shippedAt: at(6),
+    courier: 'TCS',
+    trackingNo: '7712345',
+    cancelledAt: at(8),
+    returned: true,
+  };
+
+  it('shows the journey to the courier, then that it came back to us', () => {
+    expect(progressSteps({ status: 'CANCELLED', paymentMethod: 'COD', progress: returned })).toEqual([
+      { label: 'Order placed', detail: '17 Dec, 9:00 am', state: 'done' },
+      { label: 'Confirmed with you', detail: '17 Dec, 10:00 am', state: 'done' },
+      { label: 'With the courier', detail: 'TCS, tracking number 7712345 · 17 Dec, 11:00 am', state: 'done' },
+      {
+        label: 'Returned to us',
+        detail:
+          '17 Dec, 1:00 pm · The courier brought the parcel back. Message us on WhatsApp if you didn’t expect this',
+        state: 'cancelled',
+      },
+    ]);
+    expect(orderHeadline({ status: 'CANCELLED', paymentMethod: 'COD', progress: returned })).toBe('Returned to us');
   });
 });
 

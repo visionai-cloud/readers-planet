@@ -213,9 +213,19 @@ export interface OrderProgress {
   shippedAt: string | null;
   deliveredAt: string | null;
   cancelledAt: string | null;
+  /** The courier brought the parcel back (the order is cancelled then, at `cancelledAt`). */
+  returned: boolean;
   courier: string | null;
   trackingNo: string | null;
 }
+
+/**
+ * Parcels to one phone number that may come back (refused at the door, not home, a wrong address) before the number
+ * must pay first: no more cash on delivery (design: admin/customers.html, "Prepay only").
+ */
+export const PREPAY_AFTER_REFUSALS = 2;
+/** Whether a phone number with this many parcels returned must pay before we send the next. */
+export const mustPayFirst = (refused: number) => refused >= PREPAY_AFTER_REFUSALS;
 
 /** POST /api/v1/orders/track: an order number as customers write it (`RP-10532`, `10532`) and its phone. */
 export const trackRequestSchema = z

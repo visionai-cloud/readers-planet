@@ -1,5 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { Prisma, type OrderStatus, type PaymentMethod, type PaymentStatus, type PrismaClient } from '@rp/db';
+import {
+  Prisma,
+  type FulfilmentStatus,
+  type OrderStatus,
+  type PaymentMethod,
+  type PaymentStatus,
+  type PrismaClient,
+} from '@rp/db';
 import { availabilityOf, effectivePrice } from '@rp/shared/catalog';
 import { formatPKR } from '@rp/shared';
 import {
@@ -8,6 +15,7 @@ import {
   firstName,
   deliveryFee,
   maskedPhone,
+  mustPayFirst,
   zoneFor,
   type CheckoutQuote,
   type CustomerOrder,
@@ -159,7 +167,8 @@ export const linkToken = (secret: string, checkoutId: string) =>
   createHmac('sha256', secret).update(`order-link:${checkoutId}`).digest('base64url').slice(0, 32);
 
 /**
- * Places a cash-on-delivery order from the cart, priced and checked again inside one transaction. Stock is held at
+ * Places an order from the cart, priced and checked again inside one transaction. Cash on delivery only where the
+ * city's zone takes it and the number hasn't had two parcels come back (`mustPayFirst`). Stock is held at
  * once, rows locked in id order (so two orders can't deadlock): a book kept in stock (or out of print) must have every
  * copy asked for; one ordered in or on pre-order takes what is on the shelf and orders the rest. Each line records
  * the copies it took. The same checkout sent again returns its order, unless the cart or number changed. A signed-in
@@ -224,6 +233,19 @@ export async function placeOrder(
             'CART_CHANGED',
             `Cash on delivery isn’t available in ${quote.delivery!.city} yet.` +
               ((await bankTransfer()) ? ' Pay by bank transfer instead.' : ''),
+          );
+        }
+        // Parcels to this number came back (refused at the door, not home): it pays first now. Per number, as staff see
+        // customers (admin/customers.html), whoever is signed in.
+        if (
+          req.paymentMethod === 'COD' &&
+          mustPayFirst(await tx.order.count({ where: { phone: req.phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }))
+        ) {
+          throw new ApiProblem(
+            409,
+            'PREPAY_REQUIRED',
+            'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. ' +
+              ((await bankTransfer()) ? 'Pay by bank transfer instead.' : 'Message us on WhatsApp and we’ll help.'),
           );
         }
         if (req.paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
@@ -325,6 +347,7 @@ const progressInclude = {
 /** Where an order has got to, from its own times and its shipment. */
 function progressOf(order: {
   status: OrderStatus;
+  fulfilmentStatus: FulfilmentStatus;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   placedAt: Date;
@@ -345,6 +368,7 @@ function progressOf(order: {
     shippedAt: shipment?.bookedAt.toISOString() ?? null,
     deliveredAt: shipment?.deliveredAt?.toISOString() ?? null,
     cancelledAt: order.cancelledAt?.toISOString() ?? null,
+    returned: order.fulfilmentStatus === 'RETURNED_TO_ORIGIN',
     courier: shipment?.courier ?? null,
     trackingNo: shipment?.trackingNo ?? null,
   };

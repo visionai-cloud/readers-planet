@@ -405,3 +405,64 @@ describe('placing an order', () => {
     expect(sixth.json()).toMatchObject({ error: { code: 'TOO_MANY_ORDERS' } });
   });
 });
+
+describe('cash on delivery after parcels came back', () => {
+  /** Orders from the number whose parcels the courier brought back, as staff mark them. */
+  const returnedParcels = async (count: number, phone: string) => {
+    for (let i = 0; i < count; i++) {
+      const res = await order([{ editionId: onOrder.id, quantity: 1 }], { phone });
+      expect(res.statusCode).toBe(201);
+      await db.order.update({
+        where: { number: (res.json() as PlacedOrder).number },
+        data: { status: 'CANCELLED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' },
+      });
+    }
+  };
+
+  it('takes it after one returned parcel; after two, the number pays first and nothing is saved', async () => {
+    await returnedParcels(1, '0300 1234567');
+    expect((await order([{ editionId: stocked.id, quantity: 1 }])).statusCode).toBe(201);
+    // However the number is written.
+    await returnedParcels(1, '+92 300 1234567');
+    const orders = await db.order.count();
+
+    const res = await order([{ editionId: stocked.id, quantity: 1 }]);
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: {
+        code: 'PREPAY_REQUIRED',
+        // No bank account here, so bank transfer isn't suggested.
+        message:
+          'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. Message us on WhatsApp and we’ll help.',
+      },
+    });
+    expect(await db.order.count()).toBe(orders);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(2);
+    // Another number still pays on delivery.
+    expect((await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 7654321' })).statusCode).toBe(201);
+  });
+
+  it('takes a bank transfer from that number, and suggests it', async () => {
+    await returnedParcels(2, '0300 1234567');
+    await db.bankAccount.create({
+      data: { accountTitle: 'Readers Planet', bankName: 'Meezan Bank', accountNumber: '0123 4567 8901' },
+    });
+    expect((await order([{ editionId: stocked.id, quantity: 1 }])).json()).toMatchObject({
+      error: {
+        code: 'PREPAY_REQUIRED',
+        message:
+          'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. Pay by bank transfer instead.',
+      },
+    });
+    const paid = await order([{ editionId: stocked.id, quantity: 1 }], { paymentMethod: 'BANK_TRANSFER' });
+    expect(paid.statusCode).toBe(201);
+  });
+
+  it('counts parcels that came back, not orders cancelled before they shipped', async () => {
+    for (let i = 0; i < 2; i++) {
+      const placed = (await order([{ editionId: onOrder.id, quantity: 1 }])).json() as PlacedOrder;
+      await db.order.update({ where: { number: placed.number }, data: { status: 'CANCELLED' } });
+    }
+    expect((await order([{ editionId: stocked.id, quantity: 1 }])).statusCode).toBe(201);
+  });
+});

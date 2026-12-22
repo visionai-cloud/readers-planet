@@ -100,6 +100,7 @@ describe('every admin orders route', () => {
       ['POST', `${A}/orders/${order.id}/cancel`, { reason: 'x' }],
       ['POST', `${A}/orders/${order.id}/ship`, { courier: 'TCS' }],
       ['POST', `${A}/orders/${order.id}/deliver`, {}],
+      ['POST', `${A}/orders/${order.id}/return`, { reason: 'x' }],
       ['POST', `${A}/orders/${order.id}/notes`, { message: 'x' }],
       ['GET', `${A}/shipping-zones`],
       ['POST', `${A}/shipping-zones`, {}],
@@ -207,6 +208,25 @@ describe('the dashboard', () => {
     expect(d.latest.map((o) => o.number)).toEqual(
       (await db.order.findMany({ orderBy: { number: 'desc' }, select: { number: true } })).map((o) => o.number),
     );
+  });
+});
+
+describe('the dashboard’s returned figure', () => {
+  it('counts the parcels that came back among those sent in 30 days', async () => {
+    const delivered = await shopperOrder([{ editionId: stocked.id, quantity: 1 }]);
+    const returned = await shopperOrder([{ editionId: stocked.id, quantity: 1 }]);
+    for (const o of [delivered, returned]) {
+      await staff('POST', `${A}/orders/${o.id}/confirm`, {});
+      await staff('POST', `${A}/orders/${o.id}/ship`, { courier: 'TCS' });
+    }
+    await staff('POST', `${A}/orders/${delivered.id}/deliver`, {});
+    expect(((await staff('GET', `${A}/dashboard`)).json() as AdminDashboard).returnedPercent).toBe(0);
+    // A returned order is closed (cancelled), and still one of the parcels sent.
+    await staff('POST', `${A}/orders/${returned.id}/return`, { reason: 'Refused at the door' });
+    const d = (await staff('GET', `${A}/dashboard`)).json() as AdminDashboard;
+    expect(d.returnedPercent).toBe(50);
+    // Not a sale: today's figures leave it out.
+    expect(d.today.orders).toBe(1);
   });
 });
 
@@ -513,7 +533,7 @@ describe('working an order', () => {
       (await staff('POST', `${A}/orders/${order.id}/ship`, { courier: 'TCS', trackingNo: '7712345' })).statusCode,
     ).toBe(200);
     d = await detail(order.id);
-    expect(d).toMatchObject({ fulfilmentStatus: 'SHIPPED', actions: ['deliver'] });
+    expect(d).toMatchObject({ fulfilmentStatus: 'SHIPPED', actions: ['deliver', 'return'] });
     expect(d.shipments).toEqual([expect.objectContaining({ courier: 'TCS', trackingNo: '7712345', status: 'BOOKED' })]);
     expect((await db.shipment.findFirstOrThrow()).codAmountPaisa).toBe(215_000);
 
@@ -544,6 +564,48 @@ describe('working an order', () => {
     const d = await detail(order.id);
     expect(d).toMatchObject({ status: 'CANCELLED', actions: [] });
     expect(d.events[0]).toMatchObject({ type: 'cancelled', message: 'Customer didn’t answer', by: 'Ayesha' });
+  });
+
+  it('marks a parcel that came back: the order closes, its copies go back on the shelf, the number counts a refusal', async () => {
+    const order = await shopperOrder();
+    expect((await staff('POST', `${A}/orders/${order.id}/return`, { reason: 'Refused at the door' })).statusCode).toBe(
+      409,
+    );
+    await staff('POST', `${A}/orders/${order.id}/confirm`, {});
+    await staff('POST', `${A}/orders/${order.id}/ship`, { courier: 'TCS', trackingNo: '7712345' });
+    expect(await stockOf(stocked.id)).toBe(3);
+    expect((await staff('POST', `${A}/orders/${order.id}/return`, { reason: ' ' })).statusCode).toBe(400);
+
+    expect((await staff('POST', `${A}/orders/${order.id}/return`, { reason: 'Refused at the door' })).statusCode).toBe(
+      200,
+    );
+    const d = await detail(order.id);
+    expect(d).toMatchObject({
+      status: 'CANCELLED',
+      fulfilmentStatus: 'RETURNED_TO_ORIGIN',
+      // Cash on delivery: nothing was collected, nothing is owed.
+      paymentStatus: 'UNPAID',
+      actions: [],
+    });
+    expect(d.cancelledAt).not.toBeNull();
+    expect(d.shipments[0]!.status).toBe('RETURNED_TO_ORIGIN');
+    expect(d.events[0]).toMatchObject({ type: 'returned', message: 'Refused at the door', by: 'Ayesha' });
+    expect(await stockOf(stocked.id)).toBe(5);
+    // The customer tracking it reads that it came back.
+    const tracked = await app.inject({
+      method: 'POST',
+      url: '/api/v1/orders/track',
+      payload: { number: `RP-${order.number}`, phone: '0300 1234501' },
+    });
+    expect(tracked.json()).toMatchObject({ status: 'CANCELLED', progress: { returned: true, courier: 'TCS' } });
+    // Once only.
+    const again = await staff('POST', `${A}/orders/${order.id}/return`, { reason: 'Refused at the door' });
+    expect(again.json()).toMatchObject({ error: { code: 'ORDER_CHANGED' } });
+    expect(await stockOf(stocked.id)).toBe(5);
+
+    // The number's next order: one refusal before, not a cancellation too.
+    const next = await shopperOrder(undefined, { phone: '0300 1234501' });
+    expect((await detail(next.id)).history).toEqual({ orders: 1, delivered: 0, refused: 1, cancelled: 0 });
   });
 
   it('refuses an action the order isn’t ready for, or that someone else just took', async () => {

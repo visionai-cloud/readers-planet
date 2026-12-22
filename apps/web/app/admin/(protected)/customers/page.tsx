@@ -37,8 +37,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <h1 className="font-serif text-[28px] font-bold text-balance">Customers</h1>
           <p className="text-sm text-ink-3">
             {count(summary.customers, 'customer', 'customers')} · {summary.withAccount.toLocaleString('en-PK')} with an
-            account · {count(summary.refused, 'has', 'have')} refused a parcel. Each phone number that has ordered is
-            one customer.
+            account · {count(summary.refused, 'has', 'have')} refused a parcel
+            {summary.prepayOnly > 0 && `, ${summary.prepayOnly.toLocaleString('en-PK')} must pay first`}. Each phone
+            number that has ordered is one customer.
           </p>
         </div>
         <a href={customersExportHref(query)} download className={buttonVariants({ variant: 'outline', size: 'sm' })}>

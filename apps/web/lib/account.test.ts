@@ -72,6 +72,11 @@ describe('orderBadge', () => {
     });
     expect(orderBadge(order({ status: 'CANCELLED', paymentStatus: 'REFUNDED' })).label).toBe('Cancelled, refunded');
     expect(orderBadge(order({ status: 'CANCELLED' })).label).toBe('Cancelled');
+    // A parcel that came back closes its order: said as returned, not cancelled.
+    expect(orderBadge(order({ status: 'CANCELLED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' }))).toEqual({
+      label: 'Returned to us',
+      tone: 'neutral',
+    });
   });
 });
 
