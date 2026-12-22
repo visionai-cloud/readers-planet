@@ -25,10 +25,12 @@ test('the delivery page, from the footer, shows the rates staff set for each zon
   } else {
     // Desktop: the design's table, a row per zone, and each zone's days above it.
     const table = page.getByRole('table', { name: 'Delivery rates' });
+    // "From", as the rule is: free on orders of that amount or more.
+    await expect(table.getByRole('columnheader', { name: 'Free delivery from' })).toBeVisible();
     await expect(table.getByRole('row', { name: /^Lahore / })).toHaveText(/^LahoreRs 150Rs 50Rs 3,000Yes$/);
     await expect(table.getByRole('rowheader', { name: 'Everywhere else in Pakistan' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Delivery times' }).getByRole('listitem').first()).toContainText(
-      /\d+(–\d+)? days?/,
+      /Usually \d+(–\d+)? days?for books in stock/,
     );
   }
   expect(errors).toEqual([]);

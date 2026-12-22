@@ -94,6 +94,8 @@ test('an author page lists their books', async ({ page }) => {
   expect(res?.status()).toBe(200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('James Clear');
   await expect(page.getByRole('region', { name: 'Books' }).getByRole('article')).toHaveCount(2);
+  // Their own page has no Author filter: it would only list them.
+  await expect(page.getByRole('group', { name: 'Author', includeHidden: true })).toHaveCount(0);
 });
 
 test("a book's old address, from before staff renamed it, redirects permanently to the new one", async ({ page }) => {

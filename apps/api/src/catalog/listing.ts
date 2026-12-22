@@ -68,6 +68,13 @@ const SOLD = sql`LEFT JOIN (
 type FacetRow = { facet: string; value: string | null; label: string | null; count: number };
 
 /**
+ * The Author filter lists the authors with the most books on the list, and any the shopper picked: a catalog's
+ * every author would fill the page (the filters are drawn three times: sidebar, phone sheet, no-script form). None on
+ * an author's own page (`author`), where it would only list them.
+ */
+const AUTHOR_FACET_MAX = 30;
+
+/**
  * One page of works plus the total and filter counts, in two queries (each holds one pool connection) and two
  * small lookups for the page's authors and editions. `withTotal: false` skips the second query (search suggestions
  * only need the first few books).
@@ -128,10 +135,14 @@ export async function listWorks(
       FROM x WHERE f_lang AND f_fmt AND f_pub AND f_auth AND avail <> 'unavailable' GROUP BY avail
     UNION ALL SELECT 'publisher', pub, pub_name, count(DISTINCT "workId")::int
       FROM x WHERE f_lang AND f_fmt AND f_avail AND f_auth AND pub IS NOT NULL GROUP BY pub, pub_name
-    UNION ALL SELECT 'author', ca.slug, ca.name, count(DISTINCT x."workId")::int
+    UNION ALL SELECT 'author', slug, name, n FROM (
+      SELECT ca.slug, ca.name, count(DISTINCT x."workId")::int AS n,
+        row_number() OVER (ORDER BY count(DISTINCT x."workId") DESC, ca.name) AS rn
       FROM x JOIN "WorkContributor" wca ON wca."workId" = x."workId" AND wca.role = 'AUTHOR'
         JOIN "Contributor" ca ON ca.id = wca."contributorId"
-      WHERE f_lang AND f_fmt AND f_avail AND f_pub GROUP BY ca.slug, ca.name
+      WHERE f_lang AND f_fmt AND f_avail AND f_pub ${q.author ? sql`AND FALSE` : empty}
+      GROUP BY ca.slug, ca.name) a
+    WHERE rn <= ${AUTHOR_FACET_MAX} OR slug = ANY(${q.authors ?? []}::text[])
     UNION ALL SELECT 'sale', NULL, NULL, count(DISTINCT "workId")::int
       FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND on_sale`;
 

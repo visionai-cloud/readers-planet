@@ -2,7 +2,6 @@ import type { WorkListResponse } from '@rp/shared/catalog';
 import { ChevronLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { hasBackBar } from '@/lib/chrome';
-import { AUTHORS_HREF } from '@/lib/routes';
 import Link from 'next/link';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
 import { cn } from '@/lib/utils';
@@ -238,7 +237,7 @@ export function ListingView({
             >
               <FilterFields
                 basePath={basePath}
-                authors={!basePath.startsWith(`${AUTHORS_HREF}/`)}
+
                 listing={listing}
                 facets={data.facets}
                 idPrefix="sheet"
@@ -257,7 +256,7 @@ export function ListingView({
             <form action={basePath} method="get" className="mt-4 border-y border-line lg:hidden">
               <FilterFields
                 basePath={basePath}
-                authors={!basePath.startsWith(`${AUTHORS_HREF}/`)}
+
                 listing={listing}
                 facets={data.facets}
                 idPrefix="noscript"
@@ -306,7 +305,7 @@ export function ListingView({
               <ListingForm stateKey={formKey} action={basePath}>
                 <FilterFields
                   basePath={basePath}
-                  authors={!basePath.startsWith(`${AUTHORS_HREF}/`)}
+
                   listing={listing}
                   facets={data.facets}
                   idPrefix="sidebar"

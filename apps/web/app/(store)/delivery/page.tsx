@@ -34,7 +34,8 @@ export default async function DeliveryPage() {
               {zones.map((zone) => (
                 <li key={zone.name} className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4">
                   <span className="truncate text-sm text-ink-3">{zonePlaces(zone, zones.length)}</span>
-                  <span className="text-lg font-bold">{deliveryDays(zone.etaMinDays, zone.etaMaxDays)}</span>
+                  <span className="text-lg font-bold">Usually {deliveryDays(zone.etaMinDays, zone.etaMaxDays)}</span>
+                  <span className="text-[13px] text-ink-3">for books in stock</span>
                 </li>
               ))}
             </ul>
@@ -53,7 +54,7 @@ export default async function DeliveryPage() {
                       Each extra kg
                     </th>
                     <th scope="col" className="px-4 py-2.5 text-right font-bold">
-                      Free over
+                      Free delivery from
                     </th>
                     <th scope="col" className="px-4 py-2.5 font-bold">
                       Cash on delivery

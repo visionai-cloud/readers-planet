@@ -29,7 +29,7 @@ function options(facet: FacetValue[], selected: string[], label: (value: string)
   }));
 }
 
-/** Options shown before "Show all": the rest stay in the form, folded away. */
+/** Options shown before "Show N more": the rest stay in the form, folded away. */
 const SHOWN = 8;
 
 function Choice({ o, name }: { o: Option; name: string }) {
@@ -50,7 +50,7 @@ function Choice({ o, name }: { o: Option; name: string }) {
 
 /**
  * One filter, folded open under its name (native details: no script needed). A long list shows its first few, ticked
- * ones first, and folds the rest under "Show all".
+ * ones first, and folds the rest under "Show N more".
  */
 function Facet({ title, name, options }: { title: string; name: string; options: Option[] }) {
   if (options.length === 0) return null;
@@ -74,7 +74,7 @@ function Facet({ title, name, options }: { title: string; name: string; options:
         {rest.length > 0 && (
           <details className="group/more">
             <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold underline underline-offset-2 group-open/more:hidden [&::-webkit-details-marker]:hidden">
-              Show all {options.length}
+              Show {rest.length} more
             </summary>
             {rest.map((o) => (
               <Choice key={o.value} o={o} name={name} />
@@ -100,12 +100,9 @@ export function FilterFields({
   listing,
   facets,
   idPrefix,
-  authors = true,
 }: {
   /** The listing's path, for the price shortcuts' links. */
   basePath: string;
-  /** The Author filter: not on an author's own page. */
-  authors?: boolean;
   listing: Listing;
   facets: NonNullable<WorkList['facets']>;
   idPrefix: string;
@@ -129,7 +126,8 @@ export function FilterFields({
         name="format"
         options={options(facets.format, listing.format, (v) => formatLabel(v as BookFormat))}
       />
-      {authors && <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />}
+      {/* None on an author's own page: the API lists no authors there. */}
+      <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />
       <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
       <Facet
         title="Offers"
