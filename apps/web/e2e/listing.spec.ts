@@ -43,7 +43,7 @@ test('unknown categories, malformed paths and pages past the end are real 404s',
   for (const path of ['/categories/no-such-category', '/categories/Not_A_Path', '/books?page=9']) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(404);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We couldn’t find that page');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page isn’t on our shelves');
   }
 });
 
@@ -61,6 +61,23 @@ test('desktop: ticking a filter narrows the results at once, and its chip remove
   await expect(page).toHaveURL('/books');
   await expect(results(page)).toHaveCount(6);
   await expect(sidebar.getByRole('checkbox', { name: /^Urdu \d/ })).not.toBeChecked();
+});
+
+test('desktop: On sale and the price shortcuts narrow the list, and show when they are set', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books');
+  const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await sidebar.getByRole('checkbox', { name: /^On sale \d/ }).check();
+  await expect(page).toHaveURL('/books?sale=true');
+  await expect(results(page).first()).toContainText('%');
+
+  await sidebar.getByRole('link', { name: 'Rs 1,000–2,000' }).click();
+  await expect(page).toHaveURL('/books?priceMin=1000&priceMax=2000&sale=true');
+  await expect(sidebar.getByRole('link', { name: 'Rs 1,000–2,000' })).toHaveAttribute('aria-current', 'true');
+  await expect(sidebar.getByRole('checkbox', { name: /^On sale \d/ })).toBeChecked();
 });
 
 test('phone: the filter sheet updates its count as boxes are ticked, and its button shows the books', async ({
@@ -175,4 +192,14 @@ test('phones can filter without JavaScript', async ({ browser, isMobile }) => {
   await expect(page).toHaveURL(/\/books\?.*language=ur/);
   await expect(results(page)).toHaveCount(3);
   await context.close();
+});
+
+test('All categories finds a category by name and goes to it', async ({ page }) => {
+  await page.goto('/categories');
+  await page.getByLabel('Find a category').fill('nov');
+  const found = page.getByRole('list', { name: 'Categories found' }).getByRole('link', { name: /^Novels/ });
+  await expect(found).toContainText('Urdu books');
+  await found.click();
+  await expect(page).toHaveURL('/categories/urdu-books/novels');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Novels');
 });

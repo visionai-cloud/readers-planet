@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { CategoryFinder } from '@/components/store/category-finder';
 import { DepartmentSection } from '@/components/store/department-section';
 import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { getNavCategories } from '@/lib/api';
@@ -26,14 +27,17 @@ export default async function AllCategoriesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd(siteUrl(), TRAIL)) }}
       />
-      <div className="flex flex-col gap-1.5">
-        <Breadcrumbs trail={TRAIL} />
-        <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">
-          All categories
-        </h1>
-        <p className="text-[15px] text-ink-3">
-          {categoryCount(categories)} categories in {categories.length} departments
-        </p>
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="flex flex-col gap-1.5">
+          <Breadcrumbs trail={TRAIL} />
+          <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">
+            All categories
+          </h1>
+          <p className="text-[15px] text-ink-3">
+            {categoryCount(categories)} categories in {categories.length} departments
+          </p>
+        </div>
+        <CategoryFinder categories={categories} />
       </div>
 
       <nav aria-label="Jump to department" className="flex flex-wrap gap-2 border-y border-line py-3.5">

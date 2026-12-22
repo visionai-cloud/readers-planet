@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getListingWorks, orNotFound } from '@/lib/api';
-import { listingQuery, readListing, type SearchParams } from '@/lib/listing';
+import { NoResults } from '@/components/store/listing/no-results';
+import { getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
+import { hasFilters, listingQuery, readListing, type SearchParams } from '@/lib/listing';
+import { closestMatches } from '@/lib/suggest';
 
 type Props = { searchParams: Promise<SearchParams> };
 
@@ -35,6 +37,14 @@ export default async function SearchPage({ searchParams }: Props) {
   }
 
   const data = await orNotFound(getListingWorks(listingQuery(listing), listing.upto));
+
+  // Nothing at all (no filter to blame): the closest matches from up to two shorter searches.
+  if (data.total === 0 && !hasFilters(listing)) {
+    const closest = await closestMatches(listing.q, (q) =>
+      optional(getWorks({ q, pageSize: 4, facets: false }), 'a shorter search'),
+    );
+    return <NoResults q={listing.q} closest={closest} />;
+  }
 
   return (
     <ListingView

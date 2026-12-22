@@ -88,3 +88,7 @@ export function addCopies(
   const next = have == null ? [...cart, { editionId, quantity: added }] : setQuantity(cart, editionId, have + added);
   return { cart: next, added, outcome: added < copies ? 'most-copies' : 'added' };
 }
+
+/** What the sale prices take off the cart, in paisa: each line's normal price less its sale price, per copy. */
+export const cartSavings = (lines: { unitPricePaisa: number; wasPaisa: number | null; quantity: number }[]) =>
+  lines.reduce((n, l) => n + (l.wasPaisa == null ? 0 : (l.wasPaisa - l.unitPricePaisa) * l.quantity), 0);

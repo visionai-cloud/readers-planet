@@ -1,6 +1,7 @@
 import type { AVAILABILITY_FILTERS, ListSort } from '@rp/shared/catalog';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  requestBookHref,
   authorHref,
   bookHref,
   booksHref,
@@ -44,5 +45,13 @@ describe('store page links', () => {
   it('build help page and sale links', () => {
     expect(helpHref('returns')).toBe('/help/returns');
     expect(SALE_HREF).toBe('/books?sale=true');
+  });
+});
+
+describe('requestBookHref', () => {
+  it('fills in the title when there is one', () => {
+    expect(requestBookHref()).toBe('/request-a-book');
+    expect(requestBookHref('  raja gidh ')).toBe('/request-a-book?title=raja+gidh');
+    expect(requestBookHref('   ')).toBe('/request-a-book');
   });
 });

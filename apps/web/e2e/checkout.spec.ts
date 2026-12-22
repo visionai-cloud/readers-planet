@@ -37,6 +37,8 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await expect(line).toContainText('Rs 1,095');
   await page.getByRole('button', { name: 'One more Atomic Habits' }).click();
   await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('Subtotal (2 books)Rs 2,190');
+  // On sale: what the sale prices take off.
+  await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('You saveRs 730');
 
   await page.getByRole('link', { name: 'Checkout' }).click();
   await expect(page).toHaveURL('/checkout');
@@ -158,6 +160,24 @@ test.describe('on a phone', () => {
     await expect(lines).toHaveCount(1);
     await page.goto('/wishlist');
     await expect(page.getByRole('article').filter({ hasText: 'Home Fire' })).toBeVisible();
+
+    // Under the cart: Saved for later, and Move to cart puts it back (and takes it off the wishlist).
+    await page.goto('/cart');
+    const saved = page.getByRole('region', { name: /^Saved for later/ });
+    await expect(saved).toContainText('Home Fire');
+    await saved.getByRole('button', { name: 'Move to cart Home Fire' }).click();
+    await expect(lines).toHaveCount(2);
+    await expect(saved).toHaveCount(0);
+    await page.goto('/wishlist');
+    await expect(page.getByRole('article')).toHaveCount(0);
+
+    // An empty cart still shows what was saved for later, with the way back.
+    await page.goto('/cart');
+    await page.getByRole('button', { name: 'Remove Atomic Habits' }).click();
+    await page.getByRole('button', { name: 'Save for later Home Fire' }).click();
+    await expect(page.getByText('Your cart is empty')).toBeVisible();
+    await saved.getByRole('button', { name: 'Move to cart Home Fire' }).click();
+    await expect(lines).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 

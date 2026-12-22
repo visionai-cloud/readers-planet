@@ -297,9 +297,9 @@ test('WhatsApp opens a chat with the configured number', async ({ page }) => {
   );
 });
 
-test('unknown pages return a real 404 with a way home', async ({ page }) => {
+test('unknown pages return a real 404 with ways on', async ({ page }) => {
   const res = await page.goto('/no-such-page');
   expect(res?.status()).toBe(404);
-  await page.getByRole('link', { name: 'Go to the home page' }).click();
-  await expect(page).toHaveURL('/');
+  await page.getByRole('main').getByRole('link', { name: 'All categories' }).click();
+  await expect(page).toHaveURL('/categories');
 });

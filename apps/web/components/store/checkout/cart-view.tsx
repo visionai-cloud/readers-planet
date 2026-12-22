@@ -9,7 +9,7 @@ import { useRef } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { removeFromCart, restoreToCart, setQuantity, type CartItem } from '@/lib/cart';
+import { cartSavings, removeFromCart, restoreToCart, setQuantity, type CartItem } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { bookHref } from '@/lib/routes';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
 import { orderBlocked } from '@/lib/checkout-client';
 import { showToast } from '../toast';
+import { SavedForLater } from './saved-for-later';
 import { useQuote } from './use-quote';
 
 const DOT = STOCK_DOT;
@@ -123,6 +124,8 @@ export function CartView() {
             </Link>
           </EmptyContent>
         </Empty>
+        {/* The way back from Save for later stays when the cart is empty. */}
+        <SavedForLater cart={cart} update={update} />
       </>
     );
   }
@@ -135,6 +138,7 @@ export function CartView() {
     );
   }
   const books = quote!.lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
+  const saved = cartSavings(quote!.lines.filter((l) => !l.problem));
   const blocked = updating || orderBlocked(quote);
   const groups = GROUPS.map((g) => ({ ...g, lines: quote!.lines.filter((l) => groupOf(l) === g.key) })).filter(
     (g) => g.lines.length > 0,
@@ -195,6 +199,7 @@ export function CartView() {
             </ul>
           </section>
         ))}
+        <SavedForLater cart={cart} update={update} />
       </div>
       <aside
         className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-6"
@@ -203,6 +208,12 @@ export function CartView() {
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
           <dt>Subtotal ({books === 1 ? '1 book' : `${books} books`})</dt>
           <dd className="text-right font-semibold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
+          {saved > 0 && (
+            <>
+              <dt className="text-ink-2">You save</dt>
+              <dd className="text-right font-semibold text-bad tabular-nums">{formatPKR(saved)}</dd>
+            </>
+          )}
           <dt className="text-ink-2">Delivery</dt>
           <dd className="text-right text-ink-3">Worked out at checkout</dd>
           <dt className="text-lg font-extrabold">Total</dt>

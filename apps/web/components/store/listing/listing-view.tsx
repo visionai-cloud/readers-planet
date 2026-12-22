@@ -235,7 +235,7 @@ export function ListingView({
               total={total}
               clearHref={clearHref}
             >
-              <FilterFields listing={listing} facets={data.facets} idPrefix="sheet" />
+              <FilterFields basePath={basePath} listing={listing} facets={data.facets} idPrefix="sheet" />
             </FilterSheet>
           )}
           <SortForm action={basePath} listing={listing} id="sort-phone" prefixed />
@@ -248,7 +248,7 @@ export function ListingView({
           <noscript>
             <style>{'[data-js-only] { display: none !important; }'}</style>
             <form action={basePath} method="get" className="mt-4 border-y border-line lg:hidden">
-              <FilterFields listing={listing} facets={data.facets} idPrefix="noscript" />
+              <FilterFields basePath={basePath} listing={listing} facets={data.facets} idPrefix="noscript" />
             </form>
           </noscript>
         )}
@@ -291,7 +291,7 @@ export function ListingView({
             )}
             {data.facets && (
               <ListingForm stateKey={formKey} action={basePath}>
-                <FilterFields listing={listing} facets={data.facets} idPrefix="sidebar" />
+                <FilterFields basePath={basePath} listing={listing} facets={data.facets} idPrefix="sidebar" />
               </ListingForm>
             )}
           </aside>
