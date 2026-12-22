@@ -193,3 +193,13 @@ test('phones can filter without JavaScript', async ({ browser, isMobile }) => {
   await expect(results(page)).toHaveCount(3);
   await context.close();
 });
+
+test('All categories finds a category by name and goes to it', async ({ page }) => {
+  await page.goto('/categories');
+  await page.getByLabel('Find a category').fill('nov');
+  const found = page.getByRole('list', { name: 'Categories found' }).getByRole('link', { name: /^Novels/ });
+  await expect(found).toContainText('Urdu books');
+  await found.click();
+  await expect(page).toHaveURL('/categories/urdu-books/novels');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Novels');
+});

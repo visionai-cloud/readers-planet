@@ -2,12 +2,13 @@
 
 import { formatPKR } from '@rp/shared';
 import { GUEST_WISHLIST_MAX } from '@rp/shared/account';
+import { MAX_CART_LINES } from '@rp/shared/cart';
 import type { WorkCard } from '@rp/shared/catalog';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button } from '@/components/ui/button';
-import { addToCart, type CartItem } from '@/lib/cart';
+import { addToCart, tryAddToCart, type CartItem } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { bookHref, SAVED_HREF } from '@/lib/routes';
 import { setWishlisted, useAccount } from '@/lib/use-account';
@@ -46,6 +47,13 @@ export function SavedForLater({
   if (saved.length === 0) return null;
 
   const move = async (card: WorkCard) => {
+    // A full cart takes nothing: the book stays on the wishlist, and the shopper is told why.
+    if (tryAddToCart(cart, card.edition.id).outcome === 'cart-full') {
+      return showToast({
+        text: `Your cart has ${MAX_CART_LINES} different books, the most for one order. Remove one to add this.`,
+        done: false,
+      });
+    }
     update((c) => addToCart(c, card.edition.id));
     const res = await setWishlisted(card.slug, false);
     showToast(

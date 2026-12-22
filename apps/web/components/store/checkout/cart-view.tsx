@@ -124,6 +124,8 @@ export function CartView() {
             </Link>
           </EmptyContent>
         </Empty>
+        {/* The way back from Save for later stays when the cart is empty. */}
+        <SavedForLater cart={cart} update={update} />
       </>
     );
   }

@@ -3,7 +3,7 @@ import { ListingView } from '@/components/store/listing/listing-view';
 import { NoResults } from '@/components/store/listing/no-results';
 import { getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
 import { hasFilters, listingQuery, readListing, type SearchParams } from '@/lib/listing';
-import { shorterSearches } from '@/lib/suggest';
+import { closestMatches } from '@/lib/suggest';
 
 type Props = { searchParams: Promise<SearchParams> };
 
@@ -38,16 +38,11 @@ export default async function SearchPage({ searchParams }: Props) {
 
   const data = await orNotFound(getListingWorks(listingQuery(listing), listing.upto));
 
-  // Nothing at all (no filter to blame): the closest matches from up to two shorter searches, asked at once.
+  // Nothing at all (no filter to blame): the closest matches from up to two shorter searches.
   if (data.total === 0 && !hasFilters(listing)) {
-    const tries = shorterSearches(listing.q).slice(0, 4);
-    const found = await Promise.all(
-      tries.map((q) => optional(getWorks({ q, pageSize: 4, facets: false }), 'a shorter search')),
+    const closest = await closestMatches(listing.q, (q) =>
+      optional(getWorks({ q, pageSize: 4, facets: false }), 'a shorter search'),
     );
-    const closest = tries
-      .map((q, i) => ({ q, total: found[i]?.total ?? 0, items: found[i]?.items ?? [] }))
-      .filter((c) => c.total > 0)
-      .slice(0, 2);
     return <NoResults q={listing.q} closest={closest} />;
   }
 

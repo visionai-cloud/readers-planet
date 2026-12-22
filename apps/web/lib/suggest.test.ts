@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { canSuggest, highlight, shorterSearches, suggestOptions, suggestUrl } from './suggest';
+import { describe, expect, it, vi } from 'vitest';
+import { canSuggest, closestMatches, highlight, shorterSearches, suggestOptions, suggestUrl } from './suggest';
 
 describe('canSuggest', () => {
   it('asks only once there are 2 letters, as the API requires (Urdu marks do not count)', () => {
@@ -94,5 +94,25 @@ describe('shorterSearches (a search that found nothing)', () => {
     expect(shorterSearches('habits')).toEqual([]);
     expect(shorterSearches('  atomic   habits ')).toEqual(['atomic', 'habits']);
     expect(shorterSearches('a habits')).toEqual(['habits']);
+  });
+});
+
+describe('closestMatches (a search that found nothing)', () => {
+  const found = (total: number) => ({ total, items: [] });
+
+  it('asks two shorter searches at a time and stops once two have books', async () => {
+    const search = vi.fn(async (q: string) => (q === 'raja gid hardcover sang e' ? found(0) : found(3)));
+    const closest = await closestMatches('raja gid hardcover sang e meel', search);
+    expect(closest.map((c) => c.q)).toEqual(['gid hardcover sang e meel', 'raja gid hardcover sang']);
+    expect(search).toHaveBeenCalledTimes(4);
+    const first = vi.fn(async () => found(2));
+    await closestMatches('raja gid hardcover', first);
+    expect(first).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks at most four, and leaves out failures and empty answers', async () => {
+    const search = vi.fn(async (q: string) => (q === 'gidh' ? null : found(0)));
+    expect(await closestMatches('one two three four five', search)).toEqual([]);
+    expect(search).toHaveBeenCalledTimes(4);
   });
 });
