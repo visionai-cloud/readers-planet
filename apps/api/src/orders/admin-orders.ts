@@ -2,7 +2,11 @@ import { Prisma, type PrismaClient } from '@rp/db';
 import { formatPakistaniMobile, formatPKR, normalizePakistaniMobile, paisaToRupees } from '@rp/shared';
 import {
   allowedActions,
+  CALL_OUTCOME_LABELS,
   type AdminOrder,
+  type AdminOrderSummary,
+  type CallInput,
+  type CallOutcome,
   type AdminOrderList,
   type AdminOrdersQuery,
   type AdminZone,
@@ -148,8 +152,10 @@ export async function listOrders(db: PrismaClient, q: AdminOrdersQuery): Promise
     db.order.count({ where }),
     orderCounts(db),
   ]);
+  // The calls and the customer's history: the COD confirmation list's columns only.
+  const queue = q.view === 'to-confirm' ? await queueOf(db, rows) : new Map();
   return {
-    items: rows.map(orderSummary),
+    items: rows.map((o) => ({ ...orderSummary(o), queue: queue.get(o.id) })),
     total,
     page: q.page,
     pageCount: Math.ceil(total / PAGE_SIZE),
@@ -427,6 +433,69 @@ export async function deliverOrder(db: PrismaClient, id: string, staffId: string
         data: { status: 'DELIVERED', deliveredAt: new Date() },
       });
     },
+  );
+}
+
+/**
+ * A confirmation call that didn't settle a COD order (no answer, call back later, wrong number), on its timeline with
+ * who called: the COD queue counts them (design: cod-queue.html). Only while the order waits to be confirmed.
+ */
+export async function recordCall(db: PrismaClient, id: string, staffId: string, { outcome, note }: CallInput) {
+  const label = CALL_OUTCOME_LABELS[outcome];
+  // The order is held while it's checked and the call saved: a colleague confirming or cancelling it at the same time
+  // waits for the call, or finishes first and the call is refused.
+  await db.$transaction(async (tx) => {
+    const [order] = await tx.$queryRaw<{ status: string; paymentMethod: string }[]>`
+      SELECT status, "paymentMethod" FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
+    if (!order) throw NOT_FOUND();
+    if (order.status !== 'PENDING_CONFIRMATION' || order.paymentMethod !== 'COD') throw CHANGED();
+    await tx.orderEvent.create({
+      data: {
+        orderId: id,
+        type: 'call',
+        message: note ? `${label}: ${note}` : label,
+        actorUserId: staffId,
+        data: { outcome },
+      },
+    });
+  });
+}
+
+/** The lists' queue details for a page of orders: calls made, the last one, the customer's other orders. */
+async function queueOf(
+  db: PrismaClient,
+  rows: { id: string; phone: string; status: string; fulfilmentStatus: string }[],
+): Promise<Map<string, NonNullable<AdminOrderSummary['queue']>>> {
+  if (rows.length === 0) return new Map();
+  const [calls, phones] = await Promise.all([
+    db.$queryRaw<{ orderId: string; calls: number; outcome: CallOutcome; at: Date }[]>`
+      SELECT DISTINCT ON ("orderId") "orderId", count(*) OVER (PARTITION BY "orderId")::int AS calls,
+        data->>'outcome' AS outcome, "createdAt" AS at
+      FROM "OrderEvent" WHERE type = 'call' AND "orderId" = ANY(${rows.map((r) => r.id)}::uuid[])
+      ORDER BY "orderId", "createdAt" DESC, id DESC`,
+    db.$queryRaw<{ phone: string; orders: number; delivered: number; refused: number }[]>`
+      SELECT phone, count(*)::int AS orders,
+        count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
+        count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused
+      FROM "Order" WHERE phone = ANY(${[...new Set(rows.map((r) => r.phone))]}::text[]) GROUP BY phone`,
+  ]);
+  const callOf = new Map(calls.map((c) => [c.orderId, c]));
+  const byPhone = new Map(phones.map((p) => [p.phone, p]));
+  return new Map(
+    rows.map((r) => {
+      const c = callOf.get(r.id);
+      const p = byPhone.get(r.phone) ?? { orders: 1, delivered: 0, refused: 0 };
+      // The phone's orders less this one.
+      const history = {
+        orders: p.orders - 1,
+        delivered: p.delivered - (r.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
+        refused: p.refused - (r.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
+      };
+      return [
+        r.id,
+        { calls: c?.calls ?? 0, lastCall: c ? { outcome: c.outcome, at: c.at.toISOString() } : null, history },
+      ];
+    }),
   );
 }
 

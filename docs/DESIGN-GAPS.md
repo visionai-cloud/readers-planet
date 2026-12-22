@@ -187,9 +187,13 @@ enter it, and never makes it up.
   - Categories: folded by department, books counted in a category and below it once each, Find a category.
   - Book editor: a breadcrumb with its title; Data check (on the store or why not, and each edition's missing ISBN,
     cover, weight and pages).
-  Already close: books list, settings. Not built yet (new workflows, to agree first): the COD queue's call attempts and
-  outcomes; payment checks beside the receipt and bank-statement matching; orders' filters and bulk actions; the
-  print-jobs board; merging duplicate authors; customers, reviews, homepage shelves, promotions and reports pages.
+  - COD confirmation: each call that didn't settle an order (no answer, call back later, wrong number, with a note) is
+    saved on its timeline; the queue shows the calls made, the last outcome, and flags (new customer, returning
+    customer, refused before). Not built: the design's automatic WhatsApp confirmation and retry rules (we send no
+    messages yet), and a "high value" flag (its amount is the shop's call).
+  Already close: books list, settings. Agreed, next: orders' filters and bulk actions, a customers page, the
+  print-jobs board. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
+  authors, and the reviews, homepage shelves, promotions and reports pages.
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
   edition" opening that edition, and "Showing N–M of T". Not built: bulk selection and its actions, the Category /

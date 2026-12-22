@@ -14,6 +14,7 @@ import {
   ordersExportHref,
   parseOrdersQuery,
   paymentBadge,
+  queueCells,
 } from '@/lib/admin-orders';
 import { adminGet } from '@/lib/admin-session';
 import type { SearchParams } from '@/lib/listing';
@@ -45,6 +46,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const list = await adminGet<AdminOrderList>(ordersApiPath(query));
 
   const first = (list.page - 1) * 50 + 1;
+  // COD confirmation (design: cod-queue.html): the calls made and who the customer is, in place of the states.
+  const calling = query.view === 'to-confirm';
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -151,21 +154,38 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <th scope="col" className="px-3 py-2.5 text-right font-bold">
                     Total
                   </th>
-                  <th scope="col" className="px-3 py-2.5 font-bold">
-                    Payment
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 font-bold">
-                    Delivery
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 font-bold">
-                    State
-                  </th>
+                  {calling ? (
+                    <>
+                      <th scope="col" className="px-3 py-2.5 font-bold">
+                        Calls
+                      </th>
+                      <th scope="col" className="px-3 py-2.5 font-bold">
+                        Last call
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-bold">
+                        Flags
+                      </th>
+                    </>
+                  ) : (
+                    <>
+                      <th scope="col" className="px-3 py-2.5 font-bold">
+                        Payment
+                      </th>
+                      <th scope="col" className="px-3 py-2.5 font-bold">
+                        Delivery
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-bold">
+                        State
+                      </th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {list.items.map((o) => {
                   const pay = paymentBadge(o);
                   const ship = deliveryBadge(o);
+                  const cells = o.queue && queueCells(o.queue);
                   return (
                     <tr key={o.id} className="border-b border-line align-top last:border-b-0">
                       <td className="px-4 py-3">
@@ -187,16 +207,36 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       <td className="px-3 py-3 text-right font-bold whitespace-nowrap tabular-nums">
                         {formatPKR(o.totalPaisa)}
                       </td>
-                      <td className="px-3 py-3">
-                        <span className="block">{pay.method}</span>
-                        <Badge tone={pay.tone}>{pay.label}</Badge>
-                      </td>
-                      <td className="px-3 py-3">
-                        <Badge tone={ship.tone}>{ship.label}</Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <OrderStatusLabel order={o} />
-                      </td>
+                      {calling && cells ? (
+                        <>
+                          <td className="px-3 py-3">
+                            <Badge tone={cells.attempt.tone}>{cells.attempt.label}</Badge>
+                          </td>
+                          <td className="px-3 py-3">{cells.lastCall}</td>
+                          <td className="px-4 py-3">
+                            <span className="flex flex-wrap gap-1">
+                              {cells.flags.map((f) => (
+                                <Badge key={f.label} tone={f.tone}>
+                                  {f.label}
+                                </Badge>
+                              ))}
+                            </span>
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-3 py-3">
+                            <span className="block">{pay.method}</span>
+                            <Badge tone={pay.tone}>{pay.label}</Badge>
+                          </td>
+                          <td className="px-3 py-3">
+                            <Badge tone={ship.tone}>{ship.label}</Badge>
+                          </td>
+                          <td className="px-4 py-3">
+                            <OrderStatusLabel order={o} />
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}

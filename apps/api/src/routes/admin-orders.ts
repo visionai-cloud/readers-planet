@@ -2,7 +2,9 @@ import type { PrismaClient } from '@rp/db';
 import {
   adminOrdersQuerySchema,
   cancelSchema,
+  callSchema,
   confirmSchema,
+  type CallInput,
   noteSchema,
   rejectPaymentSchema,
   verifyPaymentSchema,
@@ -34,6 +36,7 @@ import {
   getOrder,
   exportOrders,
   listOrders,
+  recordCall,
   listZones,
   markRefunded,
   orderCounts,
@@ -84,6 +87,12 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
   app.post('/orders/:id/confirm', { schema: { params: idParams, body: confirmSchema } }, async (request) => {
     const { id } = request.params as Id;
     await confirmOrder(db, id, staffId(request), (request.body as z.infer<typeof confirmSchema>).note);
+    return current(id);
+  });
+
+  app.post('/orders/:id/call', { schema: { params: idParams, body: callSchema } }, async (request) => {
+    const { id } = request.params as Id;
+    await recordCall(db, id, staffId(request), request.body as CallInput);
     return current(id);
   });
 

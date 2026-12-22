@@ -106,7 +106,9 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 
 - `GET /orders?view=to-confirm|to-verify|awaiting-payment|to-ship|shipped|all&q=&page=`: the lists staff work from (50 a page; the working lists
   oldest first, `all` newest first), with `counts` of each working list. `q` is an order number (`RP-10532` or
-  `10532`), a phone number in any form (or its last digits), or part of a name.
+  `10532`), a phone number in any form (or its last digits), or part of a name. Each order carries `queue`: its
+  confirmation `calls`, the `lastCall` (`{ outcome, at }`) and the customer's other orders by the same number
+  (`history: { orders, delivered, refused }`), for the COD queue.
 - `GET /orders/counts`: `{ toConfirm, toVerify, awaitingPayment, toShip, shipped }` alone (the admin's home).
 - `GET /orders/export?view=&q=`: the same list as CSV, every page of it (up to 20,000 orders), for Excel: a byte order
   mark, Pakistan times, totals in rupees, and text that would run as a formula kept as text. `text/csv`, downloaded
@@ -115,6 +117,9 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
   cancelled }`; refused is returned to origin).
+- `POST /orders/:id/call` (`{ outcome: no-answer|call-back|wrong-number, note? }`): a confirmation call that didn't
+  settle a COD order, on its timeline (`type: call`, with who called); confirmed and cancelled are the steps below.
+  Only while the order waits to be confirmed (`409 ORDER_CHANGED` otherwise, and for orders paid ahead).
 - `POST /orders/:id/confirm` (`{ note? }`), `/cancel` (`{ reason }`), `/ship` (`{ courier, trackingNo? }`),
   `/deliver`, `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one shipment carrying the cash
   to collect); deliver a shipped one (completed, and paid for cash on delivery); cancel any order that hasn't shipped,

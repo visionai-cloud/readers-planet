@@ -1,7 +1,9 @@
 import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import {
   adminOrdersQuerySchema,
+  CALL_OUTCOME_LABELS,
   type AdminOrder,
+  type AdminOrderSummary,
   zoneInputSchema,
   type AdminOrdersQuery,
   type AdminZone,
@@ -93,6 +95,7 @@ const EVENTS: Record<string, string> = {
   payment_verified: 'Payment received',
   payment_rejected: 'Receipt rejected',
   refunded: 'Refunded',
+  call: 'Called the customer',
   // By the worker: a bank transfer not received in time.
   expired: 'Cancelled: not paid in time',
 };
@@ -185,6 +188,29 @@ export function zoneFromForm(
 
 /** A badge's colour in the admin's lists (components/admin/badge.tsx). */
 export type BadgeTone = 'ok' | 'warn' | 'info' | 'neutral' | 'bad';
+
+/**
+ * The COD queue's columns for an order (design: cod-queue.html): the calls made so far, the last call's outcome, and
+ * flags from the customer's other orders (new, returning, refused before).
+ */
+export function queueCells(q: NonNullable<AdminOrderSummary['queue']>): {
+  attempt: { label: string; tone: BadgeTone };
+  lastCall: string;
+  flags: { label: string; tone: BadgeTone }[];
+} {
+  return {
+    attempt:
+      q.calls === 0
+        ? { label: 'New', tone: 'info' }
+        : { label: `${q.calls} ${q.calls === 1 ? 'call' : 'calls'}`, tone: 'warn' },
+    lastCall: q.lastCall ? CALL_OUTCOME_LABELS[q.lastCall.outcome] : 'Not called yet',
+    flags: [
+      ...(q.history.orders === 0 ? [{ label: 'New customer', tone: 'info' as const }] : []),
+      ...(q.history.delivered > 0 ? [{ label: 'Returning customer', tone: 'ok' as const }] : []),
+      ...(q.history.refused > 0 ? [{ label: `${q.history.refused} refused before`, tone: 'bad' as const }] : []),
+    ],
+  };
+}
 
 /**
  * The customer's other orders by the same number, as labels beside their name (design: order-detail.html): a first

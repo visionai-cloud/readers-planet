@@ -4,6 +4,7 @@ import {
   paymentBadge,
   deliveryBadge,
   historyBadges,
+  queueCells,
   ordersExportHref,
   ordersHref,
   orderStatus,
@@ -198,5 +199,36 @@ describe('ordersExportHref', () => {
       '/api/v1/admin/orders/export?view=to-ship&q=Ayesha',
     );
     expect(ordersExportHref(parseOrdersQuery({}))).toBe('/api/v1/admin/orders/export?view=to-confirm');
+  });
+});
+
+describe('queueCells (the COD queue’s columns)', () => {
+  const queue = (over: object = {}) => ({
+    calls: 0,
+    lastCall: null,
+    history: { orders: 0, delivered: 0, refused: 0 },
+    ...over,
+  });
+
+  it('says a new order is new and not called, and counts the calls with the last outcome', () => {
+    expect(queueCells(queue())).toEqual({
+      attempt: { label: 'New', tone: 'info' },
+      lastCall: 'Not called yet',
+      flags: [{ label: 'New customer', tone: 'info' }],
+    });
+    expect(
+      queueCells(queue({ calls: 2, lastCall: { outcome: 'call-back', at: '2026-12-17T04:00:00.000Z' } })),
+    ).toMatchObject({ attempt: { label: '2 calls', tone: 'warn' }, lastCall: 'Call back later' });
+    expect(
+      queueCells(queue({ calls: 1, lastCall: { outcome: 'no-answer', at: '2026-12-17T04:00:00.000Z' } })).attempt,
+    ).toEqual({ label: '1 call', tone: 'warn' });
+  });
+
+  it('flags a returning customer, and refusals before', () => {
+    expect(queueCells(queue({ history: { orders: 3, delivered: 2, refused: 1 } })).flags).toEqual([
+      { label: 'Returning customer', tone: 'ok' },
+      { label: '1 refused before', tone: 'bad' },
+    ]);
+    expect(queueCells(queue({ history: { orders: 1, delivered: 0, refused: 0 } })).flags).toEqual([]);
   });
 });

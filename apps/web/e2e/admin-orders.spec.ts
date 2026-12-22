@@ -64,6 +64,22 @@ test('staff confirm an order with the customer, ship it, and mark it delivered',
   );
   await expect(page.getByText('From the shelf')).toBeVisible();
 
+  // A call that didn't settle it: on the timeline, and counted in the COD queue.
+  const call = page.getByRole('group', { name: 'The call didn’t settle it?' });
+  await call.getByLabel('What they said (optional)').fill('Rang twice');
+  await call.getByRole('button', { name: 'No answer' }).click();
+  await expect(call.getByText('Saved: No answer.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What has happened to this order' })).toContainText(
+    'No answer: Rang twice',
+  );
+  await page.goBack();
+  await page.reload();
+  const queued = page.getByRole('row').filter({ hasText: `RP-${number}` });
+  await expect(queued).toContainText('1 call');
+  await expect(queued).toContainText('No answer');
+  await queued.getByRole('link', { name: `RP-${number}` }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`RP-${number}`);
+
   // A colleague confirms it in another tab first: this tab's Confirm says what happened, and shows the order now.
   const colleague = await page.context().newPage();
   await colleague.goto(page.url());
