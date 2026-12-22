@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { formatPakistaniMobile } from '@rp/shared';
+import { formatPakistaniMobile, paisaToRupees } from '@rp/shared';
 import type { AdminCustomer, AdminCustomerList, AdminCustomersQuery } from '@rp/shared/admin-customers';
 import { search } from './admin-orders';
 import { toCsv } from './csv';
@@ -129,7 +129,7 @@ export async function exportCustomers(db: PrismaClient, q: AdminCustomersQuery):
       r.delivered,
       r.refused,
       r.cancelled,
-      Number(r.spent) / 100,
+      paisaToRupees(Number(r.spent)),
       DAY.format(r.first),
       DAY.format(r.last),
     ]),

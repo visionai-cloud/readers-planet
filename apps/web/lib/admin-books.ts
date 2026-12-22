@@ -453,7 +453,21 @@ export function dataCheck(work: AdminWork): { ok: boolean; text: string }[] {
       : shown.length === 0
         ? { ok: false, text: 'Not on the store: it needs an edition shown on the store' }
         : { ok: true, text: 'Shown on the store' };
-  const name = (e: AdminEdition) => editionLabel(e.format, e.languageCode) || 'An edition';
+  // Editions sharing a format and language are told apart by publisher, else by their place in the list.
+  const label = (e: AdminEdition) => editionLabel(e.format, e.languageCode) || 'An edition';
+  const tally = (key: (e: AdminEdition) => string) => {
+    const n = new Map<string, number>();
+    for (const e of work.editions) n.set(key(e), (n.get(key(e)) ?? 0) + 1);
+    return (e: AdminEdition) => n.get(key(e)) ?? 0;
+  };
+  const sameLabel = tally(label);
+  const samePublisher = tally((e) => `${label(e)}\n${e.publisher?.id ?? ''}`);
+  const name = (e: AdminEdition) =>
+    sameLabel(e) === 1
+      ? label(e)
+      : e.publisher && samePublisher(e) === 1
+        ? `${label(e)} (${e.publisher.name})`
+        : `${label(e)} (edition ${work.editions.indexOf(e) + 1})`;
   const each = (missing: (e: AdminEdition) => boolean, all: string, one: (label: string) => string) => {
     const lacking = work.editions.filter(missing);
     return lacking.length === 0 ? [{ ok: true, text: all }] : lacking.map((e) => ({ ok: false, text: one(name(e)) }));

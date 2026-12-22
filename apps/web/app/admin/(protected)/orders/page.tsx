@@ -54,6 +54,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const list = await adminGet<AdminOrderList>(ordersApiPath(query));
 
   const first = (list.page - 1) * 50 + 1;
+  // The rows on screen: the bulk bar recounts its ticks when they change.
+  const rows = list.items.map((o) => o.id).join(',');
   // COD confirmation (design: cod-queue.html): the calls made and who the customer is, in place of the states.
   const calling = query.view === 'to-confirm';
   return (
@@ -185,14 +187,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <div className="flex flex-col gap-2 px-3 pb-3">
               {/* The ticked rows' boxes (form=) open their packing slips; the bar's courier hand-over posts them. */}
               <form id={BULK_FORM} method="get" action="/admin/orders/slips" target="_blank" />
-              <BulkBar handOver={query.view === 'to-ship'} />
+              <BulkBar handOver={query.view === 'to-ship'} rows={rows} />
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] text-left text-sm">
                 <thead className="border-y border-line bg-[#f7f8fa] text-xs text-ink-2">
                   <tr>
                     <th scope="col" className="w-10 py-2.5 pr-0 pl-4">
-                      <SelectAll />
+                      <SelectAll rows={rows} />
                     </th>
                     <th scope="col" className="px-4 py-2.5 font-bold">
                       Order
