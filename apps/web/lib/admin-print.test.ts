@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { jobUpdate, ratesFromForm, ratesToForm } from './admin-print';
+import type { StaffPrintJobCard } from '@rp/shared/print';
+import { boardCard, jobUpdate, ratesFromForm, ratesToForm, sinceDay } from './admin-print';
 
 const filled = () => {
   const f = ratesToForm(null);
@@ -88,5 +89,59 @@ describe('jobUpdate', () => {
     expect(
       jobUpdate(job, 'AWAITING_PAYMENT', { ...form, price: '5,300', message: 'Proof sent on WhatsApp' }),
     ).toMatchObject({ body: { message: 'Proof sent on WhatsApp' } });
+  });
+});
+
+describe('the print-jobs board', () => {
+  // Noon in Pakistan, 22 Dec.
+  const now = new Date('2026-12-22T07:00:00Z');
+  const job = (over: Partial<StaffPrintJobCard>): StaffPrintJobCard => ({
+    id: 'j1',
+    number: 2041,
+    title: 'My Novel',
+    status: 'RECEIVED',
+    spec: { pages: 240, size: 'A5', binding: 'paperback', interior: 'bw', paper: '80w', finish: 'matte', copies: 20 },
+    quotedPaisa: 504_000,
+    finalPaisa: null,
+    message: null,
+    files: { interior: true, cover: false },
+    createdAt: '2026-12-20T05:00:00Z',
+    city: 'Lahore',
+    customerName: 'Sana Malik',
+    phone: '+923001234567',
+    paidAt: null,
+    updatedAt: '2026-12-20T05:00:00Z',
+    ...over,
+  });
+
+  it('counts days in Pakistan', () => {
+    expect(sinceDay('2026-12-22T01:00:00Z', now)).toBe('today');
+    // 20:00 UTC on the 21st is already the 22nd in Pakistan.
+    expect(sinceDay('2026-12-21T20:00:00Z', now)).toBe('today');
+    expect(sinceDay('2026-12-21T05:00:00Z', now)).toBe('yesterday');
+    expect(sinceDay('2026-12-17T05:00:00Z', now)).toBe('5 days ago');
+  });
+
+  it('names the book and says what each stage waits on', () => {
+    expect(boardCard(job({}), now)).toEqual({
+      book: 'A5 paperback · 20 copies',
+      note: 'Files to check, sent 2 days ago',
+      attention: true,
+    });
+    expect(boardCard(job({ files: { interior: false, cover: false } }), now)).toMatchObject({
+      note: 'No file yet',
+      attention: false,
+    });
+    expect(boardCard(job({ status: 'NEEDS_FIX', spec: { ...job({}).spec, size: '6x9', copies: 1 } }), now)).toEqual({
+      book: '6 × 9 in paperback · 1 copy',
+      note: 'Asked for a new file 2 days ago',
+      attention: false,
+    });
+    expect(boardCard(job({ status: 'AWAITING_PAYMENT', finalPaisa: 530_000 }), now).note).toBe(
+      'Rs 5,300 to pay, asked 2 days ago',
+    );
+    expect(boardCard(job({ status: 'PRINTING', paidAt: '2026-12-21T05:00:00Z' }), now).note).toBe('Paid yesterday');
+    expect(boardCard(job({ status: 'SHIPPED', message: 'TCS, tracking 123' }), now).note).toBe('TCS, tracking 123');
+    expect(boardCard(job({ status: 'SHIPPED' }), now).note).toBe('Sent 2 days ago');
   });
 });

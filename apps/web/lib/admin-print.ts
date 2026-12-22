@@ -1,5 +1,5 @@
-import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
-import { printRatesSchema, type PrintRates } from '@rp/shared/print';
+import { formatPKR, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
+import { BINDINGS, PRINT_SIZES, printRatesSchema, type PrintRates, type StaffPrintJobCard } from '@rp/shared/print';
 
 // The print rates form: every price typed in rupees, size multipliers as decimals (1.08), page limits and discounts
 // as whole numbers. Read into the API's rates (paisa, thousandths), or the form's errors.
@@ -127,4 +127,40 @@ export function jobUpdate(
       staffNote: form.staffNote,
     },
   };
+}
+
+const PK_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' });
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** `today`, `yesterday`, `5 days ago`: Pakistan's days between then and now. */
+export function sinceDay(iso: string, now: Date): string {
+  const days = Math.round((Date.parse(PK_DAY.format(now)) - Date.parse(PK_DAY.format(new Date(iso)))) / DAY_MS);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+/**
+ * A job's card on the board (design: admin/print-jobs.html): the book in a few words, and what its stage waits on.
+ * Marked for attention: files sent and waiting for staff to check them (the sidebar's count).
+ */
+export function boardCard(j: StaffPrintJobCard, now: Date): { book: string; note: string; attention: boolean } {
+  const size = PRINT_SIZES.find((s) => s.value === j.spec.size)?.label ?? j.spec.size;
+  const binding = (BINDINGS.find((b) => b.value === j.spec.binding)?.label ?? j.spec.binding).toLowerCase();
+  const book = `${size} ${binding} · ${j.spec.copies} ${j.spec.copies === 1 ? 'copy' : 'copies'}`;
+  const since = sinceDay(j.updatedAt, now);
+  switch (j.status) {
+    case 'RECEIVED':
+      return j.files.interior
+        ? { book, note: `Files to check, sent ${since}`, attention: true }
+        : { book, note: 'No file yet', attention: false };
+    case 'NEEDS_FIX':
+      return { book, note: `Asked for a new file ${since}`, attention: false };
+    case 'AWAITING_PAYMENT':
+      return { book, note: `${formatPKR(j.finalPaisa ?? j.quotedPaisa)} to pay, asked ${since}`, attention: false };
+    case 'PRINTING':
+      return { book, note: j.paidAt ? `Paid ${sinceDay(j.paidAt, now)}` : 'Printing', attention: false };
+    case 'SHIPPED':
+      return { book, note: j.message ?? `Sent ${since}`, attention: false };
+    default:
+      return { book, note: '', attention: false };
+  }
 }

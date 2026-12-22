@@ -1,6 +1,13 @@
 import { createPrismaClient } from '@rp/db';
 import { resetTables } from '@rp/db/testing';
-import type { AdminPrintJob, CustomerPrintJob, PrintOffer, PrintRates } from '@rp/shared/print';
+import {
+  PRINT_BOARD_STAGES,
+  type AdminPrintJob,
+  type CustomerPrintJob,
+  type PrintBoard,
+  type PrintOffer,
+  type PrintRates,
+} from '@rp/shared/print';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { buildApp } from '../src/app';
@@ -173,6 +180,34 @@ describe('staff working a print job', () => {
   });
 });
 
+describe('the print-jobs board', () => {
+  it('shows each stage’s jobs oldest first, and leaves finished jobs off it', async () => {
+    await open();
+    const made: Record<string, number> = {};
+    for (const [i, title] of ['First', 'Second', 'Third', 'Fourth', 'Fifth'].entries()) {
+      made[title] = ((await job({ title }, `203.0.113.${20 + i}`)).json() as { number: number }).number;
+    }
+    const move = (title: string, data: object) => db.printJob.update({ where: { number: made[title] }, data });
+    await move('Second', { status: 'PRINTING', paidAt: new Date() });
+    await move('Third', { status: 'DELIVERED' });
+    // Sent earlier than the rest: first in its column.
+    await move('Fourth', { createdAt: new Date('2026-01-01T00:00:00Z') });
+
+    const res = await staff('GET', `${A}/print/board`);
+    expect(res.statusCode).toBe(200);
+    const board = res.json() as PrintBoard;
+    expect(Object.keys(board.columns)).toEqual([...PRINT_BOARD_STAGES]);
+    expect(board.columns.RECEIVED.map((j) => j.title)).toEqual(['Fourth', 'First', 'Fifth']);
+    expect(board.columns.PRINTING).toMatchObject([
+      { title: 'Second', customerName: 'Sana Malik', phone: '+923001234567', status: 'PRINTING' },
+    ]);
+    expect(board.columns.PRINTING[0]!.paidAt).not.toBeNull();
+    expect(board.columns.NEEDS_FIX).toEqual([]);
+    expect(JSON.stringify(board.columns)).not.toContain('Third');
+    expect(board.counts).toMatchObject({ RECEIVED: 3, PRINTING: 1, DELIVERED: 1, NEEDS_FIX: 0, CANCELLED: 0 });
+  });
+});
+
 describe('the admin’s waiting counts', () => {
   it('count print jobs to check only once a file has arrived', async () => {
     await open();
@@ -200,6 +235,7 @@ describe('admin print routes', () => {
       ['GET', `${A}/print/settings`],
       ['PUT', `${A}/print/settings`, { isOpen: false, rates: null }],
       ['GET', `${A}/print/jobs`],
+      ['GET', `${A}/print/board`],
       ['GET', `${A}/print/jobs/${id}`],
       ['PATCH', `${A}/print/jobs/${id}`, { status: 'CANCELLED', message: null }],
     ];

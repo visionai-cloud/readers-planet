@@ -1,16 +1,20 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient } from '@rp/db';
 import {
+  PRINT_BOARD_COLUMN_MAX,
+  PRINT_BOARD_STAGES,
   PRINT_MOVES,
   printPrice,
   printRatesSchema,
   type AdminPrintJob,
   type CustomerPrintJob,
+  type PrintBoard,
   type PrintJobRequest,
   type PrintOffer,
   type PrintRates,
   type PrintSpec,
   type PrintStatus,
+  type StaffPrintJobCard,
 } from '@rp/shared/print';
 import { countAttempt } from '../attempts';
 import { imageKind } from '../catalog/covers';
@@ -184,21 +188,49 @@ export async function takePrintFile(
   return customerPrintJob(db, id);
 }
 
-/** Jobs for staff, newest first (100 at most), and how many are at each stage. */
-export async function printJobsForStaff(db: PrismaClient, status?: PrintStatus) {
-  const [rows, grouped] = await Promise.all([
-    db.printJob.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 100 }),
-    db.printJob.groupBy({ by: ['status'], _count: true }),
-  ]);
+/** A job as staff's board and lists show it. */
+const card = (j: JobRow): StaffPrintJobCard => ({
+  id: j.id,
+  ...customerView(j),
+  customerName: j.customerName,
+  phone: j.phone,
+  paidAt: j.paidAt?.toISOString() ?? null,
+  updatedAt: j.updatedAt.toISOString(),
+});
+
+/** How many jobs are in each stage. */
+async function printCounts(db: PrismaClient) {
+  const grouped = await db.printJob.groupBy({ by: ['status'], _count: true });
   const counts = Object.fromEntries(Object.keys(PRINT_MOVES).map((s) => [s, 0])) as Record<PrintStatus, number>;
   for (const g of grouped) counts[g.status] = g._count;
+  return counts;
+}
+
+/** Jobs for staff, newest first (100 at most), and how many are at each stage. */
+export async function printJobsForStaff(db: PrismaClient, status?: PrintStatus) {
+  const [rows, counts] = await Promise.all([
+    db.printJob.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 100 }),
+    printCounts(db),
+  ]);
+  return { items: rows.map(card), counts };
+}
+
+/** The jobs still being worked, by stage, oldest first (design: admin/print-jobs.html). */
+export async function printBoard(db: PrismaClient): Promise<PrintBoard> {
+  const [columns, counts] = await Promise.all([
+    Promise.all(
+      PRINT_BOARD_STAGES.map((status) =>
+        db.printJob.findMany({
+          where: { status },
+          orderBy: [{ createdAt: 'asc' }, { number: 'asc' }],
+          take: PRINT_BOARD_COLUMN_MAX,
+        }),
+      ),
+    ),
+    printCounts(db),
+  ]);
   return {
-    items: rows.map((j) => ({
-      id: j.id,
-      ...customerView(j),
-      customerName: j.customerName,
-      phone: j.phone,
-    })),
+    columns: Object.fromEntries(PRINT_BOARD_STAGES.map((s, i) => [s, columns[i]!.map(card)])) as PrintBoard['columns'],
     counts,
   };
 }
