@@ -147,6 +147,30 @@ test('staff filter the list to ship, print packing slips for two orders and hand
   await expect(bar).toBeHidden();
 });
 
+test('staff find a customer by phone and see their orders, spend and account', async ({ page }) => {
+  // Two orders from one number, one of them delivered.
+  const delivered = await placeOrder(page.request, 'E2E admin order customer', 6);
+  const open = await placeOrder(page.request, 'E2E admin order customer', 6);
+  sql(`UPDATE "Order" SET status = 'COMPLETED', "fulfilmentStatus" = 'DELIVERED' WHERE number = ${delivered}`);
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Customers', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customers');
+  await page.getByLabel('Search', { exact: true }).fill(`03${String(run + 6).slice(-9)}`);
+  await page.getByRole('button', { name: 'Search' }).click();
+
+  const row = page.getByRole('row').filter({ hasText: 'E2E admin order customer' });
+  await expect(row).toHaveCount(1);
+  await row.getByRole('button', { name: 'E2E admin order customer' }).click();
+  const panel = page.getByRole('complementary', { name: 'Customer details' });
+  await expect(panel.getByRole('heading', { name: 'E2E admin order customer' })).toBeFocused();
+  await expect(panel).toContainText('2 orders · 1 delivered');
+  await expect(panel).toContainText('Guest, no account');
+
+  await panel.getByRole('link', { name: /^View orders/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Orders');
+  for (const n of [delivered, open]) await expect(page.getByRole('link', { name: `RP-${n}` })).toBeVisible();
+});
+
 test('staff export a list of orders as a CSV file', async ({ page }) => {
   const number = await placeOrder(page.request, 'E2E admin order export', 3);
   await enrolledStaff(page);

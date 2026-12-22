@@ -21,6 +21,11 @@ describe('adminNav', () => {
       ['To ship', 2],
     ]);
     expect(adminNav(null)[1]!.links[1]!.count).toBeUndefined();
+    const customers = nav.find((g) => g.title === 'Customers')!.links;
+    expect(customers.map((l) => [l.href, l.count])).toEqual([
+      ['/admin/customers', undefined],
+      ['/admin/requests', 3],
+    ]);
   });
 });
 

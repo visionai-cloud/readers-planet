@@ -118,6 +118,13 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `GET /orders/export?view=&q=` (and the filters above): the same list as CSV, every page of it (up to 20,000 orders), for Excel: a byte order
   mark, Pakistan times, totals in rupees, and text that would run as a formula kept as text. `text/csv`, downloaded
   as `orders-<view>-<date>.csv`.
+- `GET /customers?q=&city=&refused=1&account=yes|no&sort=recent|orders|spent&page=` (`@rp/shared/admin-customers`):
+  every phone number that has ordered, 50 a page: the name, city and email from its latest order, whether any order
+  was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled`, `spentPaisa`
+  (delivered orders), `firstOrderAt` and `lastOrderAt`. `q` finds orders as the orders list does and shows their
+  customers whole. `summary` (`{ customers, withAccount, refused }`) is over everyone, whatever the filters.
+- `GET /customers/export` (the same filters): the list as CSV, every page of it (up to 20,000), Pakistan's days, spend
+  in rupees; downloaded as `customers-<date>.csv`.
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,

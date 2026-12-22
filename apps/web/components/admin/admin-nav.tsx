@@ -19,6 +19,7 @@ import {
   SettingsIcon,
   TruckIcon,
   UploadIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -47,6 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
   bank: LandmarkIcon,
   printer: PrinterIcon,
   calculator: CalculatorIcon,
+  users: UsersIcon,
 };
 
 /** The sidebar's links, grouped; the current one marked (aria-current) with a marigold edge. */

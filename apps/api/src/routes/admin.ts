@@ -5,6 +5,7 @@ import type { CoverStore } from '../catalog/covers';
 import type { PrintFileStore, ReceiptStore } from '../storage';
 import { adminCatalogRoutes } from './admin-catalog';
 import { adminContentRoutes } from './admin-content';
+import { adminCustomerRoutes } from './admin-customers';
 import { adminOrderRoutes } from './admin-orders';
 import { adminPrintRoutes } from './admin-print';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
@@ -58,6 +59,7 @@ export const adminRoutes: FastifyPluginAsync<{
   app.register(adminCatalogRoutes, { prefix: '/catalog', db, covers });
   app.register(adminOrderRoutes, { db, receipts });
   app.register(adminContentRoutes, { db });
+  app.register(adminCustomerRoutes, { db });
   app.register(adminPrintRoutes, { db, files: printFiles });
 
   /** Who is signed in: the admin shell's header, and the sign-in page's check. */
