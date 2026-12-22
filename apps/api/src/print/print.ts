@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient } from '@rp/db';
 import {
+  PRINT_BOARD_COLUMN_MAX,
   PRINT_BOARD_STAGES,
   PRINT_MOVES,
   printPrice,
@@ -187,7 +188,6 @@ export async function takePrintFile(
   return customerPrintJob(db, id);
 }
 
-/** Jobs for staff, newest first (100 at most), and how many are at each stage. */
 /** A job as staff's board and lists show it. */
 const card = (j: JobRow): StaffPrintJobCard => ({
   id: j.id,
@@ -206,6 +206,7 @@ async function printCounts(db: PrismaClient) {
   return counts;
 }
 
+/** Jobs for staff, newest first (100 at most), and how many are at each stage. */
 export async function printJobsForStaff(db: PrismaClient, status?: PrintStatus) {
   const [rows, counts] = await Promise.all([
     db.printJob.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 100 }),
@@ -213,9 +214,6 @@ export async function printJobsForStaff(db: PrismaClient, status?: PrintStatus) 
   ]);
   return { items: rows.map(card), counts };
 }
-
-/** The most jobs a board column shows: far more than a print shop this size has in one stage. */
-const COLUMN_MAX = 50;
 
 /** The jobs still being worked, by stage, oldest first (design: admin/print-jobs.html). */
 export async function printBoard(db: PrismaClient): Promise<PrintBoard> {
@@ -225,7 +223,7 @@ export async function printBoard(db: PrismaClient): Promise<PrintBoard> {
         db.printJob.findMany({
           where: { status },
           orderBy: [{ createdAt: 'asc' }, { number: 'asc' }],
-          take: COLUMN_MAX,
+          take: PRINT_BOARD_COLUMN_MAX,
         }),
       ),
     ),

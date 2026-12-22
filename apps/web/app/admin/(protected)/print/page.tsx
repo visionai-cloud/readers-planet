@@ -1,5 +1,6 @@
 import { formatPKR, formatPakistaniMobile } from '@rp/shared';
 import {
+  PRINT_BOARD_COLUMN_MAX,
   PRINT_BOARD_STAGES,
   printJobLabel,
   type PrintBoard,
@@ -29,7 +30,6 @@ const DONE: [PrintStatus, string][] = [
   ['DELIVERED', 'Delivered'],
   ['CANCELLED', 'Cancelled'],
 ];
-const COLUMN_MAX = 50;
 
 const TAB =
   '-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-marigold aria-[current=page]:text-ink';
@@ -139,7 +139,9 @@ function Board({ board }: { board: PrintBoard }) {
                 })}
               </ul>
             )}
-            {total > jobs.length && <p className="px-0.5 text-xs text-ink-3">Showing the oldest {COLUMN_MAX}.</p>}
+            {total > jobs.length && (
+              <p className="px-0.5 text-xs text-ink-3">Showing the oldest {PRINT_BOARD_COLUMN_MAX}.</p>
+            )}
           </section>
         );
       })}

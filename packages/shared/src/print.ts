@@ -215,6 +215,8 @@ export interface CustomerPrintJob {
 /** The stages staff work a job through: the print-jobs board's columns (design: admin/print-jobs.html). */
 export const PRINT_BOARD_STAGES = ['RECEIVED', 'NEEDS_FIX', 'AWAITING_PAYMENT', 'PRINTING', 'SHIPPED'] as const;
 export type PrintBoardStage = (typeof PRINT_BOARD_STAGES)[number];
+/** The most jobs a board column shows: far more than a print shop this size has in one stage. */
+export const PRINT_BOARD_COLUMN_MAX = 50;
 
 /** A job on the board, or in a list of finished ones. */
 export interface StaffPrintJobCard extends CustomerPrintJob {
