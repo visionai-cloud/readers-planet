@@ -409,7 +409,7 @@ export async function cancelOrder(db: PrismaClient, id: string, staffId: string,
   );
 }
 
-/** Puts back the copies a cancelled (or returned) order took from the shelf. Call once, in the transaction that closes it. */
+/** Puts back the copies a cancelled order took from the shelf. Call once, in the transaction that cancels it. */
 export async function returnStock(tx: Tx, orderId: string) {
   // In edition order, as checkout locks them, so a cancel and a checkout can't deadlock.
   const items = await tx.orderItem.findMany({
@@ -517,9 +517,22 @@ export async function deliverOrder(db: PrismaClient, id: string, staffId: string
 }
 
 /**
- * The courier brought the parcel back (refused at the door, not home, a wrong address): the order closes, its copies go
- * back on the shelf, and the number counts a refusal (two, and it must pay first: `mustPayFirst`). Nothing changes about
- * payment: cash on delivery was never collected; a paid order's refund, if the shop makes one, is marked on its own.
+ * Puts every copy a returned parcel carried on the shelf: the ones taken from it when the order was placed, and the ones
+ * ordered in for it (a shipment carries every line in full). Call once, in the transaction that marks it returned.
+ */
+async function restockParcel(tx: Tx, orderId: string) {
+  // In edition order, as checkout locks them, so a return and a checkout can't deadlock.
+  const items = await tx.orderItem.findMany({ where: { orderId }, orderBy: { editionId: 'asc' } });
+  for (const item of items) {
+    await tx.edition.update({ where: { id: item.editionId }, data: { stockQty: { increment: item.quantity } } });
+  }
+}
+
+/**
+ * The courier brought the parcel back (refused at the door, not home, a wrong address): the order closes, the copies it
+ * carried go on the shelf, and the number counts a refusal (two, and it must pay first: `mustPayFirst`). Nothing
+ * changes about payment: cash on delivery was never collected; a paid order's refund, if the shop makes one, is marked
+ * on its own.
  */
 export const returnOrder = (db: PrismaClient, id: string, staffId: string, reason: string) =>
   step(
@@ -533,7 +546,7 @@ export const returnOrder = (db: PrismaClient, id: string, staffId: string, reaso
         where: { orderId: id, status: { notIn: ['DELIVERED', 'CANCELLED'] } },
         data: { status: 'RETURNED_TO_ORIGIN' },
       });
-      await returnStock(tx, id);
+      await restockParcel(tx, id);
     },
   );
 

@@ -458,6 +458,16 @@ describe('cash on delivery after parcels came back', () => {
     expect(paid.statusCode).toBe(201);
   });
 
+  it('doesn’t say whose parcels came back to a request that fails for another reason', async () => {
+    await returnedParcels(2, '0300 1234567');
+    // A wrong total stops any order, so it can't be used to ask about a number without placing one.
+    const probe = await order([{ editionId: stocked.id, quantity: 1 }], { expectedTotalPaisa: 1 });
+    expect(probe.json()).toMatchObject({ error: { code: 'CART_CHANGED' } });
+    expect(
+      (await order([{ editionId: stocked.id, quantity: 1 }], { expectedTotalPaisa: 170_000 })).json(),
+    ).toMatchObject({ error: { code: 'PREPAY_REQUIRED' } });
+  });
+
   it('counts parcels that came back, not orders cancelled before they shipped', async () => {
     for (let i = 0; i < 2; i++) {
       const placed = (await order([{ editionId: onOrder.id, quantity: 1 }])).json() as PlacedOrder;

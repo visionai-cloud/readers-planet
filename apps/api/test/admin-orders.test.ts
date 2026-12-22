@@ -608,6 +608,16 @@ describe('working an order', () => {
     expect((await detail(next.id)).history).toEqual({ orders: 1, delivered: 0, refused: 1, cancelled: 0 });
   });
 
+  it('puts every copy of a returned parcel on the shelf, the ones ordered in for it too', async () => {
+    // 1 copy on the shelf, 2 ordered in: the parcel carried all 3.
+    const order = await shopperOrder([{ editionId: onOrder.id, quantity: 3 }]);
+    expect(await stockOf(onOrder.id)).toBe(0);
+    await staff('POST', `${A}/orders/${order.id}/confirm`, {});
+    await staff('POST', `${A}/orders/${order.id}/ship`, { courier: 'TCS' });
+    expect((await staff('POST', `${A}/orders/${order.id}/return`, { reason: 'Not home' })).statusCode).toBe(200);
+    expect(await stockOf(onOrder.id)).toBe(3);
+  });
+
   it('refuses an action the order isn’t ready for, or that someone else just took', async () => {
     const order = await shopperOrder();
     const early = await staff('POST', `${A}/orders/${order.id}/ship`, { courier: 'TCS' });

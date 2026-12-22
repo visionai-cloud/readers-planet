@@ -138,8 +138,9 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   `/deliver`, `/return` (`{ reason }`), `/notes` (`{ message }`). Confirm a pending order; ship a confirmed one (one
   shipment carrying the cash to collect); deliver a shipped one (completed, and paid for cash on delivery), or mark it
   returned when the courier brings the parcel back (refused at the door, not home): the order is cancelled with
-  fulfilment `RETURNED_TO_ORIGIN`, its shipment returned, its copies back on the shelf, its payment unchanged, and the
-  number counts a refusal; cancel any order that hasn't shipped, which puts back the copies it took from the shelf. A bank-transfer order whose receipt waits to be checked can't be
+  fulfilment `RETURNED_TO_ORIGIN`, its shipment returned, every copy it carried back on the shelf (those ordered in
+  too), its payment unchanged, and the number counts a refusal; cancel any order that hasn't shipped, which puts back
+  the copies it took from the shelf. A bank-transfer order whose receipt waits to be checked can't be
   cancelled (`409 RECEIPT_WAITING`): staff mark the payment received or reject the receipt first, since the money may
   have arrived. Each step is one conditional update: an order that has moved
   since is `409 ORDER_CHANGED`, so two staff acting at once can't both move it, and stock goes back once.
@@ -288,8 +289,8 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
 - `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
   has an active bank account; cash on delivery is refused where the city's zone doesn't allow it, which the quote shows
   as `delivery.codAllowed`, and for a phone number with 2 or more parcels returned, `409 PREPAY_REQUIRED`, which
-  suggests bank transfer while the shop takes it; the number is checked as sent, so the quote can't be asked whose
-  parcels came back), and a
+  suggests bank transfer while the shop takes it; the number is checked as sent and only once nothing else stops the
+  order, so neither the quote nor a request made to fail can be asked whose parcels came back), and a
   `checkoutId` made once per checkout page). Priced and checked again in one transaction; stock is held at once (all
   copies of a book kept in stock, or what there is of one ordered in). `201 { number, token }`; the same `checkoutId`
   again is `200` with the same number and the same link (the token is derived from the checkout id with the server's

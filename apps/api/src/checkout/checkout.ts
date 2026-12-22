@@ -235,8 +235,19 @@ export async function placeOrder(
               ((await bankTransfer()) ? ' Pay by bank transfer instead.' : ''),
           );
         }
+        if (req.paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
+          throw new ApiProblem(409, 'CART_CHANGED', 'Bank transfer isn’t available right now.');
+        }
+        if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
+          throw new ApiProblem(
+            409,
+            'CART_CHANGED',
+            `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
+          );
+        }
         // Parcels to this number came back (refused at the door, not home): it pays first now. Per number, as staff see
-        // customers (admin/customers.html), whoever is signed in.
+        // customers (admin/customers.html), whoever is signed in. Asked last, once nothing else stops the order: a
+        // request made to fail on purpose (a wrong total) mustn't tell anyone whose parcels came back.
         if (
           req.paymentMethod === 'COD' &&
           mustPayFirst(await tx.order.count({ where: { phone: req.phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }))
@@ -246,16 +257,6 @@ export async function placeOrder(
             'PREPAY_REQUIRED',
             'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. ' +
               ((await bankTransfer()) ? 'Pay by bank transfer instead.' : 'Message us on WhatsApp and we’ll help.'),
-          );
-        }
-        if (req.paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
-          throw new ApiProblem(409, 'CART_CHANGED', 'Bank transfer isn’t available right now.');
-        }
-        if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
-          throw new ApiProblem(
-            409,
-            'CART_CHANGED',
-            `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
           );
         }
         const taken = new Map<string, { stockTaken: number; isbn13: string | null }>();
