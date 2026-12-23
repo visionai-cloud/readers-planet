@@ -16,7 +16,7 @@ const writer = `e2e-writer-${run}`;
 const cleanUp = () =>
   sql(`DELETE FROM "Edition" WHERE "workId" IN (SELECT id FROM "Work" WHERE title LIKE 'E2E shelf book %');
        DELETE FROM "Work" WHERE title LIKE 'E2E shelf book %';
-       DELETE FROM "Contributor" WHERE name LIKE 'E2E writer %';
+       DELETE FROM "Contributor" WHERE name LIKE 'E2E writer %' OR name LIKE 'E2E twin %' OR name LIKE 'E2E pair %';
        DELETE FROM "Category" WHERE name LIKE 'E2E shelf %';`);
 
 test.beforeAll(() => {
@@ -113,4 +113,38 @@ test('a category given a new address keeps its old one working, and can’t be d
   await page.goto(`/categories/${shelf}?sort=title`);
   await expect(page).toHaveURL(`/categories/${shelf}-moved?sort=title`);
   await expect(page.getByRole('heading', { level: 1, name: `E2E shelf ${run}` })).toBeVisible();
+});
+
+test('staff merge a person typed two ways, and keep two different people apart', async ({ page }) => {
+  sql(`INSERT INTO "Contributor" (id, slug, name, "updatedAt") VALUES
+         (gen_random_uuid(), 'e2e-twin-ahmed-${run}', 'E2E twin Ahmed ${run}', now()),
+         (gen_random_uuid(), 'e2e-twin-ahmad-${run}', 'E2E twin Ahmad ${run}', now()),
+         (gen_random_uuid(), 'e2e-pair-hamid-${run}', 'E2E pair Hamid ${run}', now()),
+         (gen_random_uuid(), 'e2e-pair-hameed-${run}', 'E2E pair Hameed ${run}', now());`);
+  await enrolledStaff(page);
+  await page.goto('/admin/authors');
+  const dupes = page.getByRole('region', { name: 'Possible duplicates' });
+  const both = (a: string, b: string) =>
+    dupes
+      .getByRole('row')
+      .filter({ hasText: `${a} ${run}` })
+      .filter({ hasText: `${b} ${run}` });
+  const twins = both('E2E twin Ahmed', 'E2E twin Ahmad');
+  await expect(twins).toContainText('Sounds alike');
+
+  // Merging asks first: it can't be undone.
+  page.once('dialog', (d) => void d.accept());
+  await twins.getByRole('button', { name: /^Merge/ }).click();
+  await expect(dupes.getByRole('status')).toHaveText(/^E2E twin Ahma?e?d \d+ merged into E2E twin Ahma?e?d \d+\.$/);
+  await expect(twins).toHaveCount(0);
+  // One of them is left, with the other's name as another spelling.
+  await page.getByRole('search').getByLabel('Search', { exact: true }).fill(`E2E twin`);
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByRole('link', { name: new RegExp(`^E2E twin Ahma?e?d ${run}$`) })).toHaveCount(1);
+
+  const pair = both('E2E pair Hamid', 'E2E pair Hameed');
+  await pair.getByRole('button', { name: /^Not the same/ }).click();
+  await expect(dupes.getByRole('status')).toHaveText(/are kept apart\.$/);
+  await page.reload();
+  await expect(pair).toHaveCount(0);
 });

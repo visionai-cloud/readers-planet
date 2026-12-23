@@ -208,8 +208,13 @@ enter it, and never makes it up.
     cancelled jobs as lists. Chosen 2026-12-22: our stages, not the design's seven (no binding, quality check or ready
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
-  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
-  authors, and the reviews, homepage shelves and reports pages.
+  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, and
+  the reviews, homepage shelves and reports pages.
+- [x] Possible duplicates (admin authors.html, built 2026-12-24): above the people list, pairs that may be one person
+  (the same name spaced or punctuated differently, the same Urdu name, names that sound alike, or a close spelling),
+  the one with more books as the one to keep. Merge (asked first) moves the other's books, editions, page address and
+  spellings to them; Swap keeps the other instead; Not the same stops suggesting the pair. People only: publisher
+  duplicates aren't suggested yet.
 - [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
   dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
   store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free

@@ -1,6 +1,8 @@
 import type { AdminContributor, AdminDirectory } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
+import type { DuplicatePair } from '@rp/shared/duplicates';
 import { Directory } from '@/components/admin/catalog/directory';
+import { PossibleDuplicates } from '@/components/admin/catalog/possible-duplicates';
 import { AUTHORS_PATH, directoryApiPath, parseDirectoryQuery } from '@/lib/admin-taxonomy';
 import { adminGet } from '@/lib/admin-session';
 import type { SearchParams } from '@/lib/listing';
@@ -10,7 +12,10 @@ export const metadata: Metadata = { title: 'Authors and people' };
 /** Everyone credited on books (authors, translators, editors…), alphabetically, with how many books credit them. */
 export default async function AuthorsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const query = parseDirectoryQuery(await searchParams);
-  const list = await adminGet<AdminDirectory<AdminContributor>>(directoryApiPath('contributors', query));
+  const [list, { pairs }] = await Promise.all([
+    adminGet<AdminDirectory<AdminContributor>>(directoryApiPath('contributors', query)),
+    adminGet<{ pairs: DuplicatePair[] }>('v1/admin/catalog/contributors/duplicates'),
+  ]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-3xl flex-col gap-1">
@@ -20,6 +25,7 @@ export default async function AuthorsPage({ searchParams }: { searchParams: Prom
           editor says who is credited on it.
         </p>
       </div>
+      {pairs.length > 0 && <PossibleDuplicates pairs={pairs} />}
       <Directory
         base={AUTHORS_PATH}
         query={query}

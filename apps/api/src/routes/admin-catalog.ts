@@ -68,6 +68,7 @@ import {
 } from '../catalog/taxonomy';
 import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
 import { ApiProblem } from '../errors';
+import { duplicateRoutes } from './admin-duplicates';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -82,6 +83,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
   { db, covers = unavailableCoverStore },
 ) => {
   const changed = () => app.categoryCache.invalidate();
+  app.register(duplicateRoutes, { db });
   app.register(coverRoutes, { db, covers });
 
   // A CSV file of editions: checked (`apply: false`), or saved when it has no errors. See catalog/import.ts.
