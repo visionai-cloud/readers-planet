@@ -89,7 +89,9 @@ enter it, and never makes it up.
   - bio clamped to three lines, with Read more
   - "Series in order" rows with Urdu title, language ("Urdu · also in English") and price
   - an "All books" heading with quick-filter chips (All, each language, In stock; counted over all their books)
-- [ ] Author page: "Tell me about new books" (needs messages we send) and Readers also like (needs order data). Later.
+- [ ] Author page: "Tell me about new books" (needs messages we send). Later.
+- [x] Author page: Readers also like (2026-12-24): authors their customers bought too, from counted sales, shown once
+  two different customers made the pairing (initials circles until author photos are shown). Empty until orders come.
 
 ## Book page
 
@@ -103,12 +105,15 @@ enter it, and never makes it up.
 - [x] About this book: clamped to four lines with Read more; the details box inside it.
 - [x] Goodreads stars and a "Read reviews on Goodreads" link.
 - [x] More by the author (shelf).
-- [ ] Readers also bought: needs order data.
+- [x] Readers also bought (2026-12-24): from counted sales, a book once two different customers bought both; empty
+  until orders come.
 - [x] A sticky buy bar once Add to cart scrolls away.
 - [x] Added to cart:
   - the button shows "✓ Added"
   - the cart count bumps
   - a bottom sheet with the line, progress to free delivery, and Checkout
+  - Often bought together (2026-12-24): up to three books from the same orders that can be ordered now, each added
+    with "+ Rs N" (the free-delivery line is priced again)
 - [ ] Cover gallery and Look inside: need sample-page images. Later.
 
 ## Cart
@@ -178,8 +183,8 @@ enter it, and never makes it up.
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
-- [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
-  bought, alerts, the checkout's own header and footer, the social feed (client content).
+- [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, alerts, the checkout's own header and footer, the
+  social feed (client content).
 - [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
   - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
   - Order: a breadcrumb with its number; the customer's other orders by the same number (delivered, refused at the

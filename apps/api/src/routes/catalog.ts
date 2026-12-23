@@ -6,6 +6,7 @@ import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
 import type { DeliveryZones } from '@rp/shared/checkout';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { alsoBought, alsoLike } from '../catalog/also-bought';
 import { breadcrumbOf, buildTree, categoryCache, subtreeIds, type CategoryCache } from '../catalog/categories';
 import { listWorks, workCards } from '../catalog/listing';
 import { getContributor, hasAuthorPage, listAuthors, suggestContributors } from '../catalog/contributors';
@@ -17,6 +18,7 @@ import { getWork, movedWork } from '../catalog/work';
 const CACHE = 'public, max-age=60';
 const notFound = (reply: FastifyReply, message: string) =>
   reply.status(404).send({ error: { code: 'NOT_FOUND', message } });
+const slugParams = z.object({ slug: z.string().regex(SLUG_PATTERN).max(200) });
 
 /**
  * An old address (staff renamed or moved the page): 301 with the new one in `slug`, so the store redirects browsers
@@ -149,6 +151,19 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
     },
   );
 
+  // What this book's customers bought too: the book page's shelf, and the Added sheet's picks beside the cart.
+  app.get('/works/:slug/also-bought', { schema: { params: slugParams } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const { visible } = await categories.get();
+    const found = await alsoBought(
+      db,
+      slug,
+      visible.map((c) => c.id),
+    );
+    if (!found) return notFound(reply, `Book ${slug} not found`);
+    return reply.header('cache-control', CACHE).send(found);
+  });
+
   // Suggestions while typing: a few books (same matching and ranking as the full search) and matching authors.
   app.get(
     '/search/suggest',
@@ -199,4 +214,17 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
       return reply.header('cache-control', CACHE).send(person);
     },
   );
+
+  // The authors this author's customers bought too (their page's Readers also like).
+  app.get('/contributors/:slug/also-like', { schema: { params: slugParams } }, async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const { visible } = await categories.get();
+    const found = await alsoLike(
+      db,
+      slug,
+      visible.map((c) => c.id),
+    );
+    if (!found) return notFound(reply, `Author ${slug} not found`);
+    return reply.header('cache-control', CACHE).send(found);
+  });
 };

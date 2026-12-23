@@ -241,6 +241,25 @@ export interface ContributorProfile {
   }[];
 }
 
+/**
+ * A pairing shows once at least this many different customers (phone numbers) made it in counted sales, so no one
+ * customer's basket can be read off a page.
+ */
+export const MIN_PAIRING_CUSTOMERS = 2;
+
+/** GET /api/v1/works/:slug/also-bought: books bought with this one, from counted sales (confirmed, kept, not refunded). */
+export interface AlsoBought {
+  /** Bought by the same customers, in any of their orders (design: "Readers also bought"), most customers first. */
+  alsoBought: WorkCard[];
+  /** In the same orders, and orderable now (design: the Added sheet's "Often bought together"). */
+  together: WorkCard[];
+}
+
+/** GET /api/v1/contributors/:slug/also-like: authors whose books this author's readers bought too, most readers first. */
+export interface AlsoLike {
+  authors: { slug: string; name: string; nameUr: string | null; photoPath: string | null }[];
+}
+
 /** GET /api/v1/search/suggest: a few books and authors while the shopper types. */
 export interface SearchSuggestions {
   works: Omit<WorkCard, 'editionCount'>[];

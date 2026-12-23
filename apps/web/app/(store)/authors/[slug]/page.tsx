@@ -3,11 +3,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AuthorInitials } from '@/components/store/author-initials';
+import { ReadersAlsoLike } from '@/components/store/readers-also-like';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { formatPKR } from '@rp/shared';
 import { ReadMore } from '@/components/store/book/read-more';
-import { getContributor, getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
+import { getAlsoLike, getContributor, getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
 import { languageName } from '@/lib/edition';
 import {
   hasFilters,
@@ -61,6 +62,7 @@ const plural = (n: number, one: string, many: string) => `${count.format(n)} ${n
 
 export default async function AuthorPage(props: Props) {
   const { slug, listing, author, data, facets } = await load(props);
+  const alsoLike = await optional(getAlsoLike(slug), `authors ${author.name}’s readers like`);
   const trail = [
     { name: 'Home', path: '/' },
     { name: 'Authors', path: AUTHORS_HREF },
@@ -151,6 +153,7 @@ export default async function AuthorPage(props: Props) {
           )
         }
       />
+      <ReadersAlsoLike authors={alsoLike?.authors ?? []} />
     </>
   );
 }
