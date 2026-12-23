@@ -209,7 +209,11 @@ enter it, and never makes it up.
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
   Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
-  authors, and the reviews, homepage shelves and reports pages.
+  authors, and the reviews and homepage shelves pages.
+- [x] Reports (admin reports.html, 2026-12-24): the design's four figures, compared with the period before (sales,
+  orders, print-on-demand sales, returned to origin). Also COD orders from placed to paid, how customers pay, returns
+  by city (from 10 parcels sent), and the top books. Periods: last 30 days, this month, last 90 days (the design's
+  "Last quarter"). Not built: Export.
 - [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
   dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
   store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free

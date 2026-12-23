@@ -27,6 +27,8 @@ describe('adminNav', () => {
       ['/admin/requests', 3],
     ]);
     // Discount codes sit with the rest of the store's selling (design: promotions.html).
+    // Reports sit with the shop's running (design: the admin shell's Operations).
+    expect(nav.find((g) => g.title === 'Operations')!.links.map((l) => l.href)).toContain('/admin/reports');
     expect(nav.find((g) => g.title === 'Storefront')!.links.map((l) => l.href)).toEqual([
       '/admin/discounts',
       '/admin/pages',

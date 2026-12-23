@@ -168,6 +168,24 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   `codConfirmedPercent` (of the COD orders of 30 days staff have decided, the share confirmed), `printing` (print jobs
   being printed), `awaitingStock` (orders not yet sent with a book to order in) and `newCustomers` (accounts opened
   today).
+- `GET /reports?period=30d|month|90d` (`reportQuerySchema`; default `30d`): Reports (`AdminReport`).
+  - **Periods:** the last 30 or 90 days to today against as many days just before, or this month against the same
+    days of last month (`current`, `previous`: Pakistan days, both ends included). Orders count by the day they were
+    placed.
+  - **Figures, each `{ now, before }`:**
+    - `sales` and `orders`: orders not cancelled, as the dashboard counts them. A refused parcel's order is
+      cancelled too.
+    - `printSales`: print jobs paid in the days, at staff's price, or the quote if no price was set.
+    - `returned` (`{ now, before }`, percent with one decimal, or null with nothing sent): of the orders sent, the
+      share the courier brought back.
+  - **Breakdowns, for the current period:**
+    - `codFunnel` (`{ placed, confirmed, shipped, delivered, returned }`): COD orders placed.
+    - `payments` (`{ method, orders }[]`): orders not cancelled, by how they pay.
+    - `returnsByCity` (`{ city, sent, returned }[]`): COD parcels sent, for cities with at least 10
+      (`MIN_CITY_SENT`), the highest share first.
+    - `topBooks`: the ten books with the most copies in orders not cancelled (`{ slug, title, coverPath, copies,
+      salesPaisa }`; sales are line totals, before order discounts).
+  - `400` for an unknown period.
 
 ### Discount codes (`/api/v1/admin`)
 

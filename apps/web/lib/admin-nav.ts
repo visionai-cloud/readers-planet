@@ -65,6 +65,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       links: [
         { href: '/admin/delivery-zones', label: 'Delivery zones', icon: 'map' },
         { href: '/admin/bank-accounts', label: 'Bank accounts', icon: 'bank' },
+        { href: '/admin/reports', label: 'Reports', icon: 'chart' },
       ],
     },
   ];
