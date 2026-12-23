@@ -179,7 +179,10 @@ enter it, and never makes it up.
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
 - [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
-  bought, alerts, the checkout's own header and footer, the social feed (client content).
+  bought, alerts, the social feed (client content).
+- [x] The checkout's own header and footer (built 2026-12-24, Checkout.dc.html): on desktop the logo, Secure
+  checkout and Questions? WhatsApp, with no menus or search; at every size a small footer with returns, delivery and
+  privacy (each page once published) in place of the store's. Phones keep the checkout's back bar.
 - [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
   - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
   - Order: a breadcrumb with its number; the customer's other orders by the same number (delivered, refused at the
