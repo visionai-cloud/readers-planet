@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { accountAuth } from '@/lib/account-client';
 import { FORGOT_PASSWORD_HREF, SIGN_IN_HREF } from '@/lib/routes';
 import { whatsappHref, whatsappText } from '@/lib/store';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const CARD = 'flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-[26px]';
 const ALERT = 'rounded-lg bg-bad-soft px-3.5 py-2.5 text-sm font-semibold text-bad empty:hidden';
@@ -25,6 +26,8 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
   const [noEmail, setNoEmail] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -88,7 +91,7 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
           Message us on WhatsApp
         </a>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? 'Sending…' : 'Send me a reset link'}
       </Button>
       <Link href={SIGN_IN_HREF} className="self-start text-sm font-semibold underline">
@@ -106,6 +109,8 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, setPending] = useState(false);
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   if (!token) {
     return (
@@ -169,7 +174,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       <p role="alert" className={ALERT}>
         {error}
       </p>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? 'Saving…' : 'Save new password'}
       </Button>
     </form>

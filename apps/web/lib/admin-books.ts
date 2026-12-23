@@ -91,6 +91,26 @@ export function parseStock(value: string): number | null {
   return n <= MAX_STOCK ? n : null;
 }
 
+/** The books list's stock field: the count the page last gave, one it already has, the count saved on, what's typed. */
+export interface StockField {
+  shown: number;
+  known: number | null;
+  was: number;
+  value: string;
+}
+
+/**
+ * The field when the page brings a stock count (after any save on the page). A new count goes in the box, unless it is
+ * the one the field already has (its own save, or a refused save's current count) coming back: then what was typed
+ * since stays. Either way the known count is used up, so a stale refresh followed by the current one ends on the
+ * server's count, and a later change back to that count still shows.
+ */
+export function stockFromServer(f: StockField, stockQty: number): StockField {
+  if (stockQty === f.shown) return f;
+  if (stockQty === f.known) return { ...f, shown: stockQty, known: null };
+  return { shown: stockQty, known: null, was: stockQty, value: String(stockQty) };
+}
+
 /** An edition's state in the admin's tables: what staff act on (hidden, low, out), worded, with a tone. */
 export function editionState(e: Pick<AdminEdition, 'isActive' | 'stockQty' | 'supply'>): {
   label: string;

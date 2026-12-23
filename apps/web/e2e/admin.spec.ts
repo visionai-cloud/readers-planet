@@ -136,6 +136,8 @@ test('every admin path is checked, including ones that only start like the sign-
 test('a backup code signs in once the phone is lost', async ({ page }) => {
   const { email, backupCodes } = await enrolledStaff(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  // Signed out first: opening the sign-in page sooner can cancel the sign-out, and a signed-in visit is sent to /admin.
+  await expect(page).toHaveURL('/admin/sign-in');
   await signInWithPassword(page, email);
   await page.getByRole('button', { name: 'Use a backup code' }).click();
   await page.getByLabel('Backup code').fill(backupCodes[0]!);

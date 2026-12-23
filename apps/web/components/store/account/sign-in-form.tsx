@@ -11,6 +11,7 @@ import { accountAuth, afterSignIn } from '@/lib/account-client';
 import { FORGOT_PASSWORD_HREF } from '@/lib/routes';
 import { refreshAccount } from '@/lib/use-account';
 import { cn } from '@/lib/utils';
+import { useHydrated } from '@/lib/use-hydrated';
 
 export type SignInMode = 'sign-in' | 'create';
 
@@ -26,6 +27,8 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const creating = mode === 'create';
 
   const choose = (m: SignInMode) => {
@@ -136,7 +139,7 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
         <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-sm font-semibold text-bad empty:hidden">
           {error}
         </p>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? (creating ? 'Creating your account…' : 'Signing in…') : creating ? 'Create account' : 'Sign in'}
         </Button>
       </form>

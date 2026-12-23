@@ -7,6 +7,7 @@ import { accountAuth } from '@/lib/account-client';
 import { ACCOUNT_HREF, ADDRESSES_HREF, PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
 import { refreshAccount } from '@/lib/use-account';
 import { cn } from '@/lib/utils';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const LINKS = [
   [ACCOUNT_HREF, 'Orders'],
@@ -26,6 +27,8 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  // A press before the page's script runs would do nothing, leaving a shared phone signed in.
+  const hydrated = useHydrated();
   const [problem, setProblem] = useState<string | null>(null);
 
   // Signed out only once the shop says so: on a shared phone, "signed out" while still signed in would be worse than
@@ -66,7 +69,12 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
           );
         })}
         <li>
-          <button type="button" onClick={signOut} disabled={leaving} className={cn(ITEM, 'w-full text-left')}>
+          <button
+            type="button"
+            onClick={signOut}
+            disabled={leaving || !hydrated}
+            className={cn(ITEM, 'w-full text-left')}
+          >
             {leaving ? 'Signing out…' : 'Sign out'}
           </button>
         </li>

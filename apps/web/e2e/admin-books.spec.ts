@@ -97,6 +97,28 @@ test('staff set the stock from the list, and open an edition from it', async ({ 
   await page.reload();
   await expect(stock).toHaveValue('2');
 
+  // The list refreshes after a save; a number typed before that refresh arrives is kept, not reset to the saved count.
+  // This list's own refresh only (its search), not the links' prefetches, which may still be held when unrouted.
+  const refresh = (url: URL) =>
+    url.pathname === '/admin/books' && url.searchParams.get('q') === TITLE && url.searchParams.has('_rsc');
+  await page.route(refresh, async (route) => {
+    await new Promise((r) => setTimeout(r, 1_000));
+    await route.continue();
+  });
+  await stock.fill('6');
+  await stock.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Stock saved: 6' })).toBeAttached();
+  const refreshed = page.waitForResponse((res) => refresh(new URL(res.url())));
+  await stock.fill('3');
+  await refreshed;
+  // The refreshed list is in: 6 copies are no longer low.
+  await expect(row.getByText('In stock')).toBeVisible();
+  await expect(stock).toHaveValue('3');
+  await page.unroute(refresh);
+  await stock.fill('2');
+  await stock.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'Stock saved: 2' })).toBeAttached();
+
   // While a save is on its way the field can't change, so nothing typed then is lost (or shown as saved when it isn't).
   await page.route('**/stock', async (route) => {
     await new Promise((r) => setTimeout(r, 1_000));

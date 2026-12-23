@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { authPost } from '@/lib/auth-client';
 import { Field, FormError } from './auth-card';
 import { useAuthForm } from './use-auth-form';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Step = 'password' | 'code' | 'backup';
 
@@ -17,6 +18,8 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('password');
   const { error, setError, pending, submit } = useAuthForm();
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
           required
         />
         <FormError message={error} />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
@@ -109,7 +112,7 @@ export function SignInForm({ next, again }: { next: string; again: boolean }) {
         />
       )}
       <FormError message={error} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || !hydrated}>
         {pending ? 'Checking…' : 'Continue'}
       </Button>
       <div className="flex flex-wrap justify-between gap-2">

@@ -14,6 +14,7 @@ import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountAuth, accountSend } from '@/lib/account-client';
 import { refreshAccount } from '@/lib/use-account';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /** The customer's name and mobile number (checkout and new addresses start from them); the email is shown as is. */
 export function ProfileForm({ profile }: { profile: AccountProfile }) {
@@ -26,6 +27,8 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -88,7 +91,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
           <span className="text-[15px] text-ink-2">{profile.email}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : 'Save details'}
           </Button>
           <SaveStatus error={error} saved={saved} />
@@ -106,6 +109,8 @@ export function PasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -159,7 +164,7 @@ export function PasswordForm() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="outline" disabled={pending}>
+          <Button type="submit" variant="outline" disabled={pending || !hydrated}>
             {pending ? 'Changing…' : 'Change password'}
           </Button>
           <SaveStatus error={error} saved={saved} />

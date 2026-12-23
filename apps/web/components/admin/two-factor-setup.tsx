@@ -8,6 +8,7 @@ import { groupedKey, qrPath, secretOf } from '@/lib/admin-auth';
 import { authPost } from '@/lib/auth-client';
 import { Field, FormError } from './auth-card';
 import { useAuthForm } from './use-auth-form';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Setup = { totpURI: string; backupCodes: string[] };
 
@@ -42,6 +43,8 @@ export function TwoFactorSetup({ next }: { next: string }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [done, setDone] = useState(false);
   const { error, setError, pending, submit } = useAuthForm();
+  // A form handled only by script, sent before the script runs, would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
 
   if (!setup) {
@@ -69,7 +72,7 @@ export function TwoFactorSetup({ next }: { next: string }) {
           required
         />
         <FormError message={error} />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Starting…' : 'Start set-up'}
         </Button>
       </form>
@@ -110,7 +113,7 @@ export function TwoFactorSetup({ next }: { next: string }) {
           required
         />
         <FormError message={error} />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Checking…' : 'Turn on'}
         </Button>
       </form>
