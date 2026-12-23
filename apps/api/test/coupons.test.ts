@@ -94,12 +94,12 @@ const quote = async (body: object, remoteAddress = '10.4.0.1') => {
   expect(res.statusCode, res.body).toBe(200);
   return res.json() as CheckoutQuote;
 };
-const order = (over: object = {}) =>
+const order = (over: object = {}, { address, checkoutId }: { address?: string; checkoutId?: string } = {}) =>
   app.inject({
     method: 'POST',
     url: '/api/v1/orders',
     payload: {
-      checkoutId: `0190f1e6-7b5c-7cc0-8000-${String(++checkouts).padStart(12, '0')}`,
+      checkoutId: checkoutId ?? `0190f1e6-7b5c-7cc0-8000-${String(++checkouts).padStart(12, '0')}`,
       items: items(),
       customerName: 'Hamza Ali',
       phone: '0300 1234567',
@@ -109,7 +109,7 @@ const order = (over: object = {}) =>
       paymentMethod: 'COD',
       ...over,
     },
-    remoteAddress: `10.5.0.${++addresses}`,
+    remoteAddress: address ?? `10.5.0.${++addresses}`,
   });
 
 describe('the admin’s discount codes', () => {
@@ -171,6 +171,66 @@ describe('the admin’s discount codes', () => {
       coupon({ code: 'NOWHERE', categoryId: '00000000-0000-4000-8000-000000000000' }),
     );
     expect(noCategory.statusCode).toBe(400);
+  });
+
+  it('keeps a used code’s name, so its orders still show the code their customers typed', async () => {
+    const made = await create();
+    expect((await order({ code: 'SAVE10' })).statusCode).toBe(201);
+    const renamed = await staff('PATCH', `${A}/coupons/${made.id}`, coupon({ code: 'SAVE20' }));
+    expect(renamed.statusCode).toBe(409);
+    expect(renamed.json().error.issues).toEqual([
+      { path: 'body.code', message: 'Orders show this code by its name: keep it, or create a new code' },
+    ]);
+    // Anything else about it can change.
+    expect((await staff('PATCH', `${A}/coupons/${made.id}`, coupon({ percentOff: 15 }))).json()).toMatchObject({
+      offer: '15% off',
+    });
+  });
+
+  it('says a code has orders even when they were all cancelled (it can’t be removed then)', async () => {
+    const made = await create();
+    expect((await order({ code: 'SAVE10' })).statusCode).toBe(201);
+    await db.order.updateMany({ data: { status: 'CANCELLED' } });
+    const listed = ((await staff('GET', `${A}/coupons`)).json() as AdminCouponList).items[0]!;
+    expect(listed).toMatchObject({ used: 0, hasOrders: true });
+    expect((await staff('DELETE', `${A}/coupons/${made.id}`)).statusCode).toBe(409);
+  });
+
+  it('won’t remove a code an order is being placed with: the order’s lock holds the delete back', async () => {
+    const made = await create();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let locked!: () => void;
+    const isLocked = new Promise<void>((r) => (locked = r));
+    // An order holds the code (as checkout does) and is saved with it while the delete comes in.
+    const ordering = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Coupon" WHERE id = ${made.id}::uuid FOR UPDATE`;
+      locked();
+      await held;
+      await tx.order.create({
+        data: {
+          customerName: 'Racing',
+          phone: '+923009990001',
+          shipCity: 'Lahore',
+          shipArea: 'Gulberg',
+          shipLine1: 'House 1',
+          paymentMethod: 'COD',
+          subtotalPaisa: 100_000,
+          shippingPaisa: 0,
+          discountPaisa: 10_000,
+          totalPaisa: 90_000,
+          couponId: made.id,
+        },
+      });
+    });
+    await isLocked;
+    const removing = staff('DELETE', `${A}/coupons/${made.id}`);
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    await ordering;
+    const res = await removing;
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ error: { code: 'COUPON_USED' } });
   });
 
   it('deletes a code no order used; one that was used is switched off instead', async () => {
@@ -304,6 +364,41 @@ describe('a code on an order', () => {
     // Cancelled: that number may use it again.
     await db.order.updateMany({ where: { phone: '+923001234567' }, data: { status: 'CANCELLED' } });
     expect((await order({ code: 'SAVE10' })).statusCode).toBe(201);
+  });
+
+  it('doesn’t tell a request made to fail whether a number used the code; those refusals count as tries', async () => {
+    await create({ perCustomerLimit: 1 });
+    expect((await order({ code: 'SAVE10' })).statusCode).toBe(201);
+    // A wrong total stops any order first: nothing said about this number's uses.
+    expect((await order({ code: 'SAVE10', expectedTotalPaisa: 1 })).json()).toMatchObject({
+      error: { message: expect.stringMatching(/^The total is now/) },
+    });
+    // The real refusal counts towards the address's tries: 30 of them, and codes pause there.
+    for (let i = 0; i < 30; i++) {
+      expect((await order({ code: 'SAVE10' }, { address: '10.7.0.1' })).statusCode).toBe(409);
+    }
+    const paused = await order({ code: 'SAVE10', phone: '0300 7654321' }, { address: '10.7.0.1' });
+    expect(paused.statusCode).toBe(429);
+  });
+
+  it('answers a checkout sent again with its order, whatever the codes tried from its address meanwhile', async () => {
+    await create();
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000c0de';
+    expect((await order({ code: 'SAVE10' }, { address: '10.7.0.2', checkoutId })).statusCode).toBe(201);
+    for (let i = 0; i < 31; i++) await quote({ items: items(), code: `GUESS${i}` }, '10.7.0.2');
+    expect((await order({ code: 'SAVE10' }, { address: '10.7.0.2', checkoutId })).statusCode).toBe(200);
+  });
+
+  it('asks nothing of an order the code makes free: nothing to pay or collect', async () => {
+    await create({ code: 'FREEBOOKS', percentOff: 100 });
+    await db.bankAccount.create({
+      data: { accountTitle: 'Readers Planet', bankName: 'Meezan Bank', accountNumber: '0123 4567 8901' },
+    });
+    // Rs 7,000 of books: delivery is free over Rs 5,000, and the code takes the books off.
+    const res = await order({ code: 'FREEBOOKS', items: items(4), paymentMethod: 'BANK_TRANSFER' });
+    expect(res.statusCode, res.body).toBe(201);
+    const saved = await db.order.findUniqueOrThrow({ where: { number: (res.json() as PlacedOrder).number } });
+    expect(saved).toMatchObject({ totalPaisa: 0, paymentMethod: 'COD', payBy: null, discountPaisa: 700_000 });
   });
 
   it('takes its last use once when two orders race for it', async () => {

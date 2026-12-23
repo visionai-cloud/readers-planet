@@ -107,6 +107,8 @@ export function CouponEditor({
           autoCapitalize="characters"
           spellCheck={false}
           maxLength={30}
+          // Orders show a used code by its name.
+          readOnly={coupon?.hasOrders}
           className="[&_input]:uppercase"
         />
         <fieldset className="flex flex-col gap-2">
@@ -182,17 +184,16 @@ export function CouponEditor({
           <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : coupon ? 'Save code' : 'Create code'}
           </Button>
-          {coupon && coupon.used === 0 && (
+          {coupon && !coupon.hasOrders && (
             <Button type="button" variant="link" disabled={pending} onClick={remove}>
               Remove code
             </Button>
           )}
           <SaveStatus error={error} saved={saved} />
         </div>
-        {coupon && coupon.used > 0 && (
+        {coupon?.hasOrders && (
           <p className="text-sm text-ink-3">
-            Used on {coupon.used} {coupon.used === 1 ? 'order' : 'orders'}, so it stays: untick “Customers can use it”
-            to stop new uses.
+            Orders have used it, so it stays and keeps its name: untick “Customers can use it” to stop new uses.
           </p>
         )}
       </FormSection>

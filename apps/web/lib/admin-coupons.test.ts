@@ -16,6 +16,7 @@ const coupon: AdminCoupon = {
   perCustomerLimit: 1,
   isActive: true,
   used: 12,
+  hasOrders: true,
   status: 'active',
   offer: '20% off Exam and academic books',
 };
@@ -71,6 +72,19 @@ describe('the discount code form', () => {
     expect(couponFromForm({ ...couponToForm(), code: 'eid 2026', kind: 'FREE_DELIVERY' })).toMatchObject({
       ok: true,
       input: { code: 'EID2026', minOrderPaisa: 0, categoryId: null, usageLimit: null },
+    });
+  });
+
+  it('reads only the value its type uses, whatever is left in the other (now hidden) field', () => {
+    expect(
+      couponFromForm({ ...couponToForm(), code: 'RS500', kind: 'FIXED', percent: '150', amount: '500' }),
+    ).toMatchObject({
+      ok: true,
+      input: { kind: 'FIXED', percentOff: null, amountOffPaisa: 50_000 },
+    });
+    expect(couponFromForm({ ...couponToForm(), code: 'TEN', percent: '10', amount: 'abc' })).toMatchObject({
+      ok: true,
+      input: { kind: 'PERCENT', percentOff: 10, amountOffPaisa: null },
     });
   });
 

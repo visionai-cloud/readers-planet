@@ -65,6 +65,20 @@ test('a shopper applies it in the cart, and orders with it', async ({ page }) =>
   await page.getByLabel('House, street and block').fill('House 12, Street 4');
   const checkoutSummary = page.getByRole('complementary', { name: 'Order summary' });
   await expect(checkoutSummary).toContainText(`Discount (${CODE})`);
+
+  // At checkout too: the box sits inside the checkout's form, and Enter or Apply in it never places the order.
+  await checkoutSummary.getByRole('button', { name: `Remove code ${CODE}` }).click();
+  await checkoutSummary.getByText('Have a discount code?').click();
+  await checkoutSummary.getByLabel('Discount code').fill('NOSUCH456');
+  await checkoutSummary.getByLabel('Discount code').press('Enter');
+  // Said, though the prices reloaded meanwhile.
+  await expect(checkoutSummary.getByRole('alert').filter({ hasText: 'That code isn’t valid' })).toBeVisible();
+  await expect(page).toHaveURL('/checkout');
+  await checkoutSummary.getByLabel('Discount code').fill(CODE);
+  await checkoutSummary.getByLabel('Discount code').press('Enter');
+  await expect(checkoutSummary).toContainText(`Discount (${CODE})`);
+  await expect(page).toHaveURL('/checkout');
+
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
   await expect(page.getByText(`Discount (${CODE})`)).toBeVisible();
@@ -82,7 +96,7 @@ test('staff see it used, and switch it off', async ({ page }) => {
   await expect(row.getByRole('cell').nth(3)).toHaveText('1');
   await row.getByRole('link', { name: `Edit ${CODE}` }).click();
   await expect(page.getByRole('heading', { name: `Edit ${CODE}` })).toBeVisible();
-  await expect(page.getByText('Used on 1 order, so it stays')).toBeVisible();
+  await expect(page.getByText('Orders have used it, so it stays')).toBeVisible();
   await page.getByLabel('Customers can use it').uncheck();
   await page.getByRole('button', { name: 'Save code' }).click();
   await expect(page.getByText(`Saved. ${CODE} works as set now.`)).toBeVisible();

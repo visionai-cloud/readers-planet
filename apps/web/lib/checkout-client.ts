@@ -1,3 +1,4 @@
+import { formatPKR } from '@rp/shared';
 import type { CheckoutQuote, OrderRequest, PlacedOrder, TrackedOrder } from '@rp/shared/checkout';
 import { RECEIPT_MEDIA_TYPES, type PaymentMethods } from '@rp/shared/payments';
 import type { CartItem } from './cart';
@@ -170,3 +171,10 @@ export function codDetail({
   if (!cityTakesCod) return `Not available in ${city} yet: pay by bank transfer.`;
   return 'Not available for this number: pay by bank transfer.';
 }
+
+/**
+ * The total where phones see it (the bar at the foot, the summary at the top): with delivery once the city is known,
+ * else the books less any discount, with delivery to come.
+ */
+export const checkoutTotal = (quote: Pick<CheckoutQuote, 'totalPaisa' | 'delivery'>) =>
+  quote.delivery ? formatPKR(quote.totalPaisa) : `${formatPKR(quote.totalPaisa)} + delivery`;

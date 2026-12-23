@@ -75,8 +75,9 @@ export function couponFromForm(
   const candidate = {
     code: f.code,
     kind: f.kind,
-    percentOff: whole('percent'),
-    amountOffPaisa: rupees('amount', null),
+    // Only the value its type uses: the other field is hidden, and may hold anything.
+    percentOff: f.kind === 'PERCENT' ? whole('percent') : null,
+    amountOffPaisa: f.kind === 'FIXED' ? rupees('amount', null) : null,
     minOrderPaisa: rupees('minOrder', 0),
     categoryId: f.categoryId || null,
     startsOn: f.startsOn || null,

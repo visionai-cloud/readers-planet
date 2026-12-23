@@ -164,5 +164,8 @@ describe('couponInputSchema (the admin’s form)', () => {
     expect(issues({ kind: 'FIXED', percentOff: null })).toEqual([['amountOffPaisa', 'Enter the amount off']]);
     expect(issues({ startsOn: '2027-02-01' })).toEqual([['endsOn', 'End on or after the start']]);
     expect(issues({ endsOn: '2027-02-30' })[0]?.[0]).toBe('endsOn');
+    // Not a day at all: said on the field, never an error.
+    expect(issues({ endsOn: '2027-13-01' })).toEqual([['endsOn', 'Choose a real day']]);
+    expect(issues({ startsOn: '2027-00-10' })).toEqual([['startsOn', 'Choose a real day']]);
   });
 });

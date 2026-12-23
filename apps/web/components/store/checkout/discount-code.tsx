@@ -2,7 +2,7 @@
 
 import type { CheckoutQuote } from '@rp/shared/checkout';
 import { formatPKR } from '@rp/shared';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { forgetCode } from '@/lib/discount-code';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -52,8 +52,7 @@ export function DiscountCode({
     );
   }
 
-  const apply = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const apply = () => {
     if (!typed.trim()) return;
     setNotice(null);
     setCode(typed);
@@ -64,7 +63,8 @@ export function DiscountCode({
       <summary className="flex min-h-12 cursor-pointer items-center px-3.5 font-semibold">
         Have a discount code?
       </summary>
-      <form onSubmit={apply} noValidate className="flex gap-2 px-3.5 pb-3.5">
+      {/* Not a form: at checkout this sits inside the checkout's form, and Apply (or Enter) mustn't place the order. */}
+      <div className="flex gap-2 px-3.5 pb-3.5">
         <label htmlFor={id} className="sr-only">
           Discount code
         </label>
@@ -72,6 +72,11 @@ export function DiscountCode({
           id={id}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            apply();
+          }}
           placeholder="Code"
           autoComplete="off"
           autoCapitalize="characters"
@@ -81,11 +86,11 @@ export function DiscountCode({
           aria-describedby={notice ? `${id}-notice` : undefined}
           className="h-11 min-w-0 flex-1 rounded-lg border-[1.5px] border-input bg-surface px-3 text-base uppercase placeholder:normal-case aria-invalid:border-bad"
         />
-        {/* Sent before the page's script runs, the form would go as a plain GET with the code in the address. */}
-        <Button type="submit" variant="outline" disabled={!hydrated}>
+        {/* A press before the page's script runs would do nothing. */}
+        <Button type="button" variant="outline" disabled={!hydrated} onClick={apply}>
           Apply
         </Button>
-      </form>
+      </div>
       <p id={`${id}-notice`} role="alert" className="px-3.5 pb-3.5 text-sm font-semibold text-bad empty:hidden">
         {notice}
       </p>

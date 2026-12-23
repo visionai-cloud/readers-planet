@@ -16,7 +16,7 @@ import { isSavedAddress } from '@/lib/account';
 import { cartSavings } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
-import { codDetail, fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
+import { checkoutTotal, codDetail, fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { codeForOrder } from '@/lib/discount-code';
 import { useDiscountCode } from '@/lib/use-discount-code';
 import { deliveryDays } from '@/lib/delivery';
@@ -246,7 +246,10 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     focusFirstError();
   };
 
-  const submitDisabled = !hydrated || pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
+  // A code that covers the whole order: nothing to pay or collect, so no way to pay is asked for.
+  const nothingToPay = !!quote?.delivery && quote.totalPaisa === 0;
+  const submitDisabled =
+    !hydrated || pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable && !nothingToPay);
   // Why Place order waits, said beside it on phones (the full list is in the summary, far below).
   const waitReason = !pricing && quote && quote.problems.length > 0 ? quote.problems[0]! : null;
   // A city with no delivery: said at the City field too, where it was chosen.
@@ -265,9 +268,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
                 aria-hidden
                 className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180"
               />
-              <strong className="ml-auto text-[15px] tabular-nums">
-                {quote.delivery ? formatPKR(quote.totalPaisa) : `${formatPKR(quote.subtotalPaisa)} + delivery`}
-              </strong>
+              <strong className="ml-auto text-[15px] tabular-nums">{checkoutTotal(quote)}</strong>
             </summary>
             <ul className="flex flex-col gap-1.5 border-t border-line px-4 py-3 text-sm">
               {quote.lines.map((l) => (
@@ -279,6 +280,14 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
                   <span className="shrink-0 tabular-nums">{formatPKR(l.unitPricePaisa * l.quantity)}</span>
                 </li>
               ))}
+              {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (
+                <li className="flex justify-between gap-3">
+                  <span>Discount ({quote.code.code})</span>
+                  <span className="shrink-0 font-semibold text-ok tabular-nums">
+                    −{formatPKR(quote.code.discountPaisa)}
+                  </span>
+                </li>
+              )}
             </ul>
           </details>
         )}
@@ -402,7 +411,13 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
         </FormSection>
 
         <FormSection title="Payment" step={3} className={FLAT_ON_PHONES}>
-          <fieldset className="flex flex-col gap-3">
+          {nothingToPay && (
+            <p className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+              <strong>Nothing to pay:</strong> your code covers the whole order. We’ll call or WhatsApp you to confirm
+              it before we send it.
+            </p>
+          )}
+          <fieldset className={cn('flex flex-col gap-3', nothingToPay && 'hidden')}>
             <legend className="sr-only">Payment method</legend>
             <PaymentOption
               value="COD"
@@ -422,7 +437,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               />
             )}
           </fieldset>
-          {!codAvailable && !bankAvailable && (
+          {!codAvailable && !bankAvailable && !nothingToPay && (
             <p role="alert" className="text-sm font-semibold text-bad">
               {cityTakesCod
                 ? 'We can’t take payment for this number right now.'
@@ -454,16 +469,10 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
             </span>
           ) : (
             <span className="block text-[13px] text-ink-3">
-              {method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
+              {nothingToPay ? 'Nothing to pay' : method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
             </span>
           )}
-          <strong className="text-lg tabular-nums">
-            {quote
-              ? quote.delivery
-                ? formatPKR(quote.totalPaisa)
-                : `${formatPKR(quote.subtotalPaisa)} + delivery`
-              : '…'}
-          </strong>
+          <strong className="text-lg tabular-nums">{quote ? checkoutTotal(quote) : '…'}</strong>
         </p>
         <Button type="submit" disabled={submitDisabled} className="min-w-[150px]">
           {pending ? 'Placing…' : 'Place order'}
@@ -574,7 +583,6 @@ function Summary({
               </li>
             ))}
           </ul>
-          {codeBox}
           <p className="flex justify-between gap-4 border-t border-line pt-3">
             <span>Subtotal ({books === 1 ? '1 book' : `${books} books`})</span>
             <span className="tabular-nums">{formatPKR(quote.subtotalPaisa)}</span>
@@ -628,6 +636,8 @@ function Summary({
           )}
         </>
       )}
+      {/* Outside the prices: it stays while they reload, keeping what is typed and what it said. */}
+      {quote !== null && codeBox}
       {children}
     </aside>
   );

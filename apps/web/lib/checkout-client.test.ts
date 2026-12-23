@@ -1,6 +1,7 @@
 import type { CheckoutQuote } from '@rp/shared/checkout';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  checkoutTotal,
   codDetail,
   fetchPaymentMethods,
   fetchQuote,
@@ -196,5 +197,13 @@ describe('codDetail (under Cash on delivery at checkout)', () => {
     expect(codDetail({ available: false, cityTakesCod: true, city: 'Lahore' })).toBe(
       'Not available for this number: pay by bank transfer.',
     );
+  });
+});
+
+describe('checkoutTotal (the total on phones’ bar and summary)', () => {
+  const quote = (over: object) => ({ subtotalPaisa: 250_000, totalPaisa: 225_000, delivery: null, ...over });
+  it('takes the discount off before the city is known, and says delivery is to come', () => {
+    expect(checkoutTotal(quote({}))).toBe('Rs 2,250 + delivery');
+    expect(checkoutTotal(quote({ totalPaisa: 240_000, delivery: { feePaisa: 15_000 } }))).toBe('Rs 2,400');
   });
 });

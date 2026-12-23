@@ -74,6 +74,8 @@ export const couponDay = (at: Date) => DAY.format(at);
 
 /** The message for a code the shop doesn't have, or has switched off: the same, so codes can't be told apart. */
 export const UNKNOWN_CODE = 'That code isn’t valid. Check it and try again.';
+/** The code's uses for one phone number are used up. */
+export const USED_BY_NUMBER = 'This phone number has already used that code as many times as it can.';
 /** Too many codes the shop doesn't have, tried from one address. */
 export const TOO_MANY_CODES = 'Too many codes tried from here. Try again in an hour, or message us on WhatsApp.';
 
@@ -103,7 +105,7 @@ export function couponProblem(
       return `That code starts on ${couponDay(c.startsAt!)}.`;
   }
   if (c.perCustomerLimit != null && o.usedByCustomer != null && o.usedByCustomer >= c.perCustomerLimit) {
-    return 'This phone number has already used that code as many times as it can.';
+    return USED_BY_NUMBER;
   }
   if (o.subtotalPaisa < c.minOrderPaisa) {
     return `That code is for orders of ${formatPKR(c.minOrderPaisa)} or more: add ${formatPKR(c.minOrderPaisa - o.subtotalPaisa)} more.`;
@@ -127,7 +129,11 @@ export function couponOffer(c: Pick<CouponRules, 'kind' | 'percentOff' | 'amount
 const day = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a day')
-  .refine((v) => new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'Choose a real day');
+  .refine((v) => {
+    // `2027-13-01` is no date at all (toISOString would throw), `2027-02-30` rolls over to March.
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v);
+  }, 'Choose a real day');
 
 /** POST /api/v1/admin/coupons and PATCH /api/v1/admin/coupons/:id: a code as staff set it up. */
 export const couponInputSchema = z
@@ -180,6 +186,8 @@ export interface AdminCoupon {
   isActive: boolean;
   /** Orders placed with it that weren't cancelled. */
   used: number;
+  /** Any order was placed with it, cancelled ones too: it can't be removed or renamed then. */
+  hasOrders: boolean;
   status: CouponStatus;
   offer: string;
 }
