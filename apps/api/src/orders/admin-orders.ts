@@ -191,6 +191,7 @@ const IN_FULL = {
   shipments: { orderBy: { bookedAt: 'asc' } },
   payments: { orderBy: { createdAt: 'asc' } },
   events: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
+  coupon: { select: { code: true } },
 } satisfies Prisma.OrderInclude;
 type FullOrder = Prisma.OrderGetPayload<{ include: typeof IN_FULL }>;
 
@@ -251,6 +252,7 @@ function adminOrder(o: FullOrder, actors: Map<string, string>, history: AdminOrd
     subtotalPaisa: o.subtotalPaisa,
     shippingPaisa: o.shippingPaisa,
     discountPaisa: o.discountPaisa,
+    discountCode: o.coupon?.code ?? null,
     itemCount: o.items.reduce((n, i) => n + i.quantity, 0),
     status: o.status,
     fulfilmentStatus: o.fulfilmentStatus,

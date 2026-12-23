@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
 import { orderBlocked } from '@/lib/checkout-client';
 import { showToast } from '../toast';
+import { useDiscountCode } from '@/lib/use-discount-code';
+import { DiscountCode, DiscountLine, freeDeliveryCode } from './discount-code';
 import { SavedForLater } from './saved-for-later';
 import { useQuote } from './use-quote';
 
@@ -36,7 +38,8 @@ function focusWhenShown(selector: string, tries = 30) {
 /** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
 export function CartView() {
   const { cart, ready, update } = useCart();
-  const { quote: current, latest, retry, removed } = useQuote(cart, ready, update);
+  const { code, setCode } = useDiscountCode();
+  const { quote: current, latest, retry, removed } = useQuote(cart, ready, update, undefined, code);
   // While a change is re-priced, the last prices stay on screen (marked as updating), so the page doesn't jump and
   // the button just pressed keeps focus; quantities show the cart's own.
   const updating = current === undefined && latest != null;
@@ -205,6 +208,7 @@ export function CartView() {
         className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-6"
         aria-label="Order summary"
       >
+        <DiscountCode quote={current} code={code} setCode={setCode} />
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
           <dt>Subtotal ({books === 1 ? '1 book' : `${books} books`})</dt>
           <dd className="text-right font-semibold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
@@ -214,10 +218,13 @@ export function CartView() {
               <dd className="text-right font-semibold text-bad tabular-nums">{formatPKR(saved)}</dd>
             </>
           )}
+          <DiscountLine quote={quote} />
           <dt className="text-ink-2">Delivery</dt>
-          <dd className="text-right text-ink-3">Worked out at checkout</dd>
+          <dd className="text-right text-ink-3">
+            {freeDeliveryCode(quote) ? `Free with ${freeDeliveryCode(quote)}` : 'Worked out at checkout'}
+          </dd>
           <dt className="text-lg font-extrabold">Total</dt>
-          <dd className="text-right text-lg font-extrabold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
+          <dd className="text-right text-lg font-extrabold tabular-nums">{formatPKR(quote!.totalPaisa)}</dd>
         </dl>
         <p role="status" className="text-sm text-ink-3 empty:hidden">
           {updating ? 'Updating prices…' : ''}
@@ -234,7 +241,7 @@ export function CartView() {
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
         <p className="min-w-0 flex-1">
           <span className="block text-[13px] text-ink-3">Total</span>
-          <strong className="text-lg tabular-nums">{formatPKR(quote!.subtotalPaisa)}</strong>
+          <strong className="text-lg tabular-nums">{formatPKR(quote!.totalPaisa)}</strong>
         </p>
         {checkout}
       </div>

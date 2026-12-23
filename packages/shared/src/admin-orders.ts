@@ -261,6 +261,8 @@ export interface AdminOrder extends AdminOrderSummary {
   subtotalPaisa: number;
   shippingPaisa: number;
   discountPaisa: number;
+  /** The discount code used, if any. */
+  discountCode: string | null;
   /** Bank transfer: the time to pay by, after which the worker cancels the order. */
   payBy: string | null;
   confirmedAt: string | null;

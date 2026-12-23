@@ -169,6 +169,19 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   being printed), `awaitingStock` (orders not yet sent with a book to order in) and `newCustomers` (accounts opened
   today).
 
+### Discount codes (`/api/v1/admin`)
+
+`@rp/shared/coupons`. A code's uses are the orders placed with it that weren't cancelled (a cancelled or returned order
+gives its use back); a customer is a phone number. One code per order.
+
+- `GET /coupons`: `{ items }`, newest first: each code with what it gives (`offer`), its value, minimum order,
+  category (or the whole store), `startsOn` and `endsOn` (Pakistan's days: from the start of the first to the end of
+  the last), limits, `used`, and `status` (`active`, `scheduled`, `ended`, `used-up`, `disabled`).
+- `POST /coupons` (201) and `PATCH /coupons/:id` (`couponInputSchema`: code, kind `PERCENT` | `FIXED` |
+  `FREE_DELIVERY` with the value it needs, minimum order, category, days, limits, on or off). `409` with the field for
+  a code another has; `400` for a category that doesn't exist.
+- `DELETE /coupons/:id` (204): only a code no order has used (`409 COUPON_USED` otherwise: switch it off instead).
+
 ### Store content (`/api/v1/admin`)
 
 Schemas: `@rp/shared/content`. Nothing here shows in the store until it is set or published.
@@ -283,15 +296,23 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browser; the API prices it again each time.
 
-- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city? }` (1–30 editions, 1–10 of each) →
-  `{ lines, removed, subtotalPaisa, delivery, totalPaisa, problems, cities, freeOverPaisa }`. Editions the shop
+- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city?, code? }` (1–30 editions, 1–10 of each) →
+  `{ lines, removed, subtotalPaisa, delivery, code, totalPaisa, problems, cities, freeOverPaisa }`. A discount `code`
+  (any case and spacing) comes back as `{ code, kind, offer, discountPaisa, problem }`: what it takes off, or why it
+  doesn't apply (`problem`, nothing taken off; a code the shop doesn't have, or has switched off, reads the same, with
+  `kind` null and `offer` empty); `totalPaisa` is the subtotal and delivery less it. After 30 codes the shop doesn't
+  have from one client address in an hour, codes aren't checked from it until the hour is up. Editions the shop
   doesn't sell (removed or hidden) are listed in `removed` by id only, for the cart to drop. Each line carries today's
   price, availability, the most that can be ordered (`maxQuantity`, for books kept in stock) and its `problem`
   (`Out of stock`, `Only N left`, with a `problemCode`); lines with a problem are left out of the totals. Delivery is
   priced once `city` is given: by the city's zone (or the catch-all zone), first kilo plus each started kilo after it
-  (500 g for an edition with no weight), free from the zone's threshold. `problems` lists why the order can't be
-  placed as it is (lines; no delivery to the city; no cash on delivery there).
-- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
+  (500 g for an edition with no weight), free from the zone's threshold (on the books' prices, before any discount).
+  `problems` lists why the order can't be placed as it is (lines; no delivery to the city; no cash on delivery there);
+  a code that doesn't apply isn't one of them.
+- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, an optional discount `code` (saved with
+  the order: `couponId`, `discountPaisa`; refused with `409 CART_CHANGED` and the reason if it doesn't apply now, for
+  example used up, or already used by this phone number; its last use goes to one of two orders racing for it; counted
+  towards the same per-address limit on codes as the quote), `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
   has an active bank account; cash on delivery is refused where the city's zone doesn't allow it, which the quote shows
   as `delivery.codAllowed`, and for a phone number that must pay first (2 or more parcels returned, or staff's
   choice), `409 PREPAY_REQUIRED`, which suggests bank transfer while the shop takes it, and speaks of the parcels only

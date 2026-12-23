@@ -132,7 +132,14 @@ describe('the order request', () => {
       city: 'Lahore',
       landmark: null,
       note: null,
+      code: null,
     });
+  });
+
+  it('takes a discount code however it is typed (the API says if it applies)', () => {
+    expect(orderRequestSchema.parse({ ...valid, code: ' eid 2026 ' }).code).toBe('EID2026');
+    expect(quoteRequestSchema.parse({ items: valid.items, code: 'exam-20' }).code).toBe('EXAM-20');
+    expect(quoteRequestSchema.parse({ items: valid.items, code: '' }).code).toBeNull();
   });
 
   it('says what is wrong with a phone, an email, or a missing address', () => {

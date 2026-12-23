@@ -18,7 +18,8 @@
     "./telemetry": "./src/telemetry.ts",
     "./content": "./src/content.ts",
     "./print": "./src/print.ts",
-    "./account": "./src/account.ts"
+    "./account": "./src/account.ts",
+    "./coupons": "./src/coupons.ts"
   },
   "scripts": {
     "lint": "eslint .",

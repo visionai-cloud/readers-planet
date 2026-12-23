@@ -3,6 +3,7 @@ import {
   orderRequestSchema,
   quoteRequestSchema,
   trackRequestSchema,
+  type CheckoutQuote,
   type OrderRequest,
   type QuoteRequest,
   type TrackRequest,
@@ -10,6 +11,7 @@ import {
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { CategoryCache } from '../catalog/categories';
+import { TOO_MANY_CODES, UNKNOWN_CODE, USED_BY_NUMBER } from '@rp/shared/coupons';
 import { MAX_RECEIPT_BYTES, RECEIPT_MEDIA_TYPES, RECEIPT_TOO_LARGE } from '@rp/shared/payments';
 import { customerOrder, orderByLink, placeOrder, quoteCart, trackOrder } from '../checkout/checkout';
 import { activeBankAccounts, takeReceipt } from '../payments/payments';
@@ -38,19 +40,53 @@ export const checkoutRoutes: FastifyPluginAsync<{
     reply.header('cache-control', 'no-store');
   });
 
-  app.post('/checkout/quote', { schema: { body: quoteRequestSchema } }, async (request) => {
+  // Discount codes can be guessed: codes the shop doesn't have (or has switched off) are limited per client address,
+  // generously (mobile networks put many customers behind one), in the quote and in orders alike. A check is counted
+  // before it runs and given back when the code exists, so customers sharing an address don't use up each other's tries.
+  const CODE_WINDOW = 60 * 60 * 1000;
+  const CODE_TRIES = 30;
+  const codeKey = (request: FastifyRequest) => `code:ip:${addressKey(request.ip)}`;
+  const tooManyCodes = async (request: FastifyRequest) =>
+    (await countAttempt(db, codeKey(request), CODE_WINDOW)) > CODE_TRIES;
+  // Giving an attempt back is best done, never a reason to answer an error (an order may already be saved).
+  const giveCodeBack = (request: FastifyRequest) =>
+    giveBack(db, codeKey(request)).catch((error: unknown) =>
+      request.log.warn({ err: error }, 'code try not given back'),
+    );
+  // What a guess learns: these refusals stay counted.
+  const COUNTED = new Set([UNKNOWN_CODE, USED_BY_NUMBER]);
+
+  app.post('/checkout/quote', { schema: { body: quoteRequestSchema } }, async (request): Promise<CheckoutQuote> => {
     const { visible } = await categories.get();
-    return quoteCart(db, visible, request.body as QuoteRequest);
+    const req = request.body as QuoteRequest;
+    if (req.code && (await tooManyCodes(request))) {
+      const { couponId: _, ...quote } = await quoteCart(db, visible, { ...req, code: null });
+      return { ...quote, code: { code: req.code, kind: null, offer: '', discountPaisa: 0, problem: TOO_MANY_CODES } };
+    }
+    // The coupon's own id stays here.
+    const { couponId: _, ...quote } = await quoteCart(db, visible, req);
+    if (req.code && quote.code?.problem !== UNKNOWN_CODE) await giveCodeBack(request);
+    return quote;
   });
 
   app.post('/orders', { schema: { body: orderRequestSchema } }, async (request, reply) => {
     const { visible } = await categories.get();
-    const { created, order } = await placeOrder(db, visible, request.body as OrderRequest, {
-      clientIp: addressKey(request.ip),
-      secret,
-      userId: (await customer?.(request, reply))?.id ?? null,
-    });
-    return reply.status(created ? 201 : 200).send(order);
+    const req = request.body as OrderRequest;
+    // A checkout sent again gets its order back (placeOrder), whatever was tried from its address since.
+    const counted = !!req.code && !(await db.order.count({ where: { checkoutId: req.checkoutId } }));
+    if (counted && (await tooManyCodes(request))) throw new ApiProblem(429, 'TOO_MANY_ATTEMPTS', TOO_MANY_CODES);
+    try {
+      const { created, order } = await placeOrder(db, visible, req, {
+        clientIp: addressKey(request.ip),
+        secret,
+        userId: (await customer?.(request, reply))?.id ?? null,
+      });
+      if (counted) await giveCodeBack(request);
+      return reply.status(created ? 201 : 200).send(order);
+    } catch (error) {
+      if (counted && !(error instanceof ApiProblem && COUNTED.has(error.message))) await giveCodeBack(request);
+      throw error;
+    }
   });
 
   // Order numbers run in sequence, so with a customer's phone their orders could be found by trying numbers. Misses are

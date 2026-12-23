@@ -1,6 +1,7 @@
 import type { CheckoutQuote } from '@rp/shared/checkout';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  checkoutTotal,
   codDetail,
   fetchPaymentMethods,
   fetchQuote,
@@ -17,13 +18,19 @@ const items = [{ editionId: '0190f1e6-7b5c-7cc0-8000-00000000000a', quantity: 1 
 describe('fetchQuote', () => {
   it('asks the API for today’s prices (and delivery for a city), or gives null when it can’t', async () => {
     const fetchImpl = vi.fn(async () => json(200, { lines: [] }));
-    await expect(fetchQuote(items, 'Lahore', fetchImpl)).resolves.toEqual({ lines: [] });
+    await expect(fetchQuote(items, 'Lahore', null, fetchImpl)).resolves.toEqual({ lines: [] });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/v1/checkout/quote');
     expect(JSON.parse(String(init.body))).toEqual({ items, city: 'Lahore' });
-    await expect(fetchQuote(items, undefined, async () => json(500, {}))).resolves.toBeNull();
+    // With a discount code.
+    await fetchQuote(items, undefined, 'SAVE10', fetchImpl);
+    expect(JSON.parse(String((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toEqual({
+      items,
+      code: 'SAVE10',
+    });
+    await expect(fetchQuote(items, undefined, null, async () => json(500, {}))).resolves.toBeNull();
     await expect(
-      fetchQuote(items, undefined, async () => {
+      fetchQuote(items, undefined, null, async () => {
         throw new TypeError('offline');
       }),
     ).resolves.toBeNull();
@@ -190,5 +197,13 @@ describe('codDetail (under Cash on delivery at checkout)', () => {
     expect(codDetail({ available: false, cityTakesCod: true, city: 'Lahore' })).toBe(
       'Not available for this number: pay by bank transfer.',
     );
+  });
+});
+
+describe('checkoutTotal (the total on phones’ bar and summary)', () => {
+  const quote = (over: object) => ({ subtotalPaisa: 250_000, totalPaisa: 225_000, delivery: null, ...over });
+  it('takes the discount off before the city is known, and says delivery is to come', () => {
+    expect(checkoutTotal(quote({}))).toBe('Rs 2,250 + delivery');
+    expect(checkoutTotal(quote({ totalPaisa: 240_000, delivery: { feePaisa: 15_000 } }))).toBe('Rs 2,400');
   });
 });

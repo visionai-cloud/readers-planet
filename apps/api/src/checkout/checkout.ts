@@ -26,11 +26,13 @@ import {
   type PlacedOrder,
   type QuoteDelivery,
   type QuoteLine,
+  type QuoteCode,
   type QuoteRequest,
 } from '@rp/shared/checkout';
 import { editionLabel } from '@rp/shared/edition';
 import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
+import { applyCoupon, lockCoupon, usedByNumber } from '../orders/coupons';
 import { activeBankAccounts } from '../payments/payments';
 import type { VisibleCategory } from '../catalog/categories';
 
@@ -53,10 +55,17 @@ async function zones(db: Db) {
 
 /**
  * The cart as it can be ordered now. Each line says why it can't be (no longer sold, out of stock, too many) and is
- * then left out of the totals. Delivery is priced by weight once the city is known.
+ * then left out of the totals. Delivery is priced by weight once the city is known (free from the zone's threshold on
+ * the books' prices, before any discount). A discount code says what it takes off, or why it doesn't apply (its uses
+ * per customer are checked when the order is placed).
  */
-export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRequest): Promise<CheckoutQuote> {
+export async function quoteCart(
+  db: Db,
+  visible: VisibleCategory[],
+  req: QuoteRequest,
+): Promise<CheckoutQuote & { couponId: string | null }> {
   const visibleIds = new Set(visible.map((c) => c.id));
+  const pathOf = new Map(visible.map((c) => [c.id, c.path]));
   const [editions, allZones] = await Promise.all([
     db.edition.findMany({
       where: { id: { in: req.items.map((i) => i.editionId) } },
@@ -85,6 +94,8 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
   let grams = 0;
   let lineProblem = false;
   const lines: QuoteLine[] = [];
+  // The books that can be ordered, for a discount code limited to a category.
+  const orderable: { linePaisa: number; categoryPaths: string[] }[] = [];
   const removed: string[] = [];
   for (const item of req.items) {
     const e = byId.get(item.editionId);
@@ -110,6 +121,10 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
     else {
       subtotal += price.pricePaisa * item.quantity;
       grams += (e.weightGrams ?? DEFAULT_BOOK_WEIGHT_GRAMS) * item.quantity;
+      orderable.push({
+        linePaisa: price.pricePaisa * item.quantity,
+        categoryPaths: e.work.categories.flatMap((c) => pathOf.get(c.categoryId) ?? []),
+      });
     }
     lines.push({
       editionId: e.id,
@@ -147,12 +162,18 @@ export async function quoteCart(db: Db, visible: VisibleCategory[], req: QuoteRe
     };
   }
   const thresholds = allZones.flatMap((z) => (z.freeOverPaisa == null ? [] : [z.freeOverPaisa]));
+  const applied = req.code
+    ? await applyCoupon(db, req.code, { lines: orderable, deliveryPaisa: delivery?.feePaisa ?? null })
+    : null;
+  const { couponId = null, ...code } = applied ?? {};
   return {
     lines,
     removed,
     subtotalPaisa: subtotal,
     delivery,
-    totalPaisa: subtotal + (delivery?.feePaisa ?? 0),
+    code: applied && (code as QuoteCode),
+    couponId,
+    totalPaisa: subtotal + (delivery?.feePaisa ?? 0) - (applied?.discountPaisa ?? 0),
     problems,
     cities: [...new Set(allZones.flatMap((z) => z.cities))],
     freeOverPaisa: zone ? zone.freeOverPaisa : thresholds.length ? Math.min(...thresholds) : null,
@@ -225,11 +246,19 @@ export async function placeOrder(
           );
         }
 
-        const quote = await quoteCart(tx, visible, { items: req.items, city: req.city });
+        // The code is held until the order is saved: two orders can't both take its last use.
+        if (req.code) await lockCoupon(tx, req.code);
+        const quote = await quoteCart(tx, visible, { items: req.items, city: req.city, code: req.code });
         if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
+        // A code that doesn't apply now (used up, ended): said, not dropped quietly.
+        if (quote.code?.problem) throw new ApiProblem(409, 'CART_CHANGED', quote.code.problem);
+        // A code that makes the order free leaves nothing to pay or collect: there is no payment to wait for, and the
+        // order goes through as cash on delivery with nothing to collect, wherever it goes.
+        const free = quote.totalPaisa === 0;
+        const paymentMethod = free ? 'COD' : req.paymentMethod;
         // Asked only when the order depends on it.
         const bankTransfer = async () => (await tx.bankAccount.count({ where: { isActive: true } })) > 0;
-        if (req.paymentMethod === 'COD' && !quote.delivery!.codAllowed) {
+        if (paymentMethod === 'COD' && !free && !quote.delivery!.codAllowed) {
           throw new ApiProblem(
             409,
             'CART_CHANGED',
@@ -237,7 +266,7 @@ export async function placeOrder(
               ((await bankTransfer()) ? ' Pay by bank transfer instead.' : ''),
           );
         }
-        if (req.paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
+        if (paymentMethod === 'BANK_TRANSFER' && !(await bankTransfer())) {
           throw new ApiProblem(409, 'CART_CHANGED', 'Bank transfer isn’t available right now.');
         }
         if (req.expectedTotalPaisa != null && req.expectedTotalPaisa !== quote.totalPaisa) {
@@ -247,10 +276,14 @@ export async function placeOrder(
             `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
           );
         }
-        // Parcels to this number came back (refused at the door, not home), or staff put it on prepay: it pays first.
-        // Per number, as staff see customers (admin/customers.html), whoever is signed in. Asked last, once nothing else
-        // stops the order: a request made to fail on purpose (a wrong total) mustn't tell anyone whose parcels came back.
-        if (req.paymentMethod === 'COD') {
+        // This number has used the code as many times as it may. Asked once nothing above stops the order: a request
+        // made to fail on purpose (a wrong total) mustn't tell anyone whether a number used a code.
+        const usedUp = quote.couponId && (await usedByNumber(tx, quote.couponId, req.phone));
+        if (usedUp) throw new ApiProblem(409, 'CART_CHANGED', usedUp);
+        // Parcels to this number came back (refused at the door, not home), or staff put it on prepay: it pays first
+        // (a free order has nothing to pay). Per number, as staff see customers (admin/customers.html), whoever is
+        // signed in. Asked last, for the same reason: a failing request mustn't tell anyone whose parcels came back.
+        if (paymentMethod === 'COD' && !free) {
           const [refused, choice] = await Promise.all([
             tx.order.count({ where: { phone: req.phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }),
             tx.prepayRule.findUnique({
@@ -301,10 +334,12 @@ export async function placeOrder(
             shipLine1: req.line1,
             shipLandmark: req.landmark,
             customerNote: req.note,
-            paymentMethod: req.paymentMethod,
-            payBy: req.paymentMethod === 'BANK_TRANSFER' ? payDeadline(new Date()) : null,
+            paymentMethod,
+            payBy: paymentMethod === 'BANK_TRANSFER' ? payDeadline(new Date()) : null,
             subtotalPaisa: quote.subtotalPaisa,
             shippingPaisa: quote.delivery!.feePaisa,
+            discountPaisa: quote.code?.discountPaisa ?? 0,
+            couponId: quote.couponId,
             totalPaisa: quote.totalPaisa,
             items: {
               create: quote.lines.map((l) => ({
@@ -321,7 +356,9 @@ export async function placeOrder(
             events: {
               create: {
                 type: 'placed',
-                message: `Order placed: ${req.paymentMethod === 'COD' ? 'cash on delivery' : 'bank transfer'}`,
+                message:
+                  `Order placed: ${free ? 'nothing to pay' : paymentMethod === 'COD' ? 'cash on delivery' : 'bank transfer'}` +
+                  (quote.code ? ` · ${quote.code.code}, ${formatPKR(quote.code.discountPaisa)} off` : ''),
               },
             },
           },
@@ -422,6 +459,7 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
       items: { orderBy: { id: 'asc' } },
       ...progressInclude,
       payments: { where: { receiptPath: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
+      coupon: { select: { code: true } },
     },
   });
   // The receipt waiting or accepted (at most one), else the newest rejected or replaced one. Not by time alone: a
@@ -456,6 +494,7 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
     subtotalPaisa: order.subtotalPaisa,
     shippingPaisa: order.shippingPaisa,
     discountPaisa: order.discountPaisa,
+    discountCode: order.coupon?.code ?? null,
     totalPaisa: order.totalPaisa,
     progress: progressOf(order),
   };
