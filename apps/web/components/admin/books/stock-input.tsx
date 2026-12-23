@@ -3,7 +3,7 @@
 import { CheckIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type KeyboardEvent } from 'react';
-import { parseStock } from '@/lib/admin-books';
+import { parseStock, stockFromServer } from '@/lib/admin-books';
 import { adminApi } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
 
@@ -20,17 +20,16 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
-  // A new count from the server (after any save on the page) replaces what is shown, unless this field already has it:
-  // the count it saved, or heard from a refused save. The refresh after a save brings that count back, and mustn't
-  // reset a number typed since.
+  // A count from the server replaces what is shown, unless it's the one this field already has coming back
+  // (stockFromServer): the refresh after a save mustn't reset a number typed since.
   const [shown, setShown] = useState(stockQty);
   const [known, setKnown] = useState<number | null>(null);
   if (stockQty !== shown) {
-    setShown(stockQty);
-    if (stockQty !== known) {
-      setWas(stockQty);
-      setValue(String(stockQty));
-    }
+    const next = stockFromServer({ shown, known, was, value }, stockQty);
+    setShown(next.shown);
+    setKnown(next.known);
+    setWas(next.was);
+    setValue(next.value);
   }
 
   const save = async () => {

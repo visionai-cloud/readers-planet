@@ -17,6 +17,7 @@ import {
   languageOptions,
   parseBooksQuery,
   parseStock,
+  stockFromServer,
   workFromForm,
   workToForm,
 } from './admin-books';
@@ -114,6 +115,36 @@ describe('editionBadge', () => {
       tone: 'neutral',
     });
     expect(editionBadge(edition({ stockQty: 9, isActive: false }))).toEqual({ label: 'Hidden', tone: 'neutral' });
+  });
+});
+
+describe('stockFromServer (the stock field, when the list brings a count)', () => {
+  const field = { shown: 2, known: null, was: 2, value: '2' };
+
+  it('takes a count changed elsewhere, putting it in the box', () => {
+    expect(stockFromServer(field, 5)).toEqual({ shown: 5, known: null, was: 5, value: '5' });
+    expect(stockFromServer(field, 2)).toBe(field);
+  });
+
+  it('keeps a number typed since its own save when the refresh brings that save back, once', () => {
+    // Saved 6, then typed 3 before the refresh came in.
+    const typed = { shown: 2, known: 6, was: 6, value: '3' };
+    expect(stockFromServer(typed, 6)).toEqual({ shown: 6, known: null, was: 6, value: '3' });
+  });
+
+  it('ends on the count the server has when a stale refresh lands before the current one', () => {
+    // Saved 4, then 2; the refresh after the first save read 4 and lands after the second save.
+    const afterTwo = { shown: 2, known: 2, was: 2, value: '2' };
+    const stale = stockFromServer({ ...afterTwo, shown: 2 }, 4);
+    expect(stale).toEqual({ shown: 4, known: null, was: 4, value: '4' });
+    expect(stockFromServer(stale, 2)).toEqual({ shown: 2, known: null, was: 2, value: '2' });
+  });
+
+  it('takes a count that goes back to one this field once saved', () => {
+    // Saved 6 (its refresh came in), an order took a copy (5), then it was cancelled (6 again).
+    const saved = stockFromServer({ shown: 2, known: 6, was: 6, value: '6' }, 6);
+    const five = stockFromServer(saved, 5);
+    expect(stockFromServer(five, 6)).toEqual({ shown: 6, known: null, was: 6, value: '6' });
   });
 });
 
