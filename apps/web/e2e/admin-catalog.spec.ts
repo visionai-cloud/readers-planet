@@ -84,7 +84,8 @@ test('an author gets a photo and a line under their name, from the list of peopl
 
   await page.getByLabel('Under their name (optional)').fill('Novelist');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toHaveText('Saved.');
+  // The details' own message ("Photo saved." is the photo's, above).
+  await expect(page.getByRole('status').filter({ hasText: /^Saved\.$/ })).toBeVisible();
   // Their page has both (the page itself is cached for a minute after the test above opened it).
   const profile = await (await page.request.get(`/api/v1/contributors/${writer}-new`)).json();
   expect(profile).toMatchObject({ tagline: 'Novelist', photoPath: expect.stringMatching(/^authors\//) });
