@@ -83,6 +83,18 @@ describe('catalog rules', () => {
   });
 });
 
+describe('prepay rules', () => {
+  it('keep a Pakistani mobile in E.164 and a count of parcels', async () => {
+    const rule = (data: object) =>
+      db.prepayRule.create({
+        data: { phone: '+923001234567', prepayOnly: true, refusedWhenSet: 0, setAt: new Date(), ...data },
+      });
+    await expect(rule({ phone: '03001234567' })).rejects.toThrow();
+    await expect(rule({ refusedWhenSet: -1 })).rejects.toThrow();
+    await expect(rule({})).resolves.toMatchObject({ phone: '+923001234567', setByUserId: null });
+  });
+});
+
 describe('order rules', () => {
   it('numbers orders from 10001', async () => {
     const order = await db.order.create({ data: orderData() });

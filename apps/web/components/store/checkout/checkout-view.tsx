@@ -16,7 +16,7 @@ import { isSavedAddress } from '@/lib/account';
 import { cartSavings } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
-import { fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
+import { codDetail, fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
 import { deliveryDays } from '@/lib/delivery';
 import { signInHref } from '@/lib/routes';
 import type { SiteLink } from '@/lib/site-links';
@@ -403,13 +403,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               disabled={!codAvailable}
               onChange={setChosen}
               title="Cash on delivery"
-              detail={
-                codAvailable
-                  ? 'Pay the rider when your books arrive.'
-                  : !cityTakesCod
-                    ? `Not available in ${quote?.delivery?.city} yet: pay by bank transfer.`
-                    : 'Not available for this number, as earlier parcels to it came back to us: pay by bank transfer.'
-              }
+              detail={codDetail({ available: codAvailable, cityTakesCod, city: quote?.delivery?.city })}
             />
             {bankAvailable && (
               <PaymentOption

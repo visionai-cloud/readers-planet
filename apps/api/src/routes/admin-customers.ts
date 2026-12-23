@@ -1,9 +1,17 @@
 import type { PrismaClient } from '@rp/db';
-import { adminCustomersQuerySchema, type AdminCustomersQuery } from '@rp/shared/admin-customers';
+import {
+  adminCustomersQuerySchema,
+  prepaySchema,
+  type AdminCustomersQuery,
+  type PrepayInput,
+} from '@rp/shared/admin-customers';
 import type { FastifyPluginAsync } from 'fastify';
-import { exportCustomers, listCustomers } from '../orders/customers';
+import { exportCustomers, listCustomers, setPrepay } from '../orders/customers';
 
-/** Staff's customers list, under /api/v1/admin (the staff guard runs first: routes/admin.ts). */
+/**
+ * Staff's customers list, and putting a number on prepay or lifting it, under /api/v1/admin (the staff guard runs
+ * first: routes/admin.ts).
+ */
 export const adminCustomerRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
   app.get('/customers', { schema: { querystring: adminCustomersQuerySchema } }, async (request) =>
     listCustomers(db, request.query as AdminCustomersQuery),
@@ -16,5 +24,9 @@ export const adminCustomerRoutes: FastifyPluginAsync<{ db: PrismaClient }> = asy
       .header('content-disposition', `attachment; filename="customers-${day}.csv"`)
       .header('cache-control', 'no-store')
       .send(await exportCustomers(db, request.query as AdminCustomersQuery));
+  });
+
+  app.put('/customers/prepay', { schema: { body: prepaySchema } }, async (request) => {
+    return setPrepay(db, request.body as PrepayInput, request.staff!.id);
   });
 };

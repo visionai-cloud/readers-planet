@@ -468,6 +468,29 @@ describe('cash on delivery after parcels came back', () => {
     ).toMatchObject({ error: { code: 'PREPAY_REQUIRED' } });
   });
 
+  it('follows staff: a number they put on prepay pays first, a lifted one pays on delivery until another parcel comes back', async () => {
+    await db.prepayRule.create({
+      data: { phone: '+923007654321', prepayOnly: true, refusedWhenSet: 0, setAt: new Date() },
+    });
+    expect((await order([{ editionId: stocked.id, quantity: 1 }], { phone: '0300 7654321' })).json()).toMatchObject({
+      error: {
+        code: 'PREPAY_REQUIRED',
+        // No parcels came back: nothing is said about them.
+        message: 'Cash on delivery isn’t available for this number. Message us on WhatsApp and we’ll help.',
+      },
+    });
+
+    await returnedParcels(2, '0300 1234567');
+    await db.prepayRule.create({
+      data: { phone: '+923001234567', prepayOnly: false, refusedWhenSet: 2, setAt: new Date() },
+    });
+    expect((await order([{ editionId: stocked.id, quantity: 1 }])).statusCode).toBe(201);
+    await returnedParcels(1, '0300 1234567');
+    expect((await order([{ editionId: stocked.id, quantity: 1 }])).json()).toMatchObject({
+      error: { code: 'PREPAY_REQUIRED' },
+    });
+  });
+
   it('counts parcels that came back, not orders cancelled before they shipped', async () => {
     for (let i = 0; i < 2; i++) {
       const placed = (await order([{ editionId: onOrder.id, quantity: 1 }])).json() as PlacedOrder;

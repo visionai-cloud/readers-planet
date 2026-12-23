@@ -121,16 +121,21 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `GET /customers?q=&city=&refused=1&account=yes|no&sort=recent|orders|spent&page=` (`@rp/shared/admin-customers`):
   every phone number that has ordered, 50 a page: the name, city and email from its latest order, whether any order
   was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled` (not counting
-  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt` and `lastOrderAt`. `q` finds orders as the orders
-  list does and shows their customers whole. `summary` (`{ customers, withAccount, refused, prepayOnly }`) is over
-  everyone, whatever the filters; `prepayOnly` counts the numbers with 2 or more refused parcels (`mustPayFirst`),
-  which checkout no longer takes cash on delivery from.
+  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt`, `lastOrderAt`, and `prepay`: `{ on, staff }`,
+  whether the number must pay first (`prepayRequired`: 2 or more refused parcels, or staff's choice) and staff's choice
+  while it holds (`{ choice: on|lifted, by, at }`, or null when the 2-refusal rule decides). `q` finds orders as the
+  orders list does and shows their customers whole. `summary` (`{ customers, withAccount, refused, prepayOnly }`) is
+  over everyone, whatever the filters; `prepayOnly` counts the numbers that must pay first.
+- `PUT /customers/prepay` (`{ phone, prepayOnly }`, any way the mobile is written): staff put a number on prepay, or
+  lift it. A lift covers the refusals the number has now: another parcel coming back puts it on prepay again. A choice
+  the 2-refusal rule would make anyway drops staff's. Answers `{ phone, prepay }`.
 - `GET /customers/export` (the same filters): the list as CSV, every page of it (up to 20,000), Pakistan's days, spend
-  in rupees; downloaded as `customers-<date>.csv`.
+  in rupees, and whether each must pay first; downloaded as `customers-<date>.csv`.
 - `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
-  cancelled }`; refused is returned to origin, and not counted as cancelled too).
+  cancelled, prepay }`; refused is returned to origin, and not counted as cancelled too; `prepay`: the number must pay
+  first). The COD queue's `queue.history` carries `prepay` too.
 - `POST /orders/:id/call` (`{ outcome: no-answer|call-back|wrong-number, note? }`): a confirmation call that didn't
   settle a COD order, on its timeline (`type: call`, with who called); confirmed and cancelled are the steps below.
   Only while the order waits to be confirmed (`409 ORDER_CHANGED` otherwise, and for orders paid ahead).
@@ -288,8 +293,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   placed as it is (lines; no delivery to the city; no cash on delivery there).
 - `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
   has an active bank account; cash on delivery is refused where the city's zone doesn't allow it, which the quote shows
-  as `delivery.codAllowed`, and for a phone number with 2 or more parcels returned, `409 PREPAY_REQUIRED`, which
-  suggests bank transfer while the shop takes it; the number is checked as sent and only once nothing else stops the
+  as `delivery.codAllowed`, and for a phone number that must pay first (2 or more parcels returned, or staff's
+  choice), `409 PREPAY_REQUIRED`, which suggests bank transfer while the shop takes it, and speaks of the parcels only
+  when they are why; the number is checked as sent and only once nothing else stops the
   order, so neither the quote nor a request made to fail can be asked whose parcels came back), and a
   `checkoutId` made once per checkout page). Priced and checked again in one transaction; stock is held at once (all
   copies of a book kept in stock, or what there is of one ordered in). `201 { number, token }`; the same `checkoutId`

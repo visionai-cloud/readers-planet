@@ -1,5 +1,11 @@
 import { formatPakistaniMobile } from '@rp/shared';
-import { adminCustomersQuerySchema, type AdminCustomer, type AdminCustomersQuery } from '@rp/shared/admin-customers';
+import {
+  adminCustomersQuerySchema,
+  type AdminCustomer,
+  type AdminCustomersQuery,
+  type CustomerPrepay,
+} from '@rp/shared/admin-customers';
+import { PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
 import { ordersHref } from './admin-orders';
 import type { SearchParams } from './listing';
 
@@ -83,3 +89,23 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
 });
 /** `2 Dec 2026`, Pakistan's day. */
 export const customerDay = (iso: string) => DAY.format(new Date(iso));
+
+/** The line under a customer's Prepay only switch: why the number must pay first (or needn't), and who chose. */
+export function prepayNote(prepay: CustomerPrepay): string {
+  const rule = `Set by itself after ${PREPAY_AFTER_REFUSALS} refused parcels.`;
+  const s = prepay.staff;
+  if (s?.choice === 'lifted') {
+    return `Lifted by ${s.by ?? 'staff'} on ${customerDay(s.at)}: pays on delivery again until another parcel comes back.`;
+  }
+  if (s) return `Set by ${s.by ?? 'staff'} on ${customerDay(s.at)}. Checkout offers bank transfer only.`;
+  return prepay.on ? `${rule} Checkout offers bank transfer only.` : `Pays on delivery or by bank transfer. ${rule}`;
+}
+
+/** What the Prepay only switch shows: a save's answer (`local`) until the list brings the customer back (`seen`). */
+export interface PrepayView {
+  local: CustomerPrepay | null;
+  seen: CustomerPrepay;
+}
+/** The view when the list gives the customer's prepay state: new data from the list replaces a save's answer, whatever it says. */
+export const prepayView = (v: PrepayView, fromList: CustomerPrepay): PrepayView =>
+  fromList === v.seen ? v : { local: null, seen: fromList };

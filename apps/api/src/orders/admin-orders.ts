@@ -12,7 +12,7 @@ import {
   type AdminZone,
   type ZoneInput,
 } from '@rp/shared/admin-orders';
-import { cityKey, orderLabel } from '@rp/shared/checkout';
+import { cityKey, orderLabel, prepayRequired, type StaffPrepayChoice } from '@rp/shared/checkout';
 import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
 import { toCsv } from './csv';
@@ -196,12 +196,13 @@ type FullOrder = Prisma.OrderGetPayload<{ include: typeof IN_FULL }>;
 
 /**
  * Orders in full, however many: who did each step, and each customer's other orders by the same number (design:
- * order-detail.html: staff weigh a COD order by them), in two queries for them all.
+ * order-detail.html: staff weigh a COD order by them), with staff's prepay choices, in three queries for them all.
  */
 async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder[]> {
   if (orders.length === 0) return [];
   const actorIds = [...new Set(orders.flatMap((o) => o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : []))))];
-  const [users, phones] = await Promise.all([
+  const numbers = [...new Set(orders.map((o) => o.phone))];
+  const [users, phones, choices] = await Promise.all([
     db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
     db.$queryRaw<{ phone: string; orders: number; delivered: number; refused: number; cancelled: number }[]>`
       SELECT phone, count(*)::int AS orders,
@@ -209,7 +210,8 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
         -- A parcel that came back closes its order too: counted as refused, not cancelled.
         count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled
-      FROM "Order" WHERE phone = ANY(${[...new Set(orders.map((o) => o.phone))]}::text[]) GROUP BY phone`,
+      FROM "Order" WHERE phone = ANY(${numbers}::text[]) GROUP BY phone`,
+    prepayChoices(db, numbers),
   ]);
   const actors = new Map(users.map((u) => [u.id, u.name]));
   const byPhone = new Map(phones.map((p) => [p.phone, p]));
@@ -221,6 +223,8 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
       delivered: p.delivered - (o.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
       refused: p.refused - (o.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
       cancelled: p.cancelled - (o.status === 'CANCELLED' && o.fulfilmentStatus !== 'RETURNED_TO_ORIGIN' ? 1 : 0),
+      // From all the number's refusals, this order's too.
+      prepay: prepayRequired(p.refused, choices.get(o.phone) ?? null),
     };
     return adminOrder(o, actors, history);
   });
@@ -575,13 +579,23 @@ export async function recordCall(db: PrismaClient, id: string, staffId: string, 
   });
 }
 
+/** Staff's prepay choices for these numbers, by number. */
+async function prepayChoices(db: PrismaClient, phones: string[]): Promise<Map<string, StaffPrepayChoice>> {
+  const rules = await db.prepayRule.findMany({
+    where: { phone: { in: phones } },
+    select: { phone: true, prepayOnly: true, refusedWhenSet: true },
+  });
+  return new Map(rules.map(({ phone, ...choice }) => [phone, choice]));
+}
+
 /** The lists' queue details for a page of orders: calls made, the last one, the customer's other orders. */
 async function queueOf(
   db: PrismaClient,
   rows: { id: string; phone: string; status: string; fulfilmentStatus: string }[],
 ): Promise<Map<string, NonNullable<AdminOrderSummary['queue']>>> {
   if (rows.length === 0) return new Map();
-  const [calls, phones] = await Promise.all([
+  const numbers = [...new Set(rows.map((r) => r.phone))];
+  const [calls, phones, choices] = await Promise.all([
     db.$queryRaw<{ orderId: string; calls: number; outcome: CallOutcome; at: Date }[]>`
       SELECT DISTINCT ON ("orderId") "orderId", count(*) OVER (PARTITION BY "orderId")::int AS calls,
         data->>'outcome' AS outcome, "createdAt" AS at
@@ -591,7 +605,8 @@ async function queueOf(
       SELECT phone, count(*)::int AS orders,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
         count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused
-      FROM "Order" WHERE phone = ANY(${[...new Set(rows.map((r) => r.phone))]}::text[]) GROUP BY phone`,
+      FROM "Order" WHERE phone = ANY(${numbers}::text[]) GROUP BY phone`,
+    prepayChoices(db, numbers),
   ]);
   const callOf = new Map(calls.map((c) => [c.orderId, c]));
   const byPhone = new Map(phones.map((p) => [p.phone, p]));
@@ -604,6 +619,7 @@ async function queueOf(
         orders: p.orders - 1,
         delivered: p.delivered - (r.fulfilmentStatus === 'DELIVERED' ? 1 : 0),
         refused: p.refused - (r.fulfilmentStatus === 'RETURNED_TO_ORIGIN' ? 1 : 0),
+        prepay: prepayRequired(p.refused, choices.get(r.phone) ?? null),
       };
       return [
         r.id,

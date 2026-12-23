@@ -198,8 +198,9 @@ enter it, and never makes it up.
     guest, latest order; search, city, refused and account filters, three orders, Export CSV; the chosen customer's
     details beside the list, with WhatsApp and View orders. "Prepay only" (chosen 2026-12-22): a number with 2 or more
     refused parcels can't pay on delivery; checkout says so and switches to bank transfer, and the list, the panel, the
-    COD queue and the order page mark it. Staff record a refusal with "The parcel came back" on a shipped order. Not
-    built: a staff switch to set or lift prepay-only by hand (the design's checkbox), WhatsApp opt-in (we send no
+    COD queue and the order page mark it. Staff record a refusal with "The parcel came back" on a shipped order. The
+    design's checkbox in the customer's panel sets it by hand (2026-12-23): staff put any number on prepay, or lift it
+    until another parcel comes back; the line under it says who and when. Not built: WhatsApp opt-in (we send no
     messages yet), notes on a customer, and "Print customers".
   - Print jobs: a board of the jobs being worked, one column per stage we have (to check, waiting for a new file,
     awaiting payment, printing, with the courier), oldest first; cards with files to check marked; delivered and

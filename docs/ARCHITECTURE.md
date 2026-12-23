@@ -119,8 +119,8 @@ covered by `packages/db/test/`.
     `Publisher`; `Series` with `SeriesWork` reading order.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
-- **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164; `requiresPrepayment` is unused: the
-  prepay rule below is per phone number), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
+- **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164), `PrepayRule` (staff's prepay choice for one
+  phone number, over the 2-refusal rule below), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
   while signed in has the customer's `userId` and shows in their account; guests still track by number and phone.
 - **Sign-in (Better Auth):** `Session`, `Account` (the scrypt password hash), `Verification`, `TwoFactor` (the
   authenticator secret and backup codes, encrypted) and `RateLimit`. Staff accounts are created with
@@ -156,7 +156,9 @@ An order has three independent statuses:
 - Stock is held when the order is created.
 - A parcel the courier brings back (refused at the door, not home) is marked returned by staff: the order is
   `CANCELLED` with fulfilment `RETURNED_TO_ORIGIN`, and its copies go back on the shelf. A phone number with 2 or more
-  returned parcels must pay first: checkout refuses cash on delivery for it (`mustPayFirst`, `409 PREPAY_REQUIRED`).
+  returned parcels must pay first: checkout refuses cash on delivery for it (`409 PREPAY_REQUIRED`). Staff can put any
+  number on prepay, or lift it; a lift covers the refusals seen then, and another parcel coming back puts the number on
+  prepay again (`PrepayRule`, `prepayRequired`).
 - Cancelling an order puts back the copies it took from the shelf (`OrderItem.stockTaken`), once.
 - A bank-transfer order must be paid within 48 hours (`Order.payBy`; a rejected receipt gives 48 hours from the
   rejection). The worker (pg-boss, every 5 minutes) cancels orders still `UNPAID` after that and puts their stock back.

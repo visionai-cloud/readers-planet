@@ -150,3 +150,22 @@ export async function uploadReceipt(
  */
 export const orderBlocked = (quote: Pick<CheckoutQuote, 'problems'> | null | undefined) =>
   !quote || quote.problems.length > 0;
+
+/**
+ * The line under Cash on delivery at checkout. Not available for the number (it must pay first): the option doesn't say
+ * why, so a choice staff made never reads as blame; the shop's own message beside Place order says why when it is the
+ * parcels that came back.
+ */
+export function codDetail({
+  available,
+  cityTakesCod,
+  city,
+}: {
+  available: boolean;
+  cityTakesCod: boolean;
+  city?: string;
+}) {
+  if (available) return 'Pay the rider when your books arrive.';
+  if (!cityTakesCod) return `Not available in ${city} yet: pay by bank transfer.`;
+  return 'Not available for this number: pay by bank transfer.';
+}

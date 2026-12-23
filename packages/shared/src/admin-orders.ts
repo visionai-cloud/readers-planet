@@ -207,7 +207,8 @@ export interface AdminOrderSummary {
   queue?: {
     calls: number;
     lastCall: { outcome: CallOutcome; at: string } | null;
-    history: { orders: number; delivered: number; refused: number };
+    /** `prepay`: the number must pay first (2 refused parcels, or staff's choice: `prepayRequired`). */
+    history: { orders: number; delivered: number; refused: number; prepay: boolean };
   };
 }
 
@@ -247,8 +248,11 @@ export interface AdminDashboard {
 }
 
 export interface AdminOrder extends AdminOrderSummary {
-  /** The customer's other orders by the same number: how many, delivered, refused at the door, cancelled. */
-  history: { orders: number; delivered: number; refused: number; cancelled: number };
+  /**
+   * The customer's other orders by the same number: how many, delivered, refused at the door, cancelled; and whether
+   * the number must pay first (2 refused parcels, or staff's choice: `prepayRequired`).
+   */
+  history: { orders: number; delivered: number; refused: number; cancelled: number; prepay: boolean };
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;

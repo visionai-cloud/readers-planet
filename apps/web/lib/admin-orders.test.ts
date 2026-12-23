@@ -193,22 +193,22 @@ describe('paymentBadge and deliveryBadge', () => {
 
 describe('historyBadges (the customer’s other orders)', () => {
   it('says a first order is one, and counts the others, a refusal at the door marked', () => {
-    expect(historyBadges({ orders: 0, delivered: 0, refused: 0, cancelled: 0 })).toEqual([
+    expect(historyBadges({ orders: 0, delivered: 0, refused: 0, cancelled: 0, prepay: false })).toEqual([
       { label: 'First order', tone: 'neutral' },
     ]);
-    expect(historyBadges({ orders: 4, delivered: 3, refused: 1, cancelled: 0 })).toEqual([
+    expect(historyBadges({ orders: 4, delivered: 3, refused: 1, cancelled: 0, prepay: false })).toEqual([
       { label: '4 other orders', tone: 'neutral' },
       { label: '3 delivered', tone: 'ok' },
       { label: '1 refused at the door', tone: 'bad' },
     ]);
-    expect(historyBadges({ orders: 1, delivered: 0, refused: 0, cancelled: 1 })).toEqual([
+    expect(historyBadges({ orders: 1, delivered: 0, refused: 0, cancelled: 1, prepay: false })).toEqual([
       { label: '1 other order', tone: 'neutral' },
       { label: '1 cancelled', tone: 'neutral' },
     ]);
   });
 
-  it('says the number must pay first after two parcels came back', () => {
-    expect(historyBadges({ orders: 2, delivered: 0, refused: 2, cancelled: 0 })).toEqual([
+  it('says the number must pay first: after two parcels came back, or when staff put it on prepay', () => {
+    expect(historyBadges({ orders: 2, delivered: 0, refused: 2, cancelled: 0, prepay: true })).toEqual([
       { label: '2 other orders', tone: 'neutral' },
       { label: '2 refused at the door', tone: 'bad' },
       { label: 'Prepay only', tone: 'bad' },
@@ -229,7 +229,7 @@ describe('queueCells (the COD queue’s columns)', () => {
   const queue = (over: object = {}) => ({
     calls: 0,
     lastCall: null,
-    history: { orders: 0, delivered: 0, refused: 0 },
+    history: { orders: 0, delivered: 0, refused: 0, prepay: false },
     ...over,
   });
 
@@ -248,16 +248,38 @@ describe('queueCells (the COD queue’s columns)', () => {
   });
 
   it('flags a returning customer, and refusals before', () => {
-    expect(queueCells(queue({ history: { orders: 3, delivered: 2, refused: 1 } })).flags).toEqual([
+    expect(queueCells(queue({ history: { orders: 3, delivered: 2, refused: 1, prepay: false } })).flags).toEqual([
       { label: 'Returning customer', tone: 'ok' },
       { label: '1 refused before', tone: 'bad' },
     ]);
-    expect(queueCells(queue({ history: { orders: 1, delivered: 0, refused: 0 } })).flags).toEqual([]);
+    expect(queueCells(queue({ history: { orders: 1, delivered: 0, refused: 0, prepay: false } })).flags).toEqual([]);
     // Placed before the second parcel came back: ask for payment before sending it.
-    expect(queueCells(queue({ history: { orders: 2, delivered: 0, refused: 2 } })).flags).toEqual([
+    expect(queueCells(queue({ history: { orders: 2, delivered: 0, refused: 2, prepay: true } })).flags).toEqual([
       { label: '2 refused before', tone: 'bad' },
       { label: 'Prepay only', tone: 'bad' },
     ]);
+  });
+});
+
+describe('the Prepay only flag follows the number’s state, not only its refusals', () => {
+  it('shows for a number staff put on prepay, and not for one they lifted', () => {
+    const q = (history: { orders: number; delivered: number; refused: number; prepay: boolean }) => ({
+      calls: 0,
+      lastCall: null,
+      history,
+    });
+    expect(queueCells(q({ orders: 1, delivered: 1, refused: 0, prepay: true })).flags).toContainEqual({
+      label: 'Prepay only',
+      tone: 'bad',
+    });
+    expect(queueCells(q({ orders: 2, delivered: 0, refused: 2, prepay: false })).flags).not.toContainEqual({
+      label: 'Prepay only',
+      tone: 'bad',
+    });
+    expect(historyBadges({ orders: 2, delivered: 0, refused: 2, cancelled: 0, prepay: false })).not.toContainEqual({
+      label: 'Prepay only',
+      tone: 'bad',
+    });
   });
 });
 

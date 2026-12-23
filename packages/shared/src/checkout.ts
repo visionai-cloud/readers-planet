@@ -227,6 +227,21 @@ export const PREPAY_AFTER_REFUSALS = 2;
 /** Whether a phone number with this many parcels returned must pay before we send the next. */
 export const mustPayFirst = (refused: number) => refused >= PREPAY_AFTER_REFUSALS;
 
+/**
+ * Staff's choice about a number paying on delivery (the PrepayRule table): put on prepay, or lifted. A lift covers the
+ * refusals seen when it was made (`refusedWhenSet`): another parcel coming back puts the number on prepay again.
+ */
+export interface StaffPrepayChoice {
+  prepayOnly: boolean;
+  refusedWhenSet: number;
+}
+/** Whether staff's choice still holds for a number with this many refused parcels. */
+export const staffChoiceHolds = (refused: number, choice: StaffPrepayChoice | null): choice is StaffPrepayChoice =>
+  !!choice && (choice.prepayOnly || refused <= choice.refusedWhenSet);
+/** Whether a number must pay first: staff's choice while it holds, else the automatic rule (`mustPayFirst`). */
+export const prepayRequired = (refused: number, choice: StaffPrepayChoice | null) =>
+  staffChoiceHolds(refused, choice) ? choice.prepayOnly : mustPayFirst(refused);
+
 /** POST /api/v1/orders/track: an order number as customers write it (`RP-10532`, `10532`) and its phone. */
 export const trackRequestSchema = z
   .object({

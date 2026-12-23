@@ -1,6 +1,7 @@
 import type { CheckoutQuote } from '@rp/shared/checkout';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  codDetail,
   fetchPaymentMethods,
   fetchQuote,
   orderBlocked,
@@ -173,5 +174,21 @@ describe('orderBlocked', () => {
   it('blocks while there are no prices yet', () => {
     expect(orderBlocked(null)).toBe(true);
     expect(orderBlocked(undefined)).toBe(true);
+  });
+});
+
+describe('codDetail (under Cash on delivery at checkout)', () => {
+  it('says why it can’t be chosen, never blaming the customer', () => {
+    expect(codDetail({ available: true, cityTakesCod: true, city: 'Lahore' })).toBe(
+      'Pay the rider when your books arrive.',
+    );
+    expect(codDetail({ available: false, cityTakesCod: false, city: 'Sukkur' })).toBe(
+      'Not available in Sukkur yet: pay by bank transfer.',
+    );
+    // The number must pay first: whether parcels came back or staff chose, the option itself doesn't say (the shop's
+    // message beside Place order does, when it is the parcels).
+    expect(codDetail({ available: false, cityTakesCod: true, city: 'Lahore' })).toBe(
+      'Not available for this number: pay by bank transfer.',
+    );
   });
 });

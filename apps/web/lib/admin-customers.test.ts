@@ -9,6 +9,8 @@ import {
   customersHref,
   hasCustomerFilters,
   parseCustomersQuery,
+  prepayNote,
+  prepayView,
   whatsappChatHref,
 } from './admin-customers';
 
@@ -25,6 +27,7 @@ const hamza: AdminCustomer = {
   spentPaisa: 370_000,
   firstOrderAt: '2026-11-01T10:00:00.000Z',
   lastOrderAt: '2026-12-14T10:00:00.000Z',
+  prepay: { on: false, staff: null },
 };
 
 describe('the customers list address', () => {
@@ -79,5 +82,40 @@ describe('a customer’s details', () => {
   it('shows days in Pakistan', () => {
     // 20:00 UTC on the 1st is the morning of the 2nd in Pakistan.
     expect(customerDay('2026-12-01T20:00:00.000Z')).toBe('2 Dec 2026');
+  });
+});
+
+describe('prepayNote (under the customer’s Prepay only switch)', () => {
+  const at = '2026-12-22T20:00:00.000Z'; // 23 Dec in Pakistan
+  it('says why the number must pay first, or doesn’t, and who chose', () => {
+    expect(prepayNote({ on: false, staff: null })).toBe(
+      'Pays on delivery or by bank transfer. Set by itself after 2 refused parcels.',
+    );
+    expect(prepayNote({ on: true, staff: null })).toBe(
+      'Set by itself after 2 refused parcels. Checkout offers bank transfer only.',
+    );
+    expect(prepayNote({ on: true, staff: { choice: 'on', by: 'Ayesha', at } })).toBe(
+      'Set by Ayesha on 23 Dec 2026. Checkout offers bank transfer only.',
+    );
+    expect(prepayNote({ on: false, staff: { choice: 'lifted', by: 'Ayesha', at } })).toBe(
+      'Lifted by Ayesha on 23 Dec 2026: pays on delivery again until another parcel comes back.',
+    );
+    // The staff member's account has gone.
+    expect(prepayNote({ on: true, staff: { choice: 'on', by: null, at } })).toBe(
+      'Set by staff on 23 Dec 2026. Checkout offers bank transfer only.',
+    );
+  });
+});
+
+describe('prepayView (what the Prepay only switch shows)', () => {
+  const before = { on: true, staff: null };
+  const answer = { on: false, staff: { choice: 'lifted' as const, by: 'Ayesha', at: '2026-12-23T10:00:00.000Z' } };
+
+  it('shows the save’s answer until the refreshed list comes, then the list, whatever it says', () => {
+    const saved = { local: answer, seen: before };
+    expect(prepayView(saved, before)).toBe(saved);
+    // A colleague's change landed meanwhile: the list wins, even though it differs from the save.
+    const refreshed = { on: true, staff: null };
+    expect(prepayView(saved, refreshed)).toEqual({ local: null, seen: refreshed });
   });
 });

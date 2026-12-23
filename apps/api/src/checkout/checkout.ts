@@ -16,6 +16,7 @@ import {
   deliveryFee,
   maskedPhone,
   mustPayFirst,
+  prepayRequired,
   zoneFor,
   type CheckoutQuote,
   type CustomerOrder,
@@ -168,7 +169,8 @@ export const linkToken = (secret: string, checkoutId: string) =>
 
 /**
  * Places an order from the cart, priced and checked again inside one transaction. Cash on delivery only where the
- * city's zone takes it and the number hasn't had two parcels come back (`mustPayFirst`). Stock is held at
+ * city's zone takes it and the number needn't pay first (`prepayRequired`: two parcels came back, or staff's
+ * choice). Stock is held at
  * once, rows locked in id order (so two orders can't deadlock): a book kept in stock (or out of print) must have every
  * copy asked for; one ordered in or on pre-order takes what is on the shelf and orders the rest. Each line records
  * the copies it took. The same checkout sent again returns its order, unless the cart or number changed. A signed-in
@@ -245,19 +247,26 @@ export async function placeOrder(
             `The total is now ${formatPKR(quote.totalPaisa)}. Check it, then place the order again.`,
           );
         }
-        // Parcels to this number came back (refused at the door, not home): it pays first now. Per number, as staff see
-        // customers (admin/customers.html), whoever is signed in. Asked last, once nothing else stops the order: a
-        // request made to fail on purpose (a wrong total) mustn't tell anyone whose parcels came back.
-        if (
-          req.paymentMethod === 'COD' &&
-          mustPayFirst(await tx.order.count({ where: { phone: req.phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }))
-        ) {
-          throw new ApiProblem(
-            409,
-            'PREPAY_REQUIRED',
-            'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. ' +
-              ((await bankTransfer()) ? 'Pay by bank transfer instead.' : 'Message us on WhatsApp and we’ll help.'),
-          );
+        // Parcels to this number came back (refused at the door, not home), or staff put it on prepay: it pays first.
+        // Per number, as staff see customers (admin/customers.html), whoever is signed in. Asked last, once nothing else
+        // stops the order: a request made to fail on purpose (a wrong total) mustn't tell anyone whose parcels came back.
+        if (req.paymentMethod === 'COD') {
+          const [refused, choice] = await Promise.all([
+            tx.order.count({ where: { phone: req.phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }),
+            tx.prepayRule.findUnique({
+              where: { phone: req.phone },
+              select: { prepayOnly: true, refusedWhenSet: true },
+            }),
+          ]);
+          if (prepayRequired(refused, choice)) {
+            throw new ApiProblem(
+              409,
+              'PREPAY_REQUIRED',
+              // Why, only when it is the parcels: a choice staff made is theirs to explain.
+              `Cash on delivery isn’t available for this number${mustPayFirst(refused) ? ', as earlier parcels to it came back to us' : ''}. ` +
+                ((await bankTransfer()) ? 'Pay by bank transfer instead.' : 'Message us on WhatsApp and we’ll help.'),
+            );
+          }
         }
         const taken = new Map<string, { stockTaken: number; isbn13: string | null }>();
         for (const line of [...quote.lines].sort((a, b) => a.editionId.localeCompare(b.editionId))) {
