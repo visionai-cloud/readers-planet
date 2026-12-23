@@ -218,8 +218,10 @@ enter it, and never makes it up.
   gateway in v1).
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
-  edition" opening that edition, and "Showing N–M of T". Not built: bulk selection and its actions, the Category /
-  Language / Format / Publisher / Missing data filters, the Editions only and Bulk edit grid views, and the import box on
+  edition" opening that edition, and "Showing N–M of T". Books ticked (each, or every book on the page) can be hidden
+  from the store or shown on it, moved to a category (their main one) or added to one, with what happened said
+  (2026-12-23). Not built: ticking editions rather than books, and the bulk bar's Set stock, Set price / sale and Add to
+  homepage shelf (the shelves are fixed lists today); the Category / Language / Format / Publisher / Missing data filters, the Editions only and Bulk edit grid views, and the import box on
   the list (import stays on its own page).
 - [x] Settings (admin settings.html): store details in the design's three-column card; a Payments table showing what
   checkout offers now (cash on delivery from the delivery zones, bank transfer from the accounts; JazzCash and Easypaisa

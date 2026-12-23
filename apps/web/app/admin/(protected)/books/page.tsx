@@ -1,13 +1,14 @@
-import type { AdminWorkList } from '@rp/shared/catalog-admin';
+import type { AdminCategory, AdminWorkList } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatPKR } from '@rp/shared';
 import { Badge } from '@/components/admin/badge';
+import { BOOK_BOX, BooksBulkBar, SelectAllBooks } from '@/components/admin/books/books-bulk';
 import { StockInput } from '@/components/admin/books/stock-input';
 import { inputClass } from '@/components/forms/fields';
 import { BookCover } from '@/components/store/book-cover';
 import { buttonVariants } from '@/components/ui/button';
-import { bookEditHref, booksApiPath, booksHref, editionBadge, parseBooksQuery } from '@/lib/admin-books';
+import { bookEditHref, booksApiPath, booksHref, categoryLabel, editionBadge, parseBooksQuery } from '@/lib/admin-books';
 import { adminGet } from '@/lib/admin-session';
 import { formatLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
@@ -30,7 +31,16 @@ const STOCK = [
 /** Every book, hidden ones included, newest first, with each edition's price, stock and state. */
 export default async function BooksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const query = parseBooksQuery(await searchParams);
-  const list = await adminGet<AdminWorkList>(booksApiPath(query));
+  const [list, { categories }] = await Promise.all([
+    adminGet<AdminWorkList>(booksApiPath(query)),
+    adminGet<{ categories: AdminCategory[] }>('v1/admin/catalog/categories'),
+  ]);
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const categoryOptions = categories
+    .map((c) => ({ value: c.id, label: categoryLabel(c, byId) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  // The page's books, for the bulk bar to keep its count in step when they change.
+  const rows = list.items.map((w) => w.id).join(',');
   const filtered = Boolean(query.q) || query.status !== 'all' || query.stock !== 'any';
 
   const first = (list.page - 1) * list.pageSize + 1;
@@ -134,105 +144,121 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
             ) : null}
           </div>
         ) : (
-          <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[920px] text-left text-sm">
-              <thead className="border-b border-line bg-soft/60 text-xs text-ink-2">
-                <tr>
-                  <th className="py-2.5 pr-3 pl-4 font-bold">Book / edition</th>
-                  <th className="px-3 py-2.5 font-bold">Language, format</th>
-                  <th className="px-3 py-2.5 font-bold">Publisher</th>
-                  <th className="px-3 py-2.5 font-bold">ISBN</th>
-                  <th className="px-3 py-2.5 text-right font-bold">Price</th>
-                  <th className="px-3 py-2.5 text-right font-bold">Sale</th>
-                  <th className="px-3 py-2.5 text-right font-bold">Stock</th>
-                  <th className="py-2.5 pr-4 pl-3 font-bold">Status</th>
-                </tr>
-              </thead>
-              {list.items.map((work) => (
-                <tbody key={work.id} className="border-b border-line last:border-b-0">
-                  <tr className="bg-soft/40">
-                    <th scope="rowgroup" colSpan={8} className="py-2.5 pr-4 pl-4 text-left font-normal">
-                      <div className="flex items-center gap-3">
-                        <BookCover
-                          slug={work.slug}
-                          title={work.title}
-                          titleUr={work.titleUr}
-                          coverPath={work.coverPath}
-                          sizes="30px"
-                          bare
-                          className="w-[30px] shrink-0 shadow-[0_1px_2px_rgb(0_0_0/0.15)]"
-                        />
-                        <div className="min-w-0">
-                          <Link
-                            href={bookEditHref(work.id)}
-                            className="font-serif text-[15px] font-bold underline underline-offset-2 hover:decoration-2"
-                          >
-                            {work.title}
-                          </Link>
-                          {work.titleUr && (
-                            <span lang="ur" dir="rtl" className="ml-2 font-urdu text-ink-2">
-                              {work.titleUr}
-                            </span>
-                          )}
-                          {work.authors.length > 0 && (
-                            <span className="text-ink-2"> by {work.authors.map((a) => a.name).join(', ')}</span>
-                          )}
-                          <span className="block text-xs text-ink-3">
-                            {[
-                              work.editions.length === 1 ? '1 edition' : `${work.editions.length} editions`,
-                              work.category ? work.category.join(' › ') : 'No category yet',
-                              work.isActive ? null : 'Hidden from the store',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </div>
-                      </div>
+          <>
+            <BooksBulkBar rows={rows} categories={categoryOptions} />
+            <div className="relative overflow-x-auto">
+              <table className="w-full min-w-[960px] text-left text-sm">
+                <thead className="border-b border-line bg-soft/60 text-xs text-ink-2">
+                  <tr>
+                    <th className="w-10 py-2.5 pl-4">
+                      <SelectAllBooks rows={rows} />
                     </th>
+                    <th className="py-2.5 pr-3 pl-2 font-bold">Book / edition</th>
+                    <th className="px-3 py-2.5 font-bold">Language, format</th>
+                    <th className="px-3 py-2.5 font-bold">Publisher</th>
+                    <th className="px-3 py-2.5 font-bold">ISBN</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Price</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Sale</th>
+                    <th className="px-3 py-2.5 text-right font-bold">Stock</th>
+                    <th className="py-2.5 pr-4 pl-3 font-bold">Status</th>
                   </tr>
-                  {work.editions.map((e) => {
-                    const label = `${languageName(e.languageCode)}, ${formatLabel(e.format)}`;
-                    const badge = editionBadge(e);
-                    return (
-                      <tr key={e.id} className="border-t border-line">
-                        <td className="py-2 pr-3 pl-[58px] whitespace-nowrap">
-                          <Link
-                            href={bookEditHref(work.id, e.id)}
-                            className="font-semibold underline underline-offset-2 hover:decoration-2"
-                          >
-                            Edit edition<span className="sr-only">: {label}</span>
-                          </Link>
-                          {e.isDefault && work.editions.length > 1 && (
-                            <span className="ml-2 text-xs text-ink-3">Default</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 whitespace-nowrap">{label}</td>
-                        <td className="max-w-[180px] truncate px-3 py-2">{e.publisher?.name ?? '—'}</td>
-                        <td className="px-3 py-2 tabular-nums">{e.isbn13 ?? '—'}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{formatPKR(e.pricePaisa)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {e.salePricePaisa == null ? (
-                            <>
-                              <span aria-hidden>—</span>
-                              <span className="sr-only">No sale</span>
-                            </>
-                          ) : (
-                            formatPKR(e.salePricePaisa)
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">
-                          <StockInput editionId={e.id} stockQty={e.stockQty} label={`${work.title}, ${label}`} />
-                        </td>
-                        <td className="py-2 pr-4 pl-3">
-                          <Badge tone={badge.tone}>{badge.label}</Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              ))}
-            </table>
-          </div>
+                </thead>
+                {list.items.map((work) => (
+                  <tbody key={work.id} className="border-b border-line last:border-b-0">
+                    <tr className="bg-soft/40">
+                      <td className="py-2.5 pl-4 align-middle">
+                        <input
+                          type="checkbox"
+                          name={BOOK_BOX}
+                          value={work.id}
+                          aria-label={`Select ${work.title}`}
+                          className="size-[18px] accent-ink"
+                        />
+                      </td>
+                      <th scope="rowgroup" colSpan={8} className="py-2.5 pr-4 pl-2 text-left font-normal">
+                        <div className="flex items-center gap-3">
+                          <BookCover
+                            slug={work.slug}
+                            title={work.title}
+                            titleUr={work.titleUr}
+                            coverPath={work.coverPath}
+                            sizes="30px"
+                            bare
+                            className="w-[30px] shrink-0 shadow-[0_1px_2px_rgb(0_0_0/0.15)]"
+                          />
+                          <div className="min-w-0">
+                            <Link
+                              href={bookEditHref(work.id)}
+                              className="font-serif text-[15px] font-bold underline underline-offset-2 hover:decoration-2"
+                            >
+                              {work.title}
+                            </Link>
+                            {work.titleUr && (
+                              <span lang="ur" dir="rtl" className="ml-2 font-urdu text-ink-2">
+                                {work.titleUr}
+                              </span>
+                            )}
+                            {work.authors.length > 0 && (
+                              <span className="text-ink-2"> by {work.authors.map((a) => a.name).join(', ')}</span>
+                            )}
+                            <span className="block text-xs text-ink-3">
+                              {[
+                                work.editions.length === 1 ? '1 edition' : `${work.editions.length} editions`,
+                                work.category ? work.category.join(' › ') : 'No category yet',
+                                work.isActive ? null : 'Hidden from the store',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </div>
+                        </div>
+                      </th>
+                    </tr>
+                    {work.editions.map((e) => {
+                      const label = `${languageName(e.languageCode)}, ${formatLabel(e.format)}`;
+                      const badge = editionBadge(e);
+                      return (
+                        <tr key={e.id} className="border-t border-line">
+                          <td aria-hidden />
+                          <td className="py-2 pr-3 pl-[46px] whitespace-nowrap">
+                            <Link
+                              href={bookEditHref(work.id, e.id)}
+                              className="font-semibold underline underline-offset-2 hover:decoration-2"
+                            >
+                              Edit edition<span className="sr-only">: {label}</span>
+                            </Link>
+                            {e.isDefault && work.editions.length > 1 && (
+                              <span className="ml-2 text-xs text-ink-3">Default</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">{label}</td>
+                          <td className="max-w-[180px] truncate px-3 py-2">{e.publisher?.name ?? '—'}</td>
+                          <td className="px-3 py-2 tabular-nums">{e.isbn13 ?? '—'}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{formatPKR(e.pricePaisa)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">
+                            {e.salePricePaisa == null ? (
+                              <>
+                                <span aria-hidden>—</span>
+                                <span className="sr-only">No sale</span>
+                              </>
+                            ) : (
+                              formatPKR(e.salePricePaisa)
+                            )}
+                          </td>
+                          <td className="px-3 py-1.5 text-right">
+                            <StockInput editionId={e.id} stockQty={e.stockQty} label={`${work.title}, ${label}`} />
+                          </td>
+                          <td className="py-2 pr-4 pl-3">
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          </>
         )}
 
         {shown && (

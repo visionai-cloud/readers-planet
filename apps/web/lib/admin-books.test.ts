@@ -1,6 +1,7 @@
 import type { AdminCategory, AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
 import { describe, expect, it } from 'vitest';
 import {
+  bulkMessage,
   bookEditHref,
   booksApiPath,
   booksHref,
@@ -567,5 +568,29 @@ describe('dataCheck (the book editor’s Data check)', () => {
       ok: false,
       text: 'Not on the store: it needs an edition shown on the store',
     });
+  });
+});
+
+describe('bulkMessage (what the bulk bar says it did)', () => {
+  const r = (over: object = {}) => ({ changed: 3, unchanged: 0, missing: 0, offStore: 0, ...over });
+  it('says what changed, and what was already so', () => {
+    expect(bulkMessage('hide', r())).toBe('3 books hidden from the store.');
+    expect(bulkMessage('hide', r({ changed: 1, unchanged: 2 }))).toBe('1 book hidden from the store. 2 already were.');
+    expect(bulkMessage('show', r({ unchanged: 1 }))).toBe('3 books shown on the store. 1 already was.');
+    expect(bulkMessage('move', r({ unchanged: 1 }), 'History')).toBe(
+      '3 books moved to History. 1 already had it as its main category.',
+    );
+    expect(bulkMessage('add', r({ changed: 1, unchanged: 2 }), 'Poetry')).toBe(
+      '1 book added to Poetry. 2 were already in it.',
+    );
+  });
+
+  it('says which shown books still can’t appear, and books gone meanwhile', () => {
+    expect(bulkMessage('show', r({ offStore: 2 }))).toBe(
+      '3 books shown on the store. 2 still can’t appear: no category the store shows, or no edition on sale.',
+    );
+    expect(bulkMessage('hide', r({ changed: 0, unchanged: 0, missing: 1 }))).toBe(
+      'No books hidden from the store. 1 book was deleted meanwhile.',
+    );
   });
 });

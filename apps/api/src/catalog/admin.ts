@@ -7,6 +7,8 @@ import {
   type AdminWork,
   type AdminWorkList,
   type AdminWorksQuery,
+  type BulkWorksInput,
+  type BulkWorksResult,
   type EditionInput,
   type EditionPatch,
   type EditionStock,
@@ -235,6 +237,71 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
     await replaceLinks(tx, id, { contributors, categories });
   });
   return (await getAdminWork(db, id))!;
+}
+
+/**
+ * Books ticked in the list, changed together in one transaction (design: books.html's bulk bar). Hide or show them; move
+ * them to a category (it becomes their main one: the old main goes, extras stay) or add them to one (an extra, the main
+ * one for a book with none). Says how many changed, were already as asked, or had gone; and for `show`, how many still
+ * can't appear on the store: no category it shows (`visible`), or no edition on sale.
+ */
+export async function bulkUpdateWorks(
+  db: PrismaClient,
+  { ids, action, categoryId }: BulkWorksInput,
+  visible: Set<string>,
+): Promise<BulkWorksResult> {
+  const asked = [...new Set(ids)];
+  if (categoryId && !(await db.category.findUnique({ where: { id: categoryId }, select: { id: true } }))) {
+    throw invalid('categoryId', 'This category does not exist');
+  }
+  return db.$transaction(async (tx) => {
+    const works = await tx.work.findMany({
+      where: { id: { in: asked } },
+      select: {
+        id: true,
+        isActive: true,
+        categories: { select: { categoryId: true, isPrimary: true } },
+        editions: { where: { isActive: true }, select: { id: true }, take: 1 },
+      },
+    });
+    const result = (changed: string[], offStore = 0): BulkWorksResult => ({
+      changed: changed.length,
+      unchanged: works.length - changed.length,
+      missing: asked.length - works.length,
+      offStore,
+    });
+    if (action === 'hide' || action === 'show') {
+      const show = action === 'show';
+      const changed = works.filter((w) => w.isActive !== show).map((w) => w.id);
+      await tx.work.updateMany({ where: { id: { in: changed } }, data: { isActive: show } });
+      const offStore = show
+        ? works.filter((w) => !w.categories.some((c) => visible.has(c.categoryId)) || w.editions.length === 0).length
+        : 0;
+      return result(changed, offStore);
+    }
+    const target = categoryId!;
+    if (action === 'move') {
+      const changed = works
+        .filter((w) => !w.categories.some((c) => c.isPrimary && c.categoryId === target))
+        .map((w) => w.id);
+      // The old main goes first: a book has one main category at a time (a partial unique index).
+      await tx.workCategory.deleteMany({ where: { workId: { in: changed }, isPrimary: true } });
+      await tx.workCategory.updateMany({
+        where: { workId: { in: changed }, categoryId: target },
+        data: { isPrimary: true },
+      });
+      await tx.workCategory.createMany({
+        data: changed.map((workId) => ({ workId, categoryId: target, isPrimary: true })),
+        skipDuplicates: true,
+      });
+      return result(changed);
+    }
+    const adding = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
+    await tx.workCategory.createMany({
+      data: adding.map((w) => ({ workId: w.id, categoryId: target, isPrimary: w.categories.length === 0 })),
+    });
+    return result(adding.map((w) => w.id));
+  });
 }
 
 /** Checks a publisher and an ISBN before an edition is written. `self`: the edition being edited, if any. */

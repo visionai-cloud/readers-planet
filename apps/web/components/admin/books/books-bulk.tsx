@@ -1,0 +1,177 @@
+'use client';
+
+import type { BulkWorkAction, BulkWorksResult } from '@rp/shared/catalog-admin';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { SaveStatus } from '@/components/forms/fields';
+import { Button } from '@/components/ui/button';
+import { adminApi } from '@/lib/admin-client';
+import { bulkMessage } from '@/lib/admin-books';
+import { useHydrated } from '@/lib/use-hydrated';
+
+/** The name of each book's box in the list (the server draws them; these read and set them). */
+export const BOOK_BOX = 'bulk-book';
+const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[name="${BOOK_BOX}"]`)];
+
+/**
+ * Keeps a count of the boxes in step: on each tick, and whenever the page's books change (`rows`, their ids), since rows
+ * replaced (another page, a search) fire no change event.
+ */
+function useBoxes(rows: string, sync: () => void) {
+  useEffect(() => {
+    sync();
+    document.addEventListener('change', sync);
+    return () => document.removeEventListener('change', sync);
+  }, [rows, sync]);
+}
+
+const setAll = (checked: boolean) => {
+  for (const box of boxes()) box.checked = checked;
+  document.dispatchEvent(new Event('change'));
+};
+
+/** The header's box: every book on the page, or none. */
+export function SelectAllBooks({ rows }: { rows: string }) {
+  const hydrated = useHydrated();
+  const [all, setAllState] = useState(false);
+  useBoxes(
+    rows,
+    useCallback(() => {
+      const b = boxes();
+      setAllState(b.length > 0 && b.every((x) => x.checked));
+    }, []),
+  );
+  return (
+    <input
+      type="checkbox"
+      aria-label="Select every book on this page"
+      disabled={!hydrated}
+      checked={all}
+      onChange={(e) => setAll(e.target.checked)}
+      className="size-[18px] accent-ink"
+    />
+  );
+}
+
+/**
+ * Work on the books ticked (design: books.html's bulk bar): hide them from the store or show them, or move them to a
+ * category (it becomes their main one) or add them to one. Shown once one is ticked; says what it did.
+ */
+export function BooksBulkBar({ rows, categories }: { rows: string; categories: { value: string; label: string }[] }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const [count, setCount] = useState(0);
+  const [category, setCategory] = useState('');
+  const [pending, setPending] = useState<BulkWorkAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  useBoxes(
+    rows,
+    useCallback(() => setCount(boxes().filter((b) => b.checked).length), []),
+  );
+  const categoryName = categories.find((c) => c.value === category)?.label ?? '';
+
+  const run = async (action: BulkWorkAction) => {
+    if (pending) return;
+    if ((action === 'move' || action === 'add') && !category) return setError('Choose a category first.');
+    const ids = boxes()
+      .filter((b) => b.checked)
+      .map((b) => b.value);
+    const what = ids.length === 1 ? '1 book' : `${ids.length} books`;
+    if (
+      action === 'move' &&
+      !window.confirm(`Move ${what} to ${categoryName}? It becomes their main category, replacing the old one.`)
+    ) {
+      return;
+    }
+    setPending(action);
+    setError(null);
+    setSaved(null);
+    const res = await adminApi<BulkWorksResult>('POST', 'catalog/works/bulk', {
+      ids,
+      action,
+      ...(action === 'move' || action === 'add' ? { categoryId: category } : {}),
+    });
+    setPending(null);
+    if (!res.ok) return setError(Object.values(res.errors)[0] ?? res.message);
+    setSaved(bulkMessage(action, res.data, categoryName));
+    setAll(false);
+    router.refresh();
+  };
+
+  const busy = !hydrated || pending !== null;
+  return (
+    <div className="flex flex-col gap-2 px-3.5 pt-3.5 empty:hidden">
+      <div
+        role="region"
+        aria-label="Books ticked"
+        hidden={count === 0}
+        className="flex flex-wrap items-center gap-2.5 rounded-lg bg-ink px-4 py-2.5 text-paper"
+      >
+        <span className="text-sm font-bold">{count === 1 ? '1 book ticked' : `${count} books ticked`}</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="bg-surface text-ink"
+          disabled={busy}
+          onClick={() => void run('hide')}
+        >
+          {pending === 'hide' ? 'Hiding…' : 'Hide from store'}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="bg-surface text-ink"
+          disabled={busy}
+          onClick={() => void run('show')}
+        >
+          {pending === 'show' ? 'Showing…' : 'Show on store'}
+        </Button>
+        <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <label htmlFor="bulk-category" className="text-sm">
+            Category
+          </label>
+          <select
+            id="bulk-category"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setError(null);
+            }}
+            className="h-9 max-w-[16rem] rounded-md border border-input bg-surface px-2 text-sm text-ink"
+          >
+            <option value="">Choose…</option>
+            {categories.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-surface text-ink"
+            disabled={busy}
+            onClick={() => void run('move')}
+          >
+            {pending === 'move' ? 'Moving…' : 'Move to category'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-surface text-ink"
+            disabled={busy}
+            onClick={() => void run('add')}
+          >
+            {pending === 'add' ? 'Adding…' : 'Add to category'}
+          </Button>
+        </span>
+      </div>
+      <SaveStatus error={error} saved={saved} />
+    </div>
+  );
+}

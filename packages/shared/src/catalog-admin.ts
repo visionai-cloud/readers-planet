@@ -84,6 +84,37 @@ export const workInputSchema = z
 /** PATCH /api/v1/admin/catalog/works/:id: any subset of the fields. */
 export const workPatchSchema = z.object(workFields).partial().strict();
 
+export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add'] as const;
+export type BulkWorkAction = (typeof BULK_WORK_ACTIONS)[number];
+/**
+ * POST /api/v1/admin/catalog/works/bulk: books ticked in the list, hidden from the store or shown on it, or moved to a
+ * category (it becomes their main one, replacing the old main; other categories stay) or added to one (as an extra;
+ * the main one for a book with none).
+ */
+export const bulkWorksSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1, 'Tick the books first').max(100, 'Tick 100 books or fewer at once'),
+    action: z.enum(BULK_WORK_ACTIONS),
+    categoryId: z.uuid().optional(),
+  })
+  .strict()
+  .superRefine((b, ctx) => {
+    if ((b.action === 'move' || b.action === 'add') && !b.categoryId) {
+      ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Choose a category' });
+    }
+  });
+export type BulkWorksInput = z.infer<typeof bulkWorksSchema>;
+/**
+ * What happened: books changed, books already as asked, books gone meanwhile; for `show`, books shown that still can't
+ * appear on the store (no category the store shows, or no edition on sale).
+ */
+export interface BulkWorksResult {
+  changed: number;
+  unchanged: number;
+  missing: number;
+  offStore: number;
+}
+
 const editionFields = {
   titleAsPrinted: text(300),
   titleAsPrintedUr: optionalText(300),

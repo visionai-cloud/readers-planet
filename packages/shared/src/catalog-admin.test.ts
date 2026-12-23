@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bulkWorksSchema,
   adminWorksQuerySchema,
   categoryInputSchema,
   categoryPatchSchema,
@@ -69,6 +70,20 @@ describe('workInputSchema', () => {
       ],
     });
     expect(res.success).toBe(true);
+  });
+});
+
+describe('bulkWorksSchema (several books at once)', () => {
+  const id = '0190f1e6-7b5c-7cc0-8000-00000000000a';
+  it('hides or shows books, or moves or adds them to a category it names', () => {
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'hide' }).success).toBe(true);
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'move', categoryId: id }).success).toBe(true);
+    const issues = (body: object) =>
+      (bulkWorksSchema.safeParse(body).error?.issues ?? []).map((i) => [i.path.join('.'), i.message]);
+    expect(issues({ ids: [id], action: 'add' })).toEqual([['categoryId', 'Choose a category']]);
+    expect(issues({ ids: [], action: 'hide' })).toEqual([['ids', 'Tick the books first']]);
+    expect(issues({ ids: Array.from({ length: 101 }, () => id), action: 'hide' })[0]?.[0]).toBe('ids');
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'delete' }).success).toBe(false);
   });
 });
 
