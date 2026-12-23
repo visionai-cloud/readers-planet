@@ -16,6 +16,7 @@ const cleanUp = () =>
          FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
                WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E bank shopper%' GROUP BY i."editionId") AS taken
          WHERE taken."editionId" = e.id;
+       DELETE FROM "PrepayRule" WHERE phone IN (SELECT phone FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Shipment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%';
@@ -24,6 +25,8 @@ test.beforeAll(cleanUp);
 test.afterAll(cleanUp);
 
 let orderUrl = '';
+/** The number whose parcels come back, in the prepay tests. */
+const returnsPhone = `0345${String(run).slice(-7)}`;
 
 test('staff add the shop’s bank account', async ({ page }) => {
   await enrolledStaff(page);
@@ -118,7 +121,7 @@ test('a bank account hidden during checkout stops being offered, and the shopper
 test('a number whose parcels came back twice pays first: checkout offers it bank transfer only', async ({ page }) => {
   // Two orders worked through to their return, then a checkout.
   test.setTimeout(90_000);
-  const phone = `0345${String(run).slice(-7)}`;
+  const phone = returnsPhone;
   // The test before hid the shop's account: shown again, so bank transfer is offered.
   sql(`UPDATE "BankAccount" SET "isActive" = true WHERE "bankName" = '${bank}'`);
   const book = await (await page.request.get('/api/v1/works/atomic-habits')).json();
@@ -184,4 +187,32 @@ test('a number whose parcels came back twice pays first: checkout offers it bank
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
   await expect(page.getByText('Waiting for your bank transfer')).toBeVisible();
+});
+
+test('staff lift Prepay only for that number, and it pays on delivery again', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto(`/admin/customers?q=${returnsPhone}`);
+  await page.getByRole('button', { name: 'E2E bank shopper returns' }).click();
+  const panel = page.getByRole('complementary', { name: 'Customer details' });
+  const prepay = panel.getByRole('checkbox', { name: 'Prepay only (no cash on delivery)' });
+  await expect(prepay).toBeChecked();
+  await expect(panel).toContainText('Set by itself after 2 refused parcels.');
+  await prepay.uncheck();
+  await expect(panel).toContainText(/Lifted by E2E Staff on \d{1,2} \w{3} \d{4}: pays on delivery again/);
+  await expect(prepay).not.toBeChecked();
+  await expect(panel.getByText('Prepay only', { exact: true })).toHaveCount(0);
+
+  // The shopper's next order: cash on delivery is offered and taken.
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await page.getByLabel('Mobile number').fill(returnsPhone);
+  await page.getByLabel('Full name').fill('E2E bank shopper returns');
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg III');
+  await page.getByLabel('House, street and block').fill('House 12, Street 4');
+  await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+  await expect(page.getByText(/Cash on delivery/).first()).toBeVisible();
 });

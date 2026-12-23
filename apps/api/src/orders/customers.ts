@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@rp/db';
 import { formatPakistaniMobile, paisaToRupees } from '@rp/shared';
-import type { AdminCustomer, AdminCustomerList, AdminCustomersQuery } from '@rp/shared/admin-customers';
-import { PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
+import type { AdminCustomer, AdminCustomerList, AdminCustomersQuery, CustomerPrepay } from '@rp/shared/admin-customers';
+import { mustPayFirst, PREPAY_AFTER_REFUSALS, prepayRequired, staffChoiceHolds } from '@rp/shared/checkout';
 import { search } from './admin-orders';
 import { toCsv } from './csv';
 
@@ -12,24 +12,54 @@ import { toCsv } from './csv';
 const PAGE_SIZE = 50;
 const EXPORT_MAX = 20_000;
 
-/** One row per phone: name, city and email from the latest order; spend from the delivered ones. */
+/**
+ * One row per phone: name, city and email from the latest order; spend from the delivered ones; staff's prepay choice,
+ * if any, and whether the number must pay first (`prepay`, as `prepayRequired` decides, for the summary).
+ */
 const CUSTOMERS = Prisma.sql`
-  SELECT phone,
-    (array_agg("customerName" ORDER BY "placedAt" DESC))[1] AS name,
-    (array_agg("shipCity" ORDER BY "placedAt" DESC))[1] AS city,
-    (array_agg(email ORDER BY "placedAt" DESC) FILTER (WHERE email IS NOT NULL))[1] AS email,
-    bool_or("userId" IS NOT NULL) AS account,
-    count(*)::int AS orders,
-    count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
-    count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
-    -- A parcel that came back closes its order too: counted as refused, not cancelled.
-    count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled,
-    coalesce(sum("totalPaisa") FILTER (WHERE "fulfilmentStatus" = 'DELIVERED'), 0)::bigint AS spent,
-    min("placedAt") AS first,
-    max("placedAt") AS last
-  FROM "Order" GROUP BY phone`;
+  SELECT g.*, r."prepayOnly" AS "rulePrepay", r."refusedWhenSet" AS "ruleRefused", r."setAt" AS "ruleAt",
+    u.name AS "ruleBy",
+    CASE WHEN r.phone IS NOT NULL AND (r."prepayOnly" OR g.refused <= r."refusedWhenSet") THEN r."prepayOnly"
+      ELSE g.refused >= ${PREPAY_AFTER_REFUSALS} END AS prepay
+  FROM (
+    SELECT phone,
+      (array_agg("customerName" ORDER BY "placedAt" DESC))[1] AS name,
+      (array_agg("shipCity" ORDER BY "placedAt" DESC))[1] AS city,
+      (array_agg(email ORDER BY "placedAt" DESC) FILTER (WHERE email IS NOT NULL))[1] AS email,
+      bool_or("userId" IS NOT NULL) AS account,
+      count(*)::int AS orders,
+      count(*) FILTER (WHERE "fulfilmentStatus" = 'DELIVERED')::int AS delivered,
+      count(*) FILTER (WHERE "fulfilmentStatus" = 'RETURNED_TO_ORIGIN')::int AS refused,
+      -- A parcel that came back closes its order too: counted as refused, not cancelled.
+      count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled,
+      coalesce(sum("totalPaisa") FILTER (WHERE "fulfilmentStatus" = 'DELIVERED'), 0)::bigint AS spent,
+      min("placedAt") AS first,
+      max("placedAt") AS last
+    FROM "Order" GROUP BY phone
+  ) g
+  LEFT JOIN "PrepayRule" r ON r.phone = g.phone
+  LEFT JOIN "User" u ON u.id = r."setByUserId"`;
 
-interface Row {
+/** Staff's prepay choice as stored, with who made it. */
+interface RuleColumns {
+  rulePrepay: boolean | null;
+  ruleRefused: number | null;
+  ruleAt: Date | null;
+  ruleBy: string | null;
+}
+
+/** Whether a number must pay first, and staff's choice while it holds. */
+function prepayOf(refused: number, r: RuleColumns): CustomerPrepay {
+  const choice = r.rulePrepay === null ? null : { prepayOnly: r.rulePrepay, refusedWhenSet: r.ruleRefused ?? 0 };
+  return {
+    on: prepayRequired(refused, choice),
+    staff: staffChoiceHolds(refused, choice)
+      ? { choice: choice.prepayOnly ? 'on' : 'lifted', by: r.ruleBy, at: r.ruleAt!.toISOString() }
+      : null,
+  };
+}
+
+interface Row extends RuleColumns {
   phone: string;
   name: string;
   city: string;
@@ -79,6 +109,7 @@ const customer = (r: Row): AdminCustomer => ({
   spentPaisa: Number(r.spent),
   firstOrderAt: r.first.toISOString(),
   lastOrderAt: r.last.toISOString(),
+  prepay: prepayOf(r.refused, r),
 });
 
 export async function listCustomers(db: PrismaClient, q: AdminCustomersQuery): Promise<AdminCustomerList> {
@@ -92,7 +123,7 @@ export async function listCustomers(db: PrismaClient, q: AdminCustomersQuery): P
       WITH c AS (${CUSTOMERS})
       SELECT count(*) FILTER (WHERE ${where})::int AS total, count(*)::int AS customers,
         count(*) FILTER (WHERE account)::int AS "withAccount", count(*) FILTER (WHERE refused > 0)::int AS refused,
-        count(*) FILTER (WHERE refused >= ${PREPAY_AFTER_REFUSALS})::int AS "prepayOnly"
+        count(*) FILTER (WHERE prepay)::int AS "prepayOnly"
       FROM c`,
   ]);
   const { total, ...summary } = counts ?? { total: 0, customers: 0, withAccount: 0, refused: 0, prepayOnly: 0 };
@@ -121,6 +152,7 @@ export async function exportCustomers(db: PrismaClient, q: AdminCustomersQuery):
       'Spent (Rs)',
       'First order',
       'Last order',
+      'Prepay only',
     ],
     ...rows.map((r) => [
       r.name,
@@ -135,6 +167,40 @@ export async function exportCustomers(db: PrismaClient, q: AdminCustomersQuery):
       paisaToRupees(Number(r.spent)),
       DAY.format(r.first),
       DAY.format(r.last),
+      prepayOf(r.refused, r).on ? 'Yes' : 'No',
     ]),
   ]);
+}
+
+/**
+ * Staff put a number on prepay, or lift it. Kept only while it differs from the 2-refusal rule: a choice the rule would
+ * make anyway drops staff's. A lift records the refusals seen now, and covers those only. Counted and saved under the
+ * number's own lock (checkout takes it too), so an order placed meanwhile sees one or the other.
+ */
+export async function setPrepay(db: PrismaClient, phone: string, prepayOnly: boolean, staffId: string) {
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order-phone:${phone}`}))`;
+    const refused = await tx.order.count({ where: { phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } });
+    if (prepayOnly === mustPayFirst(refused)) {
+      await tx.prepayRule.deleteMany({ where: { phone } });
+      return;
+    }
+    const rule = { prepayOnly, refusedWhenSet: refused, setByUserId: staffId, setAt: new Date() };
+    await tx.prepayRule.upsert({ where: { phone }, create: { phone, ...rule }, update: rule });
+  });
+  return { phone, prepay: await prepayFor(db, phone) };
+}
+
+/** One number's prepay state, as the customers list shows it. */
+async function prepayFor(db: PrismaClient, phone: string): Promise<CustomerPrepay> {
+  const [refused, rule] = await Promise.all([
+    db.order.count({ where: { phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } }),
+    db.prepayRule.findUnique({ where: { phone }, include: { setBy: { select: { name: true } } } }),
+  ]);
+  return prepayOf(refused, {
+    rulePrepay: rule?.prepayOnly ?? null,
+    ruleRefused: rule?.refusedWhenSet ?? null,
+    ruleAt: rule?.setAt ?? null,
+    ruleBy: rule?.setBy?.name ?? null,
+  });
 }

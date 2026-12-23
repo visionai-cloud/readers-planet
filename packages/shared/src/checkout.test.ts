@@ -3,6 +3,8 @@ import {
   deliveryFee,
   firstName,
   mustPayFirst,
+  prepayRequired,
+  staffChoiceHolds,
   orderRequestSchema,
   quoteRequestSchema,
   trackRequestSchema,
@@ -52,6 +54,29 @@ describe('mustPayFirst', () => {
     expect(mustPayFirst(1)).toBe(false);
     expect(mustPayFirst(2)).toBe(true);
     expect(mustPayFirst(5)).toBe(true);
+  });
+});
+
+describe('prepayRequired (staff’s choice over the 2-refusal rule)', () => {
+  it('follows the rule when staff haven’t chosen', () => {
+    expect(prepayRequired(1, null)).toBe(false);
+    expect(prepayRequired(2, null)).toBe(true);
+  });
+
+  it('keeps a number on prepay that staff put there, whatever its refusals', () => {
+    const on = { prepayOnly: true, refusedWhenSet: 0 };
+    expect(prepayRequired(0, on)).toBe(true);
+    expect(staffChoiceHolds(0, on)).toBe(true);
+    expect(staffChoiceHolds(5, on)).toBe(true);
+  });
+
+  it('lets a lifted number pay on delivery until another parcel comes back', () => {
+    const lifted = { prepayOnly: false, refusedWhenSet: 2 };
+    expect(prepayRequired(2, lifted)).toBe(false);
+    expect(staffChoiceHolds(2, lifted)).toBe(true);
+    // A third refusal: the lift covered the first two only.
+    expect(prepayRequired(3, lifted)).toBe(true);
+    expect(staffChoiceHolds(3, lifted)).toBe(false);
   });
 });
 

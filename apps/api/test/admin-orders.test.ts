@@ -334,9 +334,9 @@ describe('working several orders at once', () => {
     // Each in full, as its own page has it: lines, and the customer's other orders less itself.
     expect(orders.map((o) => o.items.map((i) => i.quantity))).toEqual([[2], [1], [1]]);
     expect(orders.map((o) => o.history)).toEqual([
-      { orders: 1, delivered: 1, refused: 0, cancelled: 0 },
-      { orders: 1, delivered: 0, refused: 0, cancelled: 0 },
-      { orders: 0, delivered: 0, refused: 0, cancelled: 0 },
+      { orders: 1, delivered: 1, refused: 0, cancelled: 0, prepay: false },
+      { orders: 1, delivered: 0, refused: 0, cancelled: 0, prepay: false },
+      { orders: 0, delivered: 0, refused: 0, cancelled: 0, prepay: false },
     ]);
     for (const o of orders) expect(o).toEqual(await detail(o.id));
     expect((await browserFor(app)('GET', `${A}/orders/many?ids=${a.id}`)).statusCode).toBe(401);
@@ -358,7 +358,7 @@ describe('confirmation calls', () => {
     expect((await toConfirm()).find((o) => o.id === order.id)?.queue).toEqual({
       calls: 0,
       lastCall: null,
-      history: { orders: 0, delivered: 0, refused: 0 },
+      history: { orders: 0, delivered: 0, refused: 0, prepay: false },
     });
 
     expect((await call(staff, order.id, { outcome: 'no-answer' })).statusCode).toBe(200);
@@ -414,7 +414,17 @@ describe('confirmation calls', () => {
       orders: 1,
       delivered: 0,
       refused: 1,
+      prepay: false,
     });
+  });
+
+  it('says when the number must pay first: after two refusals, or when staff put it on prepay', async () => {
+    const order = await shopperOrder(undefined, { phone: '0300 7700003' });
+    await db.prepayRule.create({
+      data: { phone: '+923007700003', prepayOnly: true, refusedWhenSet: 0, setAt: new Date() },
+    });
+    expect((await toConfirm()).find((o) => o.id === order.id)?.queue?.history.prepay).toBe(true);
+    expect((await detail(order.id)).history.prepay).toBe(true);
   });
 
   it('is refused once the order is confirmed, or for an order paid ahead', async () => {
@@ -486,10 +496,22 @@ describe('the customer’s other orders', () => {
     await staff('POST', `${A}/orders/${third.id}/cancel`, { reason: 'Ordered twice' });
 
     const latest = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], phone);
-    expect((await detail(latest.id)).history).toEqual({ orders: 3, delivered: 1, refused: 1, cancelled: 1 });
+    expect((await detail(latest.id)).history).toEqual({
+      orders: 3,
+      delivered: 1,
+      refused: 1,
+      cancelled: 1,
+      prepay: false,
+    });
     // A first order: nothing to go on.
     const other = await shopperOrder([{ editionId: onOrder.id, quantity: 1 }], { phone: '0300 7650000' });
-    expect((await detail(other.id)).history).toEqual({ orders: 0, delivered: 0, refused: 0, cancelled: 0 });
+    expect((await detail(other.id)).history).toEqual({
+      orders: 0,
+      delivered: 0,
+      refused: 0,
+      cancelled: 0,
+      prepay: false,
+    });
   });
 });
 
@@ -605,7 +627,13 @@ describe('working an order', () => {
 
     // The number's next order: one refusal before, not a cancellation too.
     const next = await shopperOrder(undefined, { phone: '0300 1234501' });
-    expect((await detail(next.id)).history).toEqual({ orders: 1, delivered: 0, refused: 1, cancelled: 0 });
+    expect((await detail(next.id)).history).toEqual({
+      orders: 1,
+      delivered: 0,
+      refused: 1,
+      cancelled: 0,
+      prepay: false,
+    });
   });
 
   it('puts every copy of a returned parcel on the shelf, the ones ordered in for it too', async () => {

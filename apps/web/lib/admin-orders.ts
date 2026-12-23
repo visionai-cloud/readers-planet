@@ -13,7 +13,6 @@ import {
   type PaymentStatus,
   type ZoneInput,
 } from '@rp/shared/admin-orders';
-import { mustPayFirst } from '@rp/shared/checkout';
 import type { SearchParams } from './listing';
 import type { StockTone } from './stock';
 
@@ -219,7 +218,7 @@ export function zoneFromForm(
 /** A badge's colour in the admin's lists (components/admin/badge.tsx). */
 export type BadgeTone = 'ok' | 'warn' | 'info' | 'neutral' | 'bad';
 
-/** Two parcels to the number came back: checkout takes no more cash on delivery from it (`mustPayFirst`). */
+/** The number must pay first (two parcels came back, or staff's choice): checkout takes no cash on delivery from it. */
 const PREPAY_ONLY = { label: 'Prepay only', tone: 'bad' as const };
 
 /**
@@ -241,7 +240,7 @@ export function queueCells(q: NonNullable<AdminOrderSummary['queue']>): {
       ...(q.history.orders === 0 ? [{ label: 'New customer', tone: 'info' as const }] : []),
       ...(q.history.delivered > 0 ? [{ label: 'Returning customer', tone: 'ok' as const }] : []),
       ...(q.history.refused > 0 ? [{ label: `${q.history.refused} refused before`, tone: 'bad' as const }] : []),
-      ...(mustPayFirst(q.history.refused) ? [PREPAY_ONLY] : []),
+      ...(q.history.prepay ? [PREPAY_ONLY] : []),
     ],
   };
 }
@@ -256,7 +255,7 @@ export function historyBadges(h: AdminOrder['history']): { label: string; tone: 
     { label: `${h.orders} other ${h.orders === 1 ? 'order' : 'orders'}`, tone: 'neutral' as const },
     ...(h.delivered ? [{ label: `${h.delivered} delivered`, tone: 'ok' as const }] : []),
     ...(h.refused ? [{ label: `${h.refused} refused at the door`, tone: 'bad' as const }] : []),
-    ...(mustPayFirst(h.refused) ? [PREPAY_ONLY] : []),
+    ...(h.prepay ? [PREPAY_ONLY] : []),
     ...(h.cancelled ? [{ label: `${h.cancelled} cancelled`, tone: 'neutral' as const }] : []),
   ];
 }

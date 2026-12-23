@@ -279,27 +279,27 @@ enum Role {
 }
 
 model User {
-  id                 String   @id @default(uuid(7)) @db.Uuid
+  id               String   @id @default(uuid(7)) @db.Uuid
   /// E.164, e.g. +923001234567.
-  phone              String?  @unique
-  email              String?  @unique
-  name               String
-  role               Role     @default(CUSTOMER)
-  /// Set by staff after refused COD deliveries: this customer must pay online.
-  requiresPrepayment Boolean  @default(false)
-  createdAt          DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  phone            String?  @unique
+  email            String?  @unique
+  name             String
+  role             Role     @default(CUSTOMER)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
   // Better Auth (apps/api/src/auth.ts). Staff sign in with email, password and an authenticator-app code.
-  emailVerified      Boolean  @default(false)
-  image              String?
-  twoFactorEnabled   Boolean  @default(false)
+  emailVerified    Boolean  @default(false)
+  image            String?
+  twoFactorEnabled Boolean  @default(false)
 
-  addresses  Address[]
-  orders     Order[]
-  wishlist   WishlistItem[]
-  sessions   Session[]
-  accounts   Account[]
-  twoFactors TwoFactor[]
+  addresses   Address[]
+  orders      Order[]
+  wishlist    WishlistItem[]
+  sessions    Session[]
+  accounts    Account[]
+  twoFactors  TwoFactor[]
+  /// Prepay-only choices this staff member made.
+  prepayRules PrepayRule[]
 }
 
 // Sign-in tables, in the shape Better Auth 1.7 expects (getAuthTables). Ids are uuids made by Prisma, like every other
@@ -393,6 +393,23 @@ model WishlistItem {
 
   @@id([userId, workId])
   @@index([workId])
+}
+
+/// Staff's choice about one phone number paying on delivery, over the automatic rule (2 or more refused parcels:
+/// `mustPayFirst`). A customer is a phone number (admin/customers.html). Kept only while it differs from the rule.
+model PrepayRule {
+  /// E.164, e.g. +923001234567.
+  phone          String   @id
+  /// true: must pay first, whatever its refusals. false: may pay on delivery despite them, until another parcel comes
+  /// back after this was set.
+  prepayOnly     Boolean
+  /// The number's refused parcels when this was set: a lift covers those only.
+  refusedWhenSet Int
+  setByUserId    String?  @db.Uuid
+  setBy          User?    @relation(fields: [setByUserId], references: [id], onDelete: SetNull)
+  setAt          DateTime @db.Timestamptz(3)
+
+  @@index([setByUserId])
 }
 
 model Address {

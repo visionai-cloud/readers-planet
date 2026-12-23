@@ -2,12 +2,19 @@
 
 import { formatPakistaniMobile, formatPKR } from '@rp/shared';
 import type { AdminCustomer } from '@rp/shared/admin-customers';
-import { mustPayFirst, PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createContext, use, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/admin/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { customerDay, customerOrdersHref, customerOrdersLine, whatsappChatHref } from '@/lib/admin-customers';
+import { adminApi } from '@/lib/admin-client';
+import {
+  customerDay,
+  customerOrdersHref,
+  customerOrdersLine,
+  prepayNote,
+  whatsappChatHref,
+} from '@/lib/admin-customers';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 
@@ -91,7 +98,7 @@ export function CustomerTable({ items }: { items: AdminCustomer[] }) {
                   {c.refused > 0 ? (
                     <span className="flex flex-wrap gap-1">
                       <Badge tone="bad">{c.refused} refused</Badge>
-                      {mustPayFirst(c.refused) && <Badge tone="bad">Prepay only</Badge>}
+                      {c.prepay.on && <Badge tone="bad">Prepay only</Badge>}
                     </span>
                   ) : (
                     <span className="text-ink-3">None</span>
@@ -134,7 +141,7 @@ export function CustomerPanel() {
               {c.name}
             </h2>
             {c.refused > 0 && <Badge tone="bad">{c.refused} refused</Badge>}
-            {mustPayFirst(c.refused) && <Badge tone="bad">Prepay only</Badge>}
+            {c.prepay.on && <Badge tone="bad">Prepay only</Badge>}
           </div>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
             <dt className="text-ink-3">Phone</dt>
@@ -150,19 +157,6 @@ export function CustomerPanel() {
               <span className="font-bold tabular-nums">{formatPKR(c.spentPaisa)}</span>
               <span className="block text-xs text-ink-3">on delivered orders</span>
             </dd>
-            <dt className="text-ink-3">Payment</dt>
-            <dd>
-              {mustPayFirst(c.refused) ? (
-                <>
-                  Prepay only: no cash on delivery
-                  <span className="block text-xs text-ink-3">
-                    Set by itself after {PREPAY_AFTER_REFUSALS} refused parcels. Checkout offers bank transfer.
-                  </span>
-                </>
-              ) : (
-                'Cash on delivery or bank transfer'
-              )}
-            </dd>
             <dt className="text-ink-3">Account</dt>
             <dd>{c.account ? 'Has an account' : 'Guest, no account'}</dd>
             {c.email && (
@@ -172,6 +166,7 @@ export function CustomerPanel() {
               </>
             )}
           </dl>
+          <PrepaySwitch key={c.phone} customer={c} />
           <div className="flex flex-wrap gap-2">
             <a
               href={whatsappChatHref(c.phone)}
@@ -188,5 +183,54 @@ export function CustomerPanel() {
         </>
       )}
     </aside>
+  );
+}
+
+/**
+ * Prepay only, set by hand (design: customers.html): staff put the number on prepay, or lift it after refusals (until
+ * another parcel comes back). Ticked while the number must pay first, whichever decided it; the line under it says who.
+ */
+function PrepaySwitch({ customer: c }: { customer: AdminCustomer }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The choice sent, shown until the refreshed list brings it back.
+  const [wanted, setWanted] = useState<boolean | null>(null);
+  if (wanted !== null && !pending && c.prepay.on === wanted) setWanted(null);
+  const change = async (prepayOnly: boolean) => {
+    setPending(true);
+    setWanted(prepayOnly);
+    setError(null);
+    const res = await adminApi('PUT', 'customers/prepay', { phone: c.phone, prepayOnly });
+    setPending(false);
+    if (!res.ok) {
+      setWanted(null);
+      setError(res.message);
+      return;
+    }
+    router.refresh();
+  };
+  return (
+    <div className="flex flex-col gap-1 rounded-[10px] border border-line p-3">
+      <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold lg:min-h-0">
+        <input
+          type="checkbox"
+          checked={wanted ?? c.prepay.on}
+          // A press before the page's script runs would be lost.
+          disabled={!hydrated || pending}
+          onChange={(e) => void change(e.target.checked)}
+          aria-describedby={`prepay-note-${c.phone}`}
+          className="size-[18px] accent-ink"
+        />
+        Prepay only (no cash on delivery)
+      </label>
+      <p id={`prepay-note-${c.phone}`} className="text-xs text-ink-3">
+        {pending ? 'Saving…' : prepayNote(c.prepay)}
+      </p>
+      <p role="alert" className="text-xs font-semibold text-bad empty:hidden">
+        {error}
+      </p>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 // Staff's customers list (design: admin/customers.html). A customer is a phone number that has ordered: guests and
 // account holders alike, as the COD queue's history counts them. Server side and admin pages only (it imports zod).
 import { z } from 'zod';
+import { normalizePakistaniMobile } from './phone';
 
 export const CUSTOMER_SORTS = ['recent', 'orders', 'spent'] as const;
 export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
@@ -38,6 +39,7 @@ export interface AdminCustomer {
   cancelled: number;
   /** The totals of their delivered orders. */
   spentPaisa: number;
+  prepay: CustomerPrepay;
   firstOrderAt: string;
   lastOrderAt: string;
 }
@@ -57,3 +59,25 @@ export interface AdminCustomerList {
     prepayOnly: number;
   };
 }
+
+/**
+ * Whether a customer must pay first (no cash on delivery at checkout), and staff's choice while it holds: put on
+ * prepay, or lifted (until another parcel comes back), by whom and when. `staff` is null when the 2-refusal rule decides.
+ */
+export interface CustomerPrepay {
+  on: boolean;
+  staff: { choice: 'on' | 'lifted'; by: string | null; at: string } | null;
+}
+
+/** PUT /api/v1/admin/customers/prepay: staff put a number on prepay, or lift it. */
+export const prepaySchema = z
+  .object({
+    phone: z.string().transform((v, ctx) => {
+      const phone = normalizePakistaniMobile(v);
+      if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter a mobile number, like 0300 1234567' });
+      return phone ?? '';
+    }),
+    prepayOnly: z.boolean(),
+  })
+  .strict();
+export type PrepayInput = z.infer<typeof prepaySchema>;

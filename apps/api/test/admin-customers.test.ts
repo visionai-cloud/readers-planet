@@ -20,6 +20,7 @@ let staff: Browser;
 beforeEach(async () => {
   await resetTables(db);
   staff = await enrolledStaff(app, db, 'ayesha@example.test');
+  await db.user.update({ where: { email: 'ayesha@example.test' }, data: { name: 'Ayesha' } });
 });
 
 /** An order as it stands after its journey: only the fields the customers list reads matter here. */
@@ -114,6 +115,7 @@ describe('customers', () => {
       spentPaisa: 370_000,
       firstOrderAt: '2026-11-01T10:00:00.000Z',
       lastOrderAt: '2026-12-14T10:00:00.000Z',
+      prepay: { on: false, staff: null },
     });
     expect(items[0]).toMatchObject({ account: false, email: null, orders: 1, spentPaisa: 0 });
   });
@@ -212,11 +214,68 @@ describe('customers', () => {
     expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(res.headers['content-disposition']).toMatch(/^attachment; filename="customers-\d{4}-\d{2}-\d{2}\.csv"$/);
     expect(res.body.split('\r\n')).toEqual([
-      '﻿Customer,Phone,Email,City,Account,Orders,Delivered,Refused,Cancelled,Spent (Rs),First order,Last order',
+      '﻿Customer,Phone,Email,City,Account,Orders,Delivered,Refused,Cancelled,Spent (Rs),First order,Last order,Prepay only',
       // Days in Pakistan: 20:00 UTC is the next morning there.
       // Rupees from whole paisa, never through a float.
-      '"Hamza, Ali",0300 1110001,h@example.test,Karachi,No,1,1,0,0,1095.50,2026-12-02,2026-12-02',
+      '"Hamza, Ali",0300 1110001,h@example.test,Karachi,No,1,1,0,0,1095.50,2026-12-02,2026-12-02,No',
       '',
     ]);
+  });
+});
+
+describe('prepay only, set by staff', () => {
+  const setPrepay = (who: Browser, phone: string, prepayOnly: boolean) =>
+    who('PUT', `${URL}/prepay`, { phone, prepayOnly });
+  const prepayOf = async (phone: string) => (await list()).items.find((c) => c.phone === phone)!.prepay;
+
+  it('is for staff only, for a mobile number', async () => {
+    expect((await setPrepay(browserFor(app), '0300 1110001', true)).statusCode).toBe(401);
+    expect((await setPrepay(await signedUpCustomer(app), '0300 1110001', true)).statusCode).toBe(401);
+    expect((await setPrepay(staff, '042 1234567', true)).statusCode).toBe(400);
+    expect((await staff('PUT', `${URL}/prepay`, { phone: '0300 1110001' })).statusCode).toBe(400);
+    expect(await db.prepayRule.count()).toBe(0);
+  });
+
+  it('puts a number on prepay or lifts it, saying who and when; a lift lasts until another parcel comes back', async () => {
+    for (const day of ['01', '02']) {
+      await order({ phone: '+923001110001', placedAt: `2026-12-${day}T10:00:00Z`, outcome: 'RETURNED_TO_ORIGIN' });
+    }
+    await order({ phone: '+923002220002', placedAt: '2026-12-03T10:00:00Z', outcome: 'DELIVERED' });
+    // The 2-refusal rule alone.
+    expect(await prepayOf('+923001110001')).toEqual({ on: true, staff: null });
+    expect(await prepayOf('+923002220002')).toEqual({ on: false, staff: null });
+
+    // On for a number with no refusals; lifted for one with two. However the number is written.
+    const on = await setPrepay(staff, '0300 2220002', true);
+    expect(on.statusCode).toBe(200);
+    expect(on.json()).toEqual({
+      phone: '+923002220002',
+      prepay: { on: true, staff: { choice: 'on', by: 'Ayesha', at: expect.any(String) } },
+    });
+    await setPrepay(staff, '+923001110001', false);
+    expect(await prepayOf('+923001110001')).toEqual({
+      on: false,
+      staff: { choice: 'lifted', by: 'Ayesha', at: expect.any(String) },
+    });
+    expect(await prepayOf('+923002220002')).toMatchObject({ on: true, staff: { choice: 'on' } });
+    expect((await list()).summary.prepayOnly).toBe(1);
+
+    // A third parcel comes back: the lift covered the first two only.
+    await order({ phone: '+923001110001', placedAt: '2026-12-04T10:00:00Z', outcome: 'RETURNED_TO_ORIGIN' });
+    expect(await prepayOf('+923001110001')).toEqual({ on: true, staff: null });
+    expect((await list()).summary.prepayOnly).toBe(2);
+
+    // Back to what the rule says: staff's choice is dropped.
+    await setPrepay(staff, '0300 2220002', false);
+    expect(await prepayOf('+923002220002')).toEqual({ on: false, staff: null });
+    expect(await db.prepayRule.count({ where: { phone: '+923002220002' } })).toBe(0);
+  });
+
+  it('says so in the export', async () => {
+    await order({ phone: '+923002220002', placedAt: '2026-12-03T10:00:00Z' });
+    await setPrepay(staff, '0300 2220002', true);
+    const csv = (await staff('GET', `${URL}/export`)).body;
+    expect(csv).toContain('Prepay only');
+    expect(csv).toMatch(/0300 2220002,.*,Yes\r?$/m);
   });
 });
