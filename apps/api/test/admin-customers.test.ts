@@ -224,15 +224,17 @@ describe('customers', () => {
 });
 
 describe('prepay only, set by staff', () => {
-  const setPrepay = (who: Browser, phone: string, prepayOnly: boolean) =>
-    who('PUT', `${URL}/prepay`, { phone, prepayOnly });
+  /** As the panel sends it: the refusals it showed (`refused`). */
+  const setPrepay = (who: Browser, phone: string, prepayOnly: boolean, refused = 0) =>
+    who('PUT', `${URL}/prepay`, { phone, prepayOnly, refused });
   const prepayOf = async (phone: string) => (await list()).items.find((c) => c.phone === phone)!.prepay;
 
   it('is for staff only, for a mobile number', async () => {
     expect((await setPrepay(browserFor(app), '0300 1110001', true)).statusCode).toBe(401);
     expect((await setPrepay(await signedUpCustomer(app), '0300 1110001', true)).statusCode).toBe(401);
     expect((await setPrepay(staff, '042 1234567', true)).statusCode).toBe(400);
-    expect((await staff('PUT', `${URL}/prepay`, { phone: '0300 1110001' })).statusCode).toBe(400);
+    expect((await staff('PUT', `${URL}/prepay`, { phone: '0300 1110001', refused: 0 })).statusCode).toBe(400);
+    expect((await staff('PUT', `${URL}/prepay`, { phone: '0300 1110001', prepayOnly: true })).statusCode).toBe(400);
     expect(await db.prepayRule.count()).toBe(0);
   });
 
@@ -252,7 +254,7 @@ describe('prepay only, set by staff', () => {
       phone: '+923002220002',
       prepay: { on: true, staff: { choice: 'on', by: 'Ayesha', at: expect.any(String) } },
     });
-    await setPrepay(staff, '+923001110001', false);
+    await setPrepay(staff, '+923001110001', false, 2);
     expect(await prepayOf('+923001110001')).toEqual({
       on: false,
       staff: { choice: 'lifted', by: 'Ayesha', at: expect.any(String) },
@@ -269,6 +271,18 @@ describe('prepay only, set by staff', () => {
     await setPrepay(staff, '0300 2220002', false);
     expect(await prepayOf('+923002220002')).toEqual({ on: false, staff: null });
     expect(await db.prepayRule.count({ where: { phone: '+923002220002' } })).toBe(0);
+  });
+
+  it('won’t lift a number for refusals staff didn’t see: another parcel came back since the panel loaded', async () => {
+    for (const day of ['01', '02', '03']) {
+      await order({ phone: '+923001110001', placedAt: `2026-12-${day}T10:00:00Z`, outcome: 'RETURNED_TO_ORIGIN' });
+    }
+    // The panel showed 2; a colleague has marked a third since.
+    const stale = await setPrepay(staff, '0300 1110001', false, 2);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toMatchObject({ error: { code: 'PREPAY_CHANGED' } });
+    expect(await db.prepayRule.count()).toBe(0);
+    expect(await prepayOf('+923001110001')).toEqual({ on: true, staff: null });
   });
 
   it('says so in the export', async () => {

@@ -100,3 +100,12 @@ export function prepayNote(prepay: CustomerPrepay): string {
   if (s) return `Set by ${s.by ?? 'staff'} on ${customerDay(s.at)}. Checkout offers bank transfer only.`;
   return prepay.on ? `${rule} Checkout offers bank transfer only.` : `Pays on delivery or by bank transfer. ${rule}`;
 }
+
+/** What the Prepay only switch shows: a save's answer (`local`) until the list brings the customer back (`seen`). */
+export interface PrepayView {
+  local: CustomerPrepay | null;
+  seen: CustomerPrepay;
+}
+/** The view when the list gives the customer's prepay state: new data from the list replaces a save's answer, whatever it says. */
+export const prepayView = (v: PrepayView, fromList: CustomerPrepay): PrepayView =>
+  fromList === v.seen ? v : { local: null, seen: fromList };

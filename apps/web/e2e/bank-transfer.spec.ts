@@ -181,7 +181,10 @@ test('a number whose parcels came back twice pays first: checkout offers it bank
       'Cash on delivery isn’t available for this number, as earlier parcels to it came back to us. Pay by bank transfer instead.',
     ),
   ).toBeVisible();
-  await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeDisabled();
+  const cod = page.getByRole('radio', { name: /^Cash on delivery/ });
+  await expect(cod).toBeDisabled();
+  // The option itself doesn't say why (staff may have chosen); the message beside Place order does.
+  await expect(cod).toHaveAccessibleName('Cash on delivery Not available for this number: pay by bank transfer.');
   await expect(page.getByRole('radio', { name: /^Bank transfer/ })).toBeChecked();
 
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
@@ -200,7 +203,9 @@ test('staff lift Prepay only for that number, and it pays on delivery again', as
   await prepay.uncheck();
   await expect(panel).toContainText(/Lifted by E2E Staff on \d{1,2} \w{3} \d{4}: pays on delivery again/);
   await expect(prepay).not.toBeChecked();
+  // The refreshed list is in (the badge comes from it): focus stays on the switch, not sent back to the name.
   await expect(panel.getByText('Prepay only', { exact: true })).toHaveCount(0);
+  await expect(prepay).toBeFocused();
 
   // The shopper's next order: cash on delivery is offered and taken.
   await page.goto('/books/atomic-habits');

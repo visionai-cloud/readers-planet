@@ -10,6 +10,7 @@ import {
   hasCustomerFilters,
   parseCustomersQuery,
   prepayNote,
+  prepayView,
   whatsappChatHref,
 } from './admin-customers';
 
@@ -103,5 +104,18 @@ describe('prepayNote (under the customer’s Prepay only switch)', () => {
     expect(prepayNote({ on: true, staff: { choice: 'on', by: null, at } })).toBe(
       'Set by staff on 23 Dec 2026. Checkout offers bank transfer only.',
     );
+  });
+});
+
+describe('prepayView (what the Prepay only switch shows)', () => {
+  const before = { on: true, staff: null };
+  const answer = { on: false, staff: { choice: 'lifted' as const, by: 'Ayesha', at: '2026-12-23T10:00:00.000Z' } };
+
+  it('shows the save’s answer until the refreshed list comes, then the list, whatever it says', () => {
+    const saved = { local: answer, seen: before };
+    expect(prepayView(saved, before)).toBe(saved);
+    // A colleague's change landed meanwhile: the list wins, even though it differs from the save.
+    const refreshed = { on: true, staff: null };
+    expect(prepayView(saved, refreshed)).toEqual({ local: null, seen: refreshed });
   });
 });

@@ -1,7 +1,14 @@
 import { Prisma, type PrismaClient } from '@rp/db';
 import { formatPakistaniMobile, paisaToRupees } from '@rp/shared';
-import type { AdminCustomer, AdminCustomerList, AdminCustomersQuery, CustomerPrepay } from '@rp/shared/admin-customers';
+import type {
+  AdminCustomer,
+  AdminCustomerList,
+  AdminCustomersQuery,
+  CustomerPrepay,
+  PrepayInput,
+} from '@rp/shared/admin-customers';
 import { mustPayFirst, PREPAY_AFTER_REFUSALS, prepayRequired, staffChoiceHolds } from '@rp/shared/checkout';
+import { ApiProblem } from '../errors';
 import { search } from './admin-orders';
 import { toCsv } from './csv';
 
@@ -174,13 +181,21 @@ export async function exportCustomers(db: PrismaClient, q: AdminCustomersQuery):
 
 /**
  * Staff put a number on prepay, or lift it. Kept only while it differs from the 2-refusal rule: a choice the rule would
- * make anyway drops staff's. A lift records the refusals seen now, and covers those only. Counted and saved under the
- * number's own lock (checkout takes it too), so an order placed meanwhile sees one or the other.
+ * make anyway drops staff's. A lift records the refusals staff saw, and covers those only: the choice is refused if
+ * another parcel came back since. Counted and saved under the number's own lock (checkout takes it too), so an order
+ * placed meanwhile sees one or the other.
  */
-export async function setPrepay(db: PrismaClient, phone: string, prepayOnly: boolean, staffId: string) {
+export async function setPrepay(db: PrismaClient, { phone, prepayOnly, refused: shown }: PrepayInput, staffId: string) {
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order-phone:${phone}`}))`;
     const refused = await tx.order.count({ where: { phone, fulfilmentStatus: 'RETURNED_TO_ORIGIN' } });
+    if (refused !== shown) {
+      throw new ApiProblem(
+        409,
+        'PREPAY_CHANGED',
+        'Another parcel to this number came back since you opened it. Check it again, then choose.',
+      );
+    }
     if (prepayOnly === mustPayFirst(refused)) {
       await tx.prepayRule.deleteMany({ where: { phone } });
       return;

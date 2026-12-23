@@ -27,7 +27,6 @@ export const adminCustomerRoutes: FastifyPluginAsync<{ db: PrismaClient }> = asy
   });
 
   app.put('/customers/prepay', { schema: { body: prepaySchema } }, async (request) => {
-    const { phone, prepayOnly } = request.body as PrepayInput;
-    return setPrepay(db, phone, prepayOnly, request.staff!.id);
+    return setPrepay(db, request.body as PrepayInput, request.staff!.id);
   });
 };

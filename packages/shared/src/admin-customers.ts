@@ -69,7 +69,10 @@ export interface CustomerPrepay {
   staff: { choice: 'on' | 'lifted'; by: string | null; at: string } | null;
 }
 
-/** PUT /api/v1/admin/customers/prepay: staff put a number on prepay, or lift it. */
+/**
+ * PUT /api/v1/admin/customers/prepay: staff put a number on prepay, or lift it. `refused`: the refused parcels the
+ * panel showed; the choice is refused if another came back since (a lift covers the refusals staff saw).
+ */
 export const prepaySchema = z
   .object({
     phone: z.string().transform((v, ctx) => {
@@ -78,6 +81,7 @@ export const prepaySchema = z
       return phone ?? '';
     }),
     prepayOnly: z.boolean(),
+    refused: z.number().int().min(0).max(1_000_000),
   })
   .strict();
 export type PrepayInput = z.infer<typeof prepaySchema>;
