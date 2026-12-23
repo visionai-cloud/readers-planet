@@ -8,6 +8,7 @@ import {
   LOW_STOCK,
   type BulkWorkAction,
   type BulkWorksResult,
+  MAX_EXTRA_CATEGORIES,
   MAX_STOCK,
   type AdminCategory,
   editionInputSchema,
@@ -167,10 +168,14 @@ function issuesToErrors(
 }
 
 // Languages the store mostly sells, first; a book's own code is kept when it isn't one of them.
-/** "Fiction › Classics", with "(hidden)" for a category the store doesn't show. Stops at a missing parent or a loop. */
+/**
+ * "Fiction › Classics", with "(hidden)" for a category the store doesn't show: one switched off, or under one that is.
+ * Stops at a missing parent or a loop.
+ */
 export function categoryLabel(c: AdminCategory, byId: Map<string, AdminCategory>): string {
   const names: string[] = [];
   const seen = new Set<string>();
+  let hidden = false;
   for (
     let at: AdminCategory | undefined = c;
     at && !seen.has(at.id);
@@ -178,8 +183,9 @@ export function categoryLabel(c: AdminCategory, byId: Map<string, AdminCategory>
   ) {
     seen.add(at.id);
     names.unshift(at.name);
+    hidden ||= !at.isActive;
   }
-  return names.join(' › ') + (c.isActive ? '' : ' (hidden)');
+  return names.join(' › ') + (hidden ? ' (hidden)' : '');
 }
 
 const LANGUAGES = ['en', 'ur', 'ar', 'fa', 'pa', 'sd', 'ps', 'hi'];
@@ -539,7 +545,12 @@ export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, category
   return [
     `${books(r.changed)} ${done}.`,
     r.unchanged ? `${r.unchanged} ${r.unchanged === 1 ? one(already) : already}.` : '',
-    r.offStore ? `${r.offStore} still can’t appear: no category the store shows, or no edition on sale.` : '',
+    r.full
+      ? `${r.full} already ${r.full === 1 ? 'has' : 'have'} ${MAX_EXTRA_CATEGORIES} extra categories, the most a book takes.`
+      : '',
+    r.offStore
+      ? `${r.offStore} can’t appear ${action === 'show' ? 'on it' : 'on the store now'}: no category the store shows, or no edition on sale.`
+      : '',
     r.missing ? `${books(r.missing)} ${r.missing === 1 ? 'was' : 'were'} deleted meanwhile.` : '',
   ]
     .filter(Boolean)

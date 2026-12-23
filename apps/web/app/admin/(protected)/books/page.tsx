@@ -121,6 +121,8 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
           )}
         </form>
 
+        {/* Outside the list, so what it did stays said when the list it changed comes back empty. */}
+        <BooksBulkBar rows={rows} categories={categoryOptions} />
         {list.items.length === 0 ? (
           <div className="flex flex-col items-start gap-3 p-6">
             <p className="font-semibold" role="status">
@@ -145,7 +147,6 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
           </div>
         ) : (
           <>
-            <BooksBulkBar rows={rows} categories={categoryOptions} />
             <div className="relative overflow-x-auto">
               <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="border-b border-line bg-soft/60 text-xs text-ink-2">

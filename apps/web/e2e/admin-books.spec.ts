@@ -309,10 +309,14 @@ test('staff tick books in the list to hide or show them, or move them to a categ
   await expect(box).not.toBeChecked();
   await expect(bar).toBeHidden();
 
-  // Every book on the page: the others were shown already.
+  // The hidden books only: shown, they leave this list, and what happened is still said.
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}&status=hidden`);
+  await expect(book).toBeVisible();
   await page.getByRole('checkbox', { name: 'Select every book on this page' }).check();
   await bar.getByRole('button', { name: 'Show on store' }).click();
-  await expect(page.getByText(/^1 book shown on the store\. \d+ already were?\./)).toBeVisible();
+  await expect(page.getByText('No books match this search.')).toBeVisible();
+  await expect(page.getByText('1 book shown on the store.')).toBeVisible();
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
   await expect(book).not.toContainText('Hidden from the store');
 
   await box.check();

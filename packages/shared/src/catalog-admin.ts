@@ -42,8 +42,10 @@ const contributorsField = z
     message: 'Each person is listed once per role',
   });
 
+/** The extra categories one book can have, besides its main one. */
+export const MAX_EXTRA_CATEGORIES = 20;
 const categoriesField = z
-  .object({ primary: uuid, others: z.array(uuid).max(20).default([]) })
+  .object({ primary: uuid, others: z.array(uuid).max(MAX_EXTRA_CATEGORIES).default([]) })
   .superRefine((c, ctx) => {
     if (c.others.includes(c.primary) || new Set(c.others).size !== c.others.length) {
       ctx.addIssue({ code: 'custom', path: ['others'], message: 'Each category is listed once' });
@@ -105,14 +107,16 @@ export const bulkWorksSchema = z
   });
 export type BulkWorksInput = z.infer<typeof bulkWorksSchema>;
 /**
- * What happened: books changed, books already as asked, books gone meanwhile; for `show`, books shown that still can't
- * appear on the store (no category the store shows, or no edition on sale).
+ * What happened: books changed, books already as asked, books gone meanwhile; books shown that can't appear on the
+ * store after it (no category the store shows, or no edition on sale); for `add`, books left as they were because they
+ * have the most extra categories a book takes.
  */
 export interface BulkWorksResult {
   changed: number;
   unchanged: number;
   missing: number;
   offStore: number;
+  full: number;
 }
 
 const editionFields = {

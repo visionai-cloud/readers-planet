@@ -19,6 +19,7 @@ let staff: Browser;
 let fiction: { id: string };
 let history: { id: string };
 let poetry: { id: string };
+let underHidden: { id: string };
 
 beforeEach(async () => {
   await resetTables(db);
@@ -27,6 +28,13 @@ beforeEach(async () => {
   fiction = await category('fiction', 'Fiction');
   history = await category('history', 'History');
   poetry = await category('poetry', 'Poetry');
+  // Shown itself, but under a hidden category: the store doesn't show it.
+  const archive = await db.category.create({
+    data: { slug: 'archive', path: 'archive', depth: 0, name: 'Archive', isActive: false },
+  });
+  underHidden = await db.category.create({
+    data: { slug: 'old', path: 'archive/old', depth: 1, name: 'Old', parentId: archive.id },
+  });
   staff = await enrolledStaff(app, db);
 });
 
@@ -106,6 +114,7 @@ describe('changing several books at once', () => {
       unchanged: 1,
       missing: 0,
       offStore: 0,
+      full: 0,
     });
     expect(await db.work.count({ where: { isActive: true } })).toBe(0);
 
@@ -114,6 +123,7 @@ describe('changing several books at once', () => {
       unchanged: 0,
       missing: 0,
       offStore: 2,
+      full: 0,
     });
     expect(await db.work.count({ where: { isActive: true } })).toBe(4);
   });
@@ -129,6 +139,7 @@ describe('changing several books at once', () => {
       unchanged: 1,
       missing: 0,
       offStore: 0,
+      full: 0,
     });
     expect(await categoriesOf(a.id)).toEqual(['*history', 'poetry']);
     // History was an extra: it is the main one now, and Poetry (the old main) is gone.
@@ -147,10 +158,45 @@ describe('changing several books at once', () => {
       unchanged: 1,
       missing: 0,
       offStore: 0,
+      full: 0,
     });
     expect(await categoriesOf(a.id)).toEqual(['*fiction', 'poetry']);
     expect(await categoriesOf(b.id)).toEqual(['*fiction', 'poetry']);
     expect(await categoriesOf(none.id)).toEqual(['*poetry']);
+  });
+
+  it('adds no extra category to a book that has the most it takes (20), and says so', async () => {
+    const extras = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        db.category.create({ data: { slug: `extra-${i}`, path: `extra-${i}`, depth: 0, name: `Extra ${i}` } }),
+      ),
+    );
+    const full = await book('full', { categories: [fiction.id, ...extras.map((c) => c.id)] });
+    const a = await book('a');
+    expect(await bulk({ ids: [full.id, a.id], action: 'add', categoryId: poetry.id })).toEqual({
+      changed: 1,
+      unchanged: 0,
+      missing: 0,
+      offStore: 0,
+      full: 1,
+    });
+    expect((await categoriesOf(full.id)).length).toBe(21);
+  });
+
+  it('says when books moved to a category the store doesn’t show can’t appear any more', async () => {
+    const shown = await book('shown');
+    const hidden = await book('hidden', { isActive: false });
+    // A hidden book is off the store anyway: only the shown one counts.
+    expect(await bulk({ ids: [shown.id, hidden.id], action: 'move', categoryId: underHidden.id })).toEqual({
+      changed: 2,
+      unchanged: 0,
+      missing: 0,
+      offStore: 1,
+      full: 0,
+    });
+    // Added as an extra, the main category still shows it.
+    const other = await book('other');
+    expect((await bulk({ ids: [other.id], action: 'add', categoryId: underHidden.id })).offStore).toBe(0);
   });
 
   it('counts a book deleted meanwhile, and changes the rest', async () => {
@@ -163,6 +209,7 @@ describe('changing several books at once', () => {
       unchanged: 0,
       missing: 1,
       offStore: 0,
+      full: 0,
     });
   });
 });

@@ -15,6 +15,7 @@ import {
   type WorkInput,
   type WorkPatch,
   LOW_STOCK,
+  MAX_EXTRA_CATEGORIES,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
 import { contributorMatch, contributorScore } from './search';
@@ -242,8 +243,9 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
 /**
  * Books ticked in the list, changed together in one transaction (design: books.html's bulk bar). Hide or show them; move
  * them to a category (it becomes their main one: the old main goes, extras stay) or add them to one (an extra, the main
- * one for a book with none). Says how many changed, were already as asked, or had gone; and for `show`, how many still
- * can't appear on the store: no category it shows (`visible`), or no edition on sale.
+ * one for a book with none; a book with the most extras it takes is left, and counted in `full`). Says how many changed,
+ * were already as asked, or had gone; and how many shown books can't appear on the store after it: no category it shows
+ * (`visible`), or no edition on sale.
  */
 export async function bulkUpdateWorks(
   db: PrismaClient,
@@ -257,33 +259,17 @@ export async function bulkUpdateWorks(
   return db.$transaction(async (tx) => {
     const works = await tx.work.findMany({
       where: { id: { in: asked } },
-      select: {
-        id: true,
-        isActive: true,
-        categories: { select: { categoryId: true, isPrimary: true } },
-        editions: { where: { isActive: true }, select: { id: true }, take: 1 },
-      },
+      select: { id: true, isActive: true, categories: { select: { categoryId: true, isPrimary: true } } },
     });
-    const result = (changed: string[], offStore = 0): BulkWorksResult => ({
-      changed: changed.length,
-      unchanged: works.length - changed.length,
-      missing: asked.length - works.length,
-      offStore,
-    });
+    let changed: string[];
+    let full = 0;
     if (action === 'hide' || action === 'show') {
       const show = action === 'show';
-      const changed = works.filter((w) => w.isActive !== show).map((w) => w.id);
+      changed = works.filter((w) => w.isActive !== show).map((w) => w.id);
       await tx.work.updateMany({ where: { id: { in: changed } }, data: { isActive: show } });
-      const offStore = show
-        ? works.filter((w) => !w.categories.some((c) => visible.has(c.categoryId)) || w.editions.length === 0).length
-        : 0;
-      return result(changed, offStore);
-    }
-    const target = categoryId!;
-    if (action === 'move') {
-      const changed = works
-        .filter((w) => !w.categories.some((c) => c.isPrimary && c.categoryId === target))
-        .map((w) => w.id);
+    } else if (action === 'move') {
+      const target = categoryId!;
+      changed = works.filter((w) => !w.categories.some((c) => c.isPrimary && c.categoryId === target)).map((w) => w.id);
       // The old main goes first: a book has one main category at a time (a partial unique index).
       await tx.workCategory.deleteMany({ where: { workId: { in: changed }, isPrimary: true } });
       await tx.workCategory.updateMany({
@@ -294,13 +280,40 @@ export async function bulkUpdateWorks(
         data: changed.map((workId) => ({ workId, categoryId: target, isPrimary: true })),
         skipDuplicates: true,
       });
-      return result(changed);
+    } else {
+      const target = categoryId!;
+      const missingIt = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
+      // The book editor takes no more extras than this: a book past it couldn't be saved there.
+      const room = missingIt.filter(
+        (w) => w.categories.filter((c) => !c.isPrimary).length < MAX_EXTRA_CATEGORIES || w.categories.length === 0,
+      );
+      full = missingIt.length - room.length;
+      changed = room.map((w) => w.id);
+      await tx.workCategory.createMany({
+        data: room.map((w) => ({ workId: w.id, categoryId: target, isPrimary: w.categories.length === 0 })),
+      });
     }
-    const adding = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
-    await tx.workCategory.createMany({
-      data: adding.map((w) => ({ workId: w.id, categoryId: target, isPrimary: w.categories.length === 0 })),
-    });
-    return result(adding.map((w) => w.id));
+    // Shown books that can't appear on the store as they are now (a hidden one is off it anyway).
+    const offStore =
+      action === 'hide'
+        ? 0
+        : await tx.work.count({
+            where: {
+              id: { in: works.map((w) => w.id) },
+              isActive: true,
+              OR: [
+                { categories: { none: { categoryId: { in: [...visible] } } } },
+                { editions: { none: { isActive: true } } },
+              ],
+            },
+          });
+    return {
+      changed: changed.length,
+      unchanged: works.length - changed.length - full,
+      missing: asked.length - works.length,
+      offStore,
+      full,
+    };
   });
 }
 

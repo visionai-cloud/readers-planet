@@ -229,10 +229,11 @@ counts follow at once; other storefront pages follow within a minute (their own 
   no category stays out of the store.
 - `POST /works/bulk` (`bulkWorksSchema`: 1–100 book `ids`, `action` `hide` | `show` | `move` | `add`, and `categoryId`
   for the last two): books ticked in the list, changed in one transaction. `move` makes the category their main one
-  (the old main goes, extra categories stay); `add` adds it as an extra (the main one for a book with none). Answers
-  `{ changed, unchanged, missing, offStore }`: books changed, already as asked, deleted meanwhile, and for `show`, books
-  that still can't appear on the store (no category it shows, or no edition on sale). `400` on the field for a category
-  that doesn't exist.
+  (the old main goes, extra categories stay); `add` adds it as an extra (the main one for a book with none), leaving a
+  book that already has 20 extras, the most the book editor saves. Answers `{ changed, unchanged, missing, offStore,
+  full }`: books changed, already as asked, deleted meanwhile; books shown on the store that can't appear on it after the
+  change (no category it shows, counting one under a hidden category, or no edition on sale; never counted for `hide`);
+  and for `add`, books left because they have the most extras. `400` on the field for a category that doesn't exist.
 - `POST /works/:id/editions` (201) and `PATCH /editions/:id`: an edition. ISBN-10 or -13, hyphens allowed, stored as
   ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
   first edition is its default; making another the default unsets the old one. A book always has a default: unticking

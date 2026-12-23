@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SaveStatus } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { cn } from '@/lib/utils';
 import { bulkMessage } from '@/lib/admin-books';
 import { useHydrated } from '@/lib/use-hydrated';
 
@@ -100,8 +101,10 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
   };
 
   const busy = !hydrated || pending !== null;
+  // The messages stay in the page (so they're read out when they change); only the space around them comes and goes.
+  const showing = count > 0 || error !== null || saved !== null;
   return (
-    <div className="flex flex-col gap-2 px-3.5 pt-3.5 empty:hidden">
+    <div className={cn('flex flex-col gap-2 px-3.5', showing && 'pt-3.5')}>
       <div
         role="region"
         aria-label="Books ticked"

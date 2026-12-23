@@ -455,6 +455,12 @@ describe('categoryLabel', () => {
     expect(categoryLabel(tree[2]!, byId)).toBe('Fiction › Classics › Old (hidden)');
   });
 
+  it('says a category is hidden when the one above it is (the store hides everything under it)', () => {
+    const under = [cat('x', 'Archive', null, false), cat('y', 'Old', 'x')];
+    const ids = new Map(under.map((c) => [c.id, c]));
+    expect(categoryLabel(under[1]!, ids)).toBe('Archive › Old (hidden)');
+  });
+
   it('stops at a missing parent or a loop instead of failing', () => {
     expect(categoryLabel(cat('x', 'Orphan', 'gone'), byId)).toBe('Orphan');
     const loop = new Map([
@@ -572,7 +578,7 @@ describe('dataCheck (the book editor’s Data check)', () => {
 });
 
 describe('bulkMessage (what the bulk bar says it did)', () => {
-  const r = (over: object = {}) => ({ changed: 3, unchanged: 0, missing: 0, offStore: 0, ...over });
+  const r = (over: object = {}) => ({ changed: 3, unchanged: 0, missing: 0, offStore: 0, full: 0, ...over });
   it('says what changed, and what was already so', () => {
     expect(bulkMessage('hide', r())).toBe('3 books hidden from the store.');
     expect(bulkMessage('hide', r({ changed: 1, unchanged: 2 }))).toBe('1 book hidden from the store. 2 already were.');
@@ -587,7 +593,13 @@ describe('bulkMessage (what the bulk bar says it did)', () => {
 
   it('says which shown books still can’t appear, and books gone meanwhile', () => {
     expect(bulkMessage('show', r({ offStore: 2 }))).toBe(
-      '3 books shown on the store. 2 still can’t appear: no category the store shows, or no edition on sale.',
+      '3 books shown on the store. 2 can’t appear on it: no category the store shows, or no edition on sale.',
+    );
+    expect(bulkMessage('move', r({ offStore: 1 }), 'Archive › Old (hidden)')).toBe(
+      '3 books moved to Archive › Old (hidden). 1 can’t appear on the store now: no category the store shows, or no edition on sale.',
+    );
+    expect(bulkMessage('add', r({ changed: 2, full: 1 }), 'Poetry')).toBe(
+      '2 books added to Poetry. 1 already has 20 extra categories, the most a book takes.',
     );
     expect(bulkMessage('hide', r({ changed: 0, unchanged: 0, missing: 1 }))).toBe(
       'No books hidden from the store. 1 book was deleted meanwhile.',
