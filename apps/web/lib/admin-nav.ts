@@ -55,6 +55,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
     {
       title: 'Storefront',
       links: [
+        { href: '/admin/discounts', label: 'Discounts', icon: 'tag' },
         { href: '/admin/pages', label: 'Help pages', icon: 'file' },
         { href: '/admin/settings', label: 'Store details', icon: 'settings' },
       ],

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Availability, BookFormat } from './catalog';
 import { MAX_CART_LINES, MAX_QUANTITY } from './cart';
 import type { PublicBankAccount } from './payments';
+import { normalizeCode, type CouponKind } from './coupons';
 import { normalizePakistaniMobile } from './phone';
 
 export { MAX_CART_LINES, MAX_QUANTITY };
@@ -18,8 +19,18 @@ const cartItems = z
     message: 'Each edition is listed once',
   });
 
-/** POST /api/v1/checkout/quote: the cart priced now, with delivery when the city is known. */
-export const quoteRequestSchema = z.object({ items: cartItems, city: z.string().trim().max(60).optional() }).strict();
+/** A discount code as typed: checked by the API, which says why it doesn't apply rather than refusing the request. */
+const codeField = z
+  .string()
+  .max(60)
+  .nullable()
+  .optional()
+  .transform((v) => (v && normalizeCode(v)) || null);
+
+/** POST /api/v1/checkout/quote: the cart priced now, with delivery when the city is known, and a discount code. */
+export const quoteRequestSchema = z
+  .object({ items: cartItems, city: z.string().trim().max(60).optional(), code: codeField })
+  .strict();
 
 const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
 const optional = (max: number) =>
@@ -57,6 +68,8 @@ export const orderRequestSchema = z
     note: optional(500),
     // JazzCash and Easypaisa arrive with their merchant accounts.
     paymentMethod: z.enum(['COD', 'BANK_TRANSFER']),
+    /** A discount code: the order is refused, saying why, if it doesn't apply now. */
+    code: codeField,
     /** The total the customer was shown: the order is refused if it differs now (a price or fee changed). */
     expectedTotalPaisa: z.number().int().min(0).optional(),
   })
@@ -159,6 +172,12 @@ export interface CheckoutQuote {
   subtotalPaisa: number;
   /** Null until a city is chosen (and for a city with no delivery: see `problems`). */
   delivery: QuoteDelivery | null;
+  /**
+   * The discount code asked for: what it gives and takes off (`discountPaisa`), or why it doesn't apply (`problem`,
+   * and nothing taken off). Null when none was asked.
+   */
+  code: QuoteCode | null;
+  /** Subtotal and delivery, less the discount. */
   totalPaisa: number;
   /** Why the order can't be placed as it is: a line, or delivery. Empty when it can. */
   problems: string[];
@@ -166,6 +185,16 @@ export interface CheckoutQuote {
   cities: string[];
   /** Free delivery from this subtotal in the city's zone, or the lowest threshold before a city is chosen. */
   freeOverPaisa: number | null;
+}
+
+export interface QuoteCode {
+  code: string;
+  /** Null for a code the shop doesn't have. */
+  kind: CouponKind | null;
+  /** `10% off`, `Free delivery`: empty for a code the shop doesn't have. */
+  offer: string;
+  discountPaisa: number;
+  problem: string | null;
 }
 
 /** POST /api/v1/orders: where to send the customer (the order page needs the token). */
@@ -198,6 +227,8 @@ export interface CustomerOrder {
   subtotalPaisa: number;
   shippingPaisa: number;
   discountPaisa: number;
+  /** The discount code used, if any. */
+  discountCode: string | null;
   totalPaisa: number;
   progress: OrderProgress;
 }

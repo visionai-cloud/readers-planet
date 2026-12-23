@@ -17,6 +17,8 @@ import { cartSavings } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
 import { codDetail, fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
+import { codeForOrder } from '@/lib/discount-code';
+import { useDiscountCode } from '@/lib/use-discount-code';
 import { deliveryDays } from '@/lib/delivery';
 import { signInHref } from '@/lib/routes';
 import type { SiteLink } from '@/lib/site-links';
@@ -24,6 +26,7 @@ import { useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
+import { DiscountCode } from './discount-code';
 import { useQuote } from './use-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 
@@ -71,7 +74,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     const t = setTimeout(() => setQuotedCity(city), form.cityChoice === OTHER ? 500 : 0);
     return () => clearTimeout(t);
   }, [city, form.cityChoice]);
-  const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined);
+  const { code, setCode } = useDiscountCode();
+  const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined, code);
   // How to pay: bank transfer while the shop has an account; cash on delivery unless the city's zone doesn't allow it.
   const [bankAvailable, setBankAvailable] = useState(false);
   const loadPaymentMethods = useCallback(
@@ -191,6 +195,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
       paymentMethod: method,
       // The total on the button: the order is refused if it is different now.
       expectedTotalPaisa: quote?.delivery ? quote.totalPaisa : undefined,
+      // Only a code that applies: the total shown includes it.
+      code: codeForOrder(quote),
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
@@ -220,6 +226,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
         });
       }
       update(() => []);
+      setCode(null);
       router.replace(`/orders/${result.order.number}?t=${encodeURIComponent(result.order.token)}`);
       return;
     }
@@ -463,7 +470,12 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
         </Button>
       </div>
 
-      <Summary quote={quote} city={quotedCity} retry={retry}>
+      <Summary
+        quote={quote}
+        city={quotedCity}
+        retry={retry}
+        codeBox={<DiscountCode quote={quote} code={code} setCode={setCode} />}
+      >
         <SaveStatus error={error} saved={null} />
         <Button type="submit" disabled={submitDisabled}>
           {pending
@@ -504,11 +516,13 @@ function Summary({
   quote,
   city,
   retry,
+  codeBox,
   children,
 }: {
   quote: CheckoutQuote | null | undefined;
   city: string;
   retry: () => void;
+  codeBox: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (quote === null) {
@@ -560,6 +574,7 @@ function Summary({
               </li>
             ))}
           </ul>
+          {codeBox}
           <p className="flex justify-between gap-4 border-t border-line pt-3">
             <span>Subtotal ({books === 1 ? '1 book' : `${books} books`})</span>
             <span className="tabular-nums">{formatPKR(quote.subtotalPaisa)}</span>
@@ -586,6 +601,12 @@ function Summary({
               {quote.delivery.feePaisa > 0 && quote.delivery.freeOverPaisa != null
                 ? ` Free delivery on orders over ${formatPKR(quote.delivery.freeOverPaisa)}.`
                 : ''}
+            </p>
+          )}
+          {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (
+            <p className="flex justify-between gap-4">
+              <span>Discount ({quote.code.code})</span>
+              <span className="font-semibold text-ok tabular-nums">−{formatPKR(quote.code.discountPaisa)}</span>
             </p>
           )}
           <p className="flex justify-between gap-4 border-t border-line pt-3 text-lg font-extrabold">

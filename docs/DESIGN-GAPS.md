@@ -119,7 +119,8 @@ enter it, and never makes it up.
 - [x] Total row; sticky bar with the total and Checkout.
 - [x] Payment line lists the live methods (cash on delivery, bank transfer).
 - [x] Progress bar to free delivery.
-- [ ] Discount code box: needs coupons (the model exists).
+- [x] Discount code box: "Have a discount code?" in the cart and at checkout; what it gives or why it doesn't apply,
+  a Discount line, and the total less it (2026-12-23).
 - [ ] "Send the in-stock books first": needs split shipments. Later.
 - [ ] You might also like: needs recommendations. Later.
 
@@ -208,7 +209,13 @@ enter it, and never makes it up.
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
   Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
-  authors, and the reviews, homepage shelves, promotions and reports pages.
+  authors, and the reviews, homepage shelves and reports pages.
+- [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
+  dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
+  store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free
+  delivery tabs (sale prices are set per edition; free delivery comes from the zones' thresholds), "Selected books",
+  "Exclude print-on-demand orders" (print jobs don't take codes), stacking offers, and bank card offers (no card
+  gateway in v1).
 - [x] Books and editions list (admin books.html): one card with the filters, cover thumbnails, the category trail,
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
   edition" opening that edition, and "Showing N–M of T". Not built: bulk selection and its actions, the Category /

@@ -6,13 +6,14 @@ import type { CartItem } from './cart';
 export async function fetchQuote(
   items: CartItem[],
   city?: string,
+  code?: string | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<CheckoutQuote | null> {
   try {
     const res = await fetchImpl('/api/v1/checkout/quote', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ items, city }),
+      body: JSON.stringify({ items, city, ...(code ? { code } : {}) }),
     });
     return res.ok ? ((await res.json()) as CheckoutQuote) : null;
   } catch {

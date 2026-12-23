@@ -137,7 +137,9 @@ covered by `packages/db/test/`.
   provider reference unique per method so a repeated callback can't pay twice, raw payload, receipt).
 - **Delivery and discounts:** `ShippingZone` (cities, first-kg and extra-kg fees, free-over threshold,
   COD allowed, delivery days), `Shipment` (courier, tracking number, status, COD amount; order items
-  point at the shipment that carries them), `Coupon` (percent, fixed or free delivery, limits).
+  point at the shipment that carries them), `Coupon` (percent, fixed or free delivery; minimum order, days, uses in
+  all and per phone number, counted from the orders that used it and weren't cancelled; optionally one category and
+  those below it). One code per order (`Order.couponId`, `discountPaisa`).
 
 **Money is stored as integer paisa everywhere.** No floats.
 

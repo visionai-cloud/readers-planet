@@ -160,6 +160,12 @@ export default async function OrderPage({ params }: Props) {
                 <dt>Delivery</dt>
                 <dd className="tabular-nums">{order.shippingPaisa ? formatPKR(order.shippingPaisa) : 'Free'}</dd>
               </div>
+              {order.discountPaisa > 0 && (
+                <div className="flex justify-between gap-4">
+                  <dt>Discount{order.discountCode && ` (${order.discountCode})`}</dt>
+                  <dd className="tabular-nums text-ok">−{formatPKR(order.discountPaisa)}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4 border-t border-line pt-2 text-base font-extrabold">
                 <dt>{totalLabel(order)}</dt>
                 <dd className="tabular-nums">{formatPKR(order.totalPaisa)}</dd>

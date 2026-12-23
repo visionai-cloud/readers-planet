@@ -241,6 +241,7 @@ model Category {
   updatedAt DateTime   @updatedAt @db.Timestamptz(3)
 
   works    WorkCategory[]
+  coupons  Coupon[]
   oldPaths CategoryPath[]
 
   @@index([parentId])
@@ -662,14 +663,20 @@ model Coupon {
   minOrderPaisa    Int        @default(0)
   startsAt         DateTime?  @db.Timestamptz(3)
   endsAt           DateTime?  @db.Timestamptz(3)
+  /// Uses in all: orders placed with it that weren't cancelled (counted from the orders, not kept here).
   usageLimit       Int?
+  /// Uses per customer (phone number), counted the same way.
   perCustomerLimit Int?
-  usedCount        Int        @default(0)
   isActive         Boolean    @default(true)
+  /// Only books in this category or below it; the whole store when null.
+  categoryId       String?    @db.Uuid
+  category         Category?  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   createdAt        DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
 
   orders Order[]
+
+  @@index([categoryId])
 }
 
 // ─── Store content ──────────────────────────────────────────────────────────

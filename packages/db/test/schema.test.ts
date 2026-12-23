@@ -181,6 +181,19 @@ describe('coupon rules', () => {
     await expect(db.coupon.create({ data: { code: 'NOAMOUNT', kind: 'FIXED' } })).rejects.toThrow();
     await expect(db.coupon.create({ data: { code: 'lower', kind: 'FREE_DELIVERY' } })).rejects.toThrow();
   });
+
+  it('takes codes shoppers can type: 3 to 30 letters, digits and hyphens', async () => {
+    for (const code of ['AB', 'EID 2026', '-EID', 'X'.repeat(31), 'EID_2026']) {
+      await expect(db.coupon.create({ data: { code, kind: 'FREE_DELIVERY' } })).rejects.toThrow();
+    }
+    await expect(db.coupon.create({ data: { code: 'EID-2026', kind: 'FREE_DELIVERY' } })).resolves.toBeTruthy();
+  });
+
+  it('keeps a category while a code is limited to it', async () => {
+    const category = await db.category.create({ data: { slug: 'exam', path: 'exam', depth: 0, name: 'Exam' } });
+    await db.coupon.create({ data: { code: 'EXAM20', kind: 'PERCENT', percentOff: 20, categoryId: category.id } });
+    await expect(db.category.delete({ where: { id: category.id } })).rejects.toThrow();
+  });
 });
 
 describe('test helpers', () => {
