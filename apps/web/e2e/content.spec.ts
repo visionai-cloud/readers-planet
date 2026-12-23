@@ -14,7 +14,7 @@ const PHONE = `03${String(run).slice(-9)}`;
 
 // Also the request counts (per number and per address: every run comes from one address), so re-runs don't hit them.
 const cleanUp = () =>
-  sql(`DELETE FROM "HelpPage"; DELETE FROM "StoreSettings";
+  sql(`DELETE FROM "HelpPage"; DELETE FROM "StoreSettings"; DELETE FROM "SocialPost";
        DELETE FROM "BookRequest" WHERE title LIKE 'E2E requested book%';
        DELETE FROM "RateLimit" WHERE key LIKE 'request:%';`);
 test.beforeAll(cleanUp);
@@ -109,4 +109,61 @@ test('a shopper asks for a book, and staff mark it found', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toHaveCount(0);
   await page.getByRole('link', { name: /^Found/ }).click();
   await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toBeVisible();
+});
+
+test('staff add the home page’s social posts, edit, order and remove them', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Social posts' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Social posts');
+  await expect(page.getByText('No posts yet, so the home page leaves the section out.')).toBeVisible();
+  const form = page.getByRole('form', { name: 'Add a post' });
+  const picture = (n: number) => ({
+    name: `post-${n}.jpg`,
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(1_500, n)]),
+  });
+
+  // Nothing chosen yet: each part says what it needs, and nothing is added.
+  await form.getByRole('button', { name: 'Add post' }).click();
+  await expect(form.getByText('Choose the post’s picture first')).toBeVisible();
+  await form.getByLabel('Choose a picture').setInputFiles(picture(1));
+  await expect(form.getByText('Picture ready.')).toBeVisible();
+  await form.getByLabel('Link to the post').fill('https://example.com/a-post');
+  await form.getByLabel('Words on the picture').fill('New arrivals this week');
+  await form.getByRole('button', { name: 'Add post' }).click();
+  await expect(form.getByText('Paste the post’s link from Instagram, TikTok, YouTube or Facebook')).toBeVisible();
+  await form.getByLabel('Link to the post').fill('https://www.instagram.com/p/C1a2b3c4d5/');
+  await form.getByRole('button', { name: 'Add post' }).click();
+  await expect(form.getByRole('status')).toHaveText('Post added.');
+
+  await form.getByLabel('Choose a picture').setInputFiles(picture(2));
+  await expect(form.getByText('Picture ready.')).toBeVisible();
+  await form.getByLabel('Link to the post').fill('https://www.tiktok.com/@readersplanet/video/7312345678901234567');
+  await form.getByLabel('Words on the picture').fill('Unboxing');
+  await form.getByRole('button', { name: 'Add post' }).click();
+  await expect(form.getByRole('status')).toHaveText('Post added.');
+
+  const list = page.getByRole('region', { name: 'Posts' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await list.getByRole('button', { name: /^Up\s*: move post 2 up$/ }).click();
+  await expect(list.getByRole('status')).toHaveText('Post moved up.');
+  await expect(list.getByRole('listitem').first()).toContainText('Unboxing');
+
+  await list.getByRole('button', { name: /^Edit\s+post 1$/ }).click();
+  await list.getByRole('form', { name: 'Edit post 1' }).getByLabel('Words on the picture').fill('Unboxing the new box');
+  await list.getByRole('button', { name: 'Save post' }).click();
+  await expect(list.getByRole('status')).toHaveText('Post saved.');
+  await expect(list.getByRole('listitem').first()).toContainText('Unboxing the new box');
+
+  // The home page gets them in this order (it shows them once the store has its covers bucket).
+  const feed = (await (await page.request.get('/api/v1/social')).json()) as { posts: { label: string; url: string }[] };
+  expect(feed.posts.map((p) => p.label)).toEqual(['Unboxing the new box', 'New arrivals this week']);
+  const files = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
+  expect(files.filter((f) => /^covers\/social\/[0-9a-f]{16}\.jpg$/.test(f))).toHaveLength(2);
+
+  await list.getByRole('button', { name: /^Remove\s+post 2$/ }).click();
+  await expect(list.getByRole('status')).toHaveText('Post removed.');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  const after = (await (await page.request.get('/api/v1/social')).json()) as { posts: unknown[] };
+  expect(after.posts).toHaveLength(1);
 });

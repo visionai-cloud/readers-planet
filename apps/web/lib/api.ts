@@ -2,6 +2,7 @@ import type { CategoryNode, ContributorProfile, WorkCard, WorkDetail, WorkListRe
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import type { PaymentMethods } from '@rp/shared/payments';
 import type { CustomerPrintJob, PrintOffer } from '@rp/shared/print';
+import type { SocialPost } from '@rp/shared/social';
 import { storeSettingsSchema, type HelpPage, type StoreContent } from '@rp/shared/content';
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
@@ -148,6 +149,10 @@ export const NO_STORE_CONTENT: StoreContent = { settings: storeSettingsSchema.pa
 export const getStoreContent = cache(
   async () => (await optional(apiGet<StoreContent>('v1/store'), 'store details')) ?? NO_STORE_CONTENT,
 );
+
+/** The home page's social posts (the first six); none when the API fails, and the section is left out. */
+export const getSocialPosts = async () =>
+  (await optional(apiGet<{ posts: SocialPost[] }>('v1/social'), 'social posts'))?.posts ?? [];
 
 /** How the shop takes payment besides cash on delivery (its bank accounts); none when the API fails. */
 export const getPaymentMethods = cache(

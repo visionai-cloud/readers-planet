@@ -93,3 +93,7 @@ export async function adminLookup<T>(
     return null;
   }
 }
+
+/** A file added through the admin API (/api/v1/admin/…), POSTed as it is, like adminUpload (a social post's picture). */
+export const adminPostFile = <T = unknown>(path: string, file: Blob, fetchImpl: typeof fetch = fetch) =>
+  request<T>('POST', path, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);

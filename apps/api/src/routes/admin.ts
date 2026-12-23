@@ -9,6 +9,7 @@ import { adminCouponRoutes } from './admin-coupons';
 import { adminCustomerRoutes } from './admin-customers';
 import { adminOrderRoutes } from './admin-orders';
 import { adminPrintRoutes } from './admin-print';
+import { adminSocialRoutes } from './admin-social';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
 export interface Staff {
@@ -63,6 +64,7 @@ export const adminRoutes: FastifyPluginAsync<{
   app.register(adminCustomerRoutes, { db });
   app.register(adminCouponRoutes, { db });
   app.register(adminPrintRoutes, { db, files: printFiles });
+  app.register(adminSocialRoutes, { prefix: '/social', db, covers });
 
   /** Who is signed in: the admin shell's header, and the sign-in page's check. */
   app.get('/me', async (request) => request.staff);
