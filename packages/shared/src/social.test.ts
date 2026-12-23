@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  POST_LINK_PROBLEM,
-  socialPostInputSchema,
-  socialPostPatchSchema,
-  socialPostsOrderSchema,
-} from './content';
+import { POST_LINK_PROBLEM, socialPostInputSchema, socialPostPatchSchema, socialPostsOrderSchema } from './content';
 import { MAX_SOCIAL_POSTS, socialNetwork } from './social';
 
 describe('socialNetwork', () => {
@@ -57,7 +52,11 @@ describe('social post schemas', () => {
   it('refuses a blank or long label, a picture not stored by the shop, and empty changes', () => {
     expect(socialPostInputSchema.safeParse({ ...post, label: '  ' }).success).toBe(false);
     expect(socialPostInputSchema.safeParse({ ...post, label: 'x'.repeat(81) }).success).toBe(false);
-    for (const imagePath of ['social/../editions/x.jpg', 'https://example.com/a.jpg', 'editions/abc/0123456789abcdef.jpg']) {
+    for (const imagePath of [
+      'social/../editions/x.jpg',
+      'https://example.com/a.jpg',
+      'editions/abc/0123456789abcdef.jpg',
+    ]) {
       expect(socialPostInputSchema.safeParse({ ...post, imagePath }).success, imagePath).toBe(false);
     }
     expect(socialPostPatchSchema.safeParse({}).success).toBe(false);

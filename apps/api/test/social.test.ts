@@ -68,12 +68,24 @@ describe('social posts', () => {
       label: '  New arrivals this week ',
     });
     expect(added.json().posts).toEqual([
-      { id: expect.any(String), imagePath, url: 'https://www.instagram.com/p/C1a2b3c4d5/', label: 'New arrivals this week' },
+      {
+        id: expect.any(String),
+        imagePath,
+        url: 'https://www.instagram.com/p/C1a2b3c4d5/',
+        label: 'New arrivals this week',
+      },
     ]);
     for (const n of [2, 3, 4, 5, 6, 7]) await addPost(`Post ${n}`, 'https://www.tiktok.com/@readersplanet/video/1');
 
     const shown = await feed();
-    expect(shown.map((p) => p.label)).toEqual(['New arrivals this week', 'Post 2', 'Post 3', 'Post 4', 'Post 5', 'Post 6']);
+    expect(shown.map((p) => p.label)).toEqual([
+      'New arrivals this week',
+      'Post 2',
+      'Post 3',
+      'Post 4',
+      'Post 5',
+      'Post 6',
+    ]);
     const all = (await staff('GET', A)).json().posts as Post[];
     expect(all).toHaveLength(7);
   });
@@ -142,7 +154,11 @@ describe('social posts', () => {
         position: i + 1,
       })),
     });
-    const full = await staff('POST', A, { imagePath: await upload(), url: 'https://www.instagram.com/p/2', label: 'One more' });
+    const full = await staff('POST', A, {
+      imagePath: await upload(),
+      url: 'https://www.instagram.com/p/2',
+      label: 'One more',
+    });
     expect(full.statusCode).toBe(409);
     expect(full.json()).toMatchObject({ error: { code: 'TOO_MANY_POSTS' } });
     const partial = await staff('PUT', `${A}/order`, { ids: [first!.id] });

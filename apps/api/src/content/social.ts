@@ -21,7 +21,11 @@ export function socialPosts(
 }
 
 /** Keeps a post's picture: `social/<content hash>.<ext>`, so a new picture gets a new address. */
-export async function storeSocialImage(store: CoverStore, file: Buffer, kind: ImageKind): Promise<{ imagePath: string }> {
+export async function storeSocialImage(
+  store: CoverStore,
+  file: Buffer,
+  kind: ImageKind,
+): Promise<{ imagePath: string }> {
   const imagePath = `social/${contentHash(file)}.${fileExtension(kind)}`;
   await store.put(imagePath, file, COVER_TYPES[kind]);
   return { imagePath };
