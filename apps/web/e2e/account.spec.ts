@@ -302,7 +302,8 @@ test("a customer reviews a book that reached them; staff publish it and reply; t
   await staff.goto('/admin/reviews');
   const card = staff.getByRole('article').filter({ hasText: `Short chapters, clear examples (${run}).` });
   await expect(card).toContainText('E2E account reviewer, Lahore');
-  await card.getByRole('button', { name: 'Publish' }).click();
+  // Exactly: "Don’t publish" has the word too.
+  await card.getByRole('button', { name: 'Publish', exact: true }).click();
   // Checked, it leaves the list of reviews to check.
   await expect(card).toBeHidden();
   await staff.goto('/admin/reviews?view=published');
