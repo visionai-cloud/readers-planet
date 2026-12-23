@@ -114,7 +114,9 @@ covered by `packages/db/test/`.
   - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, pages, size,
     price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock with
     notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
-    edition per work.
+    edition per work. Look inside: `SamplePage` (an edition's sample page images, in the public covers bucket, in
+    order, with an optional caption; up to 20) and `Edition.videoUrl` (a flip-through video on YouTube, shown from
+    youtube-nocookie.com only when a shopper presses Play).
   - `Contributor` (authors, translators…) with `WorkContributor` and `EditionContributor` roles;
     `Publisher`; `Series` with `SeriesWork` reading order.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in

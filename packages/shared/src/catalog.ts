@@ -2,6 +2,7 @@
 // The request schema lives in catalog-query.ts (server side).
 // Types only from content.ts (which imports zod): erased in the build, so the browser bundle stays zod-free.
 import type { GoodreadsRating } from './content';
+import type { SamplePage } from './look-inside';
 
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
 export const BOOK_FORMATS = ['PAPERBACK', 'HARDCOVER', 'BOARD_BOOK', 'SPIRAL', 'BOX_SET', 'OTHER'] as const;
@@ -191,6 +192,9 @@ export interface WorkDetail {
     heightMm: number | null;
     weightGrams: number | null;
     coverPath: string | null;
+    /** Look inside: a YouTube link (look-inside.ts), and the sample pages in order. */
+    videoUrl: string | null;
+    samplePages: SamplePage[];
     isDefault: boolean;
     price: Price;
     availability: Availability;

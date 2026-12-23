@@ -113,6 +113,8 @@ model Edition {
   weightGrams      Int?
   /// Storage object key in the public covers bucket.
   coverPath        String?
+  /// Look inside: a flip-through video on YouTube, kept as https://www.youtube.com/watch?v=… or /shorts/… (CHECK).
+  videoUrl         String?
   pricePaisa       Int
   salePricePaisa   Int?
   stockQty         Int        @default(0)
@@ -127,10 +129,28 @@ model Edition {
 
   contributors EditionContributor[]
   orderItems   OrderItem[]
+  samplePages  SamplePage[]
 
   @@index([workId])
   @@index([publisherId])
   @@index([titleAsPrinted(ops: raw("gin_trgm_ops"))], type: Gin, map: "Edition_titleAsPrinted_trgm_idx")
+}
+
+/// Look inside: one of an edition's sample pages, an image in the public covers bucket, shown in `position` order.
+model SamplePage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  editionId String   @db.Uuid
+  edition   Edition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  /// Storage object key in the public covers bucket: editions/<edition>/pages/<content hash>.<ext>.
+  path      String
+  /// From 0; ties (two uploads at once) go by id.
+  position  Int
+  /// "Contents", "Chapter 1, p. 13"; up to 60 characters (CHECK).
+  caption   String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([editionId, path])
+  @@index([editionId, position])
 }
 
 model Contributor {

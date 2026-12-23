@@ -280,6 +280,21 @@ counts follow at once; other storefront pages follow within a minute (their own 
 - `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. A replaced or removed image is
   deleted from the bucket, so it stops being served (stored covers are cached for a day); if that fails, the change
   still stands and the API logs it.
+- Look inside (`@rp/shared/look-inside`), each answering the edition's pages as they now are, `{ pages: [{ id, path,
+  caption }] }`, in order:
+  - `POST /editions/:id/pages`: adds a sample page at the end (`201`). The body is the image, as for covers (same types,
+    5 MB, `400 NOT_AN_IMAGE`, `503 COVERS_UNAVAILABLE`), stored at `editions/<id>/pages/<content hash>.<ext>` in the
+    `covers` bucket. Up to 20 pages (`409 TOO_MANY_PAGES`); the same image twice is `409 SAME_PAGE`.
+  - `PATCH /editions/:id/pages/:pageId`: `{ caption }` (`samplePagePatchSchema`: up to 60 characters; blank or null
+    for none).
+  - `PUT /editions/:id/pages/order`: `{ ids }`, every one of the edition's pages once, in the new order
+    (`409 PAGES_CHANGED` when they aren't the edition's pages as they are now).
+  - `DELETE /editions/:id/pages/:pageId`: takes the page off and its image out of the bucket (if that fails, the page is
+    still gone and the API logs it).
+  - `PUT /editions/:id/video`: `{ videoUrl }` (`editionVideoSchema`): a YouTube link (watch, youtu.be, Shorts, embed or
+    live), kept as `https://www.youtube.com/watch?v=<id>` or `/shorts/<id>`; null or blank takes it off. Anything else
+    is `400` with the message on `body.videoUrl`. Answers `{ videoUrl }`.
+  - A page or edition that doesn't exist, or a page of another edition, is `404`.
 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
 
