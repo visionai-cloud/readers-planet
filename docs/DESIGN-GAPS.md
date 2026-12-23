@@ -17,8 +17,9 @@ Owner's decisions (2026-12-17):
   Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Guests can keep
   a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
 - **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
-  design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
-  in the account, and Write a review / Return or replace on orders.
+  design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Notifications in the account,
+  and Write a review / Return or replace on orders. Print jobs in the account (2026-12-24): jobs sent signed in, each
+  with where it has got to, its price or quote, and its page.
 - **Print on demand:** build now.
 - **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
   link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The

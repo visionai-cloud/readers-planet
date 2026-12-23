@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { PrismaClient } from '@rp/db';
+import type { AccountPrintJob } from '@rp/shared/account';
 import {
   PRINT_BOARD_COLUMN_MAX,
   PRINT_BOARD_STAGES,
@@ -63,7 +64,14 @@ export async function savePrintSettings(db: PrismaClient, input: { isOpen: boole
  * A customer's job, priced on the server with the current rates. The same form sent twice (its requestId) gives the
  * same job. A few an hour per phone and per address, so the form can't be used to flood staff.
  */
-export async function createPrintJob(db: PrismaClient, req: PrintJobRequest, secret: string, clientIp: string) {
+export async function createPrintJob(
+  db: PrismaClient,
+  req: PrintJobRequest,
+  secret: string,
+  clientIp: string,
+  /** The signed-in customer sending it: it shows in their account. */
+  userId: string | null = null,
+) {
   const token = linkToken(secret, req.requestId);
   const existing = await db.printJob.findUnique({ where: { requestId: req.requestId }, select: { number: true } });
   if (existing) return { number: existing.number, token };
@@ -101,10 +109,40 @@ export async function createPrintJob(db: PrismaClient, req: PrintJobRequest, sec
       ...spec,
       quotedPaisa: price.totalPaisa,
       clientIp,
+      userId,
     },
     select: { number: true },
   });
   return { number: job.number, token };
+}
+
+/** The print jobs a customer sent while signed in, newest first, each with its link (made again from its form's id). */
+export async function accountPrintJobs(db: PrismaClient, userId: string, secret: string): Promise<AccountPrintJob[]> {
+  const jobs = await db.printJob.findMany({
+    where: { userId },
+    orderBy: { number: 'desc' },
+    take: 100,
+    select: {
+      number: true,
+      requestId: true,
+      title: true,
+      status: true,
+      copies: true,
+      quotedPaisa: true,
+      finalPaisa: true,
+      createdAt: true,
+    },
+  });
+  return jobs.map((j) => ({
+    number: j.number,
+    token: linkToken(secret, j.requestId),
+    title: j.title,
+    status: j.status,
+    copies: j.copies,
+    pricePaisa: j.finalPaisa ?? j.quotedPaisa,
+    priceFinal: j.finalPaisa != null,
+    createdAt: j.createdAt.toISOString(),
+  }));
 }
 
 /** The job a link opens, or null (wrong number or secret). */

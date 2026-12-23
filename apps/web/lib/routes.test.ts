@@ -7,6 +7,7 @@ import {
   booksHref,
   categoryHref,
   helpHref,
+  printJobHref,
   SALE_HREF,
   searchHref,
   type ListingFilter,
@@ -53,5 +54,11 @@ describe('requestBookHref', () => {
     expect(requestBookHref()).toBe('/request-a-book');
     expect(requestBookHref('  raja gidh ')).toBe('/request-a-book?title=raja+gidh');
     expect(requestBookHref('   ')).toBe('/request-a-book');
+  });
+});
+
+describe('printJobHref', () => {
+  it('opens a print job’s own page with its secret', () => {
+    expect(printJobHref(2041, 'abc_DEF-123')).toBe('/print/jobs/2041?t=abc_DEF-123');
   });
 });

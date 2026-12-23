@@ -64,6 +64,10 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
 - `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
   `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again).
+- `GET /api/v1/account/print-jobs` → `{ jobs }`: print jobs sent while signed in, newest first (100 at most): `{ number,
+  token, title, status, copies, pricePaisa, priceFinal, createdAt }`. `token` opens the job's own page
+  (`/print/jobs/:number?t=`). `pricePaisa` is staff's price once the files are checked (`priceFinal`), the quote
+  before.
 - `POST /api/v1/account/orders/claim` `{ number, token, phone? }` → `{ number }`: a guest order taken into the account
   with its own link (the order page's "Save your details for next time?"). Links get passed on, so the link alone isn't
   enough: the account's email must be the one given at checkout, or `phone` the mobile number on the order (any
@@ -293,7 +297,8 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
   address, then `429 TOO_MANY_REQUESTS`.
 - `GET /api/v1/print` (60 s): `{ open, rates }`; rates only while open.
 - `POST /api/v1/print/jobs` (`printJobSchema`; no-store): priced on the server; `201 { number, token }`. The same
-  `requestId` again gives the same job. `409 PRINT_CLOSED` while closed; 5 an hour per phone, 20 per address.
+  `requestId` again gives the same job. `409 PRINT_CLOSED` while closed; 5 an hour per phone, 20 per address. Sent
+  by a signed-in customer, the job also shows in their account (`GET /api/v1/account/print-jobs`).
 - `GET /api/v1/print/jobs/:number?token=`: the job as its customer sees it; `404` for a wrong number or secret.
 - `POST /api/v1/print/jobs/:number/files/interior|cover?token=`: the file's own bytes (inside pages: a PDF up to 50
   MB; cover: PDF, JPEG or PNG up to 20 MB), into the private `print-files` bucket. Taken while the job's files can

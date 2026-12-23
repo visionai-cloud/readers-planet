@@ -301,6 +301,8 @@ model User {
   twoFactors  TwoFactor[]
   /// Prepay-only choices this staff member made.
   prepayRules PrepayRule[]
+  /// Print jobs this customer sent while signed in.
+  printJobs   PrintJob[]
 }
 
 // Sign-in tables, in the shape Better Auth 1.7 expects (getAuthTables). Ids are uuids made by Prisma, like every other
@@ -808,10 +810,14 @@ model PrintJob {
   coverPath       String?
   paidAt          DateTime?      @db.Timestamptz(3)
   clientIp        String?
+  /// The customer who sent it while signed in: it shows in their account. Null for a guest's.
+  userId          String?        @db.Uuid
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt       DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
 
   @@index([status, createdAt])
   @@index([phone, createdAt])
   @@index([clientIp, createdAt])
+  @@index([userId, number])
 }

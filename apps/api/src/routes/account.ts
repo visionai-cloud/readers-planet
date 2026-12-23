@@ -26,6 +26,7 @@ import {
   wishlistSlugs,
 } from '../account/account';
 import type { CategoryCache } from '../catalog/categories';
+import { accountPrintJobs } from '../print/print';
 import type { CustomerAuth } from '../customer-auth';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
@@ -75,6 +76,8 @@ export const accountRoutes: FastifyPluginAsync<{
   );
 
   app.get('/orders', async (request) => ({ orders: await accountOrders(db, me(request), secret) }));
+
+  app.get('/print-jobs', async (request) => ({ jobs: await accountPrintJobs(db, me(request), secret) }));
 
   app.post('/orders/claim', { schema: { body: orderClaimSchema } }, async (request) => {
     return claimOrder(db, me(request), request.body as OrderClaim);
