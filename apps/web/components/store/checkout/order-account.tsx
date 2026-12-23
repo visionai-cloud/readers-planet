@@ -10,6 +10,7 @@ import { signInHref } from '@/lib/routes';
 import { refreshAccount, useAccount } from '@/lib/use-account';
 import { cn } from '@/lib/utils';
 import { showToast } from '../toast';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const CLAIM = 'claim';
 
@@ -65,6 +66,8 @@ export function OrderClaim({ number, token, phone }: { number: number; token: st
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const finish = async () => {
     await refreshAccount();
@@ -129,7 +132,7 @@ export function OrderClaim({ number, token, phone }: { number: number; token: st
         autoFocus
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Adding…' : 'Add to my account'}
         </Button>
         <button

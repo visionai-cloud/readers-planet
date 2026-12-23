@@ -25,6 +25,7 @@ import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
 import { useQuote } from './use-quote';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const OTHER = 'other';
 const EMPTY = {
@@ -59,6 +60,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const [placed, setPlaced] = useState(false);
 
   const city = form.cityChoice === OTHER ? form.otherCity.trim() : form.cityChoice;
@@ -236,7 +239,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     focusFirstError();
   };
 
-  const submitDisabled = pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
+  const submitDisabled = !hydrated || pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable);
   // Why Place order waits, said beside it on phones (the full list is in the summary, far below).
   const waitReason = !pricing && quote && quote.problems.length > 0 ? quote.problems[0]! : null;
   // A city with no delivery: said at the City field too, where it was chosen.

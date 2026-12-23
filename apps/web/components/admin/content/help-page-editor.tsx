@@ -8,6 +8,7 @@ import { CheckboxField, FormSection, SaveStatus, TextArea, TextField } from '@/c
 import { HelpBody } from '@/components/store/help-body';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { useHydrated } from '@/lib/use-hydrated';
 
 export interface StaffHelpPage {
   slug: string;
@@ -31,6 +32,8 @@ export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   // The preview follows the text when typing pauses, not on every key (it parses up to 20,000 characters).
   const previewBody = useDeferredValue(form.body);
   useUnsavedWarning(JSON.stringify(form) !== JSON.stringify(initial) && !pending);
@@ -104,7 +107,7 @@ export function HelpPageEditor({ page }: { page: StaffHelpPage }) {
           onChange={(e) => set('isPublished', e.target.checked)}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : 'Save page'}
           </Button>
           <SaveStatus error={error} saved={saved} />

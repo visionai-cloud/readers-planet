@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { addressPart, aliasesFromText, AUTHORS_PATH } from '@/lib/admin-taxonomy';
 import { authorHref } from '@/lib/routes';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = { name: string; nameUr: string; slug: string; bio: string; aliases: string };
 
@@ -30,6 +31,8 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const field = (key: keyof Form) => ({
     id: key,
     value: form[key],
@@ -110,7 +113,7 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
           <TextArea {...field('bio')} label="About them (optional)" maxLength={5000} className="md:col-span-2" />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : 'Save'}
           </Button>
           <Button type="button" variant="link" disabled={pending} onClick={remove}>

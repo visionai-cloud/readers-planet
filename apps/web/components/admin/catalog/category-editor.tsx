@@ -8,6 +8,7 @@ import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { addressPart, categoryAddress, CATEGORIES_PATH, parentOptions } from '@/lib/admin-taxonomy';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = { name: string; nameUr: string; slug: string; parentId: string; sortOrder: string; isActive: boolean };
 
@@ -33,6 +34,8 @@ export function CategoryEditor({ category, all }: { category?: AdminCategory; al
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const id = (key: string) => `${category?.id ?? 'new'}-${key}`;
   const update = (key: keyof Form, value: string | boolean) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -148,7 +151,7 @@ export function CategoryEditor({ category, all }: { category?: AdminCategory; al
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : category ? 'Save category' : 'Add category'}
           </Button>
           {category && (

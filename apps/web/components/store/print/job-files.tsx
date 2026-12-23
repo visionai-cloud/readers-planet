@@ -6,6 +6,7 @@ import { FieldShell, SaveStatus, inputClass } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { sendPrintFile } from '@/lib/print-client';
 import { cn } from '@/lib/utils';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /** Send or replace a job's file from its page (while staff haven't checked the files yet, or asked for a fix). */
 export function JobFiles({
@@ -21,6 +22,8 @@ export function JobFiles({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // Kept before any await: React clears `currentTarget` once the event has been handled.
@@ -75,7 +78,7 @@ export function JobFiles({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Sending…' : 'Send files'}
         </Button>
         <SaveStatus error={error} saved={saved} />

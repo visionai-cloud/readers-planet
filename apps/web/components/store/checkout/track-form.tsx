@@ -11,6 +11,7 @@ import { whatsappHref } from '@/lib/store';
 import { orderHeadline, progressSteps, trackSummary } from '@/lib/tracking';
 import { cn } from '@/lib/utils';
 import { OrderProgress } from './order-progress';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /**
  * Find an order by its number and phone, and show where it is (design: m-track.html). `whatsapp`: the shop's number,
@@ -29,6 +30,8 @@ export function TrackForm({
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const result = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFocusFirstError(formRef);
@@ -93,7 +96,7 @@ export function TrackForm({
           <Button
             type="submit"
             variant="dark"
-            disabled={pending}
+            disabled={pending || !hydrated}
             className="w-full sm:w-auto sm:self-start sm:px-8 lg:self-end"
           >
             {pending ? 'Finding your order…' : 'Find my order'}
