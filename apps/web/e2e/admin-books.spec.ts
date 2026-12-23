@@ -226,16 +226,17 @@ test('staff change a price and the stock, and hide an edition', async ({ page })
   await look.getByRole('button', { name: 'Save video' }).click();
   await expect(look.getByRole('status')).toHaveText('Video saved.');
   await expect(look.getByLabel('Flip-through video')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-  const files = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
-  expect(
-    files.filter((path) => /^covers\/editions\/[0-9a-f-]{36}\/pages\/[0-9a-f]{16}\.(jpg|png)$/.test(path)),
-  ).toHaveLength(2);
-  // The store has them, in their order (its pages follow within the store's minute).
+  // The store has them, in their order (its pages follow within the store's minute), each file in storage.
   const onStore = await (await page.request.get(`/api/v1/works/e2e-book-${run}`)).json();
   expect(onStore.editions[0]).toMatchObject({
     videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     samplePages: [{ caption: null }, { caption: 'Contents' }],
   });
+  const files = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
+  for (const { path } of onStore.editions[0].samplePages as { path: string }[]) {
+    expect(path).toMatch(/^editions\/[0-9a-f-]{36}\/pages\/[0-9a-f]{16}\.(jpg|png)$/);
+    expect(files).toContain(`covers/${path}`);
+  }
   await look.getByRole('button', { name: /^Remove\s+page 1$/ }).click();
   await expect(look.getByRole('status')).toHaveText('Page removed.');
   await expect(look.getByText('(1 of 20)')).toBeVisible();

@@ -20,6 +20,7 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
   const { pages, video } = look;
   const [viewing, setViewing] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const videoHead = useRef<HTMLDivElement>(null);
   const shown = video ? DESK_PAGES.video : DESK_PAGES.none;
   const more = pages.length - shown;
 
@@ -34,7 +35,7 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
       </h2>
       <ul
         className={cn(
-          '-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0',
+          'relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:gap-3.5 lg:overflow-visible lg:px-0 lg:pb-0',
           video ? 'lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]' : 'lg:grid-cols-5',
         )}
       >
@@ -104,8 +105,11 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
               'bg-ink',
               video.tall ? 'w-[min(calc(100vw-32px),420px)]' : 'w-[min(calc(100vw-32px),960px)]',
             )}
+            // Focus starts on the heading, not in the player: keys pressed inside YouTube's frame never reach this
+            // page, so Escape would no longer close the dialog.
+            initialFocus={videoHead}
           >
-            <div className="flex min-h-[72px] items-center px-5 pr-16">
+            <div ref={videoHead} tabIndex={-1} className="flex min-h-[72px] items-center px-5 pr-16 outline-none">
               <DialogTitle className="text-lg font-semibold text-paper">Flip-through video</DialogTitle>
             </div>
             <div
