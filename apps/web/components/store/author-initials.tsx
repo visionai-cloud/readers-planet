@@ -1,7 +1,7 @@
 import { fallbackCover } from '@/lib/covers';
 import { cn } from '@/lib/utils';
 
-/** An author's initials in a circle of their own colour (design: m-author.html, Product.dc.html); no photo is stored. */
+/** An author's initials in a circle of their own colour (design: m-author.html, Product.dc.html), when no photo is stored. */
 export function AuthorInitials({ name, slug, className }: { name: string; slug: string; className?: string }) {
   const { bg, fg } = fallbackCover(slug);
   const letters = name

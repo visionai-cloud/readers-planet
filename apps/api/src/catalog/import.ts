@@ -15,7 +15,7 @@ import { freeSlug } from './admin';
 // Planning a catalog import (pure: rows from readImport, plus what the catalog already has), so every rule is tested
 // without a database. Saving the plan is applyImport, below.
 
-/** Titles, names and publishers compare without case or extra spaces. */
+/** Titles, names, publishers and suppliers compare without case or extra spaces. */
 export const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export interface ExistingEdition {
@@ -26,6 +26,8 @@ export interface ExistingEdition {
   languageCode: string;
   /** key() of the publisher's name. */
   publisher: string | null;
+  /** The supplier's name as stored (staff only); null for none yet. */
+  supplier: string | null;
   pricePaisa: number;
   salePricePaisa: number | null;
   stockQty: number;
@@ -47,6 +49,8 @@ export interface Snapshot {
   /** key() of a name or other spelling → id. */
   contributors: Map<string, string>;
   publishers: Map<string, string>;
+  /** key() of a supplier's name → id. */
+  suppliers: Map<string, string>;
   /** Category path → id. */
   categories: Map<string, string>;
 }
@@ -58,6 +62,8 @@ export interface NewEdition {
   languageCode: string;
   format: BookFormat;
   publisher: string | null;
+  /** As written in the file: a new edition always names one. */
+  supplier: string;
   pricePaisa: number;
   salePricePaisa: number | null;
   stockQty: number;
@@ -66,7 +72,11 @@ export interface NewEdition {
 export interface Plan {
   rows: ImportResultRow[];
   counts: Record<ImportAction, number>;
-  updates: { editionId: string; data: { pricePaisa?: number; salePricePaisa?: number | null; stockQty?: number } }[];
+  updates: {
+    editionId: string;
+    /** `supplier`: a name as written in the file. */
+    data: { pricePaisa?: number; salePricePaisa?: number | null; stockQty?: number; supplier?: string };
+  }[];
   books: {
     line: number;
     work: {
@@ -83,6 +93,7 @@ export interface Plan {
   /** As first written in the file. */
   newContributors: string[];
   newPublishers: string[];
+  newSuppliers: string[];
 }
 
 type Slot = { format: BookFormat; languageCode: string; publisher: string | null };
@@ -113,6 +124,10 @@ function update(row: ImportRow, e: ExistingEdition) {
     data.stockQty = row.stockQty;
     messages.push(`Stock ${e.stockQty} → ${row.stockQty}`);
   }
+  if (row.supplier && (!e.supplier || key(row.supplier) !== key(e.supplier))) {
+    data.supplier = row.supplier;
+    messages.push(`Supplier ${e.supplier ?? 'none'} → ${row.supplier}`);
+  }
   const price = data.pricePaisa ?? e.pricePaisa;
   const sale = data.salePricePaisa !== undefined ? data.salePricePaisa : e.salePricePaisa;
   if (saleProblem({ pricePaisa: price, salePricePaisa: sale })) {
@@ -124,8 +139,8 @@ function update(row: ImportRow, e: ExistingEdition) {
 }
 
 /**
- * What importing these rows would do. An ISBN the catalog has updates that edition (price, sale price, stock; other
- * cells are left alone). Otherwise the row is an edition of the book with the same title and author (one already in
+ * What importing these rows would do. An ISBN the catalog has updates that edition (price, sale price, stock, supplier;
+ * other cells are left alone). Otherwise the row is an edition of the book with the same title and author (one already in
  * the catalog, or one earlier in the file), matched without an ISBN by format, language and publisher; or a new book.
  */
 export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
@@ -137,9 +152,18 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
     editions: [],
     newContributors: [],
     newPublishers: [],
+    newSuppliers: [],
   };
   const knownPeople = new Set(snapshot.contributors.keys());
   const knownPublishers = new Set(snapshot.publishers.keys());
+  const knownSuppliers = new Set(snapshot.suppliers.keys());
+  /** A supplier the catalog doesn't have yet is made once, however many rows name it. */
+  const newSupplier = (name: string | null | undefined) => {
+    if (!name || knownSuppliers.has(key(name))) return [];
+    knownSuppliers.add(key(name));
+    plan.newSuppliers.push(name);
+    return [`New supplier: ${name}`];
+  };
   // Editions this file adds, per book (an existing book's id, or `new:<index>`), to catch the same one twice.
   const added = new Map<string, (Slot & { line: number })[]>();
   // Existing editions a row already updates (or leaves unchanged), with that row's line.
@@ -165,7 +189,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       if ('error' in u) return fail(u.error!);
       touched.set(e.id, row.line);
       result.action = Object.keys(u.data).length ? 'update' : 'unchanged';
-      result.messages = [...u.messages, ...hiddenNote(e, worksById.get(e.workId))];
+      result.messages = [...u.messages, ...newSupplier(u.data.supplier), ...hiddenNote(e, worksById.get(e.workId))];
       plan.counts[result.action]++;
       if (result.action === 'update') plan.updates.push({ editionId: e.id, data: u.data });
     };
@@ -228,6 +252,10 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       fail('Price: needed for a new edition');
       continue;
     }
+    if (!row.supplier) {
+      fail('Supplier: needed for a new edition (where the shop buys it; the publisher, if you buy from them)');
+      continue;
+    }
     if (saleProblem({ pricePaisa: row.pricePaisa, salePricePaisa: row.salePricePaisa ?? null })) {
       fail('Sale price: must be below the price');
       continue;
@@ -265,6 +293,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       plan.newPublishers.push(row.publisher);
       notes.push(`New publisher: ${row.publisher}`);
     }
+    notes.push(...newSupplier(row.supplier));
     const edition: NewEdition = {
       isbn13: row.isbn,
       titleAsPrinted: row.title,
@@ -272,6 +301,7 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
       languageCode: row.languageCode,
       format: row.format,
       publisher: row.publisher,
+      supplier: row.supplier,
       pricePaisa: row.pricePaisa,
       salePricePaisa: row.salePricePaisa ?? null,
       stockQty: row.stockQty ?? 0,
@@ -326,15 +356,16 @@ export function planImport(rows: ImportRow[], snapshot: Snapshot): Plan {
 
 // Loading what a file refers to, and saving a plan.
 
-/** Only what the file's rows can refer to: their ISBNs, titles, people and publishers, and every category. */
+/** Only what the file's rows can refer to: their ISBNs, titles, people, publishers and suppliers, and every category. */
 export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise<Snapshot> {
   const isbns = rows.flatMap((r) => (r.isbn ? [r.isbn] : []));
   const titles = [...new Set(rows.flatMap((r) => (r.title ? [key(r.title)] : [])))];
   const people = [...new Set(rows.flatMap((r) => r.authors.map(key)))];
   const publishers = [...new Set(rows.flatMap((r) => (r.publisher ? [key(r.publisher)] : [])))];
+  const suppliers = [...new Set(rows.flatMap((r) => (r.supplier ? [key(r.supplier)] : [])))];
   const norm = (column: string) => `lower(regexp_replace(trim(${column}), '\\s+', ' ', 'g'))`;
 
-  const [workIds, byIsbn, contributors, publisherRows, categories] = await Promise.all([
+  const [workIds, byIsbn, contributors, publisherRows, supplierRows, categories] = await Promise.all([
     titles.length
       ? db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM "Work" WHERE ${norm('title')} = ANY($1::text[])`, titles)
       : [],
@@ -350,6 +381,12 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
       ? db.$queryRawUnsafe<{ id: string; name: string }[]>(
           `SELECT id, name FROM "Publisher" WHERE ${norm('name')} = ANY($1::text[])`,
           publishers,
+        )
+      : [],
+    suppliers.length
+      ? db.$queryRawUnsafe<{ id: string; name: string }[]>(
+          `SELECT id, name FROM "Supplier" WHERE ${norm('name')} = ANY($1::text[])`,
+          suppliers,
         )
       : [],
     db.category.findMany({ select: { id: true, path: true } }),
@@ -372,6 +409,7 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
           stockQty: true,
           isActive: true,
           publisher: { select: { name: true } },
+          supplier: { select: { name: true } },
         },
       },
     },
@@ -382,6 +420,7 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
     works: [],
     contributors: new Map(),
     publishers: new Map(publisherRows.map((p) => [key(p.name), p.id])),
+    suppliers: new Map(supplierRows.map((p) => [key(p.name), p.id])),
     categories: new Map(categories.map((c) => [c.path, c.id])),
   };
   for (const c of contributors) for (const name of [c.name, ...c.aliases]) snapshot.contributors.set(key(name), c.id);
@@ -393,6 +432,7 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
       format: e.format,
       languageCode: e.languageCode,
       publisher: e.publisher ? key(e.publisher.name) : null,
+      supplier: e.supplier?.name ?? null,
       pricePaisa: e.pricePaisa,
       salePricePaisa: e.salePricePaisa,
       stockQty: e.stockQty,
@@ -412,8 +452,8 @@ export async function loadSnapshot(db: PrismaClient, rows: ImportRow[]): Promise
 }
 
 /**
- * Saves a plan in one transaction: new people and publishers, new books (with their authors, category and first
- * edition as the default), new editions, and updates. All or nothing.
+ * Saves a plan in one transaction: new people, publishers and suppliers, new books (with their authors, category and
+ * first edition as the default), new editions, and updates. All or nothing.
  */
 export async function applyImport(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
   try {
@@ -453,9 +493,25 @@ async function save(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
           (await tx.publisher.create({ data: { slug, name: name.trim() }, select: { id: true } })).id,
         );
       }
-      const editionData = ({ publisher, ...e }: NewEdition) => ({
+      const suppliers = new Map(snapshot.suppliers);
+      for (const name of plan.newSuppliers) {
+        // Named as a publisher is: the shop buys from that publisher, so the supplier is them (one per publisher).
+        const publisherId = publishers.get(key(name));
+        const free = publisherId && !(await tx.supplier.findUnique({ where: { publisherId }, select: { id: true } }));
+        suppliers.set(
+          key(name),
+          (
+            await tx.supplier.create({
+              data: { name: name.trim(), ...(free ? { publisherId } : {}) },
+              select: { id: true },
+            })
+          ).id,
+        );
+      }
+      const editionData = ({ publisher, supplier, ...e }: NewEdition) => ({
         ...e,
         publisherId: publisher ? publishers.get(key(publisher))! : null,
+        supplierId: suppliers.get(key(supplier))!,
       });
 
       const bookIds: string[] = [];
@@ -499,7 +555,8 @@ async function save(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
           part.map(
             ({ editionId, data }) =>
               Prisma.sql`(${editionId}::uuid, ${data.pricePaisa ?? null}::int, ${data.salePricePaisa !== undefined}::boolean,
-                ${data.salePricePaisa ?? null}::int, ${data.stockQty ?? null}::int)`,
+                ${data.salePricePaisa ?? null}::int, ${data.stockQty ?? null}::int,
+                ${data.supplier ? suppliers.get(key(data.supplier))! : null}::uuid)`,
           ),
         );
         await tx.$executeRaw`
@@ -507,8 +564,9 @@ async function save(db: PrismaClient, plan: Plan, snapshot: Snapshot) {
             "pricePaisa" = COALESCE(v.price, e."pricePaisa"),
             "salePricePaisa" = CASE WHEN v.set_sale THEN v.sale ELSE e."salePricePaisa" END,
             "stockQty" = COALESCE(v.stock, e."stockQty"),
+            "supplierId" = COALESCE(v.supplier, e."supplierId"),
             "updatedAt" = now()
-          FROM (VALUES ${values}) AS v(id, price, set_sale, sale, stock)
+          FROM (VALUES ${values}) AS v(id, price, set_sale, sale, stock, supplier)
           WHERE e.id = v.id`;
       }
     },

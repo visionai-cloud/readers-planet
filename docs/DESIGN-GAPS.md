@@ -84,12 +84,16 @@ enter it, and never makes it up.
   its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
 - [x] Filters: an Author filter (`?authors=`, any of them, counted like the others; not on an author's own page).
 - [ ] Filters: Customer rating (Goodreads ratings are typed by staff for some books only). Later.
-- [x] Author page:
-  - initials avatar, Urdu name, books and editions count
-  - bio clamped to three lines, with Read more
-  - "Series in order" rows with Urdu title, language ("Urdu · also in English") and price
-  - an "All books" heading with quick-filter chips (All, each language, In stock; counted over all their books)
-- [ ] Author page: "Tell me about new books" (needs messages we send) and Readers also like (needs order data). Later.
+- [x] Author page (matched to Author.dc.html and m-author.html, 2026-12-23):
+  - their photo (staff upload it), or their initials without one; Urdu name
+  - the line under the name: a few words staff write ("Novelist and screenwriter"), their books, the languages those
+    come in ("in Urdu and English": not "originals and translations", which the catalog doesn't record)
+  - bio clamped to three lines, with Read more; Ask about their books on WhatsApp (desktop)
+  - each series as a card, in reading order: number, cover, "Book 1 · Urdu, paperback · also in English", price; Buy
+    the set puts one of each book that can be ordered in the cart and says what went in
+  - "All books by …" with the language and In stock buttons and Sort, and the books across the page: no filter column
+    (a filter from an older link is listed, to take off)
+- [ ] Author page: "Follow: tell me about new books" (comes with alerts) and Readers also read (needs order data). Later.
 
 ## Book page
 
@@ -172,7 +176,7 @@ enter it, and never makes it up.
     filled in; WhatsApp).
   - Cart: You save; Saved for later (the wishlist's books not in the cart) with Move to cart.
   - Checkout on desktop: phone and name, city and area side by side; the summary with covers, edition and You save.
-  - Book: the author card's initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
+  - Book: the author card's photo, or initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
   - All categories: Find a category.
 - [x] Desktop, second pass: Track's form on one row, the steps across the page (green as far as the order has got),
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
@@ -210,6 +214,14 @@ enter it, and never makes it up.
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
   Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
   authors, and the reviews, homepage shelves and reports pages.
+- [x] Authors (admin authors.html, 2026-12-23): Upload photo; the list's Photo and Bio columns, and "No photo yet" and
+  "No bio yet" to find the people missing one; the line under their name. Not built: Possible duplicates (merging) and
+  Followed by readers (comes with alerts).
+- [x] Suppliers (not in the design; asked for 2026-12-23): where the shop buys each edition, staff only. A Suppliers
+  list (name, contact person, phone, email, city, address, notes); each new edition names its supplier in the book
+  editor, where "Buy from <publisher>" makes the publisher the supplier in one tap; the books list filters by supplier
+  (or "No supplier yet", for the editions added before); the spreadsheet import has a Supplier column. Never on the
+  store.
 - [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
   dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
   store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free
