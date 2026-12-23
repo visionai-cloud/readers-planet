@@ -19,7 +19,8 @@
     "./content": "./src/content.ts",
     "./print": "./src/print.ts",
     "./account": "./src/account.ts",
-    "./coupons": "./src/coupons.ts"
+    "./coupons": "./src/coupons.ts",
+    "./reviews": "./src/reviews.ts"
   },
   "scripts": {
     "lint": "eslint .",

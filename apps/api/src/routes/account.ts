@@ -25,6 +25,8 @@ import {
   wishlist,
   wishlistSlugs,
 } from '../account/account';
+import { myReviews, reviewEligibility, saveReview } from '../reviews/reviews';
+import { reviewInputSchema, type ReviewInput } from '@rp/shared/reviews';
 import type { CategoryCache } from '../catalog/categories';
 import type { CustomerAuth } from '../customer-auth';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
@@ -91,6 +93,21 @@ export const accountRoutes: FastifyPluginAsync<{
     await deleteAddress(db, me(request), (request.params as { id: string }).id);
     return reply.status(204).send();
   });
+
+  // Reviews of books that reached them (reviews/reviews.ts): checked by staff before they show.
+  app.get('/reviews', async (request) => ({ reviews: await myReviews(db, me(request)) }));
+  app.get('/reviews/:slug', { schema: { params: slugParams } }, async (request) =>
+    reviewEligibility(db, me(request), (request.params as { slug: string }).slug, await visibleIds()),
+  );
+  app.put('/reviews/:slug', { schema: { params: slugParams, body: reviewInputSchema } }, async (request) =>
+    saveReview(
+      db,
+      me(request),
+      (request.params as { slug: string }).slug,
+      request.body as ReviewInput,
+      await visibleIds(),
+    ),
+  );
 
   app.get('/wishlist', async (request) => ({ items: await wishlist(db, me(request), await visibleIds()) }));
   app.get('/wishlist/slugs', async (request) => ({ slugs: await wishlistSlugs(db, me(request), await visibleIds()) }));

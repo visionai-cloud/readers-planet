@@ -63,7 +63,8 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
 - `GET /api/v1/account` → `{ name, email, phone, wishlistCount }`; `PATCH /api/v1/account` `{ name, phone }` (phone in
   any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
 - `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
-  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again).
+  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again,
+  `workSlug` for Write a review).
 - `POST /api/v1/account/orders/claim` `{ number, token, phone? }` → `{ number }`: a guest order taken into the account
   with its own link (the order page's "Save your details for next time?"). Links get passed on, so the link alone isn't
   enough: the account's email must be the one given at checkout, or `phone` the mobile number on the order (any
@@ -78,6 +79,13 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   `GET /api/v1/account/wishlist/slugs` → `{ slugs }`; `PUT` and `DELETE /api/v1/account/wishlist/:slug` (204, both
   idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`). Only books shoppers can see
   count toward the limit and `wishlistCount`.
+- Reviews (`@rp/shared/reviews`): `GET /api/v1/account/reviews` → `{ reviews }` (theirs, newest first, any state);
+  `GET /api/v1/account/reviews/:slug` → `{ work, problem, review }`: whether they can review the book (`problem`
+  `NOT_BOUGHT`, or `NOT_DELIVERED` while their order is on its way; null when they can) and their review if they wrote
+  one; `PUT /api/v1/account/reviews/:slug` (`reviewInputSchema`: `rating` 1–5, `title?` up to 100, `body?` up to 2,000)
+  → their review. Only for a book a delivered order of theirs had in it (else `403 NOT_A_BUYER`); one per book, all
+  editions: a second PUT replaces it. Every write waits for staff (`PENDING`), and a change takes away the shop's reply
+  to what it said before. A book shoppers can't see is `404`.
 - `POST /api/v1/account/wishlist/merge` `{ slugs }` (at most 50) → `{ added }`: a guest's wishlist, kept in their
   browser (cookie `rp-wishlist`), taken in when they sign in. Books shoppers can't see, or already there, are skipped;
   it stops at the limit.
@@ -181,6 +189,21 @@ gives its use back); a customer is a phone number. One code per order.
   `FREE_DELIVERY` with the value it needs, minimum order, category, days, limits, on or off). `409` with the field for
   a code another has; `400` for a category that doesn't exist.
 - `DELETE /coupons/:id` (204): only a code no order has used (`409 COUPON_USED` otherwise: switch it off instead).
+
+### Reviews (`/api/v1/admin`)
+
+Schemas: `@rp/shared/reviews`. Customers write reviews in their account (above); nothing shows on the store until staff
+publish it.
+
+- `GET /reviews?view=pending|low|published|rejected&page=`: one list, 20 a page, with `counts` of each. `pending`: to
+  check, the longest waiting first; `low`: published, 2 stars or fewer, no reply yet; `published` newest first;
+  `rejected` most recently decided first. Each review: `{ id, rating, title, body, status, reply, date, work, edition,
+  customer: { name, city }, order: { id, number } }` (the name and city on the order).
+- `POST /reviews/:id/publish` and `POST /reviews/:id/reject`: shows it on the store, or keeps (or takes) it off.
+- `PUT /reviews/:id/reply` (`reviewReplySchema`: `{ reply }`, up to 1,000 characters; blank removes it): the shop's
+  reply, shown under the review.
+- `GET /counts`: what waits for staff, for the sidebar: the order queues, `newRequests`, `printToCheck` and
+  `reviewsToCheck`.
 
 ### Store content (`/api/v1/admin`)
 
@@ -448,6 +471,14 @@ page redirects permanently. The store's own cache (60 s) can show a renamed page
 
 Cards (`WorkCard`, as in listings) for up to 50 books, in the order asked: a guest's wishlist page. Books shoppers can't
 see, and anything that isn't a book address, are left out; more than 50 gives none. `{ items }`.
+
+### `GET /api/v1/works/:slug/reviews?sort=newest|highest|lowest&page=`
+
+A book's published reviews, 10 a page: `{ summary: { count, average, stars }, items, sort, page, pageCount }`. `stars`
+counts the reviews giving 5, 4, 3, 2 and 1 stars, in that order; `average` has one decimal place (null without any).
+Each review: `{ id, rating, title, body, name, city, edition: { format, languageCode }, date, reply }`, where `name` is
+the reviewer's first name and `city` the one the book was delivered to; never their full name, number or order. `404`
+for a book shoppers can't see.
 
 ### `GET /api/v1/works/:slug`
 

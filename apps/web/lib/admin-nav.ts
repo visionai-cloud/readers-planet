@@ -7,6 +7,8 @@ export interface AdminCounts {
   newRequests: number;
   /** Print jobs whose files wait to be checked. */
   printToCheck: number;
+  /** Customers' reviews waiting to be checked before they show. */
+  reviewsToCheck: number;
 }
 
 export interface AdminLink {
@@ -49,6 +51,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       title: 'Customers',
       links: [
         { href: '/admin/customers', label: 'Customers', icon: 'users' },
+        { href: '/admin/reviews', label: 'Reviews', icon: 'star', count: counts?.reviewsToCheck },
         { href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests },
       ],
     },
