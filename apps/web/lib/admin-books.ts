@@ -527,20 +527,26 @@ export function dataCheck(work: AdminWork): { ok: boolean; text: string }[] {
 }
 
 const books = (n: number) => (n === 0 ? 'No books' : n === 1 ? '1 book' : `${n} books`);
-const DONE: Record<BulkWorkAction, (category: string) => [string, string]> = {
+const DONE: Record<BulkWorkAction, (detail: string) => [string, string]> = {
   hide: () => ['hidden from the store', 'already were'],
   show: () => ['shown on the store', 'already were'],
   move: (c) => [`moved to ${c}`, 'already had it as their main category'],
   add: (c) => [`added to ${c}`, 'were already in it'],
+  sale: (off) => [`put on sale at ${off} off`, 'already were'],
+  'end-sale': () => ['taken off sale', 'weren’t on sale'],
 };
 
-/** What the bulk bar says it did: `3 books moved to History. 1 already had it as its main category.` */
-export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, category = ''): string {
-  const [done, already] = DONE[action](category);
+/**
+ * What the bulk bar says it did: `3 books moved to History. 1 already had it as its main category.` `detail`: the
+ * category's name, or a sale's percentage (`15%`).
+ */
+export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, detail = ''): string {
+  const [done, already] = DONE[action](detail);
   const one = (text: string) =>
     text
       .replace('already were', 'already was')
       .replace('were already in it', 'was already in it')
+      .replace('weren’t on sale', 'wasn’t on sale')
       .replace('their main category', 'its main category');
   return [
     `${books(r.changed)} ${done}.`,

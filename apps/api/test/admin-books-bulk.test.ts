@@ -199,6 +199,51 @@ describe('changing several books at once', () => {
     expect((await bulk({ ids: [other.id], action: 'add', categoryId: underHidden.id })).offStore).toBe(0);
   });
 
+  it('puts every edition of the books on sale, a percentage off rounded down to the rupee, and ends the sale', async () => {
+    const atomic = await book('atomic-habits');
+    const deep = await book('deep-work');
+    // A second edition at Rs 1,095: 15% off is Rs 930.75, sold at Rs 930. Its own sale price is replaced.
+    await db.edition.create({
+      data: {
+        workId: atomic.id,
+        titleAsPrinted: 'atomic-habits',
+        languageCode: 'ur',
+        format: 'PAPERBACK',
+        pricePaisa: 109_500,
+        salePricePaisa: 99_900,
+      },
+    });
+    const sales = async (workId: string) =>
+      (await db.edition.findMany({ where: { workId }, orderBy: { pricePaisa: 'desc' } })).map((e) => e.salePricePaisa);
+
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'sale', percent: 15 })).toEqual({
+      changed: 2,
+      unchanged: 0,
+      missing: 0,
+      offStore: 0,
+      full: 0,
+    });
+    expect(await sales(atomic.id)).toEqual([93_000, 85_000]);
+    expect(await sales(deep.id)).toEqual([85_000]);
+    // The same again: nothing to change.
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'sale', percent: 15 })).toMatchObject({
+      changed: 0,
+      unchanged: 2,
+    });
+
+    expect(await bulk({ ids: [atomic.id], action: 'end-sale' })).toMatchObject({ changed: 1, unchanged: 0 });
+    expect(await sales(atomic.id)).toEqual([null, null]);
+    expect(await sales(deep.id)).toEqual([85_000]);
+    expect(await bulk({ ids: [atomic.id], action: 'end-sale' })).toMatchObject({ changed: 0, unchanged: 1 });
+  });
+
+  it('asks how much off a sale is', async () => {
+    const atomic = await book('atomic-habits');
+    const res = await staff('POST', URL, { ids: [atomic.id], action: 'sale' });
+    expect(res.statusCode).toBe(400);
+    expect((await staff('POST', URL, { ids: [atomic.id], action: 'sale', percent: 95 })).statusCode).toBe(400);
+  });
+
   it('counts a book deleted meanwhile, and changes the rest', async () => {
     const a = await book('a');
     const gone = await book('gone');

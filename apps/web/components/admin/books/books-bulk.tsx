@@ -55,14 +55,16 @@ export function SelectAllBooks({ rows }: { rows: string }) {
 }
 
 /**
- * Work on the books ticked (design: books.html's bulk bar): hide them from the store or show them, or move them to a
- * category (it becomes their main one) or add them to one. Shown once one is ticked; says what it did.
+ * Work on the books ticked (design: books.html's bulk bar): hide them from the store or show them, put every edition on
+ * sale at a percentage off or end their sale, or move them to a category (it becomes their main one) or add them to
+ * one. Shown once one is ticked; says what it did.
  */
 export function BooksBulkBar({ rows, categories }: { rows: string; categories: { value: string; label: string }[] }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [count, setCount] = useState(0);
   const [category, setCategory] = useState('');
+  const [percent, setPercent] = useState('');
   const [pending, setPending] = useState<BulkWorkAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -75,16 +77,21 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
   const run = async (action: BulkWorkAction) => {
     if (pending) return;
     if ((action === 'move' || action === 'add') && !category) return setError('Choose a category first.');
+    const off = Number(percent.trim().replace(/%$/, ''));
+    if (action === 'sale' && !(Number.isInteger(off) && off >= 1 && off <= 90)) {
+      return setError('Enter how much off: 1% to 90%.');
+    }
     const ids = boxes()
       .filter((b) => b.checked)
       .map((b) => b.value);
     const what = ids.length === 1 ? '1 book' : `${ids.length} books`;
-    if (
-      action === 'move' &&
-      !window.confirm(`Move ${what} to ${categoryName}? It becomes their main category, replacing the old one.`)
-    ) {
-      return;
-    }
+    const question = {
+      move: `Move ${what} to ${categoryName}? It becomes their main category, replacing the old one.`,
+      // Both replace any sale price set by hand on an edition.
+      sale: `Put ${what} on sale at ${off}% off? Each edition's sale price becomes its price less ${off}%, rounded down to the rupee, replacing any it has.`,
+      'end-sale': `End the sale on ${what}? Every edition goes back to its full price.`,
+    }[action as 'move' | 'sale' | 'end-sale'];
+    if (question && !window.confirm(question)) return;
     setPending(action);
     setError(null);
     setSaved(null);
@@ -92,10 +99,11 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
       ids,
       action,
       ...(action === 'move' || action === 'add' ? { categoryId: category } : {}),
+      ...(action === 'sale' ? { percent: off } : {}),
     });
     setPending(null);
     if (!res.ok) return setError(Object.values(res.errors)[0] ?? res.message);
-    setSaved(bulkMessage(action, res.data, categoryName));
+    setSaved(bulkMessage(action, res.data, action === 'sale' ? `${off}%` : categoryName));
     setAll(false);
     router.refresh();
   };
@@ -132,6 +140,42 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
         >
           {pending === 'show' ? 'Showing…' : 'Show on store'}
         </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <label htmlFor="bulk-percent" className="text-sm">
+            % off
+          </label>
+          <input
+            id="bulk-percent"
+            inputMode="numeric"
+            autoComplete="off"
+            value={percent}
+            onChange={(e) => {
+              setPercent(e.target.value);
+              setError(null);
+            }}
+            className="h-9 w-16 rounded-md border border-input bg-surface px-2 text-sm text-ink tabular-nums"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-surface text-ink"
+            disabled={busy}
+            onClick={() => void run('sale')}
+          >
+            {pending === 'sale' ? 'Putting on sale…' : 'Put on sale'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-surface text-ink"
+            disabled={busy}
+            onClick={() => void run('end-sale')}
+          >
+            {pending === 'end-sale' ? 'Ending sale…' : 'End sale'}
+          </Button>
+        </span>
         <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <label htmlFor="bulk-category" className="text-sm">
             Category

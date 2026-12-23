@@ -86,25 +86,36 @@ export const workInputSchema = z
 /** PATCH /api/v1/admin/catalog/works/:id: any subset of the fields. */
 export const workPatchSchema = z.object(workFields).partial().strict();
 
-export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add'] as const;
+export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add', 'sale', 'end-sale'] as const;
 export type BulkWorkAction = (typeof BULK_WORK_ACTIONS)[number];
+const SALE_PERCENT = 'Enter how much off: 1% to 90%';
 /**
  * POST /api/v1/admin/catalog/works/bulk: books ticked in the list, hidden from the store or shown on it, or moved to a
  * category (it becomes their main one, replacing the old main; other categories stay) or added to one (as an extra;
- * the main one for a book with none).
+ * the main one for a book with none); or every edition put on sale at `percent` off (salePriceFor), or taken off sale.
  */
 export const bulkWorksSchema = z
   .object({
     ids: z.array(z.uuid()).min(1, 'Tick the books first').max(100, 'Tick 100 books or fewer at once'),
     action: z.enum(BULK_WORK_ACTIONS),
     categoryId: z.uuid().optional(),
+    percent: z.number(SALE_PERCENT).int(SALE_PERCENT).min(1, SALE_PERCENT).max(90, SALE_PERCENT).optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
     if ((b.action === 'move' || b.action === 'add') && !b.categoryId) {
       ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Choose a category' });
     }
+    if (b.action === 'sale' && b.percent == null) {
+      ctx.addIssue({ code: 'custom', path: ['percent'], message: SALE_PERCENT });
+    }
   });
+
+/** A bulk sale's price: `percent` off, rounded down to the rupee; null when nothing would be left to pay. */
+export function salePriceFor(pricePaisa: number, percent: number): number | null {
+  const sale = Math.floor((pricePaisa * (100 - percent)) / 10_000) * 100;
+  return sale > 0 ? sale : null;
+}
 export type BulkWorksInput = z.infer<typeof bulkWorksSchema>;
 /**
  * What happened: books changed, books already as asked, books gone meanwhile; books shown that can't appear on the

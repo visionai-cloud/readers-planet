@@ -16,6 +16,7 @@ import {
   type WorkPatch,
   LOW_STOCK,
   MAX_EXTRA_CATEGORIES,
+  salePriceFor,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
 import { contributorMatch, contributorScore } from './search';
@@ -249,7 +250,7 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
  */
 export async function bulkUpdateWorks(
   db: PrismaClient,
-  { ids, action, categoryId }: BulkWorksInput,
+  { ids, action, categoryId, percent }: BulkWorksInput,
   visible: Set<string>,
 ): Promise<BulkWorksResult> {
   const asked = [...new Set(ids)];
@@ -280,6 +281,19 @@ export async function bulkUpdateWorks(
         data: changed.map((workId) => ({ workId, categoryId: target, isPrimary: true })),
         skipDuplicates: true,
       });
+    } else if (action === 'sale' || action === 'end-sale') {
+      // Every edition, shown or not: the whole book is on sale, or none of it. A hand-set sale price is replaced.
+      const editions = await tx.edition.findMany({
+        where: { workId: { in: works.map((w) => w.id) } },
+        select: { id: true, workId: true, pricePaisa: true, salePricePaisa: true },
+      });
+      const priced = editions.map((e) => ({
+        ...e,
+        to: action === 'sale' ? salePriceFor(e.pricePaisa, percent!) : null,
+      }));
+      const moving = priced.filter((e) => e.salePricePaisa !== e.to);
+      for (const e of moving) await tx.edition.update({ where: { id: e.id }, data: { salePricePaisa: e.to } });
+      changed = [...new Set(moving.map((e) => e.workId))];
     } else {
       const target = categoryId!;
       const missingIt = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
@@ -293,9 +307,10 @@ export async function bulkUpdateWorks(
         data: room.map((w) => ({ workId: w.id, categoryId: target, isPrimary: w.categories.length === 0 })),
       });
     }
-    // Shown books that can't appear on the store as they are now (a hidden one is off it anyway).
+    // Shown books that can't appear on the store as they are now, after a change to where they show (a hidden one is
+    // off it anyway; a price changes nothing there).
     const offStore =
-      action === 'hide'
+      action === 'hide' || action === 'sale' || action === 'end-sale'
         ? 0
         : await tx.work.count({
             where: {

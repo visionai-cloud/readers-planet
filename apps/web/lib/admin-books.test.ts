@@ -605,4 +605,12 @@ describe('bulkMessage (what the bulk bar says it did)', () => {
       'No books hidden from the store. 1 book was deleted meanwhile.',
     );
   });
+
+  it('says which books went on sale or came off it', () => {
+    expect(bulkMessage('sale', r({ changed: 2, unchanged: 1 }), '15%')).toBe(
+      '2 books put on sale at 15% off. 1 already was.',
+    );
+    expect(bulkMessage('end-sale', r({ changed: 1, unchanged: 2 }))).toBe('1 book taken off sale. 2 weren’t on sale.');
+    expect(bulkMessage('end-sale', r({ changed: 2, unchanged: 1 }))).toBe('2 books taken off sale. 1 wasn’t on sale.');
+  });
 });

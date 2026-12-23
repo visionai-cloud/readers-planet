@@ -220,7 +220,8 @@ enter it, and never makes it up.
   Publisher and Sale columns, stock set in place (refused if an order took a copy meanwhile), status pills, "Edit
   edition" opening that edition, and "Showing N–M of T". Books ticked (each, or every book on the page) can be hidden
   from the store or shown on it, moved to a category (their main one) or added to one, with what happened said
-  (2026-12-23). Not built: ticking editions rather than books, and the bulk bar's Set stock, Set price / sale and Add to
+  (2026-12-23). Ticked books can be put on sale at a percentage off, every edition (rounded down to the rupee), or
+  taken off sale (2026-12-24). Not built: ticking editions rather than books, and the bulk bar's Set stock and Add to
   homepage shelf (the shelves are fixed lists today); the Category / Language / Format / Publisher / Missing data filters, the Editions only and Bulk edit grid views, and the import box on
   the list (import stays on its own page).
 - [x] Settings (admin settings.html): store details in the design's three-column card; a Payments table showing what
