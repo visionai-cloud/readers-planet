@@ -8,6 +8,7 @@ import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { PUBLISHERS_PATH } from '@/lib/admin-taxonomy';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = { name: string; nameUr: string; slug: string };
 
@@ -23,6 +24,8 @@ export function PublisherEditor({ publisher }: { publisher: AdminPublisher }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const field = (key: keyof Form) => ({
     id: key,
     value: form[key],
@@ -91,7 +94,7 @@ export function PublisherEditor({ publisher }: { publisher: AdminPublisher }) {
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : 'Save'}
           </Button>
           <Button type="button" variant="link" disabled={pending} onClick={remove}>

@@ -7,6 +7,7 @@ import { useFocusFirstError } from '@/components/forms/form-guard';
 import { CheckboxField, FormSection, SaveStatus, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = {
   accountTitle: string;
@@ -36,6 +37,8 @@ export function BankAccountEditor({ account }: { account?: AdminBankAccount }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const id = (key: string) => `${account?.id ?? 'new'}-${key}`;
   const field = (key: Exclude<keyof Form, 'isActive'>) => ({
     id: id(key),
@@ -112,7 +115,7 @@ export function BankAccountEditor({ account }: { account?: AdminBankAccount }) {
           />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : account ? 'Save account' : 'Add account'}
           </Button>
           {account && (

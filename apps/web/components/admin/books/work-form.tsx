@@ -18,6 +18,7 @@ import { adminSend } from '@/lib/admin-client';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const ROLE_LABELS: Record<ContributorRole, string> = {
   AUTHOR: 'Author',
@@ -43,6 +44,8 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   useUnsavedWarning(JSON.stringify(form) !== JSON.stringify(saved));
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const set = <K extends keyof WorkForm>(key: K, value: WorkForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -344,7 +347,7 @@ export function WorkFormView({ work, categories }: { work?: AdminWork; categorie
       </FormSection>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Saving…' : work ? 'Save book' : 'Add book'}
         </Button>
         <SaveStatus error={error} saved={savedMessage} />

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { accountSend } from '@/lib/account-client';
 import { cn } from '@/lib/utils';
 import { showToast } from '../toast';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const OTHER = 'other';
 type Form = {
@@ -63,6 +64,8 @@ export function AddressBook({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const [removing, setRemoving] = useState<string | null>(null);
   const full = addresses.length >= MAX_ADDRESSES && !editing;
 
@@ -279,7 +282,7 @@ export function AddressBook({
               />
             )}
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || !hydrated}>
                 {pending ? 'Saving…' : 'Save address'}
               </Button>
               {editing && (

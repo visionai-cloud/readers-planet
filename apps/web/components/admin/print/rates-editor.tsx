@@ -9,6 +9,7 @@ import { CheckboxField, FormSection, SaveStatus, TextField } from '@/components/
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { DISCOUNT_ROWS, ratesFromForm, ratesToForm } from '@/lib/admin-print';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /** The print rates and whether print on demand is open. The store's calculator uses exactly these. */
 export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRates | null }) {
@@ -21,6 +22,8 @@ export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRa
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   // What was last saved, updated on save: leaving right after saving isn't mistaken for unsaved changes.
   const [savedState, setSavedState] = useState(() => ({ form: ratesToForm(rates), open: isOpen }));
   useUnsavedWarning((JSON.stringify(form) !== JSON.stringify(savedState.form) || open !== savedState.open) && !pending);
@@ -121,7 +124,7 @@ export function RatesEditor({ isOpen, rates }: { isOpen: boolean; rates: PrintRa
         />
       </FormSection>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Saving…' : 'Save rates'}
         </Button>
         <SaveStatus error={error} saved={saved} />

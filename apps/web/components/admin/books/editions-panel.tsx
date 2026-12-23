@@ -21,6 +21,7 @@ import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
 import { DISCARD_QUESTION, useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
 import { LookupPicker } from './lookup-picker';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const SUPPLY_LABELS: Record<Supply, string> = {
   STOCKED: 'Kept in stock',
@@ -160,6 +161,8 @@ function EditionFormView({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const set = <K extends keyof EditionForm>(key: K, value: EditionForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const field = (key: Exclude<keyof EditionForm, 'publisher' | 'isActive' | 'makeDefault' | 'format' | 'supply'>) => ({
     id: `edition-${key}`,
@@ -329,7 +332,7 @@ function EditionFormView({
       </div>
 
       <div className="flex flex-wrap items-center gap-4 border-t border-line p-4">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Saving…' : edition ? 'Save edition' : 'Add edition'}
         </Button>
         <SaveStatus error={error} saved={null} />

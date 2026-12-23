@@ -6,6 +6,7 @@ import { SaveStatus, SelectField, TextArea, TextField } from '@/components/forms
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { submitBookRequest } from '@/lib/request-client';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const OPTIONAL = <span className="font-normal text-ink-3">(optional)</span>;
 const REQUIRED = <span className="font-normal text-ink-3">(required)</span>;
@@ -20,6 +21,8 @@ export function RequestForm({ title }: { title?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const done = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFocusFirstError(formRef);
@@ -182,7 +185,7 @@ export function RequestForm({ title }: { title?: string }) {
         className="[&_textarea]:min-h-24"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending} className="h-[52px] px-[26px]">
+        <Button type="submit" disabled={pending || !hydrated} className="h-[52px] px-[26px]">
           {pending ? 'Sending…' : 'Send request'}
         </Button>
         <SaveStatus error={error} saved={null} />

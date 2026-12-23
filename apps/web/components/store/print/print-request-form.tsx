@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { sendPrintFile, sendPrintJob } from '@/lib/print-client';
 import { whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const MB = 1024 * 1024;
 
@@ -36,6 +37,8 @@ export function PrintRequestForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -187,7 +190,7 @@ export function PrintRequestForm({
         </div>
         <TextArea id="note" label="Anything else? (optional)" rows={3} error={errors.note} maxLength={1000} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!priceOk || !!progress}>
+          <Button type="submit" disabled={!hydrated || !priceOk || !!progress}>
             {progress ?? 'Send for checking'}
           </Button>
           <SaveStatus error={error} saved={null} />

@@ -8,6 +8,7 @@ import { SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { SettingsCard } from './settings-card';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = Record<keyof StoreSettings, string>;
 
@@ -27,6 +28,8 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   // What was last saved: the page's own copy until the refreshed page arrives, so leaving right after saving isn't
   // mistaken for unsaved changes.
   const [lastSaved, setLastSaved] = useState<Form>(() => toForm(settings));
@@ -142,7 +145,7 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
       </SettingsCard>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? 'Saving…' : 'Save details'}
         </Button>
         <SaveStatus error={error} saved={saved} />

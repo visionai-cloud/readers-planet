@@ -10,6 +10,7 @@ import { CheckboxField, FormSection, SaveStatus, TextArea, TextField } from '@/c
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { ZONE_FIELDS, zoneFromForm, zoneToForm, type ZoneForm } from '@/lib/admin-orders';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /** One delivery zone's form: add a zone, or change or remove one. Checkout charges what it says at once. */
 export function ZoneEditor({ zone }: { zone?: AdminZone }) {
@@ -21,6 +22,8 @@ export function ZoneEditor({ zone }: { zone?: AdminZone }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
+  const hydrated = useHydrated();
   const id = (key: string) => `${zone?.id ?? 'new'}-${key}`;
   const field = (key: Exclude<keyof ZoneForm, 'codAllowed'>) => ({
     id: id(key),
@@ -116,7 +119,7 @@ export function ZoneEditor({ zone }: { zone?: AdminZone }) {
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hydrated}>
             {pending ? 'Saving…' : zone ? 'Save zone' : 'Add zone'}
           </Button>
           {zone && (
