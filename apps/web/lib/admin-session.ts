@@ -15,6 +15,8 @@ export interface AdminWaiting {
   shipped: number;
   newRequests: number;
   printToCheck: number;
+  /** Customers' alerts ready to send. */
+  alertsDue: number;
 }
 
 /**

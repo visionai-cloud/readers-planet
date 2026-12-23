@@ -40,17 +40,14 @@ describe('BookCard actions and rating', () => {
     expect(html(inState('unavailable'))).not.toMatch(/Add to cart|Notify me/);
   });
 
-  it('offers Notify me on WhatsApp for a book out of stock, only when a number is set', () => {
-    expect(html(inState('out_of_stock'))).not.toContain('Notify me');
+  it('offers Notify me for a book out of stock: an alert (as on the book page), not a WhatsApp message', () => {
     vi.stubEnv('WHATSAPP_NUMBER', '0300 1234567');
     const out = html(inState('out_of_stock'));
     expect(out).toContain('Notify me');
-    expect(out).toContain(
-      'https://wa.me/923001234567?text=' +
-        encodeURIComponent(
-          'Hi Readers Planet, please tell me when Atomic Habits by James Clear is back in stock: ',
-        ).replace(/'/g, '%27'),
-    );
+    expect(out).toContain('when Atomic Habits is back');
+    expect(out).not.toContain('wa.me');
+    // Waiting to know who is signed in: a guest is then sent to sign in, a customer sets it in one tap.
+    expect(out).toMatch(/<button[^>]*disabled/);
   });
 
   it('shows the Goodreads rating only when staff have entered one', () => {

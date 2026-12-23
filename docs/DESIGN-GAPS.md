@@ -17,13 +17,20 @@ Owner's decisions (2026-12-17):
   Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Guests can keep
   a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
 - **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
-  design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
-  in the account, and Write a review / Return or replace on orders.
+  design's phone code sign-in (needs an SMS or WhatsApp provider), Print jobs and Notifications in the account, and
+  Write a review / Return or replace on orders. Alerts are built (2026-12-24, below).
 - **Print on demand:** build now.
 - **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
   link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The
   design's own reviews ("What readers say", verified buyers, write a review) are not built.
 - **Help pages:** written and published by staff in the admin. A page and its links appear only once published.
+- **Alerts (asked for 2026-12-23, built 2026-12-24):** Notify me on an edition out of stock (the buy box, the
+  editions table and the button under a book's card, which used to open WhatsApp), Tell me if the price drops (in the
+  buy box), and Follow on the author page (Notify me of new books in the book page's author box). They're in the account's Wishlist and alerts (Wishlist.dc.html), each with Stop. A guest
+  signs in first. With no message provider yet, staff send them: Admin → Alerts to send lists each customer whose
+  moment has come, with the WhatsApp message (or email, without a number) written, and Mark as told. Not built:
+  sending them automatically (needs WhatsApp's business API or email set up), and a target price of the customer's
+  own (a price drop is below today's price).
 - **Still out:** JazzCash and Easypaisa (waiting for merchant accounts), and automatic WhatsApp messages.
 
 Anything in [brackets] in the design is a fact still to come from the client. The store shows it only once staff

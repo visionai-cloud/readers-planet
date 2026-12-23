@@ -7,6 +7,8 @@ export interface AdminCounts {
   newRequests: number;
   /** Print jobs whose files wait to be checked. */
   printToCheck: number;
+  /** Customers to tell now: a book back in stock or cheaper, a new book by an author they follow. */
+  alertsDue: number;
 }
 
 export interface AdminLink {
@@ -49,6 +51,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       title: 'Customers',
       links: [
         { href: '/admin/customers', label: 'Customers', icon: 'users' },
+        { href: '/admin/alerts', label: 'Alerts to send', icon: 'bell', count: counts?.alertsDue },
         { href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests },
       ],
     },

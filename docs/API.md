@@ -78,6 +78,13 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   `GET /api/v1/account/wishlist/slugs` → `{ slugs }`; `PUT` and `DELETE /api/v1/account/wishlist/:slug` (204, both
   idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`). Only books shoppers can see
   count toward the limit and `wishlistCount`.
+- Alerts (`@rp/shared/alerts`): `GET /api/v1/account/alerts` → `{ alerts }` (newest first: `kind`, `channel`, the
+  `book` and edition or the `author`, `belowPaisa`, `createdAt`, `notifiedAt`); `POST /api/v1/account/alerts`
+  (`alertInputSchema`: `{ kind: 'BACK_IN_STOCK' | 'PRICE_DROP', editionId }` or `{ kind: 'NEW_BOOKS', authorSlug }`)
+  → 201 with the alert; `DELETE /api/v1/account/alerts/:id` (204; another customer's is `404`). The channel is
+  `WHATSAPP` when the account has a mobile number, else `EMAIL`. A price drop is told once the edition costs less than
+  `belowPaisa` (its price, sale included, when asked). Back in stock for an edition in stock is `409 IN_STOCK`; a book
+  or author shoppers can't see is `404`. Asking again changes nothing, or switches a sent one-off alert back on.
 - `POST /api/v1/account/wishlist/merge` `{ slugs }` (at most 50) → `{ added }`: a guest's wishlist, kept in their
   browser (cookie `rp-wishlist`), taken in when they sign in. Books shoppers can't see, or already there, are skipped;
   it stops at the limit.
@@ -181,6 +188,19 @@ gives its use back); a customer is a phone number. One code per order.
   `FREE_DELIVERY` with the value it needs, minimum order, category, days, limits, on or off). `409` with the field for
   a code another has; `400` for a category that doesn't exist.
 - `DELETE /coupons/:id` (204): only a code no order has used (`409 COUPON_USED` otherwise: switch it off instead).
+
+### Alerts (`/api/v1/admin`)
+
+Customers' alerts are sent by hand for now (no message provider yet).
+
+- `GET /alerts`: what to send now, `{ groups, due, waiting }`. A group is something that happened (`kind`, the `book`
+  with its edition and current price, or the `author`) with its `recipients`: `{ alertId, name, phone, email, channel,
+  since, newBooks }`, the ones waiting longest first. Due: an edition the store shows with copies again (back in
+  stock); costing less than when they asked (price drop); visible books by the author added since they asked or were
+  last told (`newBooks`). `waiting`: the open alerts not due yet.
+- `POST /alerts/notified` (`alertsNotifiedSchema`: 1–200 `ids`) → `{ notified }`: they were told, now. Back in stock
+  and price drop are then done; following an author carries on, for the books after that.
+- `GET /counts` also gives `alertsDue`, for the sidebar.
 
 ### Store content (`/api/v1/admin`)
 

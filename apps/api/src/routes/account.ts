@@ -25,6 +25,8 @@ import {
   wishlist,
   wishlistSlugs,
 } from '../account/account';
+import { createAlert, deleteAlert, listAlerts } from '../alerts/alerts';
+import { alertInputSchema, type AlertInput } from '@rp/shared/alerts';
 import type { CategoryCache } from '../catalog/categories';
 import type { CustomerAuth } from '../customer-auth';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
@@ -89,6 +91,16 @@ export const accountRoutes: FastifyPluginAsync<{
   );
   app.delete('/addresses/:id', { schema: { params: idParams } }, async (request, reply) => {
     await deleteAddress(db, me(request), (request.params as { id: string }).id);
+    return reply.status(204).send();
+  });
+
+  // Alerts (alerts/alerts.ts): back in stock, a lower price, new books by an author.
+  app.get('/alerts', async (request) => ({ alerts: await listAlerts(db, me(request)) }));
+  app.post('/alerts', { schema: { body: alertInputSchema } }, async (request, reply) =>
+    reply.status(201).send(await createAlert(db, me(request), request.body as AlertInput, await visibleIds())),
+  );
+  app.delete('/alerts/:id', { schema: { params: idParams } }, async (request, reply) => {
+    await deleteAlert(db, me(request), (request.params as { id: string }).id);
     return reply.status(204).send();
   });
 

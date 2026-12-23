@@ -2,6 +2,7 @@ import { SLUG_PATTERN } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AlertButton } from '@/components/store/alerts/alert-button';
 import { AuthorInitials } from '@/components/store/author-initials';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ListingView } from '@/components/store/listing/listing-view';
@@ -89,66 +90,67 @@ export default async function AuthorPage(props: Props) {
         summary={`${plural(author.workCount, 'book', 'books')} · ${plural(author.editionCount, 'edition', 'editions')}`}
         quickFilters={quickFilters(authorHref(slug), listing, facets, author.workCount)}
         intro={
-          (author.bio || author.series.length > 0 || whatsapp) && (
-            // With only the WhatsApp button (desktop only), phones get no empty space here.
-            <div
-              className={cn(
-                'mt-3 flex max-w-3xl flex-col gap-4',
-                !author.bio && author.series.length === 0 && 'max-lg:hidden',
-              )}
-            >
-              {author.bio && (
-                <ReadMore lines={3}>
-                  <p className="whitespace-pre-line">{author.bio}</p>
-                </ReadMore>
-              )}
-              {/* Desktop (design: Author.dc.html); phones have the WhatsApp button with this topic. */}
+          <div className="mt-3 flex max-w-3xl flex-col gap-4">
+            {author.bio && (
+              <ReadMore lines={3}>
+                <p className="whitespace-pre-line">{author.bio}</p>
+              </ReadMore>
+            )}
+            <div className="flex flex-wrap items-start gap-3">
+              {/* Design: Author.dc.html's Follow; the alert is in the account (Wishlist and alerts). */}
+              <AlertButton
+                target={{ kind: 'NEW_BOOKS', authorSlug: slug }}
+                label="Follow: tell me about new books"
+                setLabel="Following: we’ll tell you about new books"
+                look="primary"
+              />
+              {/* Desktop; phones have the WhatsApp button with this topic. */}
               {whatsapp && (
                 <a
                   href={whatsappHref(whatsapp, whatsappText(`I’m looking for a book by ${author.name}`))}
                   target="_blank"
                   rel="noreferrer"
-                  className={cn(buttonVariants({ variant: 'outline' }), 'self-start max-lg:hidden')}
+                  className={cn(buttonVariants({ variant: 'outline' }), 'max-lg:hidden')}
                 >
                   Ask about {author.name}’s books on WhatsApp
                   <span className="sr-only"> (opens WhatsApp)</span>
                 </a>
               )}
-              {author.series.map((s) => (
-                <section key={s.slug} aria-labelledby={`series-${s.slug}`}>
-                  <h2 id={`series-${s.slug}`} className="pb-2 font-serif text-xl font-semibold">
-                    {s.name}: series in order
-                  </h2>
-                  <ol className="-mx-4 flex flex-col border-y border-line bg-surface lg:mx-0 lg:rounded-xl lg:border">
-                    {s.works.map((w) => (
-                      <li key={w.slug} className="border-b border-line last:border-b-0">
-                        <Link
-                          href={bookHref(w.slug)}
-                          className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-soft"
-                        >
-                          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-soft text-sm font-bold tabular-nums">
-                            {w.position}
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="font-bold">
-                              {w.title}
-                              {w.titleUr && (
-                                <span lang="ur" dir="rtl" className="ml-2 font-urdu text-sm font-medium">
-                                  {w.titleUr}
-                                </span>
-                              )}
-                            </span>
-                            <span className="text-[13px] text-ink-3">{seriesLanguages(w.languages)}</span>
-                          </span>
-                          <span className="shrink-0 font-bold tabular-nums">{formatPKR(w.price.pricePaisa)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              ))}
             </div>
-          )
+            {author.series.map((s) => (
+              <section key={s.slug} aria-labelledby={`series-${s.slug}`}>
+                <h2 id={`series-${s.slug}`} className="pb-2 font-serif text-xl font-semibold">
+                  {s.name}: series in order
+                </h2>
+                <ol className="-mx-4 flex flex-col border-y border-line bg-surface lg:mx-0 lg:rounded-xl lg:border">
+                  {s.works.map((w) => (
+                    <li key={w.slug} className="border-b border-line last:border-b-0">
+                      <Link
+                        href={bookHref(w.slug)}
+                        className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-soft"
+                      >
+                        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-soft text-sm font-bold tabular-nums">
+                          {w.position}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="font-bold">
+                            {w.title}
+                            {w.titleUr && (
+                              <span lang="ur" dir="rtl" className="ml-2 font-urdu text-sm font-medium">
+                                {w.titleUr}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[13px] text-ink-3">{seriesLanguages(w.languages)}</span>
+                        </span>
+                        <span className="shrink-0 font-bold tabular-nums">{formatPKR(w.price.pricePaisa)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
+          </div>
         }
       />
     </>
