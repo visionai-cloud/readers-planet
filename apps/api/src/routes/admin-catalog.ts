@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@rp/db';
 import {
   adminWorksQuerySchema,
+  bulkWorksSchema,
+  type BulkWorksInput,
   categoryInputSchema,
   categoryPatchSchema,
   COVER_MEDIA_TYPES,
@@ -34,6 +36,7 @@ import { MAX_IMPORT_BYTES } from '@rp/shared/catalog-import';
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
+  bulkUpdateWorks,
   createContributor,
   createEdition,
   createPublisher,
@@ -112,6 +115,14 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
     const work = await createWork(db, request.body as WorkInput);
     changed();
     return reply.status(201).send(work);
+  });
+
+  // Several books at once, from the list's ticks.
+  app.post('/works/bulk', { schema: { body: bulkWorksSchema } }, async (request) => {
+    const { visible } = await app.categoryCache.get();
+    const result = await bulkUpdateWorks(db, request.body as BulkWorksInput, new Set(visible.map((c) => c.id)));
+    changed();
+    return result;
   });
 
   app.patch('/works/:id', { schema: { params: idParams, body: workPatchSchema } }, async (request) => {

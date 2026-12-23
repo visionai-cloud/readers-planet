@@ -290,3 +290,41 @@ test('staff import books from a spreadsheet: checked first, and only saved witho
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('Rs 999');
 });
+
+test('staff tick books in the list to hide or show them, or move them to a category', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  // Other books from these tests share the start of the title: this one, exactly.
+  const book = page.getByRole('rowgroup').filter({ has: page.getByRole('link', { name: TITLE, exact: true }) });
+  const box = page.getByRole('checkbox', { name: `Select ${TITLE}`, exact: true });
+  const bar = page.getByRole('region', { name: 'Books ticked' });
+  await expect(bar).toBeHidden();
+  await box.check();
+  await expect(bar).toContainText('1 book ticked');
+
+  await bar.getByRole('button', { name: 'Hide from store' }).click();
+  await expect(page.getByText('1 book hidden from the store.')).toBeVisible();
+  await expect(book).toContainText('Hidden from the store');
+  // Done: the box is cleared, and the bar goes.
+  await expect(box).not.toBeChecked();
+  await expect(bar).toBeHidden();
+
+  // The hidden books only: shown, they leave this list, and what happened is still said.
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}&status=hidden`);
+  await expect(book).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select every book on this page' }).check();
+  await bar.getByRole('button', { name: 'Show on store' }).click();
+  await expect(page.getByText('No books match this search.')).toBeVisible();
+  await expect(page.getByText('1 book shown on the store.')).toBeVisible();
+  await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
+  await expect(book).not.toContainText('Hidden from the store');
+
+  await box.check();
+  await bar.getByRole('button', { name: 'Move to category' }).click();
+  await expect(page.getByText('Choose a category first.')).toBeVisible();
+  await bar.getByLabel('Category').selectOption({ label: 'Fiction › Classics' });
+  page.once('dialog', (d) => void d.accept());
+  await bar.getByRole('button', { name: 'Move to category' }).click();
+  await expect(page.getByText('1 book moved to Fiction › Classics.')).toBeVisible();
+  await expect(book).toContainText('Fiction › Classics');
+});
