@@ -20,12 +20,17 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
-  // A new count from the server (after any save on the page) replaces what is shown.
+  // A new count from the server (after any save on the page) replaces what is shown, unless this field already has it:
+  // the count it saved, or heard from a refused save. The refresh after a save brings that count back, and mustn't
+  // reset a number typed since.
   const [shown, setShown] = useState(stockQty);
+  const [known, setKnown] = useState<number | null>(null);
   if (stockQty !== shown) {
     setShown(stockQty);
-    setWas(stockQty);
-    setValue(String(stockQty));
+    if (stockQty !== known) {
+      setWas(stockQty);
+      setValue(String(stockQty));
+    }
   }
 
   const save = async () => {
@@ -48,6 +53,7 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
     });
     setPending(false);
     if (res.ok) {
+      setKnown(res.data.stockQty);
       setWas(res.data.stockQty);
       setValue(String(res.data.stockQty));
       setError(null);
@@ -57,6 +63,7 @@ export function StockInput({ editionId, stockQty, label }: { editionId: string; 
     }
     const now = res.details?.stockQty;
     if (res.code === 'STOCK_CHANGED' && typeof now === 'number') {
+      setKnown(now);
       setWas(now);
       setValue(String(now));
     }
