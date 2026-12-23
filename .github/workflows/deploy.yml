@@ -1,0 +1,107 @@
+# Puts `prod` live (docs/OPERATIONS.md, Deploying): a release is a pull request from develop to prod, merged.
+# Builds the four images here (never on the server: a Next.js build can run a small VPS out of memory), pushes them
+# to GitHub's registry, then signs in to the VPS and runs infra/deploy.sh: migrations first, then the new containers.
+#
+# Settings, in the repository's `production` environment:
+#   secrets   DEPLOY_HOST, DEPLOY_USER (deploy), DEPLOY_SSH_KEY (private key), DEPLOY_KNOWN_HOSTS (the server's key)
+#   variables SITE_URL (https://…, for the check at the end), COVERS_BASE_URL, NEXT_PUBLIC_SENTRY_DSN (optional)
+name: Deploy
+
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+# One release at a time, each finished before the next starts.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/visionai-cloud
+
+jobs:
+  images:
+    name: Build and push the images
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sign in to GitHub's registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Build and push
+        env:
+          TAG: ${{ github.sha }}
+          # Baked into the web build (next.config.ts): the covers bucket's public address, and the browser's Sentry.
+          COVERS_BASE_URL: ${{ vars.COVERS_BASE_URL }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+        run: |
+          for target in api worker migrate; do
+            docker build -f infra/Dockerfile --target "$target" -t "$REGISTRY/readers-planet-$target:$TAG" .
+          done
+          docker build -f infra/Dockerfile --target web \
+            --build-arg ALLOW_INDEXING=true \
+            --build-arg COVERS_BASE_URL="$COVERS_BASE_URL" \
+            --build-arg NEXT_PUBLIC_SENTRY_DSN="$NEXT_PUBLIC_SENTRY_DSN" \
+            -t "$REGISTRY/readers-planet-web:$TAG" .
+          for target in api worker migrate web; do
+            docker push --quiet "$REGISTRY/readers-planet-$target:$TAG"
+          done
+
+  deploy:
+    name: Put it live
+    needs: images
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The server's key and ours
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" >~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' >~/.ssh/config
+      - name: Copy the stack's files
+        run: |
+          scp infra/compose.prod.yaml infra/Caddyfile.prod infra/deploy.sh "$TARGET:/opt/readers-planet/"
+          scp infra/backup/db-backup.sh "$TARGET:/opt/readers-planet/backup/"
+      - name: Pull the images, migrate, restart
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          TAG: ${{ github.sha }}
+        run: |
+          # The job's own token lets the server pull, and stops working when the job ends; signed out again after.
+          echo "$TOKEN" | ssh "$TARGET" "docker login ghcr.io -u '$ACTOR' --password-stdin"
+          set +e
+          ssh "$TARGET" "cd /opt/readers-planet && IMAGE_TAG='$TAG' bash deploy.sh"
+          status=$?
+          ssh "$TARGET" 'docker logout ghcr.io' >/dev/null
+          exit $status
+      - name: Check the store answers through Cloudflare
+        if: vars.SITE_URL != ''
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "$SITE_URL/api/health"
+          curl -fsS -o /dev/null --retry 6 --retry-delay 5 --retry-all-errors "$SITE_URL/"
