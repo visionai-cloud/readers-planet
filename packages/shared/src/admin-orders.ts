@@ -1,6 +1,7 @@
 // Staff's side of orders: the order's states and actions, request schemas, and the admin API's answers. Server side
 // and admin pages only (it imports zod).
 import { z } from 'zod';
+import type { CustomerNoteView } from './admin-customers';
 import { cityKey, orderLabel, type PaymentMethod, type PaymentStatus } from './checkout';
 import { formatPKR } from './money';
 
@@ -256,6 +257,8 @@ export interface AdminOrder extends AdminOrderSummary {
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;
+  /** Staff's notes on the customer's number (customers.html), for whoever calls them. */
+  staffNote: CustomerNoteView | null;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   subtotalPaisa: number;

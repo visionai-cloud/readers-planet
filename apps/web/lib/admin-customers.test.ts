@@ -2,12 +2,15 @@ import type { AdminCustomer } from '@rp/shared/admin-customers';
 import { describe, expect, it } from 'vitest';
 import {
   customerDay,
+  customerNoteLine,
   customerOrdersHref,
   customerOrdersLine,
   customersApiPath,
   customersExportHref,
   customersHref,
   hasCustomerFilters,
+  noteChanged,
+  noteDraft,
   parseCustomersQuery,
   prepayNote,
   prepayView,
@@ -28,6 +31,7 @@ const hamza: AdminCustomer = {
   firstOrderAt: '2026-11-01T10:00:00.000Z',
   lastOrderAt: '2026-12-14T10:00:00.000Z',
   prepay: { on: false, staff: null },
+  note: null,
 };
 
 describe('the customers list address', () => {
@@ -117,5 +121,41 @@ describe('prepayView (what the Prepay only switch shows)', () => {
     // A colleague's change landed meanwhile: the list wins, even though it differs from the save.
     const refreshed = { on: true, staff: null };
     expect(prepayView(saved, refreshed)).toEqual({ local: null, seen: refreshed });
+  });
+});
+
+describe('customerNoteLine (under the customer’s Notes)', () => {
+  it('says who last changed the notes and when, and who sees them', () => {
+    expect(customerNoteLine(null)).toBe('Only staff see notes: here, and on this customer’s orders.');
+    const note = { text: 'Call after 5 pm.', by: 'Ayesha', at: '2026-12-22T20:00:00.000Z' }; // 23 Dec in Pakistan
+    expect(customerNoteLine(note)).toBe(
+      'Last changed by Ayesha on 23 Dec 2026. Only staff see notes: here, and on this customer’s orders.',
+    );
+    expect(noteChanged(note)).toBe('Last changed by Ayesha on 23 Dec 2026.');
+    // The staff member's account has gone.
+    expect(customerNoteLine({ ...note, by: null })).toBe(
+      'Last changed by staff on 23 Dec 2026. Only staff see notes: here, and on this customer’s orders.',
+    );
+  });
+});
+
+describe('noteDraft (the Notes box’s text)', () => {
+  it('takes newer notes from the list while nothing is typed, and never replaces what is', () => {
+    const fresh = { text: 'Call after 5 pm.', seen: 'Call after 5 pm.' };
+    expect(noteDraft(fresh, 'Call after 5 pm.')).toBe(fresh);
+    // A colleague changed the notes; the list brought them back (after a Prepay only change, say).
+    expect(noteDraft(fresh, 'Refused twice.')).toEqual({ text: 'Refused twice.', seen: 'Refused twice.' });
+    // Typing in progress stays.
+    expect(noteDraft({ ...fresh, text: 'Call after 6' }, 'Refused twice.')).toEqual({
+      text: 'Call after 6',
+      seen: 'Refused twice.',
+    });
+  });
+
+  it('keeps a save’s text while the list still has the old notes, and when it brings the saved ones', () => {
+    // Saved: the box shows the saved (trimmed) text; the list hasn't come back yet.
+    const saved = { text: 'Call after 6 pm.', seen: 'Call after 5 pm.' };
+    expect(noteDraft(saved, 'Call after 5 pm.')).toBe(saved);
+    expect(noteDraft(saved, 'Call after 6 pm.')).toEqual({ text: 'Call after 6 pm.', seen: 'Call after 6 pm.' });
   });
 });

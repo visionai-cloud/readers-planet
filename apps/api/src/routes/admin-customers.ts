@@ -1,16 +1,19 @@
 import type { PrismaClient } from '@rp/db';
 import {
   adminCustomersQuerySchema,
+  customerNoteSchema,
   prepaySchema,
   type AdminCustomersQuery,
+  type CustomerNoteInput,
   type PrepayInput,
 } from '@rp/shared/admin-customers';
 import type { FastifyPluginAsync } from 'fastify';
+import { setCustomerNote } from '../orders/customer-notes';
 import { exportCustomers, listCustomers, setPrepay } from '../orders/customers';
 
 /**
- * Staff's customers list, and putting a number on prepay or lifting it, under /api/v1/admin (the staff guard runs
- * first: routes/admin.ts).
+ * Staff's customers list, putting a number on prepay or lifting it, and notes on a number, under /api/v1/admin (the
+ * staff guard runs first: routes/admin.ts).
  */
 export const adminCustomerRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
   app.get('/customers', { schema: { querystring: adminCustomersQuerySchema } }, async (request) =>
@@ -29,4 +32,9 @@ export const adminCustomerRoutes: FastifyPluginAsync<{ db: PrismaClient }> = asy
   app.put('/customers/prepay', { schema: { body: prepaySchema } }, async (request) => {
     return setPrepay(db, request.body as PrepayInput, request.staff!.id);
   });
+
+  // Staff's notes on a number (design: customers.html's Notes): shown on the customer and on each of their orders.
+  app.put('/customers/note', { schema: { body: customerNoteSchema } }, async (request) =>
+    setCustomerNote(db, request.body as CustomerNoteInput, request.staff!.id),
+  );
 };

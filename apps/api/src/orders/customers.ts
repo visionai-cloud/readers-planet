@@ -25,7 +25,7 @@ const EXPORT_MAX = 20_000;
  */
 const CUSTOMERS = Prisma.sql`
   SELECT g.*, r."prepayOnly" AS "rulePrepay", r."refusedWhenSet" AS "ruleRefused", r."setAt" AS "ruleAt",
-    u.name AS "ruleBy",
+    u.name AS "ruleBy", n.note AS "noteText", n."updatedAt" AS "noteAt", nu.name AS "noteBy",
     CASE WHEN r.phone IS NOT NULL AND (r."prepayOnly" OR g.refused <= r."refusedWhenSet") THEN r."prepayOnly"
       ELSE g.refused >= ${PREPAY_AFTER_REFUSALS} END AS prepay
   FROM (
@@ -45,7 +45,9 @@ const CUSTOMERS = Prisma.sql`
     FROM "Order" GROUP BY phone
   ) g
   LEFT JOIN "PrepayRule" r ON r.phone = g.phone
-  LEFT JOIN "User" u ON u.id = r."setByUserId"`;
+  LEFT JOIN "User" u ON u.id = r."setByUserId"
+  LEFT JOIN "CustomerNote" n ON n.phone = g.phone
+  LEFT JOIN "User" nu ON nu.id = n."updatedById"`;
 
 /** Staff's prepay choice as stored, with who made it. */
 interface RuleColumns {
@@ -67,6 +69,9 @@ function prepayOf(refused: number, r: RuleColumns): CustomerPrepay {
 }
 
 interface Row extends RuleColumns {
+  noteText: string | null;
+  noteAt: Date | null;
+  noteBy: string | null;
   phone: string;
   name: string;
   city: string;
@@ -117,6 +122,7 @@ const customer = (r: Row): AdminCustomer => ({
   firstOrderAt: r.first.toISOString(),
   lastOrderAt: r.last.toISOString(),
   prepay: prepayOf(r.refused, r),
+  note: r.noteText === null ? null : { text: r.noteText, by: r.noteBy, at: r.noteAt!.toISOString() },
 });
 
 export async function listCustomers(db: PrismaClient, q: AdminCustomersQuery): Promise<AdminCustomerList> {
