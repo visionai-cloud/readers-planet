@@ -5,6 +5,7 @@ import {
   codDetail,
   fetchPaymentMethods,
   fetchQuote,
+  giftWrapFee,
   orderBlocked,
   submitOrder,
   trackOrder,
@@ -27,6 +28,13 @@ describe('fetchQuote', () => {
     expect(JSON.parse(String((fetchImpl.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toEqual({
       items,
       code: 'SAVE10',
+    });
+    // With gift wrap ticked (left out when it isn't).
+    await fetchQuote(items, 'Lahore', null, fetchImpl, true);
+    expect(JSON.parse(String((fetchImpl.mock.calls[2] as unknown as [string, RequestInit])[1].body))).toEqual({
+      items,
+      city: 'Lahore',
+      giftWrap: true,
     });
     await expect(fetchQuote(items, undefined, null, async () => json(500, {}))).resolves.toBeNull();
     await expect(
@@ -205,5 +213,12 @@ describe('checkoutTotal (the total on phones’ bar and summary)', () => {
   it('takes the discount off before the city is known, and says delivery is to come', () => {
     expect(checkoutTotal(quote({}))).toBe('Rs 2,250 + delivery');
     expect(checkoutTotal(quote({ totalPaisa: 240_000, delivery: { feePaisa: 15_000 } }))).toBe('Rs 2,400');
+  });
+});
+
+describe('giftWrapFee', () => {
+  it('says what gift wrap adds: its fee, or free', () => {
+    expect(giftWrapFee(15_000)).toBe('Rs 150');
+    expect(giftWrapFee(0)).toBe('Free');
   });
 });

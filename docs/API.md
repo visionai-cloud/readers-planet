@@ -187,7 +187,8 @@ gives its use back); a customer is a phone number. One code per order.
 Schemas: `@rp/shared/content`. Nothing here shows in the store until it is set or published.
 
 - `GET /settings`, `PUT /settings`: the store's details (registered name, NTN, support email, address, hours,
-  return days, social links). Blank is null; links must be `https://`.
+  return days, gift wrap's fee in paisa (`giftWrapPaisa`: null not offered, 0 free, up to Rs 10,000), social links).
+  Blank is null; links must be `https://`.
 - `GET /pages`: every help page the store has a place for (`HELP_PAGES`), written or not. `PUT /pages/:slug`
   (`{ title, body, isPublished }`): a page's text (the Markdown subset in `apps/web/lib/markdown.ts`); publishing
   needs a body. An unknown slug is `404`.
@@ -303,8 +304,10 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browser; the API prices it again each time.
 
-- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city?, code? }` (1–30 editions, 1–10 of each) →
-  `{ lines, removed, subtotalPaisa, delivery, code, totalPaisa, problems, cities, freeOverPaisa }`. A discount `code`
+- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city?, code?, giftWrap? }` (1–30 editions, 1–10
+  of each) → `{ lines, removed, subtotalPaisa, delivery, code, giftWrap, totalPaisa, problems, cities, freeOverPaisa }`.
+  `giftWrap` is `{ feePaisa, chosen }` while staff offer gift wrap (Store details), else null; its fee is in the total
+  when asked for (`giftWrap: true`), and no discount code takes anything off it. A discount `code`
   (any case and spacing) comes back as `{ code, kind, offer, discountPaisa, problem }`: what it takes off, or why it
   doesn't apply (`problem`, nothing taken off; a code the shop doesn't have, or has switched off, reads the same, with
   `kind` null and `offer` empty); `totalPaisa` is the subtotal and delivery less it. After 30 codes the shop doesn't
@@ -316,7 +319,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   (500 g for an edition with no weight), free from the zone's threshold (on the books' prices, before any discount).
   `problems` lists why the order can't be placed as it is (lines; no delivery to the city; no cash on delivery there);
   a code that doesn't apply isn't one of them.
-- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, an optional discount `code` (saved with
+- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `giftWrap` (saved with the order as
+  `giftWrap` and `giftWrapPaisa`, the fee then; refused with `409 CART_CHANGED` if the shop doesn't offer it now; a
+  changed fee shows as a changed total), an optional discount `code` (saved with
   the order: `couponId`, `discountPaisa`; refused with `409 CART_CHANGED` and the reason if it doesn't apply now, for
   example used up, or already used by this phone number; its last use goes to one of two orders racing for it; counted
   towards the same per-address limit on codes as the quote), `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop

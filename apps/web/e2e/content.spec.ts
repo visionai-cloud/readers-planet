@@ -13,8 +13,14 @@ const TITLE = `E2E requested book ${run}`;
 const PHONE = `03${String(run).slice(-9)}`;
 
 // Also the request counts (per number and per address: every run comes from one address), so re-runs don't hit them.
+// The gift-wrapped order's copies go back first (as in checkout.spec.ts), then the order.
 const cleanUp = () =>
-  sql(`DELETE FROM "HelpPage"; DELETE FROM "StoreSettings";
+  sql(`UPDATE "Edition" e SET "stockQty" = e."stockQty" + taken.n
+         FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
+               WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E gift shopper%' GROUP BY i."editionId") AS taken
+         WHERE taken."editionId" = e.id;
+       DELETE FROM "Order" WHERE "customerName" LIKE 'E2E gift shopper%';
+       DELETE FROM "HelpPage"; DELETE FROM "StoreSettings";
        DELETE FROM "BookRequest" WHERE title LIKE 'E2E requested book%';
        DELETE FROM "RateLimit" WHERE key LIKE 'request:%';`);
 test.beforeAll(cleanUp);
@@ -109,4 +115,50 @@ test('a shopper asks for a book, and staff mark it found', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toHaveCount(0);
   await page.getByRole('link', { name: /^Found/ }).click();
   await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toBeVisible();
+});
+
+test('staff offer gift wrap; a shopper adds it at checkout, and the order, its total and the admin show it', async ({
+  page,
+  browser,
+}) => {
+  await enrolledStaff(page);
+  await page.goto('/admin/settings');
+  await page.getByLabel('Gift wrap (Rs)').fill('150');
+  await page.getByRole('button', { name: 'Save details' }).click();
+  await expect(page.getByText('Saved. The store shows these within a minute.')).toBeVisible();
+
+  const shopper = await browser.newPage();
+  await shopper.goto('/books/peer-e-kamil');
+  await shopper.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await expect(shopper.getByRole('dialog', { name: 'Added to your cart' })).toBeVisible();
+  await shopper.goto('/checkout');
+  await shopper.getByLabel('Mobile number').fill(`03${String(Date.now()).slice(-9)}`);
+  await shopper.getByLabel('Full name').fill('E2E gift shopper');
+  await shopper.getByLabel('City').selectOption('Lahore');
+  await shopper.getByLabel('Area').fill('Gulberg III');
+  await shopper.getByLabel('House, street and block').fill('House 12, Street 4');
+  const summary = shopper.getByRole('complementary', { name: 'Order summary' });
+  await expect(summary).toContainText('Delivery to Lahore');
+  const before = await shopper.getByRole('button', { name: /^Place order · Rs/ }).textContent();
+  await shopper.getByLabel('Gift wrap this order (Rs 150)').check();
+  await expect(summary).toContainText('Gift wrapRs 150');
+  // The total on the button goes up by the fee.
+  const rupees = (text: string | null) => Number(text!.match(/Rs ([\d,]+)/)![1]!.replaceAll(',', ''));
+  await expect(async () =>
+    expect(rupees(await shopper.getByRole('button', { name: /^Place order · Rs/ }).textContent())).toBe(
+      rupees(before) + 150,
+    ),
+  ).toPass();
+  await shopper.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(shopper).toHaveURL(/\/orders\/\d+\?t=[A-Za-z0-9_-]+$/);
+  await expect(shopper.getByText('Gift wrapRs 150')).toBeVisible();
+  const number = (await shopper.getByText(/^Order RP-\d+/).textContent())!.match(/RP-(\d+)/)![1]!;
+  await shopper.close();
+
+  // Staff see it in the list, and on the order for whoever packs it.
+  await page.goto(`/admin/orders?view=all&q=RP-${number}`);
+  const row = page.getByRole('row', { name: new RegExp(`RP-${number}`) });
+  await expect(row.getByText('Gift wrap')).toBeVisible();
+  await row.getByRole('link', { name: `RP-${number}` }).click();
+  await expect(page.getByText('Gift wrap this order: the customer asked for it (Rs 150).')).toBeVisible();
 });

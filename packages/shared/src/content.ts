@@ -56,6 +56,14 @@ export const storeSettingsSchema = z.object({
     .max(90, 'Enter 1 to 90 days, or leave it blank')
     .nullish()
     .transform((v) => v ?? null),
+  /** Gift wrap at checkout: its fee (0: free), or null: not offered. */
+  giftWrapPaisa: z
+    .number()
+    .int('Enter a fee of Rs 0 to Rs 10,000, or leave it blank')
+    .min(0, 'Enter a fee of Rs 0 to Rs 10,000, or leave it blank')
+    .max(1_000_000, 'Enter a fee of Rs 0 to Rs 10,000, or leave it blank')
+    .nullish()
+    .transform((v) => v ?? null),
   instagram: link,
   facebook: link,
   tiktok: link,

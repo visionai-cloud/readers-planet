@@ -133,7 +133,10 @@ enter it, and never makes it up.
 - [x] Copy: "(optional)" in lighter type, the guest line, landmark and note placeholders, the delivery note (fee and
   days for the city). The design's "for the receipt" (email) and "No spam" are left out: we send no emails or messages
   for orders yet. Payment texts stay ours (they say what happens: a call, or a receipt to send).
-- [ ] Gift wrap (the column exists; the fee is a client fact).
+- [x] Gift wrap (built 2026-12-24): staff set its fee in Store details (blank: not offered; 0: free). Checkout then
+  offers "Gift wrap this order (Rs N)" above the note; its fee is in the total and on the order, its customer's
+  page and the admin's (a Gift wrap flag in the lists and a note above the books for packing). No gift message: the
+  note for us is there for that until the shop says it writes cards.
 - [x] Terms line under Place order, linking the terms and the returns policy, each once published.
 
 ## Order placed and track
