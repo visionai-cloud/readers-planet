@@ -19,6 +19,7 @@ const customer = (over: Partial<AdminCustomer>): AdminCustomer => ({
   firstOrderAt: '2026-12-03T10:00:00.000Z',
   lastOrderAt: '2026-12-03T10:00:00.000Z',
   prepay: { on: false, staff: null },
+  note: null,
   ...over,
 });
 const text = (c: AdminCustomer) => renderToStaticMarkup(<CustomerTable items={[c]} />).replace(/<[^>]+>/g, ' ');

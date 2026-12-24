@@ -16,6 +16,7 @@ import { cityKey, orderLabel, prepayRequired, type StaffPrepayChoice } from '@rp
 import { payDeadline } from '@rp/shared/payments';
 import { ApiProblem } from '../errors';
 import { toCsv } from './csv';
+import { noteView } from './customer-notes';
 
 // Staff's work on orders: lists to work from, one order in full, and the steps it goes through (confirm with the
 // customer, ship, deliver or mark returned; or cancel before it ships). Every step is one conditional update, so two staff acting at
@@ -204,7 +205,7 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
   if (orders.length === 0) return [];
   const actorIds = [...new Set(orders.flatMap((o) => o.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : []))))];
   const numbers = [...new Set(orders.map((o) => o.phone))];
-  const [users, phones, choices] = await Promise.all([
+  const [users, phones, choices, notes] = await Promise.all([
     db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }),
     db.$queryRaw<{ phone: string; orders: number; delivered: number; refused: number; cancelled: number }[]>`
       SELECT phone, count(*)::int AS orders,
@@ -214,8 +215,13 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
         count(*) FILTER (WHERE status = 'CANCELLED' AND "fulfilmentStatus" <> 'RETURNED_TO_ORIGIN')::int AS cancelled
       FROM "Order" WHERE phone = ANY(${numbers}::text[]) GROUP BY phone`,
     prepayChoices(db, numbers),
+    db.customerNote.findMany({
+      where: { phone: { in: numbers } },
+      include: { updatedBy: { select: { name: true } } },
+    }),
   ]);
   const actors = new Map(users.map((u) => [u.id, u.name]));
+  const notesByPhone = new Map(notes.map((n) => [n.phone, noteView(n)]));
   const byPhone = new Map(phones.map((p) => [p.phone, p]));
   return orders.map((o) => {
     const p = byPhone.get(o.phone) ?? { orders: 1, delivered: 0, refused: 0, cancelled: 0 };
@@ -228,7 +234,7 @@ async function inFull(db: PrismaClient, orders: FullOrder[]): Promise<AdminOrder
       // From all the number's refusals, this order's too.
       prepay: prepayRequired(p.refused, choices.get(o.phone) ?? null),
     };
-    return adminOrder(o, actors, history);
+    return adminOrder(o, actors, history, notesByPhone.get(o.phone) ?? null);
   });
 }
 
@@ -237,7 +243,12 @@ export async function getOrder(db: PrismaClient, id: string): Promise<AdminOrder
   return o ? (await inFull(db, [o]))[0]! : null;
 }
 
-function adminOrder(o: FullOrder, actors: Map<string, string>, history: AdminOrder['history']): AdminOrder {
+function adminOrder(
+  o: FullOrder,
+  actors: Map<string, string>,
+  history: AdminOrder['history'],
+  staffNote: AdminOrder['staffNote'],
+): AdminOrder {
   return {
     id: o.id,
     number: o.number,
@@ -249,6 +260,7 @@ function adminOrder(o: FullOrder, actors: Map<string, string>, history: AdminOrd
     city: o.shipCity,
     address: { city: o.shipCity, area: o.shipArea, line1: o.shipLine1, landmark: o.shipLandmark },
     customerNote: o.customerNote,
+    staffNote,
     totalPaisa: o.totalPaisa,
     subtotalPaisa: o.subtotalPaisa,
     shippingPaisa: o.shippingPaisa,

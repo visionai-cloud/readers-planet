@@ -136,7 +136,8 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `GET /customers?q=&city=&refused=1&account=yes|no&sort=recent|orders|spent&page=` (`@rp/shared/admin-customers`):
   every phone number that has ordered, 50 a page: the name, city and email from its latest order, whether any order
   was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled` (not counting
-  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt`, `lastOrderAt`, and `prepay`: `{ on, staff }`,
+  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt`, `lastOrderAt`, `note` (staff's notes on the
+  number: `{ text, by, at }`, or null), and `prepay`: `{ on, staff }`,
   whether the number must pay first (`prepayRequired`: 2 or more refused parcels, or staff's choice) and staff's choice
   while it holds (`{ choice: on|lifted, by, at }`, or null when the 2-refusal rule decides). `q` finds orders as the
   orders list does and shows their customers whole. `summary` (`{ customers, withAccount, refused, prepayOnly }`) is
@@ -144,9 +145,13 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `PUT /customers/prepay` (`{ phone, prepayOnly }`, any way the mobile is written): staff put a number on prepay, or
   lift it. A lift covers the refusals the number has now: another parcel coming back puts it on prepay again. A choice
   the 2-refusal rule would make anyway drops staff's. Answers `{ phone, prepay }`.
+- `PUT /customers/note` (`{ phone, note }`, up to 1,000 characters, trimmed): staff's notes on a number, shown on the
+  customer and on each of their orders (`staffNote` below). Blank clears them. The same text saved again changes
+  nothing, so they still say who wrote them. Answers `{ phone, note }`.
 - `GET /customers/export` (the same filters): the list as CSV, every page of it (up to 20,000), Pakistan's days, spend
   in rupees, and whether each must pay first; downloaded as `customers-<date>.csv`.
-- `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
+- `GET /orders/:id`: the order in full: customer, address, `staffNote` (staff's notes on the number, as on the
+  customers list, or null), lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
   cancelled, prepay }`; refused is returned to origin, and not counted as cancelled too; `prepay`: the number must pay

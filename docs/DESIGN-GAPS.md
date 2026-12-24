@@ -233,8 +233,9 @@ enter it, and never makes it up.
     refused parcels can't pay on delivery; checkout says so and switches to bank transfer, and the list, the panel, the
     COD queue and the order page mark it. Staff record a refusal with "The parcel came back" on a shipped order. The
     design's checkbox in the customer's panel sets it by hand (2026-12-23): staff put any number on prepay, or lift it
-    until another parcel comes back; the line under it says who and when. Not built: WhatsApp opt-in (we send no
-    messages yet), notes on a customer, and "Print customers".
+    until another parcel comes back; the line under it says who and when. The design's Notes (2026-12-24): staff's
+    notes on the number, saved with a button and shown on each of the customer's orders, above the call buttons, with
+    who changed them last. Not built: WhatsApp opt-in (we send no messages yet), and "Print customers".
   - Print jobs: a board of the jobs being worked, one column per stage we have (to check, waiting for a new file,
     awaiting payment, printing, with the courier), oldest first; cards with files to check marked; delivered and
     cancelled jobs as lists. Chosen 2026-12-22: our stages, not the design's seven (no binding, quality check or ready

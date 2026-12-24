@@ -361,16 +361,17 @@ model User {
   image            String?
   twoFactorEnabled Boolean  @default(false)
 
-  addresses   Address[]
-  orders      Order[]
-  wishlist    WishlistItem[]
-  reviews     Review[]
-  alerts      Alert[]
-  sessions    Session[]
-  accounts    Account[]
-  twoFactors  TwoFactor[]
+  addresses     Address[]
+  orders        Order[]
+  wishlist      WishlistItem[]
+  reviews       Review[]
+  alerts        Alert[]
+  sessions      Session[]
+  accounts      Account[]
+  twoFactors    TwoFactor[]
   /// Prepay-only choices this staff member made.
-  prepayRules PrepayRule[]
+  prepayRules   PrepayRule[]
+  customerNotes CustomerNote[]
 }
 
 // Sign-in tables, in the shape Better Auth 1.7 expects (getAuthTables). Ids are uuids made by Prisma, like every other
@@ -481,6 +482,20 @@ model PrepayRule {
   setAt          DateTime @db.Timestamptz(3)
 
   @@index([setByUserId])
+}
+
+/// Staff's notes on a customer, by phone number as staff see customers ("Refused 2 Nov: ordered by mistake"): on their
+/// panel in the customers list, and on each of their orders for whoever calls to confirm.
+model CustomerNote {
+  /// E.164, e.g. +923001234567 (CHECK).
+  phone       String   @id
+  /// Up to 1,000 characters (CHECK). Cleared notes are deleted, not kept blank.
+  note        String
+  updatedById String?  @db.Uuid
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([updatedById])
 }
 
 model Address {
