@@ -5,6 +5,7 @@ import {
   BookOpenIcon,
   CalculatorIcon,
   Building2Icon,
+  ChartColumnIcon,
   FileTextIcon,
   HomeIcon,
   ImageIcon,
@@ -59,6 +60,7 @@ const ICONS: Record<string, LucideIcon> = {
   calculator: CalculatorIcon,
   image: ImageIcon,
   users: UsersIcon,
+  chart: ChartColumnIcon,
 };
 
 /** The sidebar's links, grouped; the current one marked (aria-current) with a marigold edge. */

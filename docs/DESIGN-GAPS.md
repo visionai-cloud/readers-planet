@@ -247,7 +247,7 @@ enter it, and never makes it up.
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
   Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, and
-  the reviews, homepage shelves and reports pages.
+  the reviews and homepage shelves pages.
 - [x] Authors (admin authors.html, 2026-12-23): Upload photo; the list's Photo and Bio columns, and "No photo yet" and
   "No bio yet" to find the people missing one; the line under their name. Not built: Followed by readers.
 - [x] Possible duplicates (admin authors.html, built 2026-12-24): above the people list, pairs that may be one person
@@ -260,6 +260,10 @@ enter it, and never makes it up.
   editor, where "Buy from <publisher>" makes the publisher the supplier in one tap; the books list filters by supplier
   (or "No supplier yet", for the editions added before); the spreadsheet import has a Supplier column. Never on the
   store.
+- [x] Reports (admin reports.html, 2026-12-24): the design's four figures, compared with the period before (sales,
+  orders, print-on-demand sales, returned to origin). Also COD orders from placed to paid, how customers pay, returns
+  by city (from 10 parcels sent), and the top books. Periods: last 30 days, this month, last 90 days (the design's
+  "Last quarter"). Not built: Export.
 - [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
   dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
   store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free

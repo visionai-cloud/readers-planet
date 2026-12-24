@@ -24,7 +24,8 @@
     "./account": "./src/account.ts",
     "./coupons": "./src/coupons.ts",
     "./reviews": "./src/reviews.ts",
-    "./alerts": "./src/alerts.ts"
+    "./alerts": "./src/alerts.ts",
+    "./reports": "./src/reports.ts"
   },
   "scripts": {
     "lint": "eslint .",
