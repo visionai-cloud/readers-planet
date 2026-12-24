@@ -111,14 +111,22 @@ covered by `packages/db/test/`.
 - **Catalog (work and editions):**
   - `Work`: the book as a creative work (title, Urdu title, original language, description, slug).
     A translation is its own `Work`, linked to the original by `originalWorkId` and `relationType`.
-  - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, pages, size,
-    price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock with
-    notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
-    edition per work.
-  - `Contributor` (authors, translators…) with `WorkContributor` and `EditionContributor` roles;
-    `Publisher`; `Series` with `SeriesWork` reading order.
+  - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, supplier, pages,
+    size, price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock
+    with notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
+    edition per work. Look inside: `SamplePage` (an edition's sample page images, in the public covers bucket, in
+    order, with an optional caption; up to 20) and `Edition.videoUrl` (a flip-through video on YouTube, shown from
+    youtube-nocookie.com only when a shopper presses Play).
+  - `Contributor` (authors, translators…; a photo and a line under their name for their page) with
+    `WorkContributor` and `EditionContributor` roles; `Publisher`; `Series` with `SeriesWork` reading order.
+  - `Supplier` (staff only, never on the store): where the shop buys an edition, with how to reach them; a new
+    edition names one. A supplier can be a publisher (`publisherId`, one each). Names are unique whatever their case.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
+- **Reviews:** `Review` (customer × work, unique): stars, title and words, from a delivered order (`orderId`,
+  `editionId`); `PENDING` until staff publish or reject it, and again after any change; the shop's `reply`.
+- **Alerts:** `Alert` (customer × back in stock or price drop of an edition, or new books by an author): sent by hand
+  for now; `notifiedAt` records it (one-off kinds are then done; following an author carries on).
 - **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164), `PrepayRule` (staff's prepay choice for one
   phone number, over the 2-refusal rule below), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
   while signed in has the customer's `userId` and shows in their account; guests still track by number and phone.

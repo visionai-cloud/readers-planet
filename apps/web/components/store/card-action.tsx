@@ -7,10 +7,9 @@ import { useEffect, useState } from 'react';
 import { tryAddToCart } from '@/lib/cart';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
+import { AlertButton } from './alerts/alert-button';
+import { CARD_BUTTON } from './card-button';
 import { showToast } from './toast';
-
-const BUTTON =
-  'mt-1.5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-[1.5px] px-3 text-sm font-bold transition-[transform,background-color] duration-160 ease-spring active:scale-[.97] motion-reduce:active:scale-100 lg:text-[15px] lg:font-semibold';
 
 /** The button under a book's card: what pressing it does depends on the stock (store.js STOCK). */
 export const CARD_ACTION: Partial<Record<Availability['state'], string>> = {
@@ -21,19 +20,17 @@ export const CARD_ACTION: Partial<Record<Availability['state'], string>> = {
 
 /**
  * Add to cart (Order now, Pre-order) under a card, confirmed on the button for a moment and in a toast with the way
- * to the cart. Out of stock: Notify me, a WhatsApp message asking to hear when it is back (there are no accounts to
- * send an alert to); nothing when WhatsApp isn't set up, or the book can't be ordered at all.
+ * to the cart. Out of stock: Notify me, the same back-in-stock alert as the book page's (a guest signs in first);
+ * nothing when the book can't be ordered at all.
  */
 export function CardAction({
   editionId,
   title,
   state,
-  notifyHref,
 }: {
   editionId: string;
   title: string;
   state: Availability['state'];
-  notifyHref: string | null;
 }) {
   const { update } = useCart();
   const [added, setAdded] = useState(false);
@@ -45,15 +42,14 @@ export function CardAction({
 
   const label = CARD_ACTION[state];
   if (!label) {
-    return state === 'out_of_stock' && notifyHref ? (
-      <a
-        href={notifyHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={cn(BUTTON, 'border-line-strong hover:bg-soft')}
-      >
-        Notify me<span className="sr-only"> on WhatsApp when {title} is back</span>
-      </a>
+    return state === 'out_of_stock' ? (
+      <AlertButton
+        target={{ kind: 'BACK_IN_STOCK', editionId }}
+        label="Notify me"
+        setLabel="We’ll tell you"
+        look="card"
+        detail={`when ${title} is back`}
+      />
     ) : null;
   }
 
@@ -66,7 +62,7 @@ export function CardAction({
       type="button"
       onClick={add}
       className={cn(
-        BUTTON,
+        CARD_BUTTON,
         added ? 'border-ok bg-ok-soft text-ok-ink' : 'border-ink bg-surface hover:bg-ink hover:text-paper',
       )}
     >

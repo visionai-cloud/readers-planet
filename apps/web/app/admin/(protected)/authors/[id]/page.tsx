@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
 import { PersonEditor } from '@/components/admin/catalog/person-editor';
+import { PhotoField } from '@/components/admin/catalog/photo-field';
 import { buttonVariants } from '@/components/ui/button';
 import { AUTHORS_PATH } from '@/lib/admin-taxonomy';
 import { adminGetById } from '@/lib/admin-session';
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await load((await params).id)).name };
 }
 
-/** One person: their names, page address, bio and other spellings. */
+/** One person: their photo, names, page address, bio and other spellings. */
 export default async function EditPersonPage({ params }: Props) {
   const person = await load((await params).id);
   return (
@@ -44,6 +45,7 @@ export default async function EditPersonPage({ params }: Props) {
           </a>
         )}
       </div>
+      <PhotoField key={`photo-${person.id}`} person={person} />
       <PersonEditor key={person.id} person={person} />
     </div>
   );

@@ -11,17 +11,21 @@ import { addressPart, aliasesFromText, AUTHORS_PATH } from '@/lib/admin-taxonomy
 import { authorHref } from '@/lib/routes';
 import { useHydrated } from '@/lib/use-hydrated';
 
-type Form = { name: string; nameUr: string; slug: string; bio: string; aliases: string };
+type Form = { name: string; nameUr: string; slug: string; tagline: string; bio: string; aliases: string };
 
 const toForm = (p: AdminContributor): Form => ({
   name: p.name,
   nameUr: p.nameUr ?? '',
   slug: p.slug,
+  tagline: p.tagline ?? '',
   bio: p.bio ?? '',
   aliases: p.aliases.join('\n'),
 });
 
-/** A person's names, page address, bio and other spellings (for search and import). Delete only when uncredited. */
+/**
+ * A person's names, page address, the line under their name, bio and other spellings (for search and import). Delete
+ * only when uncredited.
+ */
 export function PersonEditor({ person }: { person: AdminContributor }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -54,6 +58,7 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
       name: form.name,
       nameUr: form.nameUr,
       slug: form.slug.trim() || undefined,
+      tagline: form.tagline,
       bio: form.bio,
       aliases: aliasesFromText(form.aliases),
     });
@@ -109,6 +114,13 @@ export function PersonEditor({ person }: { person: AdminContributor }) {
             label="Other spellings (optional)"
             hint="One a line, like J. Clear. Search and spreadsheet imports find them by these too."
             className="md:row-span-2"
+          />
+          <TextField
+            {...field('tagline')}
+            label="Under their name (optional)"
+            hint="A few words on their page, like “Novelist and screenwriter”."
+            maxLength={120}
+            className="md:col-span-2"
           />
           <TextArea {...field('bio')} label="About them (optional)" maxLength={5000} className="md:col-span-2" />
         </div>
