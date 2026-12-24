@@ -92,3 +92,52 @@ export function addCopies(
 /** What the sale prices take off the cart, in paisa: each line's normal price less its sale price, per copy. */
 export const cartSavings = (lines: { unitPricePaisa: number; wasPaisa: number | null; quantity: number }[]) =>
   lines.reduce((n, l) => n + (l.wasPaisa == null ? 0 : (l.wasPaisa - l.unitPricePaisa) * l.quantity), 0);
+
+/**
+ * Buy the set (an author's page): one copy of each edition not in the cart yet, in the order given, until the cart is
+ * full. How many were added, how many were in the cart already, and how many a full cart left out.
+ */
+export function addSetToCart(
+  cart: CartItem[],
+  editionIds: string[],
+): { cart: CartItem[]; added: number; already: number; left: number } {
+  let next = cart;
+  let added = 0;
+  let already = 0;
+  let left = 0;
+  for (const id of editionIds) {
+    if (next.some((c) => c.editionId === id)) already++;
+    else if (next.length >= MAX_CART_LINES) left++;
+    else {
+      next = [...next, { editionId: id, quantity: 1 }];
+      added++;
+    }
+  }
+  return { cart: next, added, already, left };
+}
+
+/**
+ * What Buy the set says: how many books went into the cart, how many were in it already, how many a full cart left
+ * out, and how many of the series can't be ordered now (out of stock).
+ */
+export function buySetMessage({
+  added,
+  already,
+  left,
+  unavailable,
+}: {
+  added: number;
+  already: number;
+  left: number;
+  unavailable: number;
+}): string {
+  if (added === 0 && left === 0 && unavailable === 0) return 'They’re all in your cart already.';
+  return [
+    added ? `${added} ${added === 1 ? 'book' : 'books'} added to your cart.` : 'Nothing added to your cart.',
+    already ? `${already} ${already === 1 ? 'was' : 'were'} in it already.` : '',
+    left ? `${left} didn’t fit: an order takes up to ${MAX_CART_LINES} different books.` : '',
+    unavailable ? `${unavailable} can’t be ordered now.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}

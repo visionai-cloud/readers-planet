@@ -15,12 +15,16 @@
     "./duplicates": "./src/duplicates.ts",
     "./checkout": "./src/checkout.ts",
     "./edition": "./src/edition.ts",
+    "./look-inside": "./src/look-inside.ts",
+    "./social": "./src/social.ts",
     "./payments": "./src/payments.ts",
     "./telemetry": "./src/telemetry.ts",
     "./content": "./src/content.ts",
     "./print": "./src/print.ts",
     "./account": "./src/account.ts",
-    "./coupons": "./src/coupons.ts"
+    "./coupons": "./src/coupons.ts",
+    "./reviews": "./src/reviews.ts",
+    "./alerts": "./src/alerts.ts"
   },
   "scripts": {
     "lint": "eslint .",

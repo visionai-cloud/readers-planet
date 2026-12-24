@@ -133,7 +133,15 @@ describe('the order request', () => {
       landmark: null,
       note: null,
       code: null,
+      giftWrap: false,
     });
+  });
+
+  it('asks for gift wrap only when ticked (the API says if the shop offers it)', () => {
+    expect(orderRequestSchema.parse({ ...valid, giftWrap: true }).giftWrap).toBe(true);
+    expect(quoteRequestSchema.parse({ items: valid.items }).giftWrap).toBe(false);
+    expect(quoteRequestSchema.parse({ items: valid.items, giftWrap: true }).giftWrap).toBe(true);
+    expect(quoteRequestSchema.safeParse({ items: valid.items, giftWrap: 'yes' }).success).toBe(false);
   });
 
   it('takes a discount code however it is typed (the API says if it applies)', () => {

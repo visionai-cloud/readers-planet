@@ -17,6 +17,7 @@ const cleanUp = () =>
   sql(`DELETE FROM "Edition" WHERE "workId" IN (SELECT id FROM "Work" WHERE title LIKE 'E2E shelf book %');
        DELETE FROM "Work" WHERE title LIKE 'E2E shelf book %';
        DELETE FROM "Contributor" WHERE name LIKE 'E2E writer %' OR name LIKE 'E2E twin %' OR name LIKE 'E2E pair %';
+       DELETE FROM "Supplier" WHERE name LIKE 'E2E vendor %';
        DELETE FROM "Category" WHERE name LIKE 'E2E shelf %';`);
 
 test.beforeAll(() => {
@@ -57,6 +58,58 @@ test('an author given a new page address keeps the old one working', async ({ pa
   await page.goto(`/authors/${writer}`);
   await expect(page).toHaveURL(`/authors/${writer}-new`);
   await expect(page.getByRole('heading', { level: 1, name: `E2E writer ${run}` })).toBeVisible();
+});
+
+test('an author gets a photo and a line under their name, from the list of people missing one', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto('/admin/authors');
+  await page.getByRole('navigation', { name: 'Show' }).getByRole('link', { name: 'No photo yet' }).click();
+  await page.getByRole('search').getByLabel('Search', { exact: true }).fill(`E2E writer ${run}`);
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  // The search keeps the list to people without a photo.
+  await expect(page).toHaveURL(/[?&]missing=photo/);
+  await expect(page.getByRole('row', { name: new RegExp(`E2E writer ${run}`) })).toContainText('Missing');
+  await page.getByRole('link', { name: `E2E writer ${run}` }).click();
+
+  const photo = page.getByRole('region', { name: 'Photo' });
+  await photo.getByLabel('Upload a photo').setInputFiles({
+    name: 'writer.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000, 5)]),
+  });
+  await expect(photo.getByRole('status')).toHaveText('Photo saved.');
+  await expect(photo.getByText('Shown on their page.')).toBeVisible();
+  const stored = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
+  expect(stored.some((path) => /^covers\/authors\/[0-9a-f-]{36}\/[0-9a-f]{16}\.jpg$/.test(path))).toBe(true);
+
+  await page.getByLabel('Under their name (optional)').fill('Novelist');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // The details' own message ("Photo saved." is the photo's, above).
+  await expect(page.getByRole('status').filter({ hasText: /^Saved\.$/ })).toBeVisible();
+  // Their page has both (the page itself is cached for a minute after the test above opened it).
+  const profile = await (await page.request.get(`/api/v1/contributors/${writer}-new`)).json();
+  expect(profile).toMatchObject({ tagline: 'Novelist', photoPath: expect.stringMatching(/^authors\//) });
+});
+
+test('staff keep suppliers, which only they see: added with their details and found again', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto('/admin/suppliers');
+  await page.getByRole('link', { name: 'Add a supplier' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(`E2E vendor ${run}`);
+  await page.getByLabel('Phone (optional)').fill('ring them');
+  await page.getByRole('button', { name: 'Add supplier' }).click();
+  await expect(page.getByText('Enter a phone number, like 0300 1234567')).toBeVisible();
+  await expect(page.getByLabel('Phone (optional)')).toBeFocused();
+  await page.getByLabel('Phone (optional)').fill('042 3576 1234');
+  await page.getByLabel('City (optional)').fill('Lahore');
+  await page.getByRole('button', { name: 'Add supplier' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `E2E vendor ${run}` })).toBeVisible();
+  await expect(page.getByText('Supplies 0 editions')).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Suppliers' }).click();
+  await page.getByRole('search').getByLabel('Search', { exact: true }).fill('lahore');
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(`E2E vendor ${run}`) })).toContainText('042 3576 1234');
 });
 
 test('the categories fold open by department, and Find a category goes to one’s editor', async ({ page }) => {

@@ -264,6 +264,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                             {orderLabel(o.number)}
                           </Link>
                           <span className="block text-xs text-ink-3">{orderTime(o.placedAt)}</span>
+                          {o.giftWrap && (
+                            <span className="mt-1 block">
+                              <Badge tone="warn">Gift wrap</Badge>
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-3">
                           <span className="font-semibold break-words">{o.customerName}</span>

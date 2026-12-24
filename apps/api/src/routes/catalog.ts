@@ -3,6 +3,7 @@ import { searchTerm } from '@rp/shared';
 import { GUEST_WISHLIST_MAX } from '@rp/shared/account';
 import { SLUG_PATTERN, type ListingCategory, type SearchSuggestions, type WorkListResponse } from '@rp/shared/catalog';
 import { listQuerySchema, type ListQuery } from '@rp/shared/catalog-query';
+import { reviewsQuerySchema, type ReviewsQuery } from '@rp/shared/reviews';
 import type { DeliveryZones } from '@rp/shared/checkout';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import { getContributor, hasAuthorPage, listAuthors, suggestContributors } from 
 import { sitemapIndex, sitemapWorks } from '../catalog/sitemap';
 import { movedContributor } from '../catalog/taxonomy';
 import { getWork, movedWork } from '../catalog/work';
+import { workReviews } from '../reviews/reviews';
 
 // Public catalog data changes when staff edit the catalog; a short cache keeps pages fast without going stale.
 const CACHE = 'public, max-age=60';
@@ -146,6 +148,29 @@ export const catalogRoutes: FastifyPluginAsync<{ db: PrismaClient; categories?: 
         return moved(reply, `/api/v1/works/${now}`, `Book ${slug} is now at ${now}`, now);
       }
       return reply.header('cache-control', CACHE).send(work);
+    },
+  );
+
+  // A book's published reviews, with how many give each number of stars (reviews/reviews.ts).
+  app.get(
+    '/works/:slug/reviews',
+    {
+      schema: {
+        params: z.object({ slug: z.string().regex(SLUG_PATTERN).max(200) }),
+        querystring: reviewsQuerySchema,
+      },
+    },
+    async (request, reply) => {
+      const { slug } = request.params as { slug: string };
+      const { visible } = await categories.get();
+      const reviews = await workReviews(
+        db,
+        slug,
+        visible.map((c) => c.id),
+        request.query as ReviewsQuery,
+      );
+      if (!reviews) return notFound(reply, `Book ${slug} not found`);
+      return reply.header('cache-control', CACHE).send(reviews);
     },
   );
 

@@ -15,8 +15,13 @@ import {
   editionStockSchema,
   lookupQuerySchema,
   MAX_COVER_BYTES,
+  peopleQuerySchema,
+  PHOTO_TOO_LARGE,
   publisherInputSchema,
   publisherPatchSchema,
+  supplierFromPublisherSchema,
+  supplierInputSchema,
+  supplierPatchSchema,
   workInputSchema,
   workPatchSchema,
   type AdminContributorDetail,
@@ -28,7 +33,10 @@ import {
   type EditionInput,
   type EditionPatch,
   type EditionStock,
+  type PeopleQuery,
   type PublisherPatch,
+  type SupplierInput,
+  type SupplierPatch,
   type WorkInput,
   type WorkPatch,
 } from '@rp/shared/catalog-admin';
@@ -66,8 +74,26 @@ import {
   updateContributor,
   updatePublisher,
 } from '../catalog/taxonomy';
-import { COVER_TYPES, coverPathFor, imageKind, unavailableCoverStore, type CoverStore } from '../catalog/covers';
+import {
+  createSupplier,
+  deleteSupplier,
+  findSuppliers,
+  getSupplierForStaff,
+  listSuppliers,
+  supplierForPublisher,
+  supplierOptions,
+  updateSupplier,
+} from '../catalog/suppliers';
+import {
+  COVER_TYPES,
+  coverPathFor,
+  imageKind,
+  photoPathFor,
+  unavailableCoverStore,
+  type CoverStore,
+} from '../catalog/covers';
 import { ApiProblem } from '../errors';
+import { samplePageRoutes } from './admin-sample-pages';
 import { duplicateRoutes } from './admin-duplicates';
 
 const idParams = z.object({ id: z.uuid() });
@@ -85,6 +111,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
   const changed = () => app.categoryCache.invalidate();
   app.register(duplicateRoutes, { db });
   app.register(coverRoutes, { db, covers });
+  app.register(samplePageRoutes, { db, covers });
 
   // A CSV file of editions: checked (`apply: false`), or saved when it has no errors. See catalog/import.ts.
   app.post(
@@ -181,8 +208,8 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
   );
 
   // The admin's lists of people and publishers, and each one's editor (catalog/taxonomy.ts).
-  app.get('/contributors/list', { schema: { querystring: directoryQuerySchema } }, async (request) =>
-    listContributors(db, request.query as DirectoryQuery),
+  app.get('/contributors/list', { schema: { querystring: peopleQuerySchema } }, async (request) =>
+    listContributors(db, request.query as PeopleQuery),
   );
   app.get('/contributors/:id', { schema: { params: idParams } }, async (request): Promise<AdminContributorDetail> => {
     const person = await getContributorForStaff(db, (request.params as Id).id);
@@ -225,6 +252,34 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
     return { ok: true };
   });
 
+  // Suppliers: where the shop buys each edition (staff only; catalog/suppliers.ts). They don't change what the store
+  // shows, so the category cache is left alone.
+  app.get('/suppliers', { schema: { querystring: lookupQuerySchema } }, async (request) => ({
+    items: await findSuppliers(db, (request.query as { q: string }).q),
+  }));
+  app.get('/suppliers/options', async () => ({ items: await supplierOptions(db) }));
+  app.get('/suppliers/list', { schema: { querystring: directoryQuerySchema } }, async (request) =>
+    listSuppliers(db, request.query as DirectoryQuery),
+  );
+  app.post('/suppliers', { schema: { body: supplierInputSchema } }, async (request, reply) =>
+    reply.status(201).send(await createSupplier(db, request.body as SupplierInput)),
+  );
+  app.post('/suppliers/from-publisher', { schema: { body: supplierFromPublisherSchema } }, async (request) =>
+    supplierForPublisher(db, (request.body as { publisherId: string }).publisherId),
+  );
+  app.get('/suppliers/:id', { schema: { params: idParams } }, async (request) => {
+    const supplier = await getSupplierForStaff(db, (request.params as Id).id);
+    if (!supplier) throw notFound('Supplier');
+    return supplier;
+  });
+  app.patch('/suppliers/:id', { schema: { params: idParams, body: supplierPatchSchema } }, async (request) =>
+    updateSupplier(db, (request.params as Id).id, request.body as SupplierPatch),
+  );
+  app.delete('/suppliers/:id', { schema: { params: idParams } }, async (request) => {
+    await deleteSupplier(db, (request.params as Id).id);
+    return { ok: true };
+  });
+
   app.get('/categories', async () => ({ categories: await adminCategories(db) }));
   app.post('/categories', { schema: { body: categoryInputSchema } }, async (request, reply) => {
     const category = await createCategory(db, request.body as CategoryInput);
@@ -244,7 +299,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
 };
 
 /**
- * An edition's front cover: PUT the image itself (JPEG, PNG or WebP, up to 5 MB), or DELETE to go back to the drawn
+ * An edition's front cover (and an author's photo, below): PUT the image itself (JPEG, PNG or WebP, up to 5 MB), or DELETE to go back to the drawn
  * cover. The file's type is read from its bytes and the browser's guess (from the file name) is ignored, so a PNG
  * saved as .jpg is stored as the PNG it is. A replaced or removed image is taken out of the bucket, so it stops being
  * served; if that fails the change still stands (a leftover file is only storage). Covers don't change what the store
@@ -264,7 +319,7 @@ const coverRoutes: FastifyPluginAsync<{ db: PrismaClient; covers: CoverStore }> 
   };
   const removeOld = async (old: string | null, now: string | null, log: FastifyBaseLogger) => {
     if (!old || old === now) return;
-    await covers.remove(old).catch((err: unknown) => log.warn({ err, path: old }, 'old cover not removed'));
+    await covers.remove(old).catch((err: unknown) => log.warn({ err, path: old }, 'old image not removed'));
   };
 
   app.put(
@@ -290,5 +345,35 @@ const coverRoutes: FastifyPluginAsync<{ db: PrismaClient; covers: CoverStore }> 
     await db.edition.update({ where: { id }, data: { coverPath: null } });
     await removeOld(old, null, request.log);
     return { coverPath: null };
+  });
+
+  // An author's photo, in the same bucket and by the same rules as covers; DELETE goes back to their initials.
+  const currentPhoto = async (id: string) => {
+    const person = await db.contributor.findUnique({ where: { id }, select: { photoPath: true } });
+    if (!person) throw notFound('Person');
+    return person.photoPath;
+  };
+  app.put(
+    '/contributors/:id/photo',
+    { schema: { params: idParams }, bodyLimit: MAX_COVER_BYTES, config: { tooLargeMessage: PHOTO_TOO_LARGE } },
+    async (request) => {
+      const { id } = request.params as Id;
+      const file = Buffer.isBuffer(request.body) ? request.body : null;
+      const kind = file && imageKind(file);
+      if (!file || !kind) throw new ApiProblem(400, 'NOT_AN_IMAGE', 'This file isn’t a JPEG, PNG or WebP image.');
+      const old = await currentPhoto(id);
+      const photoPath = photoPathFor(id, file, kind);
+      await covers.put(photoPath, file, COVER_TYPES[kind]);
+      await db.contributor.update({ where: { id }, data: { photoPath } });
+      await removeOld(old, photoPath, request.log);
+      return { photoPath };
+    },
+  );
+  app.delete('/contributors/:id/photo', { schema: { params: idParams } }, async (request) => {
+    const { id } = request.params as Id;
+    const old = await currentPhoto(id);
+    await db.contributor.update({ where: { id }, data: { photoPath: null } });
+    await removeOld(old, null, request.log);
+    return { photoPath: null };
   });
 };
