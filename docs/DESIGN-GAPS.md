@@ -16,14 +16,27 @@ Owner's decisions (2026-12-17):
 - **Customer accounts:** deferred on 2026-12-17, then built on 2026-12-18 with email and password: Sign in and
   Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Guests can keep
   a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
-- **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
-  design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
-  in the account, and Write a review / Return or replace on orders.
+- **Quick view** (QuickView.html): built, from a card's cover on desktop, with Look inside (N pages) when the edition has them. Still out: the
+  design's phone code sign-in (needs an SMS or WhatsApp provider), Print jobs and Notifications in the account, and
+  Return or replace on orders. Write a review and alerts are built (2026-12-24, below).
 - **Print on demand:** build now.
 - **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
-  link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The
-  design's own reviews ("What readers say", verified buyers, write a review) are not built.
+  link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms.
+- **Reviews (asked for 2026-12-23, built 2026-12-24):** the design's own reviews, beside the Goodreads rating: only
+  customers whose order with the book was delivered can write one (one per book, all editions), from Write a review on
+  the order in their account or on the book page. Staff check each before it shows (and again after any change), can
+  reply under it, and see the low ratings without a reply (admin reviews.html). The book page shows the average, the
+  stars' bars and the newest three; Read all goes to every review, sorted newest, highest or lowest first. A review
+  shows the first name, the city it was delivered to, Verified buyer and the edition. Search engines get the stars
+  only from these reviews, never Goodreads'. Not built: Most helpful (needs readers' votes).
 - **Help pages:** written and published by staff in the admin. A page and its links appear only once published.
+- **Alerts (asked for 2026-12-23, built 2026-12-24):** Notify me on an edition out of stock (the buy box, the
+  editions table and the button under a book's card, which used to open WhatsApp), Tell me if the price drops (in the
+  buy box), and Follow on the author page (Notify me of new books in the book page's author box). They're in the account's Wishlist and alerts (Wishlist.dc.html), each with Stop. A guest
+  signs in first. With no message provider yet, staff send them: Admin → Alerts to send lists each customer whose
+  moment has come, with the WhatsApp message (or email, without a number) written, and Mark as told. Not built:
+  sending them automatically (needs WhatsApp's business API or email set up), and a target price of the customer's
+  own (a price drop is below today's price).
 - **Still out:** JazzCash and Easypaisa (waiting for merchant accounts), and automatic WhatsApp messages.
 
 Anything in [brackets] in the design is a fact still to come from the client. The store shows it only once staff
@@ -60,7 +73,7 @@ enter it, and never makes it up.
 - [x] Print on demand teaser: "Print your own book, from one copy" and "Work out a price".
 - [x] Promises: Cash on delivery; Across Pakistan with the real free-delivery amount; Returns (once the returns page is
       published); WhatsApp help with its number and hours.
-- [ ] ~~"What readers say"~~: replaced by Goodreads ratings (decision above).
+- [ ] "What readers say" on the home page: once there are published reviews to show (none are invented). Later.
 
 ## Search
 
@@ -84,12 +97,16 @@ enter it, and never makes it up.
   its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
 - [x] Filters: an Author filter (`?authors=`, any of them, counted like the others; not on an author's own page).
 - [ ] Filters: Customer rating (Goodreads ratings are typed by staff for some books only). Later.
-- [x] Author page:
-  - initials avatar, Urdu name, books and editions count
-  - bio clamped to three lines, with Read more
-  - "Series in order" rows with Urdu title, language ("Urdu · also in English") and price
-  - an "All books" heading with quick-filter chips (All, each language, In stock; counted over all their books)
-- [ ] Author page: "Tell me about new books" (needs messages we send) and Readers also like (needs order data). Later.
+- [x] Author page (matched to Author.dc.html and m-author.html, 2026-12-23):
+  - their photo (staff upload it), or their initials without one; Urdu name
+  - the line under the name: a few words staff write ("Novelist and screenwriter"), their books, the languages those
+    come in ("in Urdu and English": not "originals and translations", which the catalog doesn't record)
+  - bio clamped to three lines, with Read more; Ask about their books on WhatsApp (desktop)
+  - each series as a card, in reading order: number, cover, "Book 1 · Urdu, paperback · also in English", price; Buy
+    the set puts one of each book that can be ordered in the cart and says what went in
+  - "All books by …" with the language and In stock buttons and Sort, and the books across the page: no filter column
+    (a filter from an older link is listed, to take off)
+- [ ] Author page: "Follow: tell me about new books" (comes with alerts) and Readers also read (needs order data). Later.
 
 ## Book page
 
@@ -109,7 +126,12 @@ enter it, and never makes it up.
   - the button shows "✓ Added"
   - the cart count bumps
   - a bottom sheet with the line, progress to free delivery, and Checkout
-- [ ] Cover gallery and Look inside: need sample-page images. Later.
+- [x] Look inside (built 2026-12-24): staff add sample pages per edition (images, up to 20, with captions, in an
+  order they set) and a flip-through video (a YouTube link) in the edition editor. The book page shows Look inside
+  and Video under the cover (a Look inside label over the cover on phones), and a Look inside section: the video tile
+  and the pages, which open one at a time in a viewer (swipe, arrows, arrow keys). YouTube loads only when Play is
+  pressed, from youtube-nocookie.com. The design's back-cover thumbnail and the video's length are not built (no back
+  covers are stored; the length would need YouTube's API).
 
 ## Cart
 
@@ -133,7 +155,10 @@ enter it, and never makes it up.
 - [x] Copy: "(optional)" in lighter type, the guest line, landmark and note placeholders, the delivery note (fee and
   days for the city). The design's "for the receipt" (email) and "No spam" are left out: we send no emails or messages
   for orders yet. Payment texts stay ours (they say what happens: a call, or a receipt to send).
-- [ ] Gift wrap (the column exists; the fee is a client fact).
+- [x] Gift wrap (built 2026-12-24): staff set its fee in Store details (blank: not offered; 0: free). Checkout then
+  offers "Gift wrap this order (Rs N)" above the note; its fee is in the total and on the order, its customer's
+  page and the admin's (a Gift wrap flag in the lists and a note above the books for packing). No gift message: the
+  note for us is there for that until the shop says it writes cards.
 - [x] Terms line under Place order, linking the terms and the returns policy, each once published.
 
 ## Order placed and track
@@ -172,14 +197,21 @@ enter it, and never makes it up.
     filled in; WhatsApp).
   - Cart: You save; Saved for later (the wishlist's books not in the cart) with Move to cart.
   - Checkout on desktop: phone and name, city and area side by side; the summary with covers, edition and You save.
-  - Book: the author card's initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
+  - Book: the author card's photo, or initials. Author: Authors in the breadcrumb; Ask about their books on WhatsApp.
   - All categories: Find a category.
 - [x] Desktop, second pass: Track's form on one row, the steps across the page (green as far as the order has got),
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
-- [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
-  bought, alerts, the checkout's own header and footer, the social feed (client content).
+- [ ] Desktop, not built: phone-code sign-in, Readers also bought.
+- [x] Home: "From our shelves to your feed" (built 2026-12-24). Staff add posts in Admin → Social posts (a picture
+  uploaded to the store, the post's link on Instagram, TikTok, YouTube or Facebook, and a few words). The home page
+  shows the first six as pictures that open the posts, with buttons to the shop's pages from Store details, and leaves
+  the section out until there is a post. Not embeds, so the page stays fast. Not built: "What readers say" (needs the
+  shop's Google rating and chosen reviews).
+- [x] The checkout's own header and footer (built 2026-12-24, Checkout.dc.html): on desktop the logo, Secure
+  checkout and Questions? WhatsApp, with no menus or search; at every size a small footer with returns, delivery and
+  privacy (each page once published) in place of the store's. Phones keep the checkout's back bar.
 - [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
   - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
   - Order: a breadcrumb with its number; the customer's other orders by the same number (delivered, refused at the
@@ -209,8 +241,20 @@ enter it, and never makes it up.
     cancelled jobs as lists. Chosen 2026-12-22: our stages, not the design's seven (no binding, quality check or ready
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
-  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
-  authors, and the reviews, homepage shelves and reports pages.
+  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, and
+  the reviews, homepage shelves and reports pages.
+- [x] Authors (admin authors.html, 2026-12-23): Upload photo; the list's Photo and Bio columns, and "No photo yet" and
+  "No bio yet" to find the people missing one; the line under their name. Not built: Followed by readers.
+- [x] Possible duplicates (admin authors.html, built 2026-12-24): above the people list, pairs that may be one person
+  (the same name spaced or punctuated differently, the same Urdu name, names that sound alike, or a close spelling),
+  the one with more books as the one to keep. Merge (asked first) moves the other's books, editions, page address and
+  spellings to them; Swap keeps the other instead; Not the same stops suggesting the pair. People only: publisher
+  duplicates aren't suggested yet.
+- [x] Suppliers (not in the design; asked for 2026-12-23): where the shop buys each edition, staff only. A Suppliers
+  list (name, contact person, phone, email, city, address, notes); each new edition names its supplier in the book
+  editor, where "Buy from <publisher>" makes the publisher the supplier in one tap; the books list filters by supplier
+  (or "No supplier yet", for the editions added before); the spreadsheet import has a Supplier column. Never on the
+  store.
 - [x] Discounts (admin promotions.html, 2026-12-23): discount codes listed with their offer, minimum order, uses,
   dates and status, and the form beside them (percentage, fixed amount or free delivery; minimum order; the whole
   store or one category; days; uses per customer and in all; on or off). Not built: the Automatic sales and Free

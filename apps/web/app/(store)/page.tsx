@@ -8,11 +8,13 @@ import type { ReactNode } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { LinkPending } from '@/components/store/link-pending';
 import { Shelf } from '@/components/store/shelf';
+import { SocialFeed } from '@/components/store/social-feed';
 import { buttonVariants } from '@/components/ui/button';
 import {
   getDeliveryZones,
   getNavCategories,
   getPrintOffer,
+  getSocialPosts,
   getStoreContent,
   getWorks,
   optional,
@@ -77,12 +79,13 @@ const BROWSE_CHIPS = 10;
 
 export default async function HomePage() {
   // Each shelf on its own: one failing query hides that shelf, not the page.
-  const [categories, content, print, zones, sale, ...loaded] = await Promise.all([
+  const [categories, content, print, zones, sale, posts, ...loaded] = await Promise.all([
     getNavCategories(),
     getStoreContent(),
     getPrintOffer(),
     optional(getDeliveryZones(), 'delivery charges'),
     optional(getWorks({ sale: true, pageSize: 1, facets: false }), 'books on sale'),
+    getSocialPosts(),
     ...SHELVES.map(({ title, query }) =>
       optional(
         getWorks({ pageSize: SHELF_SIZE, facets: false, ...query }).then((r) => r.items),
@@ -110,6 +113,7 @@ export default async function HomePage() {
         <Shelf key={id} id={id} title={title} titleUr={titleUr} note={note} href={href} books={books} />
       ))}
       {print.open && <PrintTeaser />}
+      <SocialFeed posts={posts} settings={content.settings} />
 
       <Promises
         whatsapp={whatsapp}

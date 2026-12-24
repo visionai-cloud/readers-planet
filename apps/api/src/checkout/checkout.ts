@@ -57,7 +57,7 @@ async function zones(db: Db) {
  * The cart as it can be ordered now. Each line says why it can't be (no longer sold, out of stock, too many) and is
  * then left out of the totals. Delivery is priced by weight once the city is known (free from the zone's threshold on
  * the books' prices, before any discount). A discount code says what it takes off, or why it doesn't apply (its uses
- * per customer are checked when the order is placed).
+ * per customer are checked when the order is placed). Gift wrap, while staff offer it, adds its fee when asked for.
  */
 export async function quoteCart(
   db: Db,
@@ -66,7 +66,7 @@ export async function quoteCart(
 ): Promise<CheckoutQuote & { couponId: string | null }> {
   const visibleIds = new Set(visible.map((c) => c.id));
   const pathOf = new Map(visible.map((c) => [c.id, c.path]));
-  const [editions, allZones] = await Promise.all([
+  const [editions, allZones, settings] = await Promise.all([
     db.edition.findMany({
       where: { id: { in: req.items.map((i) => i.editionId) } },
       include: {
@@ -87,6 +87,7 @@ export async function quoteCart(
       },
     }),
     zones(db),
+    db.storeSettings.findUnique({ where: { id: 1 }, select: { giftWrapPaisa: true } }),
   ]);
   const byId = new Map(editions.map((e) => [e.id, e]));
 
@@ -166,6 +167,9 @@ export async function quoteCart(
     ? await applyCoupon(db, req.code, { lines: orderable, deliveryPaisa: delivery?.feePaisa ?? null })
     : null;
   const { couponId = null, ...code } = applied ?? {};
+  // Offered while staff have set a fee (0: free); in the total only when asked for. Never discounted.
+  const fee = settings?.giftWrapPaisa ?? null;
+  const giftWrap = fee == null ? null : { feePaisa: fee, chosen: req.giftWrap };
   return {
     lines,
     removed,
@@ -173,7 +177,9 @@ export async function quoteCart(
     delivery,
     code: applied && (code as QuoteCode),
     couponId,
-    totalPaisa: subtotal + (delivery?.feePaisa ?? 0) - (applied?.discountPaisa ?? 0),
+    giftWrap,
+    totalPaisa:
+      subtotal + (delivery?.feePaisa ?? 0) + (giftWrap?.chosen ? giftWrap.feePaisa : 0) - (applied?.discountPaisa ?? 0),
     problems,
     cities: [...new Set(allZones.flatMap((z) => z.cities))],
     freeOverPaisa: zone ? zone.freeOverPaisa : thresholds.length ? Math.min(...thresholds) : null,
@@ -207,12 +213,13 @@ export async function placeOrder(
   const placedBefore = async () => {
     const existing = await db.order.findUnique({
       where: { checkoutId: req.checkoutId },
-      select: { number: true, phone: true, items: { select: { editionId: true, quantity: true } } },
+      select: { number: true, phone: true, giftWrap: true, items: { select: { editionId: true, quantity: true } } },
     });
     if (!existing) return null;
     const asked = new Map(req.items.map((i) => [i.editionId, i.quantity]));
     const same =
       existing.phone === req.phone &&
+      existing.giftWrap === req.giftWrap &&
       existing.items.length === asked.size &&
       existing.items.every((i) => asked.get(i.editionId) === i.quantity);
     if (!same) {
@@ -248,8 +255,17 @@ export async function placeOrder(
 
         // The code is held until the order is saved: two orders can't both take its last use.
         if (req.code) await lockCoupon(tx, req.code);
-        const quote = await quoteCart(tx, visible, { items: req.items, city: req.city, code: req.code });
+        const quote = await quoteCart(tx, visible, {
+          items: req.items,
+          city: req.city,
+          code: req.code,
+          giftWrap: req.giftWrap,
+        });
         if (quote.problems.length) throw new ApiProblem(409, 'CART_CHANGED', quote.problems.join(' '));
+        // Gift wrap asked for after the shop stopped offering it: said, not dropped quietly.
+        if (req.giftWrap && !quote.giftWrap) {
+          throw new ApiProblem(409, 'CART_CHANGED', 'Gift wrap isn’t offered now. Place the order without it.');
+        }
         // A code that doesn't apply now (used up, ended): said, not dropped quietly.
         if (quote.code?.problem) throw new ApiProblem(409, 'CART_CHANGED', quote.code.problem);
         // A code that makes the order free leaves nothing to pay or collect: there is no payment to wait for, and the
@@ -338,6 +354,8 @@ export async function placeOrder(
             payBy: paymentMethod === 'BANK_TRANSFER' ? payDeadline(new Date()) : null,
             subtotalPaisa: quote.subtotalPaisa,
             shippingPaisa: quote.delivery!.feePaisa,
+            giftWrap: req.giftWrap,
+            giftWrapPaisa: req.giftWrap ? quote.giftWrap!.feePaisa : 0,
             discountPaisa: quote.code?.discountPaisa ?? 0,
             couponId: quote.couponId,
             totalPaisa: quote.totalPaisa,
@@ -358,7 +376,8 @@ export async function placeOrder(
                 type: 'placed',
                 message:
                   `Order placed: ${free ? 'nothing to pay' : paymentMethod === 'COD' ? 'cash on delivery' : 'bank transfer'}` +
-                  (quote.code ? ` · ${quote.code.code}, ${formatPKR(quote.code.discountPaisa)} off` : ''),
+                  (quote.code ? ` · ${quote.code.code}, ${formatPKR(quote.code.discountPaisa)} off` : '') +
+                  (req.giftWrap ? ' · gift wrap' : ''),
               },
             },
           },
@@ -493,6 +512,8 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
     })),
     subtotalPaisa: order.subtotalPaisa,
     shippingPaisa: order.shippingPaisa,
+    giftWrap: order.giftWrap,
+    giftWrapPaisa: order.giftWrapPaisa,
     discountPaisa: order.discountPaisa,
     discountCode: order.coupon?.code ?? null,
     totalPaisa: order.totalPaisa,

@@ -67,7 +67,14 @@ async function slugOwner(db: PrismaClient, slug: string) {
   return current?.id ?? old?.workId ?? null;
 }
 
-const editionInclude = { publisher: { select: { id: true, name: true } } } as const;
+const editionInclude = {
+  publisher: { select: { id: true, name: true } },
+  supplier: { select: { id: true, name: true } },
+  samplePages: {
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    select: { id: true, path: true, caption: true },
+  },
+} satisfies Prisma.EditionInclude;
 type EditionRow = Prisma.EditionGetPayload<{ include: typeof editionInclude }>;
 
 function toAdminEdition(e: EditionRow): AdminEdition {
@@ -78,6 +85,7 @@ function toAdminEdition(e: EditionRow): AdminEdition {
     languageCode: e.languageCode,
     format: e.format,
     publisher: e.publisher,
+    supplier: e.supplier,
     isbn13: e.isbn13,
     editionStatement: e.editionStatement,
     publishedOn: fromDate(e.publishedOn),
@@ -86,6 +94,8 @@ function toAdminEdition(e: EditionRow): AdminEdition {
     heightMm: e.heightMm,
     weightGrams: e.weightGrams,
     coverPath: e.coverPath,
+    videoUrl: e.videoUrl,
+    samplePages: e.samplePages,
     pricePaisa: e.pricePaisa,
     salePricePaisa: e.salePricePaisa,
     stockQty: e.stockQty,
@@ -317,14 +327,21 @@ export async function bulkUpdateWorks(
   });
 }
 
-/** Checks a publisher and an ISBN before an edition is written. `self`: the edition being edited, if any. */
+/** Checks a publisher, a supplier and an ISBN before an edition is written. `self`: the edition being edited, if any. */
 async function checkEditionReferences(
   db: PrismaClient,
-  { publisherId, isbn13 }: { publisherId?: string | null; isbn13?: string | null },
+  {
+    publisherId,
+    supplierId,
+    isbn13,
+  }: { publisherId?: string | null; supplierId?: string | null; isbn13?: string | null },
   self?: string,
 ) {
   if (publisherId && !(await db.publisher.findUnique({ where: { id: publisherId }, select: { id: true } }))) {
     throw invalid('publisherId', 'This publisher does not exist');
+  }
+  if (supplierId && !(await db.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }))) {
+    throw invalid('supplierId', 'This supplier does not exist');
   }
   if (isbn13) {
     const owner = await db.edition.findUnique({ where: { isbn13 }, select: { id: true } });
@@ -440,6 +457,11 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
     ...(q.stock === 'low' ? { editions: { some: { ...stockedActive, stockQty: { gte: 1, lte: LOW_STOCK } } } } : {}),
     ...(ids ? { id: { in: ids } } : {}),
   };
+  // Combined with a stock filter, both must hold (each may be met by a different edition, as each filter alone is).
+  const bySupplier: Prisma.WorkWhereInput | null = q.supplier
+    ? { editions: { some: { supplierId: q.supplier === 'none' ? null : q.supplier } } }
+    : null;
+  if (bySupplier) where.AND = [bySupplier];
   const [total, works] = await Promise.all([
     db.work.count({ where }),
     db.work.findMany({
@@ -476,6 +498,7 @@ export async function listAdminWorks(db: PrismaClient, q: AdminWorksQuery): Prom
       editions: w.editions.map((e) => ({
         id: e.id,
         publisher: e.publisher,
+        supplier: e.supplier,
         format: e.format,
         languageCode: e.languageCode,
         isbn13: e.isbn13,

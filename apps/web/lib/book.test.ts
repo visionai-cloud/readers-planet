@@ -1,4 +1,5 @@
 import type { WorkDetail } from '@rp/shared/catalog';
+import type { WorkReviews } from '@rp/shared/reviews';
 import { describe, expect, it } from 'vitest';
 import {
   bookJsonLd,
@@ -27,6 +28,8 @@ const edition = (over: Partial<Edition> = {}): Edition => ({
   heightMm: 216,
   weightGrams: 380,
   coverPath: null,
+  videoUrl: null,
+  samplePages: [],
   isDefault: true,
   price: { pricePaisa: 109_500, wasPaisa: 146_000, percentOff: 25 },
   availability: { state: 'in_stock', canBuy: true },
@@ -171,6 +174,64 @@ describe('bookJsonLd', () => {
     );
     for (const key of ['isbn', 'gtin13', 'publisher', 'bookFormat', 'numberOfPages'])
       expect(ld).not.toHaveProperty(key);
+  });
+
+  it("gives the stars from the shop's own published reviews, and some of them, only once there are any", () => {
+    const reviews: WorkReviews = {
+      summary: { count: 2, average: 4.5, stars: [1, 1, 0, 0, 0] },
+      items: [
+        {
+          id: 'r1',
+          rating: 5,
+          title: 'Practical',
+          body: 'Short chapters.',
+          name: 'Ayesha',
+          city: 'Lahore',
+          edition: { format: 'PAPERBACK', languageCode: 'en' },
+          date: '2026-12-20',
+          reply: null,
+        },
+        {
+          id: 'r2',
+          rating: 4,
+          title: null,
+          body: null,
+          name: 'Bilal',
+          city: 'Karachi',
+          edition: { format: 'PAPERBACK', languageCode: 'en' },
+          date: '2026-12-18',
+          reply: null,
+        },
+      ],
+      sort: 'newest',
+      page: 1,
+      pageCount: 1,
+    };
+    expect(bookJsonLd(origin, work(), edition(), null, reviews)).toMatchObject({
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 2, bestRating: 5, worstRating: 1 },
+      review: [
+        {
+          '@type': 'Review',
+          name: 'Practical',
+          reviewBody: 'Short chapters.',
+          reviewRating: { '@type': 'Rating', ratingValue: 5, bestRating: 5, worstRating: 1 },
+          author: { '@type': 'Person', name: 'Ayesha' },
+          datePublished: '2026-12-20',
+        },
+        {
+          '@type': 'Review',
+          reviewRating: { '@type': 'Rating', ratingValue: 4, bestRating: 5, worstRating: 1 },
+          author: { '@type': 'Person', name: 'Bilal' },
+          datePublished: '2026-12-18',
+        },
+      ],
+    });
+    // None yet (or none asked for): no stars at all, never Goodreads'.
+    const none: WorkReviews = { ...reviews, summary: { count: 0, average: null, stars: [0, 0, 0, 0, 0] }, items: [] };
+    for (const ld of [bookJsonLd(origin, work(), edition(), null, none), bookJsonLd(origin, work(), edition(), null)]) {
+      expect(ld).not.toHaveProperty('aggregateRating');
+      expect(ld).not.toHaveProperty('review');
+    }
   });
 });
 

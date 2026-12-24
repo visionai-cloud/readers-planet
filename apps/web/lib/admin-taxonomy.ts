@@ -1,13 +1,21 @@
 import { MAX_CATEGORY_LEVELS } from '@rp/shared/catalog';
-import { directoryQuerySchema, type AdminCategory, type DirectoryQuery } from '@rp/shared/catalog-admin';
+import {
+  directoryQuerySchema,
+  peopleQuerySchema,
+  type AdminCategory,
+  type DirectoryQuery,
+  type PeopleQuery,
+} from '@rp/shared/catalog-admin';
 import type { SearchParams } from './listing';
 import { categoryHref } from './routes';
 
-// The admin's screens for categories, people and publishers: list addresses, the parent picker, and form fields.
+// The admin's screens for categories, people, publishers and suppliers: list addresses, the parent picker, and form
+// fields.
 
 export const CATEGORIES_PATH = '/admin/categories';
 export const AUTHORS_PATH = '/admin/authors';
 export const PUBLISHERS_PATH = '/admin/publishers';
+export const SUPPLIERS_PATH = '/admin/suppliers';
 
 /** Where a category can go: the top level, or under any category not inside it and not already at the deepest level. */
 export function parentOptions(all: AdminCategory[], editing?: AdminCategory): { value: string; label: string }[] {
@@ -51,16 +59,23 @@ export function parseDirectoryQuery(params: SearchParams): DirectoryQuery {
   return { ...(q.success && q.data ? { q: q.data } : {}), page: page.success ? page.data : 1 };
 }
 
-function queryString(q: DirectoryQuery) {
+/** The people list's address: its search and page, and whether it shows only those missing a photo or a bio. */
+export function parsePeopleQuery(params: SearchParams): PeopleQuery {
+  const missing = peopleQuerySchema.shape.missing.safeParse(params.missing);
+  return { ...parseDirectoryQuery(params), ...(missing.success && missing.data ? { missing: missing.data } : {}) };
+}
+
+function queryString(q: DirectoryQuery & { missing?: PeopleQuery['missing'] }) {
   const params = new URLSearchParams();
   if (q.q) params.set('q', q.q);
+  if (q.missing) params.set('missing', q.missing);
   if (q.page > 1) params.set('page', String(q.page));
   const s = params.toString();
   return s ? `?${s}` : '';
 }
 
-export const directoryHref = (base: string, q: DirectoryQuery) => base + queryString(q);
-export const directoryApiPath = (kind: 'contributors' | 'publishers', q: DirectoryQuery) =>
+export const directoryHref = (base: string, q: DirectoryQuery | PeopleQuery) => base + queryString(q);
+export const directoryApiPath = (kind: 'contributors' | 'publishers' | 'suppliers', q: DirectoryQuery | PeopleQuery) =>
   `v1/admin/catalog/${kind}/list${queryString(q)}`;
 
 export interface CategoryTreeNode {

@@ -137,6 +137,12 @@ export default async function OrderPage({ params }: Props) {
           </FormSection>
 
           <FormSection title="Books">
+            {order.giftWrap && (
+              <p className="rounded-[10px] bg-marigold-soft px-3.5 py-2.5 text-sm font-semibold">
+                Gift wrap this order: the customer asked for it
+                {order.giftWrapPaisa ? ` (${formatPKR(order.giftWrapPaisa)})` : ' (free)'}.
+              </p>
+            )}
             <div className="-mx-5 overflow-x-auto sm:-mx-6">
               <table className="w-full min-w-[480px] text-left text-sm">
                 <thead className="border-b border-line text-ink-3">
@@ -174,6 +180,12 @@ export default async function OrderPage({ params }: Props) {
                 <dt>Delivery</dt>
                 <dd className="tabular-nums">{order.shippingPaisa ? formatPKR(order.shippingPaisa) : 'Free'}</dd>
               </div>
+              {order.giftWrap && (
+                <div className="flex justify-between gap-4">
+                  <dt>Gift wrap</dt>
+                  <dd className="tabular-nums">{order.giftWrapPaisa ? formatPKR(order.giftWrapPaisa) : 'Free'}</dd>
+                </div>
+              )}
               {order.discountPaisa > 0 && (
                 <div className="flex justify-between gap-4">
                   <dt>Discount{order.discountCode && ` (${order.discountCode})`}</dt>

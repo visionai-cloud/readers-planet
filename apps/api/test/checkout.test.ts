@@ -499,3 +499,107 @@ describe('cash on delivery after parcels came back', () => {
     expect((await order([{ editionId: stocked.id, quantity: 1 }])).statusCode).toBe(201);
   });
 });
+
+describe('gift wrap', () => {
+  const items = () => [{ editionId: stocked.id, quantity: 1 }];
+  const quoteWith = async (extra: object) => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/checkout/quote',
+      payload: { items: items(), city: 'Lahore', ...extra },
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json() as CheckoutQuote;
+  };
+  // Rs 1,550 of books and Rs 150 to deliver 400 g to Lahore: Rs 1,700 before gift wrap.
+  const BEFORE = 170_000;
+
+  it('isn’t offered until staff set a fee; then the fee goes in the total when asked for, and no code takes it off', async () => {
+    const unset = await quoteWith({ giftWrap: true });
+    expect(unset.giftWrap).toBeNull();
+    expect(unset.totalPaisa).toBe(BEFORE);
+
+    await db.storeSettings.create({ data: { giftWrapPaisa: 20_000 } });
+    const offered = await quoteWith({});
+    expect(offered.giftWrap).toEqual({ feePaisa: 20_000, chosen: false });
+    expect(offered.totalPaisa).toBe(BEFORE);
+    const asked = await quoteWith({ giftWrap: true });
+    expect(asked.giftWrap).toEqual({ feePaisa: 20_000, chosen: true });
+    expect(asked.totalPaisa).toBe(BEFORE + 20_000);
+
+    // 10% off the books (Rs 155), and nothing off the wrapping.
+    await db.coupon.create({ data: { code: 'TEN', kind: 'PERCENT', percentOff: 10 } });
+    const discounted = await quoteWith({ giftWrap: true, code: 'TEN' });
+    expect(discounted.code).toMatchObject({ discountPaisa: 15_500, problem: null });
+    expect(discounted.totalPaisa).toBe(BEFORE + 20_000 - 15_500);
+  });
+
+  it('is saved with the order (asked for, its fee and the total with it) and shown to the customer and to staff', async () => {
+    await db.storeSettings.create({ data: { giftWrapPaisa: 20_000 } });
+    const res = await order(items(), { giftWrap: true, expectedTotalPaisa: BEFORE + 20_000 });
+    expect(res.statusCode).toBe(201);
+    const placed = res.json() as PlacedOrder;
+    const saved = await db.order.findUniqueOrThrow({ where: { number: placed.number }, include: { events: true } });
+    expect(saved).toMatchObject({
+      giftWrap: true,
+      giftWrapPaisa: 20_000,
+      subtotalPaisa: 155_000,
+      shippingPaisa: 15_000,
+      totalPaisa: BEFORE + 20_000,
+    });
+    expect(saved.events[0]!.message).toBe('Order placed: cash on delivery · gift wrap');
+
+    const page = await app.inject({ url: `/api/v1/orders/${placed.number}?token=${placed.token}` });
+    expect(page.json()).toMatchObject({ giftWrap: true, giftWrapPaisa: 20_000, totalPaisa: BEFORE + 20_000 });
+    const staff = await enrolledStaff(app, db);
+    const detail = (await staff('GET', `/api/v1/admin/orders/${saved.id}`)).json();
+    expect(detail).toMatchObject({ giftWrap: true, giftWrapPaisa: 20_000, totalPaisa: BEFORE + 20_000 });
+    const list = (await staff('GET', '/api/v1/admin/orders?view=all')).json();
+    expect(list.items[0]).toMatchObject({ number: placed.number, giftWrap: true });
+  });
+
+  it('can be free (a fee of 0): asked for, nothing charged; and orders without it carry none', async () => {
+    await db.storeSettings.create({ data: { giftWrapPaisa: 0 } });
+    const free = (await order(items(), { giftWrap: true })).json() as PlacedOrder;
+    expect(await db.order.findUniqueOrThrow({ where: { number: free.number } })).toMatchObject({
+      giftWrap: true,
+      giftWrapPaisa: 0,
+      totalPaisa: BEFORE,
+    });
+    const plain = (await order(items(), {}, '10.2.0.2')).json() as PlacedOrder;
+    expect(await db.order.findUniqueOrThrow({ where: { number: plain.number } })).toMatchObject({
+      giftWrap: false,
+      giftWrapPaisa: 0,
+      totalPaisa: BEFORE,
+    });
+  });
+
+  it('refuses an order asking for gift wrap the shop doesn’t offer now, saving nothing', async () => {
+    const res = await order(items(), { giftWrap: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: { code: 'CART_CHANGED', message: 'Gift wrap isn’t offered now. Place the order without it.' },
+    });
+    expect(await db.order.count()).toBe(0);
+    expect((await db.edition.findUniqueOrThrow({ where: { id: stocked.id } })).stockQty).toBe(3);
+  });
+
+  it('refuses an order whose gift wrap fee changed after the customer saw the total', async () => {
+    await db.storeSettings.create({ data: { giftWrapPaisa: 20_000 } });
+    const shown = (await quoteWith({ giftWrap: true })).totalPaisa;
+    await db.storeSettings.update({ where: { id: 1 }, data: { giftWrapPaisa: 25_000 } });
+    const res = await order(items(), { giftWrap: true, expectedTotalPaisa: shown });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe('The total is now Rs 1,950. Check it, then place the order again.');
+  });
+
+  it('makes a checkout sent again with gift wrap changed a different order, not the first one again', async () => {
+    await db.storeSettings.create({ data: { giftWrapPaisa: 20_000 } });
+    const checkoutId = '0190f1e6-7b5c-7cc0-8000-00000000ffff';
+    expect((await order(items(), { checkoutId })).statusCode).toBe(201);
+    const again = await order(items(), { checkoutId, giftWrap: true });
+    expect(again.statusCode).toBe(409);
+    expect(again.json()).toMatchObject({ error: { code: 'CHECKOUT_USED' } });
+    expect(await db.order.count()).toBe(1);
+  });
+});

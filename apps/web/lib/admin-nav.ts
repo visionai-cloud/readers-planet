@@ -7,6 +7,10 @@ export interface AdminCounts {
   newRequests: number;
   /** Print jobs whose files wait to be checked. */
   printToCheck: number;
+  /** Customers' reviews waiting to be checked before they show. */
+  reviewsToCheck: number;
+  /** Customers to tell now: a book back in stock or cheaper, a new book by an author they follow. */
+  alertsDue: number;
 }
 
 export interface AdminLink {
@@ -35,6 +39,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
         { href: '/admin/categories', label: 'Categories', icon: 'grid' },
         { href: '/admin/authors', label: 'Authors', icon: 'pen' },
         { href: '/admin/publishers', label: 'Publishers', icon: 'building' },
+        { href: '/admin/suppliers', label: 'Suppliers', icon: 'package' },
         { href: '/admin/books/import', label: 'Import (CSV / ISBN)', icon: 'upload' },
       ],
     },
@@ -49,6 +54,8 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       title: 'Customers',
       links: [
         { href: '/admin/customers', label: 'Customers', icon: 'users' },
+        { href: '/admin/reviews', label: 'Reviews', icon: 'star', count: counts?.reviewsToCheck },
+        { href: '/admin/alerts', label: 'Alerts to send', icon: 'bell', count: counts?.alertsDue },
         { href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests },
       ],
     },
@@ -57,6 +64,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       links: [
         { href: '/admin/discounts', label: 'Discounts', icon: 'tag' },
         { href: '/admin/pages', label: 'Help pages', icon: 'file' },
+        { href: '/admin/social', label: 'Social posts', icon: 'image' },
         { href: '/admin/settings', label: 'Store details', icon: 'settings' },
       ],
     },
