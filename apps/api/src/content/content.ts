@@ -23,6 +23,7 @@ const SETTINGS_FIELDS = [
   'address',
   'supportHours',
   'returnDays',
+  'giftWrapPaisa',
   'instagram',
   'facebook',
   'tiktok',

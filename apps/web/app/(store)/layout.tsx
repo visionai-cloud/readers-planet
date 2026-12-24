@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { CheckoutFooter, CheckoutHeader } from '@/components/store/checkout-chrome';
+import { ChromeSwitch } from '@/components/store/chrome-switch';
 import { SiteFooter } from '@/components/store/site-footer';
 import { PhoneChrome } from '@/components/store/phone-chrome';
 import { SiteHeader, StoreStrip } from '@/components/store/site-header';
@@ -26,21 +28,25 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       >
         Skip to content
       </a>
-      <PhoneChrome>
-        <StoreStrip whatsapp={whatsapp} help={helpLink(content.pages)} />
-        <SiteHeader categories={categories} print={print.open} />
-      </PhoneChrome>
+      <ChromeSwitch checkout={<CheckoutHeader whatsapp={whatsapp} />}>
+        <PhoneChrome>
+          <StoreStrip whatsapp={whatsapp} help={helpLink(content.pages)} />
+          <SiteHeader categories={categories} print={print.open} />
+        </PhoneChrome>
+      </ChromeSwitch>
       {/* At least a screen tall, so the footer starts below the first screen: pages that fill in after loading (the
           cart and checkout read the shopper's cart in the browser) don't push it down while it's in view. */}
       <main id="main" tabIndex={-1} className="min-h-svh">
         {children}
       </main>
-      <SiteFooter
-        content={content}
-        whatsapp={whatsapp}
-        bankTransfer={payments.bankAccounts.length > 0}
-        print={print.open}
-      />
+      <ChromeSwitch checkout={<CheckoutFooter pages={content.pages} />}>
+        <SiteFooter
+          content={content}
+          whatsapp={whatsapp}
+          bankTransfer={payments.bankAccounts.length > 0}
+          print={print.open}
+        />
+      </ChromeSwitch>
       {whatsapp && <WhatsAppButton number={whatsapp} />}
       <Toaster />
       <QuickViewHost />

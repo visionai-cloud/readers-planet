@@ -159,6 +159,7 @@ describe('customer sign-in', () => {
     const routes: [Parameters<Browser>[0], string][] = [
       ['GET', '/api/v1/account'],
       ['GET', '/api/v1/account/orders'],
+      ['GET', '/api/v1/account/print-jobs'],
       ['GET', '/api/v1/account/addresses'],
       ['GET', '/api/v1/account/wishlist'],
       ['PUT', '/api/v1/account/wishlist/atomic-habits'],

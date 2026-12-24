@@ -8,6 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { editionHref } from '@/lib/book';
+import { lookInsideLink, lookInsideOf } from '@/lib/look-inside';
 import { quickChoices } from '@/lib/quick-view';
 import { bookHref } from '@/lib/routes';
 import { STOCK_DOT, stockStatus } from '@/lib/stock';
@@ -131,6 +132,8 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
   const action = chosen.availability.canBuy ? CARD_ACTION[chosen.availability.state] : undefined;
   const rating = work.rating && ratingLabel(work.rating);
   const { price } = chosen;
+  const look = lookInsideOf(chosen, process.env.COVERS_BASE_URL);
+  const lookHref = `${editionHref(work, chosen.id)}#look-inside`;
 
   const add = () => {
     if (addWithToast(update, chosen.id, work.title)) onAdded();
@@ -150,6 +153,11 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
           />
         </div>
         <div aria-hidden className="h-3 w-[282px] bg-shelf" />
+        {look && (
+          <Link href={lookHref} className="mt-4 text-sm font-semibold underline-offset-2 hover:underline">
+            {lookInsideLink(look)}
+          </Link>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-4 p-6 pr-16 md:p-9 md:pr-20">
         <div className="flex flex-col gap-1">
@@ -227,6 +235,11 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
         >
           See full details{work.editions.length > 1 ? `, all ${work.editions.length} editions` : ''}
         </Link>
+        {look && (
+          <Link href={lookHref} className="self-start font-semibold underline-offset-2 hover:underline md:hidden">
+            {lookInsideLink(look)}
+          </Link>
+        )}
       </div>
     </>
   );

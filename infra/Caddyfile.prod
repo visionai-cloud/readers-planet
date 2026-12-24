@@ -1,0 +1,48 @@
+# The store on the VPS, behind Cloudflare (docs/OPERATIONS.md, Deploying). Visitors only ever reach Cloudflare;
+# Cloudflare reaches this server over TLS with the Cloudflare origin certificate (SSL/TLS mode Full (strict)).
+# The firewall lets ports 80 and 443 in from Cloudflare's addresses only (server-setup.sh).
+{
+	admin off
+	servers {
+		# The visitor's address, as Cloudflare saw it, believed only from Cloudflare's own addresses (the file is
+		# written by server-setup.sh from cloudflare.com/ips).
+		import /etc/caddy/cloudflare-ips.caddy
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+(store) {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Same domain for the site and the API, so cookies stay first-party (docs/ARCHITECTURE.md §3). Both are told the
+	# visitor's own address, not Cloudflare's: the API's limits (sign-in, orders, tracking) count by it.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}
+
+{$SITE_DOMAIN} {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	import store
+}
+
+www.{$SITE_DOMAIN} {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

@@ -7,14 +7,17 @@ import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { AlertButton } from '@/components/store/alerts/alert-button';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useBuybar } from '@/components/store/use-buybar';
+import type { TogetherPick } from '@/lib/also-bought';
 import { addCopies, cartCount } from '@/lib/cart';
 import { fetchQuote } from '@/lib/checkout-client';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
+import { TogetherPicks } from './together-picks';
 
 const LABEL: Partial<Record<Availability['state'], string>> = {
   in_stock: 'Add to cart',
@@ -34,6 +37,8 @@ interface BuyBoxProps {
   /** A WhatsApp link asking to hear when the book is back; null when WhatsApp isn't set up. */
   notifyHref: string | null;
   cover: { slug: string; title: string; titleUr: string | null; author?: string; coverPath: string | null };
+  /** Books the same orders held, offered in the Added sheet (none until two customers paired them). */
+  together?: TogetherPick[];
 }
 
 /**
@@ -88,15 +93,26 @@ export function BuyBox(props: BuyBoxProps) {
   };
 
   if (!label) {
-    return state === 'out_of_stock' && notifyHref ? (
-      <a
-        href={notifyHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={buttonVariants({ variant: 'outline', className: 'h-[52px] w-full lg:w-auto lg:self-start lg:px-8' })}
-      >
-        Notify me on WhatsApp when it’s back
-      </a>
+    // Out of stock: an alert in the account (signed in), or a question on WhatsApp.
+    return state === 'out_of_stock' ? (
+      <div className="flex flex-col gap-2 lg:items-start">
+        <AlertButton
+          target={{ kind: 'BACK_IN_STOCK', editionId }}
+          label="Notify me when it’s back"
+          setLabel="We’ll tell you when it’s back"
+          big
+        />
+        {notifyHref && (
+          <a
+            href={notifyHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:decoration-2"
+          >
+            Or ask us on WhatsApp<span className="sr-only"> (opens WhatsApp)</span>
+          </a>
+        )}
+      </div>
     ) : null;
   }
 
@@ -151,6 +167,13 @@ export function BuyBox(props: BuyBoxProps) {
         <p role="alert" className="text-sm font-semibold text-bad empty:hidden">
           {problem}
         </p>
+        <AlertButton
+          target={{ kind: 'PRICE_DROP', editionId }}
+          label="Tell me if the price drops"
+          setLabel="We’ll tell you if the price drops"
+          look="link"
+          className="text-sm"
+        />
       </div>
 
       {/* Phones: the price and the button, once the main ones have scrolled away. */}
@@ -185,12 +208,15 @@ function AddedSheet({
   editionLabel,
   pricePaisa,
   cover,
+  together = [],
   added,
   onClose,
   count,
 }: BuyBoxProps & { added: { copies: number; note: string | null } | null; onClose: () => void; count: number }) {
   const { cart } = useCart();
   const [free, setFree] = useState<{ subtotal: number; over: number } | null>(null);
+  // Each book added from Often bought together prices the cart again.
+  const [picksAdded, setPicksAdded] = useState(0);
   useEffect(() => {
     if (!added) return;
     let live = true;
@@ -200,8 +226,8 @@ function AddedSheet({
     return () => {
       live = false;
     };
-    // Priced once each time the sheet opens, with the cart as it is then.
-  }, [added]);
+    // Priced each time the sheet opens, and after each pick, with the cart as it is then.
+  }, [added, picksAdded]);
 
   return (
     <Sheet open={added != null} onOpenChange={(open) => !open && onClose()}>
@@ -243,6 +269,7 @@ function AddedSheet({
                 </div>
               </div>
             ))}
+          <TogetherPicks picks={together} onAdded={() => setPicksAdded((n) => n + 1)} />
         </div>
         <div className="flex gap-2.5 border-t border-line px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
           <Link href="/cart" onClick={onClose} className={buttonVariants({ variant: 'outline', className: 'flex-1' })}>

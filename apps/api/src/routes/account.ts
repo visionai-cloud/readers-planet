@@ -25,7 +25,12 @@ import {
   wishlist,
   wishlistSlugs,
 } from '../account/account';
+import { myReviews, reviewEligibility, saveReview } from '../reviews/reviews';
+import { reviewInputSchema, type ReviewInput } from '@rp/shared/reviews';
+import { createAlert, deleteAlert, listAlerts } from '../alerts/alerts';
+import { alertInputSchema, type AlertInput } from '@rp/shared/alerts';
 import type { CategoryCache } from '../catalog/categories';
+import { accountPrintJobs } from '../print/print';
 import type { CustomerAuth } from '../customer-auth';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
@@ -76,6 +81,8 @@ export const accountRoutes: FastifyPluginAsync<{
 
   app.get('/orders', async (request) => ({ orders: await accountOrders(db, me(request), secret) }));
 
+  app.get('/print-jobs', async (request) => ({ jobs: await accountPrintJobs(db, me(request), secret) }));
+
   app.post('/orders/claim', { schema: { body: orderClaimSchema } }, async (request) => {
     return claimOrder(db, me(request), request.body as OrderClaim);
   });
@@ -89,6 +96,30 @@ export const accountRoutes: FastifyPluginAsync<{
   );
   app.delete('/addresses/:id', { schema: { params: idParams } }, async (request, reply) => {
     await deleteAddress(db, me(request), (request.params as { id: string }).id);
+    return reply.status(204).send();
+  });
+
+  // Reviews of books that reached them (reviews/reviews.ts): checked by staff before they show.
+  app.get('/reviews', async (request) => ({ reviews: await myReviews(db, me(request)) }));
+  app.get('/reviews/:slug', { schema: { params: slugParams } }, async (request) =>
+    reviewEligibility(db, me(request), (request.params as { slug: string }).slug, await visibleIds()),
+  );
+  app.put('/reviews/:slug', { schema: { params: slugParams, body: reviewInputSchema } }, async (request) =>
+    saveReview(
+      db,
+      me(request),
+      (request.params as { slug: string }).slug,
+      request.body as ReviewInput,
+      await visibleIds(),
+    ),
+  );
+  // Alerts (alerts/alerts.ts): back in stock, a lower price, new books by an author.
+  app.get('/alerts', async (request) => ({ alerts: await listAlerts(db, me(request)) }));
+  app.post('/alerts', { schema: { body: alertInputSchema } }, async (request, reply) =>
+    reply.status(201).send(await createAlert(db, me(request), request.body as AlertInput, await visibleIds())),
+  );
+  app.delete('/alerts/:id', { schema: { params: idParams } }, async (request, reply) => {
+    await deleteAlert(db, me(request), (request.params as { id: string }).id);
     return reply.status(204).send();
   });
 

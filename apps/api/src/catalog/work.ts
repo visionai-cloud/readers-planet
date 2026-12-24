@@ -45,7 +45,14 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
       contributors: { orderBy: { position: 'asc' }, include: { contributor: true } },
       editions: {
         where: { isActive: true },
-        include: { publisher: true, contributors: { orderBy: { position: 'asc' }, include: { contributor: true } } },
+        include: {
+          publisher: true,
+          contributors: { orderBy: { position: 'asc' }, include: { contributor: true } },
+          samplePages: {
+            orderBy: [{ position: 'asc' }, { id: 'asc' }],
+            select: { id: true, path: true, caption: true },
+          },
+        },
       },
       categories: { include: { category: true } },
       series: { include: { series: true } },
@@ -102,6 +109,8 @@ export async function getWork(db: PrismaClient, slug: string, visible: VisibleCa
       heightMm: e.heightMm,
       weightGrams: e.weightGrams,
       coverPath: e.coverPath,
+      videoUrl: e.videoUrl,
+      samplePages: e.samplePages,
       isDefault: e.isDefault,
       price: effectivePrice(e),
       availability: availabilityOf(e),

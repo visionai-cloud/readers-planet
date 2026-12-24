@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@rp/db';
 import { printJobSchema, type PrintJobRequest } from '@rp/shared/print';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { addressKey } from '../client-address';
 import { ApiProblem } from '../errors';
@@ -22,12 +22,15 @@ type JobParams = z.infer<typeof fileParams>;
 
 /**
  * Print on demand under /api/v1: the offer (rates while open), a customer's job, its files, and its page. A job's
- * routes need its link's secret; nothing here is cached.
+ * routes need its link's secret; nothing here is cached. A job sent signed in also shows in the customer's account.
  */
-export const printRoutes: FastifyPluginAsync<{ db: PrismaClient; secret: string; files?: PrintFileStore }> = async (
-  app,
-  { db, secret, files = unavailablePrintFileStore },
-) => {
+export const printRoutes: FastifyPluginAsync<{
+  db: PrismaClient;
+  secret: string;
+  files?: PrintFileStore;
+  /** The signed-in customer, if any (routes/account.ts). */
+  customer?: (request: FastifyRequest, reply: FastifyReply) => Promise<{ id: string } | null>;
+}> = async (app, { db, secret, files = unavailablePrintFileStore, customer }) => {
   const byLink = async (params: unknown, query: unknown) => {
     const { number } = params as JobParams;
     const id = await printJobByLink(db, number, (query as { token: string }).token);
@@ -40,7 +43,13 @@ export const printRoutes: FastifyPluginAsync<{ db: PrismaClient; secret: string;
   );
 
   app.post('/print/jobs', { schema: { body: printJobSchema } }, async (request, reply) => {
-    const job = await createPrintJob(db, request.body as PrintJobRequest, secret, addressKey(request.ip));
+    const job = await createPrintJob(
+      db,
+      request.body as PrintJobRequest,
+      secret,
+      addressKey(request.ip),
+      (await customer?.(request, reply))?.id ?? null,
+    );
     return reply.status(201).header('cache-control', 'no-store').send(job);
   });
 

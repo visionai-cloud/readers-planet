@@ -25,7 +25,7 @@ export function orderGroup(o: OrderState): Exclude<OrderFilter, 'all'> {
 export const parseOrderFilter = (v: unknown): OrderFilter =>
   ORDER_FILTERS.some(([key]) => key === v) ? (v as OrderFilter) : 'all';
 
-export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral';
+export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral' | 'bad';
 
 /** The order's state in a few words, for its badge, and the colour that goes with it. */
 export function orderBadge(o: OrderState): { label: string; tone: BadgeTone } {
@@ -52,6 +52,19 @@ export function itemsTitle(items: { title: string }[]): string {
   const [first, ...rest] = items;
   if (!first) return 'Your order';
   return rest.length ? `${first.title} and ${rest.length} more` : first.title;
+}
+
+/**
+ * The books a customer can review from an order (Write a review): each book once (a review covers every edition), only
+ * once the order has reached them; books gone from the shop are left out.
+ */
+export function reviewableBooks(
+  order: OrderState & Pick<AccountOrderSummary, 'items'>,
+): { slug: string; title: string }[] {
+  if (orderGroup(order) !== 'delivered') return [];
+  const books = new Map<string, string>();
+  for (const i of order.items) if (i.workSlug && !books.has(i.workSlug)) books.set(i.workSlug, i.title);
+  return [...books].map(([slug, title]) => ({ slug, title }));
 }
 
 /** The order's books put back in the cart, each as many copies as before; ones no longer sold are left out. */

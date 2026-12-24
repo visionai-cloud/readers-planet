@@ -19,7 +19,7 @@ export async function getContributor(
 ): Promise<ContributorProfile | null> {
   const person = await db.contributor.findUnique({
     where: { slug },
-    select: { id: true, slug: true, name: true, nameUr: true, bio: true, photoPath: true },
+    select: { id: true, slug: true, name: true, nameUr: true, bio: true, tagline: true, photoPath: true },
   });
   if (!person) return null;
 
@@ -47,14 +47,19 @@ export async function getContributor(
     ORDER BY s.name, s.slug, sw.position`;
   // Each series book's price and language as its card shows them, and the languages of its editions on sale.
   const seriesIds = [...new Set(entries.map((e) => e.id))];
-  const [cards, languageRows, editionCount] = await Promise.all([
+  const ownIds = own.map((r) => r.id);
+  const [cards, languageRows, editionCount, ownLanguages] = await Promise.all([
     workCards(db, seriesIds, visibleCategoryIds),
     seriesIds.length === 0
       ? []
       : db.$queryRaw<{ workId: string; languages: string[] }[]>`
           SELECT "workId", array_agg(DISTINCT "languageCode" ORDER BY "languageCode") AS languages
           FROM "Edition" WHERE "workId" = ANY(${seriesIds}::uuid[]) AND "isActive" GROUP BY "workId"`,
-    db.edition.count({ where: { workId: { in: own.map((r) => r.id) }, isActive: true } }),
+    db.edition.count({ where: { workId: { in: ownIds }, isActive: true } }),
+    // The languages their books are on sale in, the one most of their books are in first.
+    db.$queryRaw<{ languageCode: string }[]>`
+      SELECT "languageCode" FROM "Edition" WHERE "workId" = ANY(${ownIds}::uuid[]) AND "isActive"
+      GROUP BY "languageCode" ORDER BY count(DISTINCT "workId") DESC, "languageCode"`,
   ]);
   const cardOf = new Map(cards.map((c) => [c.slug, c]));
   const languagesOf = new Map(languageRows.map((r) => [r.workId, r.languages]));
@@ -73,6 +78,12 @@ export async function getContributor(
       languageCode: shown,
       price: card.edition.price,
       languages: [shown, ...(languagesOf.get(e.id) ?? []).filter((l) => l !== shown)],
+      edition: {
+        id: card.edition.id,
+        format: card.edition.format,
+        coverPath: card.edition.coverPath,
+        availability: card.edition.availability,
+      },
     });
     series.set(e.seriesSlug, entry);
   }
@@ -81,6 +92,7 @@ export async function getContributor(
   return {
     ...profile,
     workCount: own.length,
+    languages: ownLanguages.map((r) => r.languageCode),
     editionCount,
     series: [...series.values()].sort((a, b) => a.name.localeCompare(b.name)),
   };

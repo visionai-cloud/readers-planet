@@ -116,6 +116,7 @@ describe('customers', () => {
       firstOrderAt: '2026-11-01T10:00:00.000Z',
       lastOrderAt: '2026-12-14T10:00:00.000Z',
       prepay: { on: false, staff: null },
+      note: null,
     });
     expect(items[0]).toMatchObject({ account: false, email: null, orders: 1, spentPaisa: 0 });
   });
@@ -291,5 +292,96 @@ describe('prepay only, set by staff', () => {
     const csv = (await staff('GET', `${URL}/export`)).body;
     expect(csv).toContain('Prepay only');
     expect(csv).toMatch(/0300 2220002,.*,Yes\r?$/m);
+  });
+});
+
+describe('notes on a customer', () => {
+  const setNote = (who: Browser, phone: string, note: string) => who('PUT', `${URL}/note`, { phone, note });
+  const noteOf = async (phone: string) => (await list()).items.find((c) => c.phone === phone)!.note;
+
+  it('are kept by number, saying who wrote them and when; blank clears them', async () => {
+    await order({ phone: '+923001110001', placedAt: '2026-12-01T10:00:00Z', outcome: 'RETURNED_TO_ORIGIN' });
+    expect(await noteOf('+923001110001')).toBeNull();
+
+    const saved = await setNote(staff, '0300 1110001', '  Refused 1 Dec: ordered by mistake. ');
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toEqual({
+      phone: '+923001110001',
+      note: { text: 'Refused 1 Dec: ordered by mistake.', by: 'Ayesha', at: expect.any(String) },
+    });
+    expect(await noteOf('+923001110001')).toMatchObject({ text: 'Refused 1 Dec: ordered by mistake.', by: 'Ayesha' });
+
+    // Changed: the newer text, still one note.
+    await setNote(staff, '+923001110001', 'Prefers WhatsApp after 5 pm.');
+    expect(await noteOf('+923001110001')).toMatchObject({ text: 'Prefers WhatsApp after 5 pm.' });
+    expect(await db.customerNote.count()).toBe(1);
+
+    const cleared = await setNote(staff, '+923001110001', '   ');
+    expect(cleared.json()).toEqual({ phone: '+923001110001', note: null });
+    expect(await noteOf('+923001110001')).toBeNull();
+    expect(await db.customerNote.count()).toBe(0);
+  });
+
+  it('saved again unchanged, still say who wrote them and when', async () => {
+    await order({ phone: '+923001110001', placedAt: '2026-12-01T10:00:00Z' });
+    const bilal = await enrolledStaff(app, db, 'bilal@example.test');
+    await db.user.update({ where: { email: 'bilal@example.test' }, data: { name: 'Bilal' } });
+    const written = (await setNote(staff, '0300 1110001', 'Call after 5 pm.')).json().note;
+
+    // Bilal opens the customer and presses Save without changing a thing.
+    expect((await setNote(bilal, '0300 1110001', ' Call after 5 pm. ')).json().note).toEqual(written);
+    expect(await noteOf('+923001110001')).toEqual(written);
+
+    await setNote(bilal, '0300 1110001', 'Call after 6 pm.');
+    expect(await noteOf('+923001110001')).toMatchObject({ text: 'Call after 6 pm.', by: 'Bilal' });
+  });
+
+  it('saved just as a colleague’s first notes go in, keep the later ones and never answer an error', async () => {
+    await order({ phone: '+923001110001', placedAt: '2026-12-01T10:00:00Z' });
+    let ours: ReturnType<typeof setNote> | undefined;
+    await db.$transaction(
+      async (tx) => {
+        // The colleague's notes, not yet committed: our save waits on them, then goes in after.
+        await tx.customerNote.create({ data: { phone: '+923001110001', note: 'Call after 5 pm.' } });
+        ours = setNote(staff, '0300 1110001', 'Call after 6 pm.');
+        await expect
+          .poll(
+            async () =>
+              (
+                await db.$queryRaw<{ n: number }[]>`
+                  SELECT count(*)::int AS n FROM pg_stat_activity
+                  WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO "public"."CustomerNote"%'`
+              )[0]!.n,
+            { timeout: 8_000 },
+          )
+          .toBe(1);
+      },
+      { timeout: 10_000 },
+    );
+    expect((await ours!).statusCode).toBe(200);
+    expect(await noteOf('+923001110001')).toMatchObject({ text: 'Call after 6 pm.', by: 'Ayesha' });
+  });
+
+  it('show on each of the customer’s orders, for whoever calls them', async () => {
+    const placed = await order({ phone: '+923001110001', placedAt: '2026-12-02T10:00:00Z' });
+    const other = await order({ phone: '+923002220002', placedAt: '2026-12-02T11:00:00Z' });
+    await setNote(staff, '+923001110001', 'Call after 5 pm.');
+    expect((await staff('GET', `/api/v1/admin/orders/${placed.id}`)).json().staffNote).toMatchObject({
+      text: 'Call after 5 pm.',
+      by: 'Ayesha',
+    });
+    expect((await staff('GET', `/api/v1/admin/orders/${other.id}`)).json().staffNote).toBeNull();
+  });
+
+  it('are for staff only, for a mobile number, up to 1,000 characters', async () => {
+    expect((await setNote(browserFor(app), '0300 1110001', 'x')).statusCode).toBe(401);
+    expect((await setNote(await signedUpCustomer(app), '0300 1110001', 'x')).statusCode).toBe(401);
+    expect(
+      (await staff('PUT', `${URL}/note`, { phone: '0300 1110001', note: 'x' }, { origin: 'https://evil.example' }))
+        .statusCode,
+    ).toBe(403);
+    expect((await setNote(staff, '042 1234567', 'x')).statusCode).toBe(400);
+    expect((await setNote(staff, '0300 1110001', 'x'.repeat(1001))).statusCode).toBe(400);
+    expect(await db.customerNote.count()).toBe(0);
   });
 });

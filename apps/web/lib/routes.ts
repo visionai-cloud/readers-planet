@@ -14,6 +14,9 @@ export const REQUEST_BOOK_HREF = '/request-a-book';
 export const requestBookHref = (title?: string) =>
   title?.trim() ? `${REQUEST_BOOK_HREF}?${new URLSearchParams({ title: title.trim() })}` : REQUEST_BOOK_HREF;
 export const PRINT_HREF = '/print';
+/** A print job's own page, opened with its secret (from the job's form, or the account). */
+export const printJobHref = (number: number, token: string) =>
+  `/print/jobs/${number}?${new URLSearchParams({ t: token })}`;
 export const SIGN_IN_HREF = '/sign-in';
 export const FORGOT_PASSWORD_HREF = '/forgot-password';
 export const ACCOUNT_HREF = '/account';
@@ -22,6 +25,7 @@ export const WISHLIST_HREF = '/account/wishlist';
 export const SAVED_HREF = '/wishlist';
 export const ADDRESSES_HREF = '/account/addresses';
 export const PROFILE_HREF = '/account/profile';
+export const PRINT_JOBS_HREF = '/account/print-jobs';
 /** The sign-in page, coming back to `next` (a page of the store) afterwards. */
 export const signInHref = (next: string) => `${SIGN_IN_HREF}?${new URLSearchParams({ next })}`;
 

@@ -3,14 +3,20 @@ import { bookRequestSchema } from '@rp/shared/content';
 import type { FastifyPluginAsync } from 'fastify';
 import { addressKey } from '../client-address';
 import { publishedPage, storeContent, takeBookRequest } from '../content/content';
+import { socialPosts } from '../content/social';
 
 /**
- * The store's own content, under /api/v1: its details and published help pages (cached a minute, like the catalog),
- * and the request-a-book form.
+ * The store's own content, under /api/v1: its details, published help pages and social posts (cached a minute, like
+ * the catalog), and the request-a-book form.
  */
 export const contentRoutes: FastifyPluginAsync<{ db: PrismaClient }> = async (app, { db }) => {
   app.get('/store', async (_request, reply) =>
     reply.header('cache-control', 'public, max-age=60').send(await storeContent(db)),
+  );
+
+  // The home page's feed: the first six posts, in staff's order.
+  app.get('/social', async (_request, reply) =>
+    reply.header('cache-control', 'public, max-age=60').send({ posts: await socialPosts(db, { shown: true }) }),
   );
 
   // Any address: one that isn't a published page is a 404 (publishedPage only knows the store's own slugs).

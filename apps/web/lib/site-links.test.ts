@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { footerLinks, helpLink, policyLinks, publishedHelpHref } from './site-links';
+import { checkoutFooterLinks, footerLinks, helpLink, policyLinks, publishedHelpHref } from './site-links';
 
 describe('footerLinks', () => {
   it('links only the store’s own pages until staff publish help pages', () => {
@@ -82,5 +82,21 @@ describe('publishedHelpHref', () => {
   it('gives a help page’s address once it is published, else null', () => {
     expect(publishedHelpHref([{ slug: 'returns', title: 'Returns' }], 'returns')).toBe('/help/returns');
     expect(publishedHelpHref([{ slug: 'faq', title: 'FAQ' }], 'returns')).toBeNull();
+  });
+});
+
+describe('checkoutFooterLinks (checkout’s own footer)', () => {
+  it('links returns and privacy once published, and delivery always', () => {
+    expect(checkoutFooterLinks([])).toEqual([{ label: 'Delivery and charges', href: '/delivery' }]);
+    expect(
+      checkoutFooterLinks([
+        { slug: 'privacy', title: 'Privacy' },
+        { slug: 'returns', title: 'Returns' },
+      ] as Parameters<typeof checkoutFooterLinks>[0]),
+    ).toEqual([
+      { label: 'Returns and refunds', href: '/help/returns' },
+      { label: 'Delivery and charges', href: '/delivery' },
+      { label: 'Privacy', href: '/help/privacy' },
+    ]);
   });
 });
