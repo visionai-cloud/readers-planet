@@ -542,11 +542,14 @@ model Order {
   paymentMethod    PaymentMethod
   subtotalPaisa    Int
   shippingPaisa    Int
+  /// Gift wrap's fee as charged (StoreSettings.giftWrapPaisa when ordered); 0 without gift wrap (CHECK) or when free.
+  giftWrapPaisa    Int              @default(0)
   discountPaisa    Int              @default(0)
-  /// Always subtotal + shipping − discount (CHECK constraint).
+  /// Always subtotal + shipping + gift wrap − discount (CHECK constraint).
   totalPaisa       Int
   couponId         String?          @db.Uuid
   coupon           Coupon?          @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  /// The customer asked for gift wrap (its fee: giftWrapPaisa).
   giftWrap         Boolean          @default(false)
   customerNote     String?
   /// Made once per checkout page: a repeated submit returns this order instead of placing another.
@@ -740,20 +743,22 @@ model Coupon {
 
 /// Store details staff set in the admin (footer, help, legal lines). One row (id 1). A detail left blank isn't shown.
 model StoreSettings {
-  id           Int      @id @default(1)
-  legalName    String?
-  ntn          String?
-  supportEmail String?
-  address      String?
+  id            Int      @id @default(1)
+  legalName     String?
+  ntn           String?
+  supportEmail  String?
+  address       String?
   /// Like "Mon–Sat, 10 am – 7 pm".
-  supportHours String?
+  supportHours  String?
   /// Days a customer has to return a book, for the promise on the home page; the returns page has the terms.
-  returnDays   Int?
-  instagram    String?
-  facebook     String?
-  tiktok       String?
-  youtube      String?
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  returnDays    Int?
+  /// Gift wrap's fee, offered at checkout; null: not offered (0: free).
+  giftWrapPaisa Int?
+  instagram     String?
+  facebook      String?
+  tiktok        String?
+  youtube       String?
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 }
 
 /// A help or policy page (about, returns, terms…) that staff write in the admin. Shown, and linked, once published.

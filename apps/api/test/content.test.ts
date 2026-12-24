@@ -30,6 +30,7 @@ const NONE = {
   address: null,
   supportHours: null,
   returnDays: null,
+  giftWrapPaisa: null,
   instagram: null,
   facebook: null,
   tiktok: null,
@@ -57,6 +58,16 @@ describe('store details', () => {
       instagram: 'https://instagram.com/readersplanet',
     });
     expect((await staff('GET', `${A}/settings`)).json()).toMatchObject({ returnDays: 7 });
+  });
+
+  it('keep gift wrap’s fee: offered at checkout from then on (0 is free); blank stops offering it', async () => {
+    await staff('PUT', `${A}/settings`, { ...NONE, giftWrapPaisa: 15_000 });
+    expect((await staff('GET', `${A}/settings`)).json()).toMatchObject({ giftWrapPaisa: 15_000 });
+    expect((await store()).settings.giftWrapPaisa).toBe(15_000);
+    await staff('PUT', `${A}/settings`, { ...NONE });
+    expect((await staff('GET', `${A}/settings`)).json()).toMatchObject({ giftWrapPaisa: null });
+    const negative = await staff('PUT', `${A}/settings`, { ...NONE, giftWrapPaisa: -500 });
+    expect(negative.json()).toMatchObject({ error: { issues: [{ path: 'body.giftWrapPaisa' }] } });
   });
 
   it('refuse a link without https and days out of range, naming the field', async () => {
