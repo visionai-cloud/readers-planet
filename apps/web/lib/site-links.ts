@@ -104,3 +104,12 @@ export function policyLinks(pages: StoreContent['pages']): SiteLink[] {
     { label: 'returns policy', href: publishedHelpHref(pages, 'returns') },
   ].flatMap((l) => (l.href ? [{ label: l.label, href: l.href }] : []));
 }
+
+/** The checkout's own footer (design: Checkout.dc.html): returns and privacy once published, and delivery. */
+export function checkoutFooterLinks(pages: StoreContent['pages']): SiteLink[] {
+  return [
+    { label: 'Returns and refunds', href: publishedHelpHref(pages, 'returns') },
+    DELIVERY,
+    { label: 'Privacy', href: publishedHelpHref(pages, 'privacy') },
+  ].flatMap((l) => (l.href ? [{ label: l.label, href: l.href }] : []));
+}

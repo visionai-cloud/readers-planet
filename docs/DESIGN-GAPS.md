@@ -203,12 +203,15 @@ enter it, and never makes it up.
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
-- [ ] Desktop, not built: phone-code sign-in, Readers also bought, the checkout's own header and footer.
+- [ ] Desktop, not built: phone-code sign-in, Readers also bought.
 - [x] Home: "From our shelves to your feed" (built 2026-12-24). Staff add posts in Admin → Social posts (a picture
   uploaded to the store, the post's link on Instagram, TikTok, YouTube or Facebook, and a few words). The home page
   shows the first six as pictures that open the posts, with buttons to the shop's pages from Store details, and leaves
   the section out until there is a post. Not embeds, so the page stays fast. Not built: "What readers say" (needs the
   shop's Google rating and chosen reviews).
+- [x] The checkout's own header and footer (built 2026-12-24, Checkout.dc.html): on desktop the logo, Secure
+  checkout and Questions? WhatsApp, with no menus or search; at every size a small footer with returns, delivery and
+  privacy (each page once published) in place of the store's. Phones keep the checkout's back bar.
 - [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
   - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
   - Order: a breadcrumb with its number; the customer's other orders by the same number (delivered, refused at the
