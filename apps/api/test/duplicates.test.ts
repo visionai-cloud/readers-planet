@@ -159,6 +159,28 @@ describe('merging one person into another', () => {
     expect(found.items.map((w: { slug: string }) => w.slug).sort()).toEqual([own.slug, shared.slug].sort());
   });
 
+  it('moves their followers to the kept person, once for someone who followed both', async () => {
+    const keep = await person('Umera Ahmed');
+    const merge = await person('Umaira Ahmed');
+    const reader = (n: number) => db.user.create({ data: { email: `reader-${n}@example.test`, name: `Reader ${n}` } });
+    const [one, both] = await Promise.all([reader(1), reader(2)]);
+    await db.alert.createMany({
+      data: [
+        { userId: one.id, kind: 'NEW_BOOKS', contributorId: merge.id, channel: 'EMAIL' },
+        { userId: both.id, kind: 'NEW_BOOKS', contributorId: merge.id, channel: 'EMAIL' },
+        { userId: both.id, kind: 'NEW_BOOKS', contributorId: keep.id, channel: 'EMAIL' },
+      ],
+    });
+    expect((await staff('POST', `${A}/${merge.id}/merge`, { into: keep.id })).statusCode).toBe(200);
+    const follows = await db.alert.findMany({ where: { kind: 'NEW_BOOKS' }, orderBy: { userId: 'asc' } });
+    expect(follows.map((f) => [f.userId, f.contributorId]).sort()).toEqual(
+      [
+        [one.id, keep.id],
+        [both.id, keep.id],
+      ].sort(),
+    );
+  });
+
   it('keeps the kept person’s own details where they have them', async () => {
     const keep = await person('Bano Qudsia', { nameUr: 'بانو قدسیہ', bio: 'Her own.' });
     const merge = await person('Bano Qudsiya', { nameUr: 'بانو قدسیا', bio: 'Another.' });

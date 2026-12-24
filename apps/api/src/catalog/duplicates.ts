@@ -114,6 +114,12 @@ export async function mergeContributors(
     await tx.workContributor.deleteMany({ where: { contributorId: mergeId } });
     await tx.editionContributor.deleteMany({ where: { contributorId: mergeId } });
     await tx.contributorSlug.updateMany({ where: { contributorId: mergeId }, data: { contributorId: keepId } });
+    // Their followers (alerts for new books) follow the kept person; someone following both keeps one follow (the
+    // other goes with the merged person).
+    await tx.$executeRaw`
+      UPDATE "Alert" a SET "contributorId" = ${keepId}::uuid
+      WHERE a."contributorId" = ${mergeId}::uuid AND a.kind = 'NEW_BOOKS' AND NOT EXISTS (
+        SELECT 1 FROM "Alert" k WHERE k."userId" = a."userId" AND k.kind = 'NEW_BOOKS' AND k."contributorId" = ${keepId}::uuid)`;
 
     const seen = new Set([keep.name.toLowerCase()]);
     const aliases = [...keep.aliases, merge.name, ...merge.aliases].filter((a) => {
