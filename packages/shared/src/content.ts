@@ -1,8 +1,9 @@
-// Store content staff manage in the admin: store details, help and policy pages, book requests, and the Goodreads
-// rating typed for each book. Server and admin or store forms (it imports zod).
+// Store content staff manage in the admin: store details, help and policy pages, social posts, book requests, and the
+// Goodreads rating typed for each book. Server and admin or store forms (it imports zod).
 import { z } from 'zod';
 import { normalizeIsbn } from './isbn';
 import { normalizePakistaniMobile } from './phone';
+import { MAX_POST_LABEL, MAX_SOCIAL_POSTS, SOCIAL_IMAGE_PATH, socialNetwork } from './social';
 
 /** Where a help page is linked in the desktop footer (the phone footer lists them all together). */
 export type HelpGroup = 'help' | 'about' | 'legal';
@@ -77,6 +78,37 @@ export const helpPageInputSchema = z
   });
 
 export type HelpPageInput = z.infer<typeof helpPageInputSchema>;
+
+export const POST_LINK_PROBLEM = 'Paste the post’s link from Instagram, TikTok, YouTube or Facebook, starting https://';
+const postLink = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v.startsWith('https://') && socialNetwork(v) !== null, POST_LINK_PROBLEM);
+const postLabel = z.string().trim().min(1, 'Write a few words to go on the picture').max(MAX_POST_LABEL);
+
+/** POST /api/v1/admin/social: a post for the home page's feed, its picture uploaded first (…/social/images). */
+export const socialPostInputSchema = z
+  .object({ imagePath: z.string().regex(SOCIAL_IMAGE_PATH), url: postLink, label: postLabel })
+  .strict();
+
+/** PATCH /api/v1/admin/social/:id: a post's link or label. */
+export const socialPostPatchSchema = z
+  .object({ url: postLink, label: postLabel })
+  .partial()
+  .strict()
+  .refine((p) => p.url !== undefined || p.label !== undefined, 'Nothing to change');
+
+/** PUT /api/v1/admin/social/order: every post once, in the new order. */
+export const socialPostsOrderSchema = z
+  .object({
+    ids: z
+      .array(z.uuid())
+      .min(1)
+      .max(MAX_SOCIAL_POSTS)
+      .refine((ids) => new Set(ids).size === ids.length, 'Each post goes in once.'),
+  })
+  .strict();
 
 export const REQUEST_LANGUAGES = [
   { value: 'any', label: 'Any' },

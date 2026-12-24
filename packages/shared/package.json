@@ -15,6 +15,7 @@
     "./checkout": "./src/checkout.ts",
     "./edition": "./src/edition.ts",
     "./look-inside": "./src/look-inside.ts",
+    "./social": "./src/social.ts",
     "./payments": "./src/payments.ts",
     "./telemetry": "./src/telemetry.ts",
     "./content": "./src/content.ts",

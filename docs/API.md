@@ -235,6 +235,17 @@ Schemas: `@rp/shared/content`. Nothing here shows in the store until it is set o
   needs a body. An unknown slug is `404`.
 - `GET /book-requests?status=NEW|FOUND|UNAVAILABLE`: the 100 newest requests and `counts` by status.
   `PATCH /book-requests/:id` (`{ status, staffNote }`).
+- Social posts, the home page's "From our shelves to your feed" (`@rp/shared/social`), each answering every post as
+  it now is, in order: `{ posts: [{ id, imagePath, url, label }] }`:
+  - `GET /social`.
+  - `POST /social/images`: a post's picture, the image itself as for covers (JPEG, PNG or WebP, 5 MB, `400
+    NOT_AN_IMAGE`, `503 COVERS_UNAVAILABLE`), kept at `social/<content hash>.<ext>` in the `covers` bucket: `201 {
+    imagePath }`.
+  - `POST /social` (`socialPostInputSchema`: `imagePath`, `url`, `label`): `201`, added at the end. The link must be
+    an `https://` post on Instagram, TikTok, YouTube or Facebook; the label up to 80 characters. Up to 24 posts (`409
+    TOO_MANY_POSTS`).
+  - `PATCH /social/:id` (`url` and/or `label`), `PUT /social/order` (`{ ids }`, every post once; `409 POSTS_CHANGED`
+    otherwise), `DELETE /social/:id` (its picture leaves the bucket unless another post shows it).
 
 ### Print on demand (`/api/v1/admin/print`)
 
@@ -365,6 +376,7 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 - `GET /api/v1/store` (60 s): `{ settings, pages }`: the store's details and the published help pages' titles.
 - `GET /api/v1/pages/:slug` (60 s): a published help page, else `404`.
+- `GET /api/v1/social` (60 s): `{ posts }`, the first six social posts in staff's order, for the home page.
 - `POST /api/v1/book-requests` (`bookRequestSchema`; no-store): `201 { ok: true }`. 5 an hour per phone and 20 per
   address, then `429 TOO_MANY_REQUESTS`.
 - `GET /api/v1/print` (60 s): `{ open, rates }`; rates only while open.

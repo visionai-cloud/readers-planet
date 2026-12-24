@@ -767,6 +767,24 @@ model HelpPage {
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
 }
 
+/// "From our shelves to your feed" on the home page: a post from the shop's Instagram, TikTok, YouTube or Facebook,
+/// shown as its picture (kept in the public covers bucket, not embedded) that opens the post. The first six show.
+model SocialPost {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Storage object key in the public covers bucket: social/<content hash>.<ext> (CHECK).
+  imagePath String
+  /// The post itself, https (CHECK; the API takes only the four networks).
+  url       String
+  /// A few words shown on the picture, up to 80 characters (CHECK).
+  label     String
+  /// From 0; ties (two posts added at once) go by id.
+  position  Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([position])
+}
+
 enum BookRequestStatus {
   NEW
   FOUND

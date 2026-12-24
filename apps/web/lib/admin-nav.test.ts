@@ -50,6 +50,7 @@ describe('adminNav', () => {
     expect(nav.find((g) => g.title === 'Storefront')!.links.map((l) => l.href)).toEqual([
       '/admin/discounts',
       '/admin/pages',
+      '/admin/social',
       '/admin/settings',
     ]);
   });

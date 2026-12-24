@@ -7,6 +7,7 @@ import {
   Building2Icon,
   FileTextIcon,
   HomeIcon,
+  ImageIcon,
   InboxIcon,
   LandmarkIcon,
   LayoutGridIcon,
@@ -56,6 +57,7 @@ const ICONS: Record<string, LucideIcon> = {
   bank: LandmarkIcon,
   printer: PrinterIcon,
   calculator: CalculatorIcon,
+  image: ImageIcon,
   users: UsersIcon,
 };
 

@@ -64,6 +64,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       links: [
         { href: '/admin/discounts', label: 'Discounts', icon: 'tag' },
         { href: '/admin/pages', label: 'Help pages', icon: 'file' },
+        { href: '/admin/social', label: 'Social posts', icon: 'image' },
         { href: '/admin/settings', label: 'Store details', icon: 'settings' },
       ],
     },
