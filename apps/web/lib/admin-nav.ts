@@ -37,6 +37,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
         { href: '/admin/categories', label: 'Categories', icon: 'grid' },
         { href: '/admin/authors', label: 'Authors', icon: 'pen' },
         { href: '/admin/publishers', label: 'Publishers', icon: 'building' },
+        { href: '/admin/suppliers', label: 'Suppliers', icon: 'package' },
         { href: '/admin/books/import', label: 'Import (CSV / ISBN)', icon: 'upload' },
       ],
     },

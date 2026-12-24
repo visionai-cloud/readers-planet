@@ -78,7 +78,7 @@ export const adminUpload = <T = unknown>(path: string, file: Blob, fetchImpl: ty
 
 /** A lookup for the editor (people, publishers), by what staff typed. Empty when it fails: the picker says so. */
 export async function adminLookup<T>(
-  kind: 'contributors' | 'publishers',
+  kind: 'contributors' | 'publishers' | 'suppliers',
   q: string,
   signal?: AbortSignal,
 ): Promise<T[] | null> {

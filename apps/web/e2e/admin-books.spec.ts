@@ -16,6 +16,7 @@ const cleanUp = () =>
   sql(`DELETE FROM "Edition" WHERE "workId" IN (SELECT id FROM "Work" WHERE title LIKE 'E2E book %');
        DELETE FROM "Work" WHERE title LIKE 'E2E book %';
        DELETE FROM "Contributor" WHERE name LIKE 'E2E author %';
+       DELETE FROM "Supplier" WHERE name LIKE 'E2E publisher %' OR name LIKE 'E2E supplier %';
        DELETE FROM "Publisher" WHERE name LIKE 'E2E publisher %';`);
 
 test.beforeAll(cleanUp);
@@ -50,8 +51,14 @@ test('staff add a book with its author, category and an edition, and it goes on 
   await sheet.getByLabel('Publisher').fill(`E2E publisher ${run}`);
   await sheet.getByRole('button', { name: `Add “E2E publisher ${run}” as a new publisher` }).click();
   await expect(sheet.getByText(`E2E publisher ${run}`, { exact: true })).toBeVisible();
-  // A sale price above the price is refused next to the field.
+  // A new edition needs its supplier (staff only): here the publisher itself, in one tap.
   await sheet.getByLabel('Price (Rs)', { exact: true }).fill('1,250');
+  await sheet.getByRole('button', { name: 'Add edition' }).click();
+  await expect(sheet.getByText('Choose a supplier')).toBeVisible();
+  await expect(sheet.getByLabel('Supplier', { exact: true })).toBeFocused();
+  await sheet.getByRole('button', { name: `Buy from E2E publisher ${run}` }).click();
+  await expect(sheet.getByRole('button', { name: 'Change supplier' })).toBeVisible();
+  // A sale price above the price is refused next to the field.
   await sheet.getByLabel('Sale price (Rs)').fill('1,500');
   await sheet.getByLabel('Copies in stock').fill('7');
   await sheet.getByRole('button', { name: 'Add edition' }).click();
@@ -257,8 +264,8 @@ test('a second click on "Add book" while the new book opens adds nothing', async
 
 test('staff import books from a spreadsheet: checked first, and only saved without errors', async ({ page }) => {
   const title = `E2E book ${run} imported`;
-  const header = 'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category';
-  const good = `,${title},,E2E author ${run} import,English,Paperback,E2E publisher ${run} import,999,,5,non-fiction/history`;
+  const header = 'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Supplier,Price,Sale price,Stock,Category';
+  const good = `,${title},,E2E author ${run} import,English,Paperback,E2E publisher ${run} import,E2E supplier ${run},999,,5,non-fiction/history`;
   const csv = (...rows: string[]) => ({
     name: 'books.csv',
     mimeType: 'text/csv',
@@ -274,7 +281,7 @@ test('staff import books from a spreadsheet: checked first, and only saved witho
     'readers-planet-import-template.csv',
   );
 
-  await page.getByLabel('Choose a CSV file').setInputFiles(csv(good, '123,Bad row,,,,,,500,,,'));
+  await page.getByLabel('Choose a CSV file').setInputFiles(csv(good, '123,Bad row,,,,,,,500,,,'));
   await expect(page.getByText('This file has: 1 new book, 1 error')).toBeVisible();
   await expect(page.getByRole('row', { name: /Bad row/ })).toContainText('ISBN: not a valid ISBN-10 or ISBN-13');
   await expect(page.getByRole('button', { name: /^Import / })).toBeDisabled();

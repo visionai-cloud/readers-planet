@@ -5,27 +5,15 @@ import { hasBackBar } from '@/lib/chrome';
 import Link from 'next/link';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
 import { cn } from '@/lib/utils';
-import { BookCard } from '@/components/store/book-card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { buttonVariants } from '@/components/ui/button';
 import { LinkPending } from '@/components/store/link-pending';
-import {
-  filterCount,
-  hasFilters,
-  listingHref,
-  type QuickFilter,
-  PAGE_SIZE,
-  shownSoFar,
-  withoutFilters,
-  type Listing,
-} from '@/lib/listing';
+import { filterCount, hasFilters, listingHref, type QuickFilter, withoutFilters, type Listing } from '@/lib/listing';
 import { AppliedFilters } from './applied-filters';
 import { Breadcrumbs } from './breadcrumbs';
 import { FilterFields } from './filter-fields';
 import { FilterSheet } from './filter-sheet';
+import { ListingBooks, type ListingEmpty } from './listing-books';
 import { ListingForm } from './listing-form';
-import { ListingPendingProvider, ListingResults } from './listing-pending';
-import { Pagination } from './pagination';
+import { ListingPendingProvider } from './listing-pending';
 import { SortForm } from './sort-form';
 
 const count = new Intl.NumberFormat('en');
@@ -57,7 +45,7 @@ interface ListingViewProps {
   /** What a WhatsApp question from this listing is about ("I'm looking for a book in Fiction"). */
   topic?: string;
   /** What an empty listing says when no filter is set (filters have their own message). */
-  empty?: { title: string; description: string; action: { label: string; href: string } };
+  empty?: ListingEmpty;
   /** Phones: the last chip after the narrower categories, to all of them (a category's department on All categories). */
   seeAllHref?: string;
   /** Under the title instead of the listing's count: an author's books and editions in all (the count shown is still
@@ -98,10 +86,6 @@ export function ListingView({
   const formKey = listingHref(basePath, listing);
   const clearHref = listingHref(basePath, withoutFilters(listing));
   const activeCount = filterCount(listing);
-  const first = (listing.page - 1) * PAGE_SIZE + 1;
-  const last = first + data.items.length - 1;
-  // Phones: how far through the list, and the link that shows the next page under this one.
-  const progress = shownSoFar(listing, last, total);
 
   return (
     <ListingPendingProvider>
@@ -326,78 +310,7 @@ export function ListingView({
               <SortForm action={basePath} listing={listing} id="sort-desktop" />
             </div>
 
-            <ListingResults>
-              {data.items.length > 0 ? (
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:gap-x-6 lg:gap-y-9">
-                  {data.items.map((book, i) => (
-                    // Each card's place in the list (#book-25), so Show more can land on the first new one.
-                    <li key={book.slug} id={`book-${first + i}`} className="min-w-0 scroll-mt-[190px]">
-                      {/* The first row on a phone (two covers) is in the first screen: load those at once. */}
-                      <BookCard book={book} eager={i < 2} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Empty className="border border-line bg-surface py-12">
-                  <EmptyHeader>
-                    <EmptyTitle className="text-lg font-bold">
-                      {hasFilters(listing) ? 'No books match these filters' : empty.title}
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      {hasFilters(listing) ? 'Remove a filter to see more books.' : empty.description}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Link
-                      href={hasFilters(listing) ? clearHref : empty.action.href}
-                      className={buttonVariants({ variant: 'outline' })}
-                    >
-                      {hasFilters(listing) ? 'Clear filters' : empty.action.label}
-                    </Link>
-                  </EmptyContent>
-                </Empty>
-              )}
-
-              {total > 0 && (progress.more || (data.pageCount ?? 1) > 1) && (
-                <div className="mt-10 flex flex-col items-center gap-3 lg:hidden">
-                  <p aria-live="polite" className="text-sm text-ink-3 tabular-nums">
-                    Showing {count.format(progress.shown)} of {count.format(total)}
-                  </p>
-                  <div aria-hidden className="h-1.5 w-40 overflow-hidden rounded-full bg-soft">
-                    <div
-                      className="h-full rounded-full bg-ink"
-                      style={{ width: `${Math.min(100, (progress.shown / total) * 100)}%` }}
-                    />
-                  </div>
-                  {progress.more ? (
-                    <Link
-                      // On the first new book: kept in place in the browser, and landed on after a plain page load
-                      // (before the page's script runs, or without it).
-                      href={`${listingHref(basePath, { ...listing, page: 1, upto: progress.next })}#book-${progress.shown + 1}`}
-                      scroll={false}
-                      className={cn(buttonVariants({ variant: 'outline' }), 'relative mt-1 w-full')}
-                    >
-                      Show more books
-                      <LinkPending />
-                    </Link>
-                  ) : (
-                    // Past the last Show more, numbered pages go on; nothing when Show more has shown every book.
-                    (data.pageCount ?? 1) > 1 &&
-                    !(listing.upto && progress.shown >= total) && (
-                      <Pagination basePath={basePath} listing={listing} pageCount={data.pageCount ?? 1} />
-                    )
-                  )}
-                </div>
-              )}
-              {(data.pageCount ?? 1) > 1 && (
-                <div className="mt-10 hidden flex-wrap items-center justify-between gap-4 lg:flex">
-                  <p className="text-sm text-ink-3 tabular-nums">
-                    Showing {count.format(first)}–{count.format(last)} of {count.format(total)}
-                  </p>
-                  <Pagination basePath={basePath} listing={listing} pageCount={data.pageCount ?? 1} />
-                </div>
-              )}
-            </ListingResults>
+            <ListingBooks basePath={basePath} listing={listing} data={data} empty={empty} />
           </section>
         </div>
       </div>
