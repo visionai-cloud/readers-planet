@@ -143,6 +143,81 @@ describe('a print job', () => {
   });
 });
 
+describe('print jobs in the customer’s account', () => {
+  const form = (n: number, over: object = {}) => ({
+    requestId: `0190f1e6-7b5c-7cc0-9000-${String(n).padStart(12, '0')}`,
+    title: 'My Novel',
+    customerName: 'Sana Malik',
+    phone: '0300 1234567',
+    city: 'Lahore',
+    area: 'Gulberg',
+    line1: 'House 1, Street 2',
+    pages: 200,
+    size: 'A5',
+    binding: 'paperback',
+    interior: 'bw',
+    paper: '80w',
+    finish: 'matte',
+    copies: 1,
+    ...over,
+  });
+
+  it('list the jobs a customer sent while signed in, newest first, each with its own link', async () => {
+    await open();
+    const sana = await signedUpCustomer(app);
+    const first = (await sana('POST', '/api/v1/print/jobs', form(1, { title: 'Poems' }))).json();
+    const second = (await sana('POST', '/api/v1/print/jobs', form(2, { title: 'My Novel', copies: 10 }))).json();
+    // Another customer's job, and one sent signed out: not hers.
+    await (
+      await signedUpCustomer(app)
+    )('POST', '/api/v1/print/jobs', form(3, { title: 'Not hers' }));
+    expect((await job({ title: 'Sent as a guest' })).statusCode).toBe(201);
+    // Staff checked the first one's files and set its price.
+    await db.printJob.update({
+      where: { number: first.number },
+      data: { status: 'AWAITING_PAYMENT', finalPaisa: 60_000 },
+    });
+
+    const res = await sana('GET', '/api/v1/account/print-jobs');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      jobs: [
+        {
+          number: second.number,
+          token: second.token,
+          title: 'My Novel',
+          status: 'RECEIVED',
+          copies: 10,
+          // The quote until staff set the price: Rs 560 a copy × 10, less 10%.
+          pricePaisa: 504_000,
+          priceFinal: false,
+          createdAt: expect.any(String),
+        },
+        {
+          number: first.number,
+          token: first.token,
+          title: 'Poems',
+          status: 'AWAITING_PAYMENT',
+          copies: 1,
+          pricePaisa: 60_000,
+          priceFinal: true,
+          createdAt: expect.any(String),
+        },
+      ],
+    });
+    // Each link opens the job's own page.
+    expect((await app.inject({ url: `/api/v1/print/jobs/${first.number}?token=${first.token}` })).statusCode).toBe(200);
+  });
+
+  it('keep a job sent twice from one form in the account once', async () => {
+    await open();
+    const sana = await signedUpCustomer(app);
+    await sana('POST', '/api/v1/print/jobs', form(1));
+    await sana('POST', '/api/v1/print/jobs', form(1));
+    expect((await sana('GET', '/api/v1/account/print-jobs')).json().jobs).toHaveLength(1);
+  });
+});
+
 describe('staff working a print job', () => {
   it('ask for a fix, then payment at the final price, then print, ship and deliver', async () => {
     await open();
@@ -223,6 +298,8 @@ describe('the admin’s waiting counts', () => {
       shipped: 0,
       newRequests: 0,
       printToCheck: 1,
+      reviewsToCheck: 0,
+      alertsDue: 0,
     });
   });
 });

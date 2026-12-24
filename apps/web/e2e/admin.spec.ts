@@ -190,3 +190,30 @@ test('a code pasted with the space some apps show still works', async ({ page })
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL('/admin');
 });
+
+test('reports show the period’s figures against the period before, and change period', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Reports' }).click();
+  await expect(page).toHaveURL('/admin/reports');
+  await expect(page.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+  const figures = page.getByRole('list', { name: 'Figures' }).getByRole('listitem');
+  await expect(figures).toHaveCount(4);
+  await expect(figures.nth(0)).toContainText('Sales');
+  await expect(figures.nth(3)).toContainText('Returned to origin');
+  for (const name of [
+    'Cash-on-delivery orders: from placed to paid',
+    'How customers pay',
+    'Returned to origin by city',
+    'Top books',
+  ]) {
+    await expect(page.getByRole('region', { name })).toBeVisible();
+  }
+
+  const period = page.getByRole('navigation', { name: 'Period' });
+  await expect(period.getByRole('link', { name: 'Last 30 days' })).toHaveAttribute('aria-current', 'page');
+  await period.getByRole('link', { name: 'This month' }).click();
+  await expect(page).toHaveURL('/admin/reports?period=month');
+  await expect(period.getByRole('link', { name: 'This month' })).toHaveAttribute('aria-current', 'page');
+  // This month runs from its 1st.
+  await expect(page.getByText(/^1(–\d+)? \w{3} \d{4}, compared with /)).toBeVisible();
+});

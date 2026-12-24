@@ -3,7 +3,15 @@ import { adminNav, isCurrentLink } from './admin-nav';
 
 describe('adminNav', () => {
   it('groups the sections as the design does, with counts where there is work waiting', () => {
-    const nav = adminNav({ toConfirm: 6, toVerify: 0, toShip: 2, newRequests: 3, printToCheck: 1 });
+    const nav = adminNav({
+      toConfirm: 6,
+      toVerify: 0,
+      toShip: 2,
+      newRequests: 3,
+      printToCheck: 1,
+      reviewsToCheck: 4,
+      alertsDue: 5,
+    });
     expect(nav.map((g) => g.title)).toEqual([
       'Overview',
       'Orders',
@@ -22,14 +30,29 @@ describe('adminNav', () => {
     ]);
     expect(adminNav(null)[1]!.links[1]!.count).toBeUndefined();
     const customers = nav.find((g) => g.title === 'Customers')!.links;
+    // Reviews to check and alerts to send sit with the customers they come from (design: admin.js).
     expect(customers.map((l) => [l.href, l.count])).toEqual([
       ['/admin/customers', undefined],
+      ['/admin/reviews', 4],
+      ['/admin/alerts', 5],
       ['/admin/requests', 3],
     ]);
+    // Suppliers (staff only, not in the design) sit with the other lists the book editor picks from.
+    expect(nav.find((g) => g.title === 'Catalog')!.links.map((l) => l.href)).toEqual([
+      '/admin/books',
+      '/admin/categories',
+      '/admin/authors',
+      '/admin/publishers',
+      '/admin/suppliers',
+      '/admin/books/import',
+    ]);
     // Discount codes sit with the rest of the store's selling (design: promotions.html).
+    // Reports sit with the shop's running (design: the admin shell's Operations).
+    expect(nav.find((g) => g.title === 'Operations')!.links.map((l) => l.href)).toContain('/admin/reports');
     expect(nav.find((g) => g.title === 'Storefront')!.links.map((l) => l.href)).toEqual([
       '/admin/discounts',
       '/admin/pages',
+      '/admin/social',
       '/admin/settings',
     ]);
   });

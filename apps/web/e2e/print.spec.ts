@@ -2,15 +2,17 @@ import { expect, test } from './fixtures';
 import { sql } from './db';
 import { enrolledStaff } from './staff';
 
-// Print on demand, end to end: staff set the rates and open it, a customer prices a book and sends the PDF, staff
-// check it and ask for payment, and the customer's page shows the final price. It opens print on demand (links appear
-// across the store), so it runs with the other tests that change the store, and closes it again after.
+// Print on demand, end to end: staff set the rates and open it, a customer prices a book and sends the PDF (signed in,
+// so it shows in their account too), staff check it and ask for payment, and the customer's page shows the final
+// price. It opens print on demand (links appear across the store), so it runs with the other tests that change the
+// store, and closes it again after.
 
 test.describe.configure({ mode: 'serial' });
 
 const cleanUp = () =>
   sql(`DELETE FROM "PrintJob" WHERE "customerName" LIKE 'E2E print customer%';
-       DELETE FROM "PrintSettings";`);
+       DELETE FROM "PrintSettings";
+       DELETE FROM "User" WHERE email LIKE 'e2e-print-%';`);
 test.beforeAll(cleanUp);
 test.afterAll(cleanUp);
 
@@ -63,7 +65,17 @@ test('a customer prices a book and sends the PDF', async ({ page }) => {
   await expect
     .poll(async () => (await page.request.get('/print')).status(), { timeout: 90_000, intervals: [5_000] })
     .toBe(200);
-  await page.goto('/print');
+  // Signed in: the job also shows in their account.
+  await page.goto('/sign-in?next=%2Fprint');
+  await page
+    .getByRole('group', { name: 'Sign in or create an account' })
+    .getByRole('button', { name: 'Create account' })
+    .click();
+  await page.getByLabel('Your name').fill('E2E print customer');
+  await page.getByLabel('Email address').fill(`e2e-print-${Date.now()}@example.test`);
+  await page.getByLabel('Password').fill('e2e print customer password');
+  await page.getByRole('form', { name: 'Create account' }).getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL('/print');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Print your book, from a single copy');
   // 200 pages, A5, paperback, black and white on 80 gsm, matte: Rs 380 printing + Rs 180 binding and cover.
   const book = page.getByRole('region', { name: 'Your book' });
@@ -91,6 +103,17 @@ test('a customer prices a book and sends the PDF', async ({ page }) => {
   await expect(page.getByText('Checking your files', { exact: true })).toBeVisible();
   await expect(page.getByText(/Inside pages: received · Cover: not sent yet/)).toBeVisible();
   await expect(page.getByText(/^Rs 5,040 from the calculator/)).toBeVisible();
+
+  // Their account lists it: where it has got to, the quote, and the way back to its page.
+  await page.goto('/account');
+  await page.getByRole('navigation', { name: 'Your account' }).getByRole('link', { name: 'Print jobs' }).click();
+  await expect(page).toHaveURL('/account/print-jobs');
+  const job = page.getByRole('article', { name: 'E2E Novel' });
+  await expect(job).toContainText('Checking your files');
+  await expect(job).toContainText('Quote Rs 5,040');
+  await expect(job).toContainText('10 copies');
+  await job.getByRole('link', { name: /^See this job/ }).click();
+  await expect(page).toHaveURL(jobUrl);
 });
 
 test('staff check the job and ask for payment; the customer sees the final price', async ({ page }) => {

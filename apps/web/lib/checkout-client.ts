@@ -9,12 +9,13 @@ export async function fetchQuote(
   city?: string,
   code?: string | null,
   fetchImpl: typeof fetch = fetch,
+  giftWrap = false,
 ): Promise<CheckoutQuote | null> {
   try {
     const res = await fetchImpl('/api/v1/checkout/quote', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ items, city, ...(code ? { code } : {}) }),
+      body: JSON.stringify({ items, city, ...(code ? { code } : {}), ...(giftWrap ? { giftWrap } : {}) }),
     });
     return res.ok ? ((await res.json()) as CheckoutQuote) : null;
   } catch {
@@ -178,3 +179,6 @@ export function codDetail({
  */
 export const checkoutTotal = (quote: Pick<CheckoutQuote, 'totalPaisa' | 'delivery'>) =>
   quote.delivery ? formatPKR(quote.totalPaisa) : `${formatPKR(quote.totalPaisa)} + delivery`;
+
+/** Gift wrap's line in the summaries: its fee, or Free (the shop can wrap for nothing). */
+export const giftWrapFee = (paisa: number) => (paisa ? formatPKR(paisa) : 'Free');

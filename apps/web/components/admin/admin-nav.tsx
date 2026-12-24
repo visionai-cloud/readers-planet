@@ -1,22 +1,27 @@
 'use client';
 
 import {
+  BellIcon,
   BookOpenIcon,
   CalculatorIcon,
   Building2Icon,
+  ChartColumnIcon,
   FileTextIcon,
   HomeIcon,
+  ImageIcon,
   InboxIcon,
   LandmarkIcon,
   LayoutGridIcon,
   ListIcon,
   MapIcon,
   MenuIcon,
+  PackageIcon,
   PenLineIcon,
   PhoneIcon,
   PrinterIcon,
   ReceiptIcon,
   SettingsIcon,
+  StarIcon,
   TagIcon,
   TruckIcon,
   UploadIcon,
@@ -32,6 +37,7 @@ import { adminNav, isCurrentLink, type AdminCounts } from '@/lib/admin-nav';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
+  bell: BellIcon,
   home: HomeIcon,
   list: ListIcon,
   phone: PhoneIcon,
@@ -41,16 +47,20 @@ const ICONS: Record<string, LucideIcon> = {
   grid: LayoutGridIcon,
   pen: PenLineIcon,
   building: Building2Icon,
+  package: PackageIcon,
   upload: UploadIcon,
   inbox: InboxIcon,
   file: FileTextIcon,
   tag: TagIcon,
   settings: SettingsIcon,
+  star: StarIcon,
   map: MapIcon,
   bank: LandmarkIcon,
   printer: PrinterIcon,
   calculator: CalculatorIcon,
+  image: ImageIcon,
   users: UsersIcon,
+  chart: ChartColumnIcon,
 };
 
 /** The sidebar's links, grouped; the current one marked (aria-current) with a marigold edge. */

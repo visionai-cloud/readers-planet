@@ -6,9 +6,14 @@ import {
   categoryInputSchema,
   categoryPatchSchema,
   contributorPatchSchema,
+  editionEditSchema,
   editionInputSchema,
   editionPatchSchema,
+  peopleQuerySchema,
   publisherPatchSchema,
+  supplierFromPublisherSchema,
+  supplierInputSchema,
+  supplierPatchSchema,
   saleProblem,
   workInputSchema,
   workPatchSchema,
@@ -125,6 +130,7 @@ const edition = {
   languageCode: 'en',
   format: 'PAPERBACK',
   publisherId: null,
+  supplierId: ID2,
   pricePaisa: 146_000,
 };
 
@@ -159,12 +165,38 @@ describe('editionInputSchema', () => {
     expect(editionInputSchema.parse({ ...edition, releaseDate: '2027-01-20' }).releaseDate).toBe('2027-01-20');
     expect(editionInputSchema.safeParse({ ...edition, releaseDate: '20/01/2027' }).success).toBe(false);
   });
+
+  it('needs the supplier for a new edition', () => {
+    for (const supplierId of [undefined, null, 'not-an-id']) {
+      const res = editionInputSchema.safeParse({ ...edition, supplierId });
+      expect(res.error?.issues).toEqual([
+        expect.objectContaining({ path: ['supplierId'], message: 'Choose a supplier' }),
+      ]);
+    }
+    expect(editionInputSchema.parse(edition).supplierId).toBe(ID2);
+  });
+});
+
+describe('editionEditSchema (the editor saving an edition that exists)', () => {
+  it('keeps an edition without a supplier saveable, and still checks the sale price', () => {
+    expect(editionEditSchema.parse({ ...edition, supplierId: null }).supplierId).toBeNull();
+    expect(editionEditSchema.parse(edition).supplierId).toBe(ID2);
+    expect(editionEditSchema.safeParse({ ...edition, salePricePaisa: 146_000 }).error?.issues[0]?.path).toEqual([
+      'salePricePaisa',
+    ]);
+  });
 });
 
 describe('editionPatchSchema', () => {
   it('takes any subset, such as just the stock or just the sale price', () => {
     expect(editionPatchSchema.parse({ stockQty: 12 })).toEqual({ stockQty: 12 });
     expect(editionPatchSchema.parse({ salePricePaisa: null })).toEqual({ salePricePaisa: null });
+  });
+
+  it('sets, changes or clears the supplier', () => {
+    expect(editionPatchSchema.parse({ supplierId: ID })).toEqual({ supplierId: ID });
+    expect(editionPatchSchema.parse({ supplierId: null })).toEqual({ supplierId: null });
+    expect(editionPatchSchema.safeParse({ supplierId: 'penguin' }).success).toBe(false);
   });
 });
 
@@ -186,6 +218,13 @@ describe('adminWorksQuerySchema', () => {
       page: 2,
       pageSize: 50,
     });
+  });
+
+  it('narrows to the books with an edition from one supplier, or with one that has none yet', () => {
+    expect(adminWorksQuerySchema.parse({ supplier: ID }).supplier).toBe(ID);
+    expect(adminWorksQuerySchema.parse({ supplier: 'none' }).supplier).toBe('none');
+    expect(adminWorksQuerySchema.parse({}).supplier).toBeUndefined();
+    expect(adminWorksQuerySchema.safeParse({ supplier: 'penguin' }).success).toBe(false);
   });
 });
 
@@ -231,7 +270,19 @@ describe('the edit schemas', () => {
       'sortOrder',
       'isActive',
     ]);
-    expect(missing(contributorPatchSchema.safeParse({ name: 'Leo Tolstoy', aliases: [] }))).toEqual(['nameUr', 'bio']);
+    expect(missing(contributorPatchSchema.safeParse({ name: 'Leo Tolstoy', aliases: [] }))).toEqual([
+      'nameUr',
+      'bio',
+      'tagline',
+    ]);
+    expect(missing(supplierPatchSchema.safeParse({ name: 'Liberty Books' }))).toEqual([
+      'contactName',
+      'phone',
+      'email',
+      'city',
+      'address',
+      'notes',
+    ]);
     expect(missing(publisherPatchSchema.safeParse({ name: 'Penguin' }))).toEqual(['nameUr']);
     expect(
       categoryPatchSchema.parse({ name: 'Poetry', nameUr: '', parentId: null, sortOrder: 2, isActive: false }),
@@ -246,15 +297,100 @@ describe('contributorPatchSchema and publisherPatchSchema', () => {
         name: 'James Clear',
         nameUr: '',
         bio: ' ',
+        tagline: ' Author and speaker ',
         aliases: ['J. Clear'],
         slug: 'james-clear',
       }),
-    ).toEqual({ name: 'James Clear', nameUr: null, bio: null, aliases: ['J. Clear'], slug: 'james-clear' });
+    ).toEqual({
+      name: 'James Clear',
+      nameUr: null,
+      bio: null,
+      tagline: 'Author and speaker',
+      aliases: ['J. Clear'],
+      slug: 'james-clear',
+    });
+    expect(
+      contributorPatchSchema.safeParse({ name: 'X', nameUr: null, bio: null, tagline: 'x'.repeat(121), aliases: [] })
+        .success,
+    ).toBe(false);
     expect(publisherPatchSchema.parse({ name: 'Sang-e-Meel', nameUr: 'سنگ میل' })).toEqual({
       name: 'Sang-e-Meel',
       nameUr: 'سنگ میل',
       slug: undefined,
     });
     expect(publisherPatchSchema.safeParse({ name: 'X', extra: 1 }).success).toBe(false);
+  });
+});
+
+describe("peopleQuerySchema (the admin's list of people)", () => {
+  it('can narrow to people missing a photo or a bio', () => {
+    expect(peopleQuerySchema.parse({ missing: 'photo' })).toEqual({ page: 1, missing: 'photo' });
+    expect(peopleQuerySchema.parse({ q: 'tol', missing: 'bio', page: '2' })).toEqual({
+      q: 'tol',
+      missing: 'bio',
+      page: 2,
+    });
+    expect(peopleQuerySchema.safeParse({ missing: 'books' }).success).toBe(false);
+  });
+});
+
+describe('supplierInputSchema and supplierPatchSchema', () => {
+  it('take a name alone (added from the book editor), or every detail, trimmed, a blank being none', () => {
+    expect(supplierInputSchema.parse({ name: ' Liberty Books ' })).toEqual({ name: 'Liberty Books' });
+    expect(
+      supplierInputSchema.parse({
+        name: 'Paramount Books',
+        contactName: ' Imran ',
+        phone: '+92 21 3456-7890',
+        email: ' orders@paramount.example ',
+        city: 'Karachi',
+        address: '',
+        notes: 'Pays on 30 days',
+      }),
+    ).toEqual({
+      name: 'Paramount Books',
+      contactName: 'Imran',
+      phone: '+92 21 3456-7890',
+      email: 'orders@paramount.example',
+      city: 'Karachi',
+      address: null,
+      notes: 'Pays on 30 days',
+    });
+  });
+
+  it('say what is wrong with a name, phone or email', () => {
+    const message = (input: object) => supplierInputSchema.safeParse(input).error?.issues[0]?.message;
+    expect(supplierInputSchema.safeParse({ name: ' ' }).error?.issues[0]?.path).toEqual(['name']);
+    expect(message({ name: 'X', phone: 'call me' })).toBe('Enter a phone number, like 0300 1234567');
+    expect(message({ name: 'X', phone: '12' })).toBe('Enter a phone number, like 0300 1234567');
+    expect(message({ name: 'X', email: 'orders at paramount' })).toBe('Enter an email address, like name@example.com');
+    expect(supplierInputSchema.safeParse({ name: 'X', extra: 1 }).success).toBe(false);
+  });
+
+  it('saves the whole supplier on an edit, blanks clearing the details', () => {
+    expect(
+      supplierPatchSchema.parse({
+        name: 'Paramount',
+        contactName: '',
+        phone: ' ',
+        email: '',
+        city: 'Lahore',
+        address: null,
+        notes: '',
+      }),
+    ).toEqual({
+      name: 'Paramount',
+      contactName: null,
+      phone: null,
+      email: null,
+      city: 'Lahore',
+      address: null,
+      notes: null,
+    });
+  });
+
+  it("finds the supplier that is a publisher by the publisher's id", () => {
+    expect(supplierFromPublisherSchema.parse({ publisherId: ID })).toEqual({ publisherId: ID });
+    expect(supplierFromPublisherSchema.safeParse({ publisherId: 'penguin' }).success).toBe(false);
   });
 });

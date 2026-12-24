@@ -7,6 +7,7 @@ import { FieldShell, FormSection, SaveStatus, TextArea, TextField, inputClass } 
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { sendPrintFile, sendPrintJob } from '@/lib/print-client';
+import { printJobHref } from '@/lib/routes';
 import { whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -78,7 +79,7 @@ export function PrintRequestForm({
       focusFirstError();
       return;
     }
-    const to = `/print/jobs/${res.number}?${new URLSearchParams({ t: res.token })}`;
+    const to = printJobHref(res.number, res.token);
     setProgress('Uploading your inside pages…');
     const inside = await sendPrintFile(res.number, res.token, 'interior', interior!);
     let outside: { ok: boolean } = { ok: true };

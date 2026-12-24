@@ -105,7 +105,13 @@ export function buildApp({
     customer: customerSession(customerAuth),
   });
   app.register(contentRoutes, { prefix: '/api/v1', db });
-  app.register(printRoutes, { prefix: '/api/v1', db, secret: authSettings.secret, files: printFiles });
+  app.register(printRoutes, {
+    prefix: '/api/v1',
+    db,
+    secret: authSettings.secret,
+    files: printFiles,
+    customer: customerSession(customerAuth),
+  });
 
   const auth = createAuth(db, authSettings);
   app.register(authRoutes, { prefix: '/api', auth, siteUrl: authSettings.siteUrl, path: '/auth/*' });

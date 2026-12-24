@@ -17,6 +17,7 @@ const cleanUp = () =>
                WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E bank shopper%' GROUP BY i."editionId") AS taken
          WHERE taken."editionId" = e.id;
        DELETE FROM "PrepayRule" WHERE phone IN (SELECT phone FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
+       DELETE FROM "CustomerNote" WHERE phone IN (SELECT phone FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Shipment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Payment" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E bank shopper%';
@@ -220,4 +221,51 @@ test('staff lift Prepay only for that number, and it pays on delivery again', as
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
   await expect(page.getByText(/Cash on delivery/).first()).toBeVisible();
+});
+
+test('staff write notes on that customer, and whoever opens one of their orders reads them', async ({ page }) => {
+  await enrolledStaff(page);
+  await page.goto(`/admin/customers?q=${returnsPhone}`);
+  await page.getByRole('button', { name: 'E2E bank shopper returns' }).click();
+  const panel = page.getByRole('complementary', { name: 'Customer details' });
+  const notes = panel.getByLabel('Notes', { exact: true });
+  await expect(panel).toContainText('Only staff see notes: here, and on this customer’s orders.');
+  await notes.fill('Refused twice in December.\nCall after 5 pm.');
+
+  // Leaving with the notes unsaved asks first; staying keeps them.
+  let asked = '';
+  page.once('dialog', (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  await panel.getByRole('link', { name: /^View orders/ }).click();
+  expect(asked).toBe('Discard your unsaved changes?');
+  await expect(page).toHaveURL(/\/admin\/customers/);
+  await expect(notes).toHaveValue('Refused twice in December.\nCall after 5 pm.');
+
+  await panel.getByRole('button', { name: 'Save notes' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Notes saved');
+  await expect(panel).toContainText(/Last changed by E2E Staff on \d{1,2} \w{3} \d{4}\./);
+  await expect(notes).toHaveValue('Refused twice in December.\nCall after 5 pm.');
+
+  // Saved: following a link no longer asks.
+  await panel.getByRole('link', { name: /^View orders/ }).click();
+  await page
+    .getByRole('link', { name: /^RP-\d+$/ })
+    .first()
+    .click();
+  const customer = page.locator('section', { has: page.getByRole('heading', { name: 'Customer', exact: true }) });
+  await expect(customer.getByRole('heading', { name: 'Staff notes on this customer' })).toBeVisible();
+  await expect(customer).toContainText('Refused twice in December.');
+  await expect(customer).toContainText(/Last changed by E2E Staff on \d{1,2} \w{3} \d{4}\./);
+
+  // Cleared from the customer's panel: gone from their orders.
+  await customer.getByRole('link', { name: 'Change them on Customers' }).click();
+  await page.getByRole('button', { name: 'E2E bank shopper returns' }).click();
+  await notes.fill('');
+  await panel.getByRole('button', { name: 'Save notes' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Notes cleared');
+  await page.goBack();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Staff notes on this customer' })).toHaveCount(0);
 });

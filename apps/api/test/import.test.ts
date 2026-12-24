@@ -17,7 +17,7 @@ afterAll(async () => {
 });
 
 const URL = '/api/v1/admin/catalog/import';
-const HEADER = 'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category';
+const HEADER = 'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category,Supplier';
 const file = (...lines: string[]) => [HEADER, ...lines].join('\r\n');
 let staff: Browser;
 
@@ -60,9 +60,9 @@ const send = async (csv: string, apply = false) => {
 
 describe('importing the catalog', () => {
   const csv = file(
-    '9780735211292,,,,,,,"1,500",,20,',
-    '9780141036144,1984,,George Orwell; James Clear,English,Paperback,Penguin,650,,4,fiction',
-    ',1984,,George Orwell,Urdu,Hardcover,,500,,,fiction',
+    '9780735211292,,,,,,,"1,500",,20,,',
+    '9780141036144,1984,,George Orwell; James Clear,English,Paperback,Penguin,650,,4,fiction,Penguin',
+    ',1984,,George Orwell,Urdu,Hardcover,,500,,,fiction,Kitab Ghar',
   );
 
   it('checks a file first, saving nothing', async () => {
@@ -95,7 +95,7 @@ describe('importing the catalog', () => {
       include: {
         contributors: { orderBy: { position: 'asc' }, include: { contributor: true } },
         categories: true,
-        editions: { orderBy: { createdAt: 'asc' }, include: { publisher: true } },
+        editions: { orderBy: { createdAt: 'asc' }, include: { publisher: true, supplier: true } },
       },
     });
     expect(book.contributors.map((c) => [c.contributor.name, c.role])).toEqual([
@@ -108,6 +108,14 @@ describe('importing the catalog', () => {
       [null, 'ur', 'HARDCOVER', undefined, false],
     ]);
     expect(await db.contributor.count({ where: { name: 'James Clear' } })).toBe(1);
+    // Penguin both publishes and supplies its edition: one supplier, tied to the publisher. Kitab Ghar only supplies.
+    const [penguin, urdu] = book.editions;
+    expect(penguin!.supplier).toMatchObject({ name: 'Penguin', publisherId: penguin!.publisherId });
+    expect(urdu!.supplier).toMatchObject({ name: 'Kitab Ghar', publisherId: null });
+    // Never on the store.
+    expect(JSON.stringify((await app.inject({ url: '/api/v1/works/1984' })).json())).not.toMatch(
+      /supplier|Kitab Ghar/i,
+    );
 
     const store = (await app.inject({ url: '/api/v1/works/1984' })).json();
     expect(store.editions).toHaveLength(2);
@@ -123,16 +131,30 @@ describe('importing the catalog', () => {
     expect(await db.edition.count()).toBe(3);
   });
 
+  it("changes an edition's supplier, finding a supplier by its name whatever the case", async () => {
+    const liberty = await db.supplier.create({ data: { name: 'Liberty Books' } });
+    const report = await send(file('9780735211292,,,,,,,,,,,LIBERTY books'), true);
+    expect(report.rows[0]).toMatchObject({ action: 'update', messages: ['Supplier none → LIBERTY books'] });
+    expect(await db.edition.findUniqueOrThrow({ where: { isbn13: '9780735211292' } })).toMatchObject({
+      supplierId: liberty.id,
+      stockQty: 12,
+    });
+    expect(await db.supplier.count()).toBe(1);
+  });
+
   it('saves one person once when the row names them by two of their spellings', async () => {
     await db.contributor.update({ where: { slug: 'james-clear' }, data: { aliases: ['J. Clear'] } });
-    const report = await send(file(',Tiny Changes,,James Clear; J. Clear,English,Paperback,,500,,,fiction'), true);
+    const report = await send(
+      file(',Tiny Changes,,James Clear; J. Clear,English,Paperback,,500,,,fiction,Sample Press'),
+      true,
+    );
     expect(report.applied).toBe(true);
     const book = await db.work.findUniqueOrThrow({ where: { slug: 'tiny-changes' }, include: { contributors: true } });
     expect(book.contributors).toHaveLength(1);
   });
 
   it('says the catalog changed when another save took a value while the file was being imported', async () => {
-    const { rows } = readImport(file('9780141036144,1984,,George Orwell,,,,650,,,fiction'));
+    const { rows } = readImport(file('9780141036144,1984,,George Orwell,,,,650,,,fiction,Sample Press'));
     const snapshot = await loadSnapshot(db, rows);
     const plan = planImport(rows, snapshot);
     // Meanwhile, someone adds that ISBN in the editor.
@@ -156,7 +178,10 @@ describe('importing the catalog', () => {
   });
 
   it('never saves a file with errors, and says which rows to fix', async () => {
-    const report = await send(file('9780141036144,1984,,George Orwell,,,,650,,,', '123,Bad,,,,,,500,,,'), true);
+    const report = await send(
+      file('9780141036144,1984,,George Orwell,,,,650,,,,Sample Press', '123,Bad,,,,,,500,,,,'),
+      true,
+    );
     expect(report.applied).toBe(false);
     expect(report.problems).toEqual(['Fix the rows marked as errors, then check the file again.']);
     expect(report.rows[1]).toMatchObject({

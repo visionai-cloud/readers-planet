@@ -8,7 +8,9 @@ import { useState } from 'react';
 import { Badge } from '@/components/admin/badge';
 import { BookCover } from '@/components/store/book-cover';
 import { buttonVariants } from '@/components/ui/button';
-import { buyAgain, itemsTitle, orderBadge, orderGroup } from '@/lib/account';
+import { buyAgain, itemsTitle, orderBadge, orderGroup, reviewableBooks } from '@/lib/account';
+import { writeReviewHref } from '@/lib/reviews';
+import { cn } from '@/lib/utils';
 import { useCart } from '@/lib/use-cart';
 
 const PAYMENT = {
@@ -35,6 +37,8 @@ export function OrderCard({ order }: { order: AccountOrderSummary }) {
   const badge = orderBadge(order);
   const finished = orderGroup(order) !== 'open';
   const buyable = order.items.some((i) => i.editionId);
+  // Delivered: each book can be reviewed (design: AccountOrders.dc.html's Write a review).
+  const reviewable = reviewableBooks(order);
 
   const again = () => {
     let added = 0;
@@ -104,7 +108,35 @@ export function OrderCard({ order }: { order: AccountOrderSummary }) {
           >
             View details<span className="sr-only"> of order RP-{order.number}</span>
           </Link>
+          {reviewable.length === 1 && (
+            <Link
+              href={writeReviewHref(reviewable[0]!.slug)}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              Write a review<span className="sr-only"> of {reviewable[0]!.title}</span>
+            </Link>
+          )}
         </div>
+        {reviewable.length > 1 && (
+          // Several books: one link each, opened in place (no script needed).
+          <details className="basis-full">
+            <summary className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'cursor-pointer')}>
+              Write a review
+            </summary>
+            <ul className="mt-2 flex flex-col gap-1 pl-3">
+              {reviewable.map((b) => (
+                <li key={b.slug}>
+                  <Link
+                    href={writeReviewHref(b.slug)}
+                    className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:decoration-2"
+                  >
+                    {b.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <p role="status" className="basis-full text-sm font-semibold text-ink-2 empty:hidden">
           {note}
         </p>

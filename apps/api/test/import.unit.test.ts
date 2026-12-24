@@ -5,7 +5,10 @@ import { planImport, type Snapshot } from '../src/catalog/import';
 const HABITS = '9780735211292';
 const OTHER = '9780141036144';
 
-/** A catalog with Atomic Habits (one paperback, English, Sample Press) by James Clear, and a Fiction category. */
+/**
+ * A catalog with Atomic Habits (one paperback, English, published and supplied by Sample Press) by James Clear, and a
+ * Fiction category.
+ */
 const snapshot = (): Snapshot => {
   const paperback = {
     id: 'e1',
@@ -14,6 +17,7 @@ const snapshot = (): Snapshot => {
     format: 'PAPERBACK' as const,
     languageCode: 'en',
     publisher: 'sample press',
+    supplier: 'Sample Press',
     pricePaisa: 146_000,
     salePricePaisa: 109_500,
     stockQty: 12,
@@ -37,14 +41,59 @@ const snapshot = (): Snapshot => {
       ['j. clear', 'c1'],
     ]),
     publishers: new Map([['sample press', 'p1']]),
+    suppliers: new Map([['sample press', 's1']]),
     categories: new Map([['fiction', 'k1']]),
   };
 };
+const HEADER = 'isbn,title,author,language,format,publisher,price,sale price,stock,category';
+/** Rows naming the catalog's supplier (Sample Press), which a new edition needs; see `withSupplier` for others. */
 const rows = (...lines: string[]): ImportRow[] =>
-  readImport(['isbn,title,author,language,format,publisher,price,sale price,stock,category', ...lines].join('\n')).rows;
+  readImport([HEADER, ...lines].join('\n')).rows.map((r) => ({ ...r, supplier: 'Sample Press' }));
+/** Rows with a Supplier column of their own, last. */
+const withSupplier = (...lines: string[]): ImportRow[] => readImport([`${HEADER},supplier`, ...lines].join('\n')).rows;
 const actions = (plan: ReturnType<typeof planImport>) => plan.rows.map((r) => [r.line, r.action, r.messages]);
 
 describe('planImport', () => {
+  it("needs the supplier for a new edition, and leaves an edition's supplier alone when the cell is blank", () => {
+    expect(actions(planImport(withSupplier(`${OTHER},Mindset,Carol Dweck,,,,900,,,fiction,`), snapshot()))).toEqual([
+      [
+        2,
+        'error',
+        ['Supplier: needed for a new edition (where the shop buys it; the publisher, if you buy from them)'],
+      ],
+    ]);
+    expect(actions(planImport(withSupplier(`${HABITS},,,,,,,,20,,`), snapshot()))).toEqual([
+      [2, 'update', ['Stock 12 → 20']],
+    ]);
+  });
+
+  it("changes an edition's supplier, and makes a new supplier once however many rows name it", () => {
+    const plan = planImport(
+      withSupplier(
+        `${HABITS},,,,,,,,,,Liberty Books`,
+        `${OTHER},Mindset,Carol Dweck,,,,900,,,fiction,liberty  BOOKS`,
+        `,The Alchemist,Paulo Coelho,,,,800,,,fiction,sample press`,
+      ),
+      snapshot(),
+    );
+    expect(actions(plan)).toEqual([
+      [2, 'update', ['Supplier Sample Press → Liberty Books', 'New supplier: Liberty Books']],
+      [3, 'book', ['New person: Carol Dweck']],
+      [4, 'book', ['New person: Paulo Coelho']],
+    ]);
+    expect(plan.newSuppliers).toEqual(['Liberty Books']);
+    expect(plan.updates).toEqual([{ editionId: 'e1', data: { supplier: 'Liberty Books' } }]);
+    expect(plan.books.map((b) => b.edition.supplier)).toEqual(['liberty  BOOKS', 'sample press']);
+  });
+
+  it('gives an edition without a supplier the one its row names', () => {
+    const catalog = snapshot();
+    catalog.editionsByIsbn.get(HABITS)!.supplier = null;
+    expect(actions(planImport(withSupplier(`${HABITS},,,,,,,,,,Sample Press`), catalog))).toEqual([
+      [2, 'update', ['Supplier none → Sample Press']],
+    ]);
+  });
+
   it('updates price, sale price and stock of an edition found by ISBN, and leaves blank cells alone', () => {
     const plan = planImport(rows(`${HABITS},,,,,,"1,500",,20,`), snapshot());
     expect(actions(plan)).toEqual([[2, 'update', ['Price Rs 1,460 → Rs 1,500', 'Stock 12 → 20']]]);
@@ -83,6 +132,7 @@ describe('planImport', () => {
           languageCode: 'ur',
           format: 'HARDCOVER',
           publisher: 'New House',
+          supplier: 'Sample Press',
           pricePaisa: 90_000,
           salePricePaisa: null,
           stockQty: 3,

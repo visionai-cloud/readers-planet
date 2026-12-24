@@ -19,7 +19,10 @@ import {
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { bankAccountInputSchema, type BankAccountInput } from '@rp/shared/payments';
+import { adminAlerts } from '../alerts/alerts';
+import { reportQuerySchema, type ReportQuery } from '@rp/shared/reports';
 import { dashboard, waitingCounts } from '../orders/dashboard';
+import { adminReport } from '../orders/reports';
 import { ApiProblem } from '../errors';
 import {
   bankAccounts,
@@ -91,7 +94,22 @@ export const adminOrderRoutes: FastifyPluginAsync<{ db: PrismaClient; receipts?:
       .send(await exportOrders(db, q));
   });
   app.get('/dashboard', async () => dashboard(db));
-  app.get('/counts', async () => waitingCounts(db));
+  // Reports (design: admin/reports.html): a period's orders against the period before.
+  app.get('/reports', { schema: { querystring: reportQuerySchema } }, async (request) =>
+    adminReport(db, (request.query as ReportQuery).period),
+  );
+  // What waits for staff, for the sidebar: with the customers' alerts that are ready to send (alerts/alerts.ts).
+  app.get('/counts', async () => {
+    const { visible } = await app.categoryCache.get();
+    const [counts, alerts] = await Promise.all([
+      waitingCounts(db),
+      adminAlerts(
+        db,
+        visible.map((c) => c.id),
+      ),
+    ]);
+    return { ...counts, alertsDue: alerts.due };
+  });
 
   app.get('/orders/:id', { schema: { params: idParams } }, async (request) => {
     const order = await getOrder(db, (request.params as Id).id);

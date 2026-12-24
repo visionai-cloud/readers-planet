@@ -63,7 +63,12 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
 - `GET /api/v1/account` → `{ name, email, phone, wishlistCount }`; `PATCH /api/v1/account` `{ name, phone }` (phone in
   any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
 - `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
-  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again).
+  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again,
+  `workSlug` for Write a review).
+- `GET /api/v1/account/print-jobs` → `{ jobs }`: print jobs sent while signed in, newest first (100 at most): `{ number,
+  token, title, status, copies, pricePaisa, priceFinal, createdAt }`. `token` opens the job's own page
+  (`/print/jobs/:number?t=`). `pricePaisa` is staff's price once the files are checked (`priceFinal`), the quote
+  before.
 - `POST /api/v1/account/orders/claim` `{ number, token, phone? }` → `{ number }`: a guest order taken into the account
   with its own link (the order page's "Save your details for next time?"). Links get passed on, so the link alone isn't
   enough: the account's email must be the one given at checkout, or `phone` the mobile number on the order (any
@@ -78,6 +83,20 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   `GET /api/v1/account/wishlist/slugs` → `{ slugs }`; `PUT` and `DELETE /api/v1/account/wishlist/:slug` (204, both
   idempotent). A book shoppers can't see is `404`; at most 200 (`409 WISHLIST_FULL`). Only books shoppers can see
   count toward the limit and `wishlistCount`.
+- Reviews (`@rp/shared/reviews`): `GET /api/v1/account/reviews` → `{ reviews }` (theirs, newest first, any state);
+  `GET /api/v1/account/reviews/:slug` → `{ work, problem, review }`: whether they can review the book (`problem`
+  `NOT_BOUGHT`, or `NOT_DELIVERED` while their order is on its way; null when they can) and their review if they wrote
+  one; `PUT /api/v1/account/reviews/:slug` (`reviewInputSchema`: `rating` 1–5, `title?` up to 100, `body?` up to 2,000)
+  → their review. Only for a book a delivered order of theirs had in it (else `403 NOT_A_BUYER`); one per book, all
+  editions: a second PUT replaces it. Every write waits for staff (`PENDING`), and a change takes away the shop's reply
+  to what it said before. A book shoppers can't see is `404`.
+- Alerts (`@rp/shared/alerts`): `GET /api/v1/account/alerts` → `{ alerts }` (newest first: `kind`, `channel`, the
+  `book` and edition or the `author`, `belowPaisa`, `createdAt`, `notifiedAt`); `POST /api/v1/account/alerts`
+  (`alertInputSchema`: `{ kind: 'BACK_IN_STOCK' | 'PRICE_DROP', editionId }` or `{ kind: 'NEW_BOOKS', authorSlug }`)
+  → 201 with the alert; `DELETE /api/v1/account/alerts/:id` (204; another customer's is `404`). The channel is
+  `WHATSAPP` when the account has a mobile number, else `EMAIL`. A price drop is told once the edition costs less than
+  `belowPaisa` (its price, sale included, when asked). Back in stock for an edition in stock is `409 IN_STOCK`; a book
+  or author shoppers can't see is `404`. Asking again changes nothing, or switches a sent one-off alert back on.
 - `POST /api/v1/account/wishlist/merge` `{ slugs }` (at most 50) → `{ added }`: a guest's wishlist, kept in their
   browser (cookie `rp-wishlist`), taken in when they sign in. Books shoppers can't see, or already there, are skipped;
   it stops at the limit.
@@ -121,7 +140,8 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `GET /customers?q=&city=&refused=1&account=yes|no&sort=recent|orders|spent&page=` (`@rp/shared/admin-customers`):
   every phone number that has ordered, 50 a page: the name, city and email from its latest order, whether any order
   was placed signed in (`account`), `orders`, `delivered`, `refused` (returned to origin), `cancelled` (not counting
-  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt`, `lastOrderAt`, and `prepay`: `{ on, staff }`,
+  returned parcels), `spentPaisa` (delivered orders), `firstOrderAt`, `lastOrderAt`, `note` (staff's notes on the
+  number: `{ text, by, at }`, or null), and `prepay`: `{ on, staff }`,
   whether the number must pay first (`prepayRequired`: 2 or more refused parcels, or staff's choice) and staff's choice
   while it holds (`{ choice: on|lifted, by, at }`, or null when the 2-refusal rule decides). `q` finds orders as the
   orders list does and shows their customers whole. `summary` (`{ customers, withAccount, refused, prepayOnly }`) is
@@ -129,9 +149,13 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
 - `PUT /customers/prepay` (`{ phone, prepayOnly }`, any way the mobile is written): staff put a number on prepay, or
   lift it. A lift covers the refusals the number has now: another parcel coming back puts it on prepay again. A choice
   the 2-refusal rule would make anyway drops staff's. Answers `{ phone, prepay }`.
+- `PUT /customers/note` (`{ phone, note }`, up to 1,000 characters, trimmed): staff's notes on a number, shown on the
+  customer and on each of their orders (`staffNote` below). Blank clears them. The same text saved again changes
+  nothing, so they still say who wrote them. Answers `{ phone, note }`.
 - `GET /customers/export` (the same filters): the list as CSV, every page of it (up to 20,000), Pakistan's days, spend
   in rupees, and whether each must pay first; downloaded as `customers-<date>.csv`.
-- `GET /orders/:id`: the order in full: customer, address, lines (with the copies each took from the shelf),
+- `GET /orders/:id`: the order in full: customer, address, `staffNote` (staff's notes on the number, as on the
+  customers list, or null), lines (with the copies each took from the shelf),
   shipments, the timeline (newest first, with who did what), `payBy` (bank transfer: the time to pay by), `actions`
   allowed now, and `history`: the customer's other orders by the same number (`{ orders, delivered, refused,
   cancelled, prepay }`; refused is returned to origin, and not counted as cancelled too; `prepay`: the number must pay
@@ -168,6 +192,24 @@ Schemas and answers: `@rp/shared/admin-orders`. Every step answers with the orde
   `codConfirmedPercent` (of the COD orders of 30 days staff have decided, the share confirmed), `printing` (print jobs
   being printed), `awaitingStock` (orders not yet sent with a book to order in) and `newCustomers` (accounts opened
   today).
+- `GET /reports?period=30d|month|90d` (`reportQuerySchema`; default `30d`): Reports (`AdminReport`).
+  - **Periods:** the last 30 or 90 days to today against as many days just before, or this month against the same
+    days of last month (`current`, `previous`: Pakistan days, both ends included). Orders count by the day they were
+    placed.
+  - **Figures, each `{ now, before }`:**
+    - `sales` and `orders`: orders not cancelled, as the dashboard counts them. A refused parcel's order is
+      cancelled too.
+    - `printSales`: print jobs paid in the days, at staff's price, or the quote if no price was set.
+    - `returned` (`{ now, before }`, percent with one decimal, or null with nothing sent): of the orders sent, the
+      share the courier brought back.
+  - **Breakdowns, for the current period:**
+    - `codFunnel` (`{ placed, confirmed, shipped, delivered, returned }`): COD orders placed.
+    - `payments` (`{ method, orders }[]`): orders not cancelled, by how they pay.
+    - `returnsByCity` (`{ city, sent, returned }[]`): COD parcels sent, for cities with at least 10
+      (`MIN_CITY_SENT`), the highest share first.
+    - `topBooks`: the ten books with the most copies in orders not cancelled (`{ slug, title, coverPath, copies,
+      salesPaisa }`; sales are line totals, before order discounts).
+  - `400` for an unknown period.
 
 ### Discount codes (`/api/v1/admin`)
 
@@ -182,17 +224,56 @@ gives its use back); a customer is a phone number. One code per order.
   a code another has; `400` for a category that doesn't exist.
 - `DELETE /coupons/:id` (204): only a code no order has used (`409 COUPON_USED` otherwise: switch it off instead).
 
+### Reviews (`/api/v1/admin`)
+
+Schemas: `@rp/shared/reviews`. Customers write reviews in their account (above); nothing shows on the store until staff
+publish it.
+
+- `GET /reviews?view=pending|low|published|rejected&page=`: one list, 20 a page, with `counts` of each. `pending`: to
+  check, the longest waiting first; `low`: published, 2 stars or fewer, no reply yet; `published` newest first;
+  `rejected` most recently decided first. Each review: `{ id, rating, title, body, status, reply, date, work, edition,
+  customer: { name, city }, order: { id, number } }` (the name and city on the order).
+- `POST /reviews/:id/publish` and `POST /reviews/:id/reject`: shows it on the store, or keeps (or takes) it off.
+- `PUT /reviews/:id/reply` (`reviewReplySchema`: `{ reply }`, up to 1,000 characters; blank removes it): the shop's
+  reply, shown under the review.
+- `GET /counts`: what waits for staff, for the sidebar: the order queues, `newRequests`, `printToCheck` and
+  `reviewsToCheck`.
+### Alerts (`/api/v1/admin`)
+
+Customers' alerts are sent by hand for now (no message provider yet).
+
+- `GET /alerts`: what to send now, `{ groups, due, waiting }`. A group is something that happened (`kind`, the `book`
+  with its edition and current price, or the `author`) with its `recipients`: `{ alertId, name, phone, email, channel,
+  since, newBooks }`, the ones waiting longest first. Due: an edition the store shows with copies again (back in
+  stock); costing less than when they asked (price drop); visible books by the author added since they asked or were
+  last told (`newBooks`). `waiting`: the open alerts not due yet.
+- `POST /alerts/notified` (`alertsNotifiedSchema`: 1–200 `ids`) → `{ notified }`: they were told, now. Back in stock
+  and price drop are then done; following an author carries on, for the books after that.
+- `GET /counts` also gives `alertsDue`, for the sidebar.
+
 ### Store content (`/api/v1/admin`)
 
 Schemas: `@rp/shared/content`. Nothing here shows in the store until it is set or published.
 
 - `GET /settings`, `PUT /settings`: the store's details (registered name, NTN, support email, address, hours,
-  return days, social links). Blank is null; links must be `https://`.
+  return days, gift wrap's fee in paisa (`giftWrapPaisa`: null not offered, 0 free, up to Rs 10,000), social links).
+  Blank is null; links must be `https://`.
 - `GET /pages`: every help page the store has a place for (`HELP_PAGES`), written or not. `PUT /pages/:slug`
   (`{ title, body, isPublished }`): a page's text (the Markdown subset in `apps/web/lib/markdown.ts`); publishing
   needs a body. An unknown slug is `404`.
 - `GET /book-requests?status=NEW|FOUND|UNAVAILABLE`: the 100 newest requests and `counts` by status.
   `PATCH /book-requests/:id` (`{ status, staffNote }`).
+- Social posts, the home page's "From our shelves to your feed" (`@rp/shared/social`), each answering every post as
+  it now is, in order: `{ posts: [{ id, imagePath, url, label }] }`:
+  - `GET /social`.
+  - `POST /social/images`: a post's picture, the image itself as for covers (JPEG, PNG or WebP, 5 MB, `400
+    NOT_AN_IMAGE`, `503 COVERS_UNAVAILABLE`), kept at `social/<content hash>.<ext>` in the `covers` bucket: `201 {
+    imagePath }`.
+  - `POST /social` (`socialPostInputSchema`: `imagePath`, `url`, `label`): `201`, added at the end. The link must be
+    an `https://` post on Instagram, TikTok, YouTube or Facebook; the label up to 80 characters. Up to 24 posts (`409
+    TOO_MANY_POSTS`).
+  - `PATCH /social/:id` (`url` and/or `label`), `PUT /social/order` (`{ ids }`, every post once; `409 POSTS_CHANGED`
+    otherwise), `DELETE /social/:id` (its picture leaves the bucket unless another post shows it).
 
 ### Print on demand (`/api/v1/admin/print`)
 
@@ -214,12 +295,14 @@ Request schemas: `@rp/shared/catalog-admin`. Money is integer paisa. Nothing is 
 (`isActive: false`); orders keep pointing at editions. Every change clears the category cache, so the store's category
 counts follow at once; other storefront pages follow within a minute (their own cache).
 
-- `GET /works?q=&status=all|active|hidden&stock=any|low|out&page=&pageSize=`: every book, hidden ones included, newest
+- `GET /works?q=&status=all|active|hidden&stock=any|low|out&supplier=<id>|none&page=&pageSize=`: every book, hidden ones included, newest
   first: `{ items, total, page, pageSize, pageCount }`. `q` matches the title or an edition's printed title (English, or
   Urdu folded as the store's search folds it), an author's name or other spelling, or an ISBN in any form, hidden
   editions included. `%` and `_` are matched literally. `stock=low` is an active stocked edition with 1–5 copies, `out` one with none.
-  Each book carries `coverPath` (the default edition's cover, or else the first edition's that has one) and `category`
-  (the primary category's names from the top, `["Fiction", "Classics"]`, or `null`); each edition its `publisher`.
+  `supplier` is a book with an edition from that supplier, or (`none`) with an edition that has no supplier yet; with a
+  stock filter, both must hold. Each book carries `coverPath` (the default edition's cover, or else the first edition's
+  that has one) and `category` (the primary category's names from the top, `["Fiction", "Classics"]`, or `null`); each
+  edition its `publisher` and `supplier`.
 - `GET /works/:id`: one book for the editor: fields, `contributors` (in order, with roles), `categories`
   (`{ primary, others }`) and every edition, hidden ones included.
 - `POST /works` (201) and `PATCH /works/:id`: the book's fields. `contributors` and `categories` replace the whole list
@@ -240,7 +323,9 @@ counts follow at once; other storefront pages follow within a minute (their own 
 - `POST /works/:id/editions` (201) and `PATCH /editions/:id`: an edition. ISBN-10 or -13, hyphens allowed, stored as
   ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
   first edition is its default; making another the default unsets the old one. A book always has a default: unticking
-  it on the default edition is `400` (make another edition the default instead).
+  it on the default edition is `400` (make another edition the default instead). A new edition names its `supplierId`
+  (`400` "Choose a supplier" without one; `400` on the field for one that doesn't exist); a change can set, change or
+  clear it (editions added before suppliers were kept have none). Answers carry `supplier: { id, name } | null`.
 - `PUT /editions/:id/stock` (`editionStockSchema`: `{ stockQty, was }`), from the books list: sets the count only while
   it is still `was`, the count staff saw. If an order took a copy meanwhile it is `409 STOCK_CHANGED`, with the count as
   it is now in `error.stockQty`, and nothing changes.
@@ -259,15 +344,42 @@ counts follow at once; other storefront pages follow within a minute (their own 
   `400`), nor onto a path another category has (`409`); it can take over a path a moved category left behind.
   `DELETE /categories/:id`: only when nothing is under it and no book is listed in it (`409 IN_USE` otherwise, also when
   a colleague's save adds one while it is being deleted).
-- `GET /contributors/list?q=&page=` and `GET /publishers/list?q=&page=`: everyone, alphabetically (or matching `q`,
-  people closest first), 50 a page: `{ items, total, page, pageCount }`. People carry `bio`, `aliases` and
-  `workCount` (books crediting them, on the book or an edition, any role); publishers carry `editionCount`.
+- `GET /contributors/list?q=&missing=photo|bio&page=` and `GET /publishers/list?q=&page=`: everyone, alphabetically
+  (or matching `q`, people closest first; `missing`: only people without a photo, or a bio), 50 a page: `{ items,
+  total, page, pageCount }`. People carry `bio`, `tagline`, `photoPath`, `aliases` and `workCount` (books crediting
+  them, on the book or an edition, any role); publishers carry `editionCount`.
 - `GET` (with `hasStorePage`: a visible book as author), `PATCH` and `DELETE /contributors/:id` (`contributorPatchSchema`: `name`, `nameUr`, `slug?`, `bio`,
-  `aliases`) and `/publishers/:id` (`publisherPatchSchema`: `name`, `nameUr`, `slug?`). Edits send the whole record:
-  `nameUr` and `bio` may be blank (none) but not left out (`400`). A person's new slug keeps the
+  `tagline` (up to 120 characters, the line under their name), `aliases`) and `/publishers/:id` (`publisherPatchSchema`:
+  `name`, `nameUr`, `slug?`). Edits send the whole record: `nameUr`, `bio` and `tagline` may be blank (none) but not
+  left out (`400`). A person's new slug keeps the
   old one (`ContributorSlug`; renames go one at a time): their old page redirects, and no new person is given it. Publishers keep no old slugs
   (they have no page; a changed slug changes the store's `?publisher=` filter). A slug another has is `409`. Delete only
   what nothing uses: a person no book or edition credits, a publisher no edition names (`409 IN_USE` otherwise).
+- Suppliers (staff only: where the shop buys each edition; no public route returns one): `GET /suppliers?q=` (up to 20
+  by name, for the edition editor: `{ items: [{ id, name }] }`), `GET /suppliers/options` (every name, for the books
+  list's filter), `GET /suppliers/list?q=&page=` (alphabetical, or `q` in the name, contact person or city; 50 a page:
+  `{ id, name, contactName, phone, email, city, address, notes, publisher, editionCount }`), `POST /suppliers` (201,
+  `supplierInputSchema`: `name` and optional details; from the edition editor, a name alone), `GET`, `PATCH`
+  (`supplierPatchSchema`: the whole supplier; a blank detail is none, one left out `400`) and `DELETE /suppliers/:id`
+  (only when no edition names them, else `409 IN_USE`). Names are unique whatever their case (`409` on `name`). A phone
+  takes digits, spaces, `+`, `-`, dots and brackets, 7 digits or more. `POST /suppliers/from-publisher` (`{ publisherId
+  }`): the supplier that is that publisher (`publisher` on the supplier), made by the publisher's name when there is none
+  (a supplier of that name not yet tied to a publisher is tied to this one; one tied to another publisher is `409`).
+- `PUT /contributors/:id/photo` and `DELETE /contributors/:id/photo`: a person's photo for their page, by the same rules
+  and in the same bucket as covers (below), at `authors/<id>/<content hash>.<ext>`: `{ photoPath }`.
+- Possible duplicate people (`@rp/shared/duplicates`):
+  - `GET /contributors/duplicates`: `{ pairs: [{ keep, other, why }] }`, up to 20. Each person is
+    `{ id, slug, name, nameUr, workCount }`; the one with more books is `keep` (on a tie, the one added first).
+    `why` is `spacing` (the same name without spaces and punctuation), `urdu` (the same Urdu name), `sound` (the same
+    consonants, so other vowels or doubled letters: Hamid, Hameed) or `spelling` (pg_trgm similarity 0.6 or more).
+    Pairs staff said are different are left out.
+  - `POST /contributors/:id/merge` (`{ into }`): in one transaction, the person's book and edition credits move to
+    `into` (once, where both were credited the same way); their page address and old addresses lead to `into`'s
+    page (`301 MOVED` on the store's API); their name and other spellings join `into`'s other spellings; `into`'s
+    blank Urdu name, biography or photo are filled from theirs. Then they are deleted. Answers `{ kept: { id, slug,
+    name } }`. Merging someone into themselves is `400 SAME_PERSON`.
+  - `POST /contributors/distinct` (`{ a, b }`): the two are different people, not suggested again (`204`; again: no
+    change).
 - `PUT /editions/:id/cover`: the edition's front cover. The body is the image itself, sent as `image/jpeg`,
   `image/png`, `image/webp` or `application/octet-stream` (other types `415`). Its real type is read from its bytes,
   whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,
@@ -275,14 +387,30 @@ counts follow at once; other storefront pages follow within a minute (their own 
   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 - `POST /import`: `{ csv, apply }`. A CSV file of editions (template and columns: `IMPORT_TEMPLATE` in
   `@rp/shared/catalog-import`; up to 2,000 rows and 2 MB), checked (`apply: false`, nothing saved) or saved (`apply:
-  true`, all in one transaction, only when no row has an error). A known ISBN updates that edition's price, sale price
-  and stock (blank cells are left alone; a sale price of 0 ends the sale). Otherwise a row is an edition of the book
-  with the same title and author (in the catalog or earlier in the file; without an ISBN, matched by format, language
-  and publisher), or a new book. New people and publishers are created by name. Answers `{ applied, problems, counts:
+  true`, all in one transaction, only when no row has an error). A known ISBN updates that edition's price, sale price,
+  stock and supplier (blank cells are left alone; a sale price of 0 ends the sale). Otherwise a row is an edition of the
+  book with the same title and author (in the catalog or earlier in the file; without an ISBN, matched by format,
+  language and publisher), or a new book; a new edition needs its Supplier. New people, publishers and suppliers are
+  created by name (suppliers matched whatever their case; a new supplier named as a publisher is tied to it). Answers `{ applied, problems, counts:
   { book, edition, update, unchanged, error }, rows: [{ line, action, title, isbn, messages }] }`.
 - `DELETE /editions/:id/cover`: back to the drawn cover: `{ coverPath: null }`. A replaced or removed image is
   deleted from the bucket, so it stops being served (stored covers are cached for a day); if that fails, the change
   still stands and the API logs it.
+- Look inside (`@rp/shared/look-inside`), each answering the edition's pages as they now are, `{ pages: [{ id, path,
+  caption }] }`, in order:
+  - `POST /editions/:id/pages`: adds a sample page at the end (`201`). The body is the image, as for covers (same types,
+    5 MB, `400 NOT_AN_IMAGE`, `503 COVERS_UNAVAILABLE`), stored at `editions/<id>/pages/<content hash>.<ext>` in the
+    `covers` bucket. Up to 20 pages (`409 TOO_MANY_PAGES`); the same image twice is `409 SAME_PAGE`.
+  - `PATCH /editions/:id/pages/:pageId`: `{ caption }` (`samplePagePatchSchema`: up to 60 characters; blank or null
+    for none).
+  - `PUT /editions/:id/pages/order`: `{ ids }`, every one of the edition's pages once, in the new order
+    (`409 PAGES_CHANGED` when they aren't the edition's pages as they are now).
+  - `DELETE /editions/:id/pages/:pageId`: takes the page off and its image out of the bucket (if that fails, the page is
+    still gone and the API logs it).
+  - `PUT /editions/:id/video`: `{ videoUrl }` (`editionVideoSchema`): a YouTube link (watch, youtu.be, Shorts, embed or
+    live), kept as `https://www.youtube.com/watch?v=<id>` or `/shorts/<id>`; null or blank takes it off. Anything else
+    is `400` with the message on `body.videoUrl`. Answers `{ videoUrl }`.
+  - A page or edition that doesn't exist, or a page of another edition, is `404`.
 
 Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that doesn't exist is `400` naming the field.
 
@@ -292,11 +420,13 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 - `GET /api/v1/store` (60 s): `{ settings, pages }`: the store's details and the published help pages' titles.
 - `GET /api/v1/pages/:slug` (60 s): a published help page, else `404`.
+- `GET /api/v1/social` (60 s): `{ posts }`, the first six social posts in staff's order, for the home page.
 - `POST /api/v1/book-requests` (`bookRequestSchema`; no-store): `201 { ok: true }`. 5 an hour per phone and 20 per
   address, then `429 TOO_MANY_REQUESTS`.
 - `GET /api/v1/print` (60 s): `{ open, rates }`; rates only while open.
 - `POST /api/v1/print/jobs` (`printJobSchema`; no-store): priced on the server; `201 { number, token }`. The same
-  `requestId` again gives the same job. `409 PRINT_CLOSED` while closed; 5 an hour per phone, 20 per address.
+  `requestId` again gives the same job. `409 PRINT_CLOSED` while closed; 5 an hour per phone, 20 per address. Sent
+  by a signed-in customer, the job also shows in their account (`GET /api/v1/account/print-jobs`).
 - `GET /api/v1/print/jobs/:number?token=`: the job as its customer sees it; `404` for a wrong number or secret.
 - `POST /api/v1/print/jobs/:number/files/interior|cover?token=`: the file's own bytes (inside pages: a PDF up to 50
   MB; cover: PDF, JPEG or PNG up to 20 MB), into the private `print-files` bucket. Taken while the job's files can
@@ -306,8 +436,10 @@ Unknown ids are `404 NOT_FOUND`; a referenced person, category or publisher that
 
 Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browser; the API prices it again each time.
 
-- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city?, code? }` (1–30 editions, 1–10 of each) →
-  `{ lines, removed, subtotalPaisa, delivery, code, totalPaisa, problems, cities, freeOverPaisa }`. A discount `code`
+- `POST /api/v1/checkout/quote`: `{ items: [{ editionId, quantity }], city?, code?, giftWrap? }` (1–30 editions, 1–10
+  of each) → `{ lines, removed, subtotalPaisa, delivery, code, giftWrap, totalPaisa, problems, cities, freeOverPaisa }`.
+  `giftWrap` is `{ feePaisa, chosen }` while staff offer gift wrap (Store details), else null; its fee is in the total
+  when asked for (`giftWrap: true`), and no discount code takes anything off it. A discount `code`
   (any case and spacing) comes back as `{ code, kind, offer, discountPaisa, problem }`: what it takes off, or why it
   doesn't apply (`problem`, nothing taken off; a code the shop doesn't have, or has switched off, reads the same, with
   `kind` null and `offer` empty); `totalPaisa` is the subtotal and delivery less it. After 30 codes the shop doesn't
@@ -319,7 +451,9 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   (500 g for an edition with no weight), free from the zone's threshold (on the books' prices, before any discount).
   `problems` lists why the order can't be placed as it is (lines; no delivery to the city; no cash on delivery there);
   a code that doesn't apply isn't one of them.
-- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, an optional discount `code` (saved with
+- `POST /api/v1/orders`: the checkout (`orderRequestSchema`: contact, address, `giftWrap` (saved with the order as
+  `giftWrap` and `giftWrapPaisa`, the fee then; refused with `409 CART_CHANGED` if the shop doesn't offer it now; a
+  changed fee shows as a changed total), an optional discount `code` (saved with
   the order: `couponId`, `discountPaisa`; refused with `409 CART_CHANGED` and the reason if it doesn't apply now, for
   example used up, or already used by this phone number; its last use goes to one of two orders racing for it; counted
   towards the same per-address limit on codes as the quote), `paymentMethod` (`COD`, or `BANK_TRANSFER` while the shop
@@ -438,19 +572,39 @@ name (up to 5,000).
 
 ### `GET /api/v1/contributors/:slug`
 
-An author's page: `{ slug, name, nameUr, bio, photoPath, workCount, editionCount, series }`. `editionCount`: the active
-editions of their visible books. `series` lists every series their books belong to, each with all its visible books in
-reading order (`{ position, slug, title, titleUr, languageCode, price, languages }`: the language and price of the
-edition a card shows, and every language the book's active editions are in, that one first). Their books:
+An author's page: `{ slug, name, nameUr, bio, tagline, photoPath, workCount, languages, editionCount, series }`.
+`tagline`: the line under their name; `photoPath`: in the covers bucket, or `null` (the store shows initials);
+`languages`: the languages their visible books' active editions are in, the one most of their books are in first.
+`editionCount`: the active editions of their visible books. `series` lists every series their books belong to, each
+with all its visible books in reading order (`{ position, slug, title, titleUr, languageCode, price, languages, edition
+}`: the language and price of the edition a card shows, every language the book's active editions are in, that one
+first, and that edition's `{ id, format, coverPath, availability }` for its cover and Buy the set). Their books:
 `GET /api/v1/works?author=<slug>`. Only the AUTHOR role counts: `404` when unknown, or when they have no visible book
 as author (translators, editors and foreword writers don't have author pages). An old slug (staff changed it) is
 `301` with `{ error: { code: 'MOVED', message, slug } }` when the new one has a page (else `404`); the store's author
 page redirects permanently. The store's own cache (60 s) can show a renamed page at its old address for up to a minute.
 
+### `GET /api/v1/contributors/:slug/also-like`
+
+Readers also like, on an author's page: `{ authors: { slug, name, nameUr, photoPath }[] }`, up to 8. These are the
+other authors whose books this author's customers bought in counted sales: confirmed or completed orders that weren't
+refused at the door or refunded, the same sales the bestsellers count. Customers are phone numbers. An author shows
+only once at least two different customers bought from both (`MIN_PAIRING_CUSTOMERS`), so no one's basket can be read
+off the page. Most customers first, then the most recent sale, then by name. Only authors with a page of their own.
+`404` like `GET /api/v1/contributors/:slug` (no redirect from an old slug: the page calls it with the current one).
+
 ### `GET /api/v1/cards?slugs=a,b,c`
 
 Cards (`WorkCard`, as in listings) for up to 50 books, in the order asked: a guest's wishlist page. Books shoppers can't
 see, and anything that isn't a book address, are left out; more than 50 gives none. `{ items }`.
+
+### `GET /api/v1/works/:slug/reviews?sort=newest|highest|lowest&page=`
+
+A book's published reviews, 10 a page: `{ summary: { count, average, stars }, items, sort, page, pageCount }`. `stars`
+counts the reviews giving 5, 4, 3, 2 and 1 stars, in that order; `average` has one decimal place (null without any).
+Each review: `{ id, rating, title, body, name, city, edition: { format, languageCode }, date, reply }`, where `name` is
+the reviewer's first name and `city` the one the book was delivered to; never their full name, number or order. `404`
+for a book shoppers can't see.
 
 ### `GET /api/v1/works/:slug`
 
@@ -462,3 +616,15 @@ publisher, details, price, availability and edition-level contributors (such as 
 or is only in hidden categories. A book's old address (staff changed it) is `301` with `Location:
 /api/v1/works/<new slug>` and `{ error: { code: 'MOVED', message, slug } }`; the store's book page redirects
 permanently (308) to the new address.
+
+### `GET /api/v1/works/:slug/also-bought`
+
+Books bought with this one, from counted sales and only once at least two different customers made the pairing (as
+`GET /api/v1/contributors/:slug/also-like`): `{ alsoBought, together }`, both `WorkCard[]` as in listings.
+- `alsoBought`, Readers also bought on the book page: up to 6, bought by this book's customers in any of their orders.
+- `together`, the Added sheet's Often bought together: up to 3, in the same orders as this book, and only books that
+  can be ordered now (`canBuy`).
+
+Both are ordered by most customers, then the most recent sale, then by title. They leave out books shoppers can't see,
+and the book's own family (its original and translations), which its page lists as editions. Both are empty until
+orders make pairings. `404` for an unknown or hidden book.

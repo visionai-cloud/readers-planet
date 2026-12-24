@@ -1,20 +1,30 @@
 'use client';
 
 import { formatPakistaniMobile, formatPKR } from '@rp/shared';
-import type { AdminCustomer, CustomerPrepay } from '@rp/shared/admin-customers';
+import {
+  MAX_CUSTOMER_NOTE,
+  type AdminCustomer,
+  type CustomerNoteView,
+  type CustomerPrepay,
+} from '@rp/shared/admin-customers';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createContext, use, useEffect, useRef, useState } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/admin/badge';
-import { buttonVariants } from '@/components/ui/button';
+import { SaveStatus, TextArea } from '@/components/forms/fields';
+import { DISCARD_QUESTION, useUnsavedWarning } from '@/components/forms/form-guard';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import {
   customerDay,
+  customerNoteLine,
   customerOrdersHref,
   customerOrdersLine,
+  noteDraft,
   prepayNote,
   prepayView,
   whatsappChatHref,
+  type NoteDraft,
   type PrepayView,
 } from '@/lib/admin-customers';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -28,12 +38,22 @@ const PANEL = 'customer-panel';
 const Selection = createContext<{
   chosen: AdminCustomer | null;
   choose: (phone: string) => void;
-}>({ chosen: null, choose: () => {} });
+  /** The chosen customer's notes have unsaved changes: choosing another customer asks first. */
+  setUnsaved: (unsaved: boolean) => void;
+}>({ chosen: null, choose: () => {}, setUnsaved: () => {} });
 
 export function CustomerSelection({ items, children }: { items: AdminCustomer[]; children: React.ReactNode }) {
   const [phone, setPhone] = useState<string | null>(null);
+  const unsaved = useRef(false);
+  const setUnsaved = useCallback((value: boolean) => {
+    unsaved.current = value;
+  }, []);
+  const choose = (next: string) => {
+    if (next !== phone && unsaved.current && !window.confirm(DISCARD_QUESTION)) return;
+    setPhone(next);
+  };
   const chosen = items.find((c) => c.phone === phone) ?? null;
-  return <Selection value={{ chosen, choose: setPhone }}>{children}</Selection>;
+  return <Selection value={{ chosen, choose, setUnsaved }}>{children}</Selection>;
 }
 
 export function CustomerTable({ items }: { items: AdminCustomer[] }) {
@@ -172,6 +192,7 @@ export function CustomerPanel() {
             )}
           </dl>
           <PrepaySwitch key={c.phone} customer={c} />
+          <CustomerNotes key={`notes-${c.phone}`} customer={c} />
           <div className="flex flex-wrap gap-2">
             <a
               href={whatsappChatHref(c.phone)}
@@ -244,5 +265,75 @@ function PrepaySwitch({ customer: c }: { customer: AdminCustomer }) {
         {error}
       </p>
     </div>
+  );
+}
+
+/**
+ * Staff's notes on the customer (design: customers.html's Notes), kept by number: here, and on each of their orders for
+ * whoever calls them. Saved with the button; leaving them unsaved (another customer, a link, closing the tab) asks first.
+ */
+function CustomerNotes({ customer: c }: { customer: AdminCustomer }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const { setUnsaved } = use(Selection);
+  const fromList = c.note?.text ?? '';
+  const [draft, setDraft] = useState<NoteDraft>({ text: fromList, seen: fromList });
+  const next = noteDraft(draft, fromList);
+  if (next !== draft) setDraft(next);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  // Saved text waits for the list to bring it back; trailing spaces aren't a change (the save trims them).
+  const unsaved = saved === null && !pending && next.text.trim() !== next.seen;
+  useUnsavedWarning(unsaved);
+  useEffect(() => {
+    setUnsaved(unsaved);
+    return () => setUnsaved(false);
+  }, [unsaved, setUnsaved]);
+
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    setSaved(null);
+    const res = await adminApi<{ note: CustomerNoteView | null }>('PUT', 'customers/note', {
+      phone: c.phone,
+      note: next.text,
+    });
+    setPending(false);
+    if (!res.ok) {
+      setError(Object.values(res.errors)[0] ?? res.message);
+      return;
+    }
+    const text = res.data.note?.text ?? '';
+    setDraft((d) => ({ ...d, text }));
+    setSaved(text ? 'Notes saved' : 'Notes cleared');
+    router.refresh();
+  };
+  const id = `customer-notes-${c.phone}`;
+  return (
+    <form onSubmit={save} noValidate className="flex flex-col gap-2">
+      <TextArea
+        id={id}
+        label="Notes"
+        hint={customerNoteLine(c.note)}
+        rows={3}
+        maxLength={MAX_CUSTOMER_NOTE}
+        value={next.text}
+        onChange={(e) => {
+          setDraft({ ...next, text: e.target.value });
+          setSaved(null);
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        {/* A press before the page's script runs would send the form as a plain page load: it waits. While saving it
+            stays enabled (a disabled button loses focus) and further presses are ignored. */}
+        <Button type="submit" size="sm" variant="outline" disabled={!hydrated} aria-busy={pending || undefined}>
+          {pending ? 'Saving…' : 'Save notes'}
+        </Button>
+        <SaveStatus error={error} saved={saved} />
+      </div>
+    </form>
   );
 }
