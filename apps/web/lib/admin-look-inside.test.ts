@@ -1,6 +1,6 @@
 import { PAGE_TOO_LARGE, VIDEO_LINK_PROBLEM } from '@rp/shared/look-inside';
 import { describe, expect, it } from 'vitest';
-import { addedMessage, moved, pageFileProblem, videoLinkProblem } from './admin-look-inside';
+import { addedMessage, pageFileProblem, videoLinkProblem } from './admin-look-inside';
 
 describe('pageFileProblem', () => {
   it('takes JPEG, PNG and WebP (or a file of unknown type: the API reads it) up to 5 MB', () => {
@@ -16,15 +16,6 @@ describe('videoLinkProblem', () => {
     expect(videoLinkProblem('https://youtu.be/dQw4w9WgXcQ')).toBeNull();
     expect(videoLinkProblem('  ')).toBeNull();
     expect(videoLinkProblem('https://vimeo.com/1')).toBe(VIDEO_LINK_PROBLEM);
-  });
-});
-
-describe('moved', () => {
-  it('moves one page a place earlier or later, and nowhere past the ends', () => {
-    expect(moved(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
-    expect(moved(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
-    expect(moved(['a', 'b', 'c'], 0, -1)).toBeNull();
-    expect(moved(['a', 'b', 'c'], 2, 1)).toBeNull();
   });
 });
 

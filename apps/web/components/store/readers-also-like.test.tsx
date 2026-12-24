@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadersAlsoLike } from './readers-also-like';
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('ReadersAlsoLike', () => {
   it('links to each author’s page by name', () => {
@@ -20,6 +22,18 @@ describe('ReadersAlsoLike', () => {
     expect(html).toMatch(
       /<a [^>]*href="\/authors\/nimra-ahmed"[^>]*><span aria-hidden="true"[^>]*>NA<\/span>Nimra Ahmed<\/a>/,
     );
+  });
+
+  it('shows an author’s photo when staff uploaded one', () => {
+    vi.stubEnv('COVERS_BASE_URL', 'https://example.supabase.co/storage/v1/object/public/covers/');
+    const html = renderToStaticMarkup(
+      <ReadersAlsoLike
+        authors={[{ slug: 'bano-qudsia', name: 'Bano Qudsia', nameUr: null, photoPath: 'contributors/bq/photo.jpg' }]}
+      />,
+    );
+    expect(html).toMatch(/<img[^>]*alt=""/);
+    expect(html).toContain('contributors%2Fbq%2Fphoto.jpg');
+    expect(html).toMatch(/Bano Qudsia<\/a>/);
   });
 
   it('shows nothing until readers pair authors', () => {
