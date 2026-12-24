@@ -70,7 +70,11 @@ async function slugOwner(db: PrismaClient, slug: string) {
 const editionInclude = {
   publisher: { select: { id: true, name: true } },
   supplier: { select: { id: true, name: true } },
-} as const;
+  samplePages: {
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    select: { id: true, path: true, caption: true },
+  },
+} satisfies Prisma.EditionInclude;
 type EditionRow = Prisma.EditionGetPayload<{ include: typeof editionInclude }>;
 
 function toAdminEdition(e: EditionRow): AdminEdition {
@@ -90,6 +94,8 @@ function toAdminEdition(e: EditionRow): AdminEdition {
     heightMm: e.heightMm,
     weightGrams: e.weightGrams,
     coverPath: e.coverPath,
+    videoUrl: e.videoUrl,
+    samplePages: e.samplePages,
     pricePaisa: e.pricePaisa,
     salePricePaisa: e.salePricePaisa,
     stockQty: e.stockQty,

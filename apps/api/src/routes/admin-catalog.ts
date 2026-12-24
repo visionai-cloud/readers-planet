@@ -93,6 +93,7 @@ import {
   type CoverStore,
 } from '../catalog/covers';
 import { ApiProblem } from '../errors';
+import { samplePageRoutes } from './admin-sample-pages';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -108,6 +109,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
 ) => {
   const changed = () => app.categoryCache.invalidate();
   app.register(coverRoutes, { db, covers });
+  app.register(samplePageRoutes, { db, covers });
 
   // A CSV file of editions: checked (`apply: false`), or saved when it has no errors. See catalog/import.ts.
   app.post(

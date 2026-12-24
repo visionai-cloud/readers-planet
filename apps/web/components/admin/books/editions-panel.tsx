@@ -17,6 +17,7 @@ import { adminSend } from '@/lib/admin-client';
 import { editionLabel, formatLabel } from '@/lib/edition';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '@/components/forms/fields';
 import { CoverField } from './cover-field';
+import { LookInsideField } from './look-inside-field';
 import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
 import { DISCARD_QUESTION, useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
@@ -216,7 +217,7 @@ function EditionFormView({
         {edition ? (
           <CoverField work={work} edition={edition} />
         ) : (
-          <p className="text-sm text-ink-3">Add the edition first, then upload its cover.</p>
+          <p className="text-sm text-ink-3">Add the edition first, then upload its cover and sample pages.</p>
         )}
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField label="Title as printed" required maxLength={300} {...field('titleAsPrinted')} />
@@ -341,6 +342,7 @@ function EditionFormView({
             />
           )}
         </div>
+        {edition && <LookInsideField edition={edition} />}
       </div>
 
       <div className="flex flex-wrap items-center gap-4 border-t border-line p-4">

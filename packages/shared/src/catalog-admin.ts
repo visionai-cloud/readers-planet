@@ -4,6 +4,14 @@ import { z } from 'zod';
 import { BOOK_FORMATS, CONTRIBUTOR_ROLES, SLUG_PATTERN, SUPPLIES } from './catalog';
 import type { GoodreadsRating } from './content';
 import { normalizeIsbn } from './isbn';
+import {
+  MAX_CAPTION_LENGTH,
+  MAX_SAMPLE_PAGES,
+  type SamplePage,
+  VIDEO_LINK_PROBLEM,
+  videoLink,
+  youtubeVideo,
+} from './look-inside';
 
 /** BCP 47 language tag as stored on works and editions (`en`, `ur`, `pa-Arab`), in the column's 8 characters. */
 export const LANGUAGE_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -364,6 +372,47 @@ export const adminWorksQuerySchema = z.object({
 /** GET …/contributors?q= and …/publishers?q=: lookups for the editor. */
 export const lookupQuerySchema = z.object({ q: z.string().trim().min(1).max(100) });
 
+/** PUT …/editions/:id/video: Look inside's flip-through video, a YouTube link (look-inside.ts), or null (or blank). */
+export const editionVideoSchema = z
+  .object({
+    videoUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .transform((link, ctx) => {
+        if (!link) return null;
+        const video = youtubeVideo(link);
+        if (video) return videoLink(video);
+        ctx.addIssue({ code: 'custom', message: VIDEO_LINK_PROBLEM });
+        return z.NEVER;
+      }),
+  })
+  .strict();
+
+/** PATCH …/editions/:id/pages/:pageId: a sample page's caption, or none. */
+export const samplePagePatchSchema = z
+  .object({
+    caption: z
+      .string()
+      .trim()
+      .max(MAX_CAPTION_LENGTH)
+      .nullable()
+      .transform((v) => v || null),
+  })
+  .strict();
+
+/** PUT …/editions/:id/pages/order: every one of the edition's sample pages, once, in the new order. */
+export const samplePagesOrderSchema = z
+  .object({
+    ids: z
+      .array(uuid)
+      .min(1)
+      .max(MAX_SAMPLE_PAGES)
+      .refine((ids) => new Set(ids).size === ids.length, 'Each page goes in once.'),
+  })
+  .strict();
+
 export type WorkInput = z.infer<typeof workInputSchema>;
 export type WorkPatch = z.infer<typeof workPatchSchema>;
 export type EditionInput = z.infer<typeof editionInputSchema>;
@@ -391,6 +440,9 @@ export interface AdminEdition {
   heightMm: number | null;
   weightGrams: number | null;
   coverPath: string | null;
+  /** Look inside: the flip-through video (a YouTube link), and the sample pages in order. */
+  videoUrl: string | null;
+  samplePages: SamplePage[];
   pricePaisa: number;
   salePricePaisa: number | null;
   stockQty: number;

@@ -45,6 +45,8 @@ const edition = (over: Partial<AdminEdition> = {}): AdminEdition => ({
   heightMm: null,
   weightGrams: 380,
   coverPath: null,
+  videoUrl: null,
+  samplePages: [],
   pricePaisa: 146_000,
   salePricePaisa: 109_550,
   stockQty: 2,

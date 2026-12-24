@@ -11,6 +11,7 @@ import { BookCover } from '@/components/store/book-cover';
 import { AlertButton } from '@/components/store/alerts/alert-button';
 import { BackBar } from '@/components/store/book/back-bar';
 import { BuyBox } from '@/components/store/book/buy-box';
+import { LookInside, LookInsideCoverLink, LookInsideLinks } from '@/components/store/book/look-inside';
 import { DeliveryBox } from '@/components/store/book/delivery-box';
 import { ReadMore } from '@/components/store/book/read-more';
 import { LinkPending } from '@/components/store/link-pending';
@@ -44,6 +45,7 @@ import { coverUrl } from '@/lib/covers';
 import { freeDelivery } from '@/lib/delivery';
 import { editionLabel, languageName } from '@/lib/edition';
 import type { SearchParams } from '@/lib/listing';
+import { lookInsideOf } from '@/lib/look-inside';
 import { authorHref, bookHref, booksHref, categoryHref, helpHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
@@ -143,6 +145,7 @@ export default async function BookPage(props: Props) {
       ? { days: returnsDays, href: helpHref('returns') }
       : null;
   const rows = editionRows(work, edition);
+  const look = lookInsideOf(edition, process.env.COVERS_BASE_URL);
   const choices = editionChoices(work, edition);
   const rating = work.rating && ratingLabel(work.rating);
   const isbn = edition.isbn13 ?? work.editions.find((e) => e.isbn13)?.isbn13 ?? null;
@@ -186,7 +189,7 @@ export default async function BookPage(props: Props) {
         <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-4 gap-y-4 pt-3 lg:grid-cols-[minmax(440px,1fr)_minmax(440px,1fr)] lg:gap-x-14 lg:pt-0">
           {/* Cover: beside the title on phones; on its own shelf on desktop. */}
           <div className="lg:row-span-2 lg:flex lg:flex-col lg:items-center lg:rounded-xl lg:bg-soft lg:pt-9 lg:pb-7">
-            <div className="w-full lg:w-[300px] lg:max-w-[70%] lg:shadow-[0_26px_40px_-18px_color-mix(in_srgb,var(--color-ink)_55%,transparent)]">
+            <div className="relative w-full lg:w-[300px] lg:max-w-[70%] lg:shadow-[0_26px_40px_-18px_color-mix(in_srgb,var(--color-ink)_55%,transparent)]">
               <BookCover
                 slug={work.slug}
                 title={work.title}
@@ -197,11 +200,13 @@ export default async function BookPage(props: Props) {
                 // The page's largest image: load it at once, ahead of the rest.
                 eager
               />
+              {look && <LookInsideCoverLink look={look} />}
             </div>
             <div
               aria-hidden
               className="hidden h-3.5 w-[82%] bg-shelf shadow-[0_10px_14px_-10px_color-mix(in_srgb,var(--color-ink)_45%,transparent)] lg:block"
             />
+            {look && <LookInsideLinks look={look} />}
           </div>
 
           <div className="flex min-w-0 flex-col gap-1.5 lg:gap-1.5">
@@ -410,6 +415,8 @@ export default async function BookPage(props: Props) {
             </aside>
           )}
         </div>
+
+        {look && <LookInside title={work.title} look={look} />}
 
         <section
           id="ratings"

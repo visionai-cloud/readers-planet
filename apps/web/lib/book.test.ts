@@ -28,6 +28,8 @@ const edition = (over: Partial<Edition> = {}): Edition => ({
   heightMm: 216,
   weightGrams: 380,
   coverPath: null,
+  videoUrl: null,
+  samplePages: [],
   isDefault: true,
   price: { pricePaisa: 109_500, wasPaisa: 146_000, percentOff: 25 },
   availability: { state: 'in_stock', canBuy: true },

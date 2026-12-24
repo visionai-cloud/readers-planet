@@ -205,6 +205,49 @@ test('staff change a price and the stock, and hide an edition', async ({ page })
   expect(stored.some((path) => /^covers\/editions\/[0-9a-f-]{36}\/[0-9a-f]{16}\.jpg$/.test(path))).toBe(true);
   await panel.getByRole('button', { name: 'Remove cover' }).click();
   await expect(panel.getByRole('status')).toHaveText('Cover removed.');
+
+  // Look inside: two pages go in at once, one gets a caption and moves, one goes; a YouTube link is kept in one form.
+  const look = panel.getByRole('group', { name: 'Look inside' });
+  const page1 = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2_000, 1)]);
+  const page2 = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(2_000, 2)]);
+  await look.getByLabel('Add pages').setInputFiles([
+    { name: 'contents.jpg', mimeType: 'image/jpeg', buffer: page1 },
+    { name: 'chapter-1.png', mimeType: 'image/png', buffer: page2 },
+  ]);
+  await expect(look.getByRole('status')).toHaveText('2 pages added.');
+  await expect(look.getByText('(2 of 20)')).toBeVisible();
+  await look.getByLabel('Page 1 caption').fill('Contents');
+  // Enter saves the caption, not the edition's form around it.
+  await look.getByLabel('Page 1 caption').press('Enter');
+  await expect(look.getByRole('status')).toHaveText('Caption saved.');
+  await expect(panel).toBeVisible();
+  await look.getByRole('button', { name: /^Later\s*: move page 1 down$/ }).click();
+  await expect(look.getByRole('status')).toHaveText('Page moved later.');
+  await expect(look.getByLabel('Page 2 caption')).toHaveValue('Contents');
+  await look.getByLabel('Flip-through video').fill('https://vimeo.com/123456');
+  await look.getByRole('button', { name: 'Save video' }).click();
+  await expect(look.getByRole('alert')).toHaveText(
+    'Paste a YouTube link, like youtube.com/watch?v=… or youtube.com/shorts/…',
+  );
+  await look.getByLabel('Flip-through video').fill('https://youtu.be/dQw4w9WgXcQ?si=e2e');
+  await look.getByRole('button', { name: 'Save video' }).click();
+  await expect(look.getByRole('status')).toHaveText('Video saved.');
+  await expect(look.getByLabel('Flip-through video')).toHaveValue('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  // The store has them, in their order (its pages follow within the store's minute), each file in storage.
+  const onStore = await (await page.request.get(`/api/v1/works/e2e-book-${run}`)).json();
+  expect(onStore.editions[0]).toMatchObject({
+    videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    samplePages: [{ caption: null }, { caption: 'Contents' }],
+  });
+  const files = (await (await page.request.get('http://localhost:54999/stored')).json()) as string[];
+  for (const { path } of onStore.editions[0].samplePages as { path: string }[]) {
+    expect(path).toMatch(/^editions\/[0-9a-f-]{36}\/pages\/[0-9a-f]{16}\.(jpg|png)$/);
+    expect(files).toContain(`covers/${path}`);
+  }
+  await look.getByRole('button', { name: /^Remove\s+page 1$/ }).click();
+  await expect(look.getByRole('status')).toHaveText('Page removed.');
+  await expect(look.getByText('(1 of 20)')).toBeVisible();
+  await expect(look.getByLabel('Page 1 caption')).toHaveValue('Contents');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
@@ -334,4 +377,46 @@ test('staff tick books in the list to hide or show them, or move them to a categ
   await bar.getByRole('button', { name: 'Move to category' }).click();
   await expect(page.getByText('1 book moved to Fiction › Classics.')).toBeVisible();
   await expect(book).toContainText('Fiction › Classics');
+});
+
+test('a shopper looks inside a book: its video loads from YouTube only when they press Play', async ({ page }) => {
+  // A book of its own, never shown before, so the store's minute of cache can't hide the video (a Short).
+  const slug = `e2e-book-look-${run}`;
+  sql(`INSERT INTO "Work" (id, slug, title, "originalLanguage", "updatedAt")
+         VALUES (gen_random_uuid(), '${slug}', 'E2E book look inside ${run}', 'en', now());
+       INSERT INTO "WorkCategory" ("workId", "categoryId", "isPrimary")
+         SELECT w.id, c.id, true FROM "Work" w, "Category" c WHERE w.slug = '${slug}' AND c.path = 'non-fiction/history';
+       INSERT INTO "Edition" (id, "workId", "titleAsPrinted", "languageCode", format, "pricePaisa", "stockQty",
+                              "isDefault", "videoUrl", "updatedAt")
+         SELECT gen_random_uuid(), w.id, w.title, 'en', 'PAPERBACK', 100000, 5, true,
+                'https://www.youtube.com/shorts/dQw4w9WgXcQ', now()
+         FROM "Work" w WHERE w.slug = '${slug}';`);
+  // A stand-in for YouTube's player, so the test needs no network; and a record of when it is asked for.
+  const youtube: string[] = [];
+  await page.route('https://www.youtube-nocookie.com/**', (route) => {
+    youtube.push(route.request().url());
+    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Player</title>' });
+  });
+
+  await page.goto(`/books/${slug}`);
+  const section = page.getByRole('region', { name: 'Look inside' });
+  await expect(section).toBeVisible();
+  // The way in under the cover leads to it.
+  await page.getByRole('link', { name: /^Video\s*: the flip-through video$/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/books/${slug}#look-inside$`));
+  expect(youtube).toEqual([]);
+
+  await section.getByRole('button', { name: /^Flip-through video\s*: play it$/ }).click();
+  const player = page.getByRole('dialog', { name: 'Flip-through video' });
+  const frame = player.locator('iframe');
+  await expect(frame).toHaveAttribute(
+    'src',
+    'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1',
+  );
+  await expect(frame).toHaveAttribute('title', `Flip-through video of E2E book look inside ${run}`);
+  await expect.poll(() => youtube.length).toBe(1);
+  // Closed, the player goes (and the video stops).
+  await page.keyboard.press('Escape');
+  await expect(player).toBeHidden();
+  await expect(page.locator('iframe')).toHaveCount(0);
 });

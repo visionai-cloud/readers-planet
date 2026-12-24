@@ -16,7 +16,7 @@ Owner's decisions (2026-12-17):
 - **Customer accounts:** deferred on 2026-12-17, then built on 2026-12-18 with email and password: Sign in and
   Wishlist in the header, hearts on books, and the account's Orders, Wishlist, Addresses and Profile. Guests can keep
   a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
-- **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
+- **Quick view** (QuickView.html): built, from a card's cover on desktop, with Look inside (N pages) when the edition has them. Still out: the
   design's phone code sign-in (needs an SMS or WhatsApp provider), Print jobs and Notifications in the account, and
   Return or replace on orders. Write a review and alerts are built (2026-12-24, below).
 - **Print on demand:** build now.
@@ -126,7 +126,12 @@ enter it, and never makes it up.
   - the button shows "✓ Added"
   - the cart count bumps
   - a bottom sheet with the line, progress to free delivery, and Checkout
-- [ ] Cover gallery and Look inside: need sample-page images. Later.
+- [x] Look inside (built 2026-12-24): staff add sample pages per edition (images, up to 20, with captions, in an
+  order they set) and a flip-through video (a YouTube link) in the edition editor. The book page shows Look inside
+  and Video under the cover (a Look inside label over the cover on phones), and a Look inside section: the video tile
+  and the pages, which open one at a time in a viewer (swipe, arrows, arrow keys). YouTube loads only when Play is
+  pressed, from youtube-nocookie.com. The design's back-cover thumbnail and the video's length are not built (no back
+  covers are stored; the length would need YouTube's API).
 
 ## Cart
 
@@ -195,7 +200,7 @@ enter it, and never makes it up.
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
-- [ ] Desktop, not built: phone-code sign-in, Look inside, reviews, Readers also
+- [ ] Desktop, not built: phone-code sign-in, reviews, Readers also
   bought, alerts, the checkout's own header and footer, the social feed (client content).
 - [x] Compare the admin screens with the admin (2026-12-22). Done in this pass:
   - Dashboard: the design's eight figures (COD confirmed, print jobs printing, waiting for stock, new customers added).
