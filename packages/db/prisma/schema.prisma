@@ -75,6 +75,7 @@ model Work {
   series       SeriesWork[]
   wishedBy     WishlistItem[]
   oldSlugs     WorkSlug[]
+  reviews      Review[]
 
   @@index([originalWorkId])
   // Trigram indexes for search (migration 20261215120000_search_trigram); declared so Prisma keeps them. The
@@ -131,6 +132,7 @@ model Edition {
 
   contributors EditionContributor[]
   orderItems   OrderItem[]
+  reviews      Review[]
 
   @@index([workId])
   @@index([publisherId])
@@ -326,6 +328,7 @@ model User {
   addresses   Address[]
   orders      Order[]
   wishlist    WishlistItem[]
+  reviews     Review[]
   sessions    Session[]
   accounts    Account[]
   twoFactors  TwoFactor[]
@@ -541,6 +544,7 @@ model Order {
   events    OrderEvent[]
   payments  Payment[]
   shipments Shipment[]
+  reviews   Review[]
 
   @@index([status, placedAt])
   @@index([userId])
@@ -844,4 +848,45 @@ model PrintJob {
   @@index([status, createdAt])
   @@index([phone, createdAt])
   @@index([clientIp, createdAt])
+}
+
+/// Whether a review shows on the store: staff check each one first (new or edited), then publish it or reject it.
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+/// A customer's review of a book they bought and received: one per customer per book (all editions). Shown on the store
+/// only once staff publish it, with their first name, the order's city and the edition they bought.
+model Review {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  workId      String       @db.Uuid
+  work        Work         @relation(fields: [workId], references: [id], onDelete: Restrict)
+  userId      String       @db.Uuid
+  /// A customer whose account goes takes their reviews with them.
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The delivered order that makes them a verified buyer, and the edition from it.
+  orderId     String       @db.Uuid
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  editionId   String       @db.Uuid
+  edition     Edition      @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  /// 1 to 5 stars (CHECK constraint).
+  rating      Int
+  title       String?
+  body        String?
+  status      ReviewStatus @default(PENDING)
+  /// The shop's answer, shown under the review ("Reply from Readers Planet").
+  reply       String?
+  repliedAt   DateTime?    @db.Timestamptz(3)
+  /// When staff last published or rejected it.
+  moderatedAt DateTime?    @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, workId])
+  @@index([workId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@index([editionId])
 }

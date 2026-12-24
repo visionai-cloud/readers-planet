@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { sql } from './db';
 import { watchForErrors } from './errors';
 import { expect, test } from './fixtures';
+import { enrolledStaff } from './staff';
 
 // Customer accounts, end to end: sign-up, the wishlist, checkout signed in (the order in the account, the address
 // saved and used again), and a password reset by email. Runs with the tests that change stock, and puts back what
@@ -17,6 +18,7 @@ test.afterAll(() =>
          FROM (SELECT i."editionId", sum(i."stockTaken") AS n FROM "OrderItem" i JOIN "Order" o ON o.id = i."orderId"
                WHERE o.status <> 'CANCELLED' AND o."customerName" LIKE 'E2E account%' GROUP BY i."editionId") AS taken
          WHERE taken."editionId" = e.id;
+       DELETE FROM "Review" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "customerName" LIKE 'E2E account%');
        DELETE FROM "Order" WHERE "customerName" LIKE 'E2E account%';
        DELETE FROM "User" WHERE email LIKE 'e2e-account-%';`),
 );
@@ -255,4 +257,66 @@ test('a forgotten password is reset from the emailed link, and the old one stops
   await page.getByLabel('Password').fill('a brand new password');
   await page.getByRole('form', { name: 'Sign in' }).getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL('/account');
+});
+
+test("a customer reviews a book that reached them; staff publish it and reply; the book's reviews show it", async ({
+  page,
+  browser,
+}) => {
+  // Bought signed in, and delivered.
+  await page.goto('/books/atomic-habits');
+  await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+  await page.goto('/checkout');
+  await page.getByRole('link', { name: 'Sign in', exact: true }).last().click();
+  await createAccount(page, 'review', 'E2E account reviewer');
+  await expect(page).toHaveURL('/checkout');
+  await page.getByLabel('Mobile number').fill(`03${String(run + 7).slice(-9)}`);
+  await page.getByLabel('City').selectOption('Lahore');
+  await page.getByLabel('Area').fill('Gulberg');
+  await page.getByLabel('House, street and block').fill('House 9');
+  await page.getByRole('button', { name: /^Place order · Rs/ }).click();
+  await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
+  const number = /\/orders\/(\d+)/.exec(page.url())![1];
+  sql(`UPDATE "Order" SET status = 'COMPLETED', "fulfilmentStatus" = 'DELIVERED' WHERE number = ${number}`);
+
+  // From the order in the account: stars are needed; then sent, it waits to be checked.
+  await page.goto('/account');
+  await page
+    .getByRole('article', { name: `Order RP-${number}` })
+    .getByRole('link', { name: 'Write a review of Atomic Habits' })
+    .click();
+  await expect(page).toHaveURL('/books/atomic-habits/review');
+  await page.getByLabel('Title (optional)').fill('Practical');
+  await page.getByRole('button', { name: 'Send review' }).click();
+  await expect(page.getByText('Choose from 1 to 5 stars')).toBeVisible();
+  // The stars are the radios' labels: tapping one chooses it.
+  await page.locator('label', { has: page.getByRole('radio', { name: '5 stars' }) }).click();
+  await expect(page.getByRole('radio', { name: '5 stars' })).toBeChecked();
+  await page.getByLabel('Your review (optional)').fill(`Short chapters, clear examples (${run}).`);
+  await page.getByRole('button', { name: 'Send review' }).click();
+  await expect(page.getByText('Thanks. Your review shows on the book’s page once we’ve checked it.')).toBeVisible();
+
+  // Staff publish it and reply.
+  const staff = await browser.newPage();
+  await enrolledStaff(staff);
+  await staff.goto('/admin/reviews');
+  const card = staff.getByRole('article').filter({ hasText: `Short chapters, clear examples (${run}).` });
+  await expect(card).toContainText('E2E account reviewer, Lahore');
+  // Exactly: "Don’t publish" has the word too.
+  await card.getByRole('button', { name: 'Publish', exact: true }).click();
+  // Checked, it leaves the list of reviews to check.
+  await expect(card).toBeHidden();
+  await staff.goto('/admin/reviews?view=published');
+  const published = staff.getByRole('article').filter({ hasText: `Short chapters, clear examples (${run}).` });
+  await published.getByLabel(/^Reply/).fill('Thank you for reading with us.');
+  await published.getByRole('button', { name: 'Save reply' }).click();
+  await expect(published.getByRole('status')).toHaveText('Reply saved.');
+  await staff.close();
+
+  // On the store: a sort no test has opened yet, so the store's one-minute cache can't hide it.
+  await page.goto('/books/atomic-habits/reviews?sort=lowest');
+  const review = page.getByRole('article').filter({ hasText: `Short chapters, clear examples (${run}).` });
+  await expect(review).toContainText('E2E, Lahore · Verified buyer · Paperback, English');
+  await expect(review).toContainText('Reply from Readers Planet');
+  await expect(review).toContainText('Thank you for reading with us.');
 });

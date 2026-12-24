@@ -121,6 +121,8 @@ covered by `packages/db/test/`.
     edition names one. A supplier can be a publisher (`publisherId`, one each). Names are unique whatever their case.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
+- **Reviews:** `Review` (customer × work, unique): stars, title and words, from a delivered order (`orderId`,
+  `editionId`); `PENDING` until staff publish or reject it, and again after any change; the shop's `reply`.
 - **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164), `PrepayRule` (staff's prepay choice for one
   phone number, over the 2-refusal rule below), `Address` (at most one default each) and `WishlistItem` (customer × work). An order placed
   while signed in has the customer's `userId` and shows in their account; guests still track by number and phone.

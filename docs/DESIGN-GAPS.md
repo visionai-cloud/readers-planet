@@ -18,11 +18,17 @@ Owner's decisions (2026-12-17):
   a wishlist too (in their browser, up to 50 books), taken into the account when they sign in.
 - **Quick view** (QuickView.html): built, from a card's cover on desktop. Look inside waits for sample-page images. Still out: the
   design's phone code sign-in (needs an SMS or WhatsApp provider), back-in-stock alerts, Print jobs and Notifications
-  in the account, and Write a review / Return or replace on orders.
+  in the account, and Return or replace on orders. Write a review is built (2026-12-24, below).
 - **Print on demand:** build now.
 - **Ratings:** from Goodreads, typed by staff (rating and count) in the book editor, plus a "Read reviews on Goodreads"
-  link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms. The
-  design's own reviews ("What readers say", verified buyers, write a review) are not built.
+  link from the ISBN. Goodreads has had no API since 2020, and copying ratings automatically breaks its terms.
+- **Reviews (asked for 2026-12-23, built 2026-12-24):** the design's own reviews, beside the Goodreads rating: only
+  customers whose order with the book was delivered can write one (one per book, all editions), from Write a review on
+  the order in their account or on the book page. Staff check each before it shows (and again after any change), can
+  reply under it, and see the low ratings without a reply (admin reviews.html). The book page shows the average, the
+  stars' bars and the newest three; Read all goes to every review, sorted newest, highest or lowest first. A review
+  shows the first name, the city it was delivered to, Verified buyer and the edition. Search engines get the stars
+  only from these reviews, never Goodreads'. Not built: Most helpful (needs readers' votes).
 - **Help pages:** written and published by staff in the admin. A page and its links appear only once published.
 - **Still out:** JazzCash and Easypaisa (waiting for merchant accounts), and automatic WhatsApp messages.
 
@@ -60,7 +66,7 @@ enter it, and never makes it up.
 - [x] Print on demand teaser: "Print your own book, from one copy" and "Work out a price".
 - [x] Promises: Cash on delivery; Across Pakistan with the real free-delivery amount; Returns (once the returns page is
       published); WhatsApp help with its number and hours.
-- [ ] ~~"What readers say"~~: replaced by Goodreads ratings (decision above).
+- [ ] "What readers say" on the home page: once there are published reviews to show (none are invented). Later.
 
 ## Search
 

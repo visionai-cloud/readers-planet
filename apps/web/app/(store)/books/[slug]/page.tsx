@@ -17,7 +17,17 @@ import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { Shelf } from '@/components/store/shelf';
 import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
-import { getContributor, getDeliveryZones, getStoreContent, getWork, getWorks, optional, orNotFound } from '@/lib/api';
+import {
+  getContributor,
+  getDeliveryZones,
+  getStoreContent,
+  getWork,
+  getWorkReviews,
+  getWorks,
+  optional,
+  orNotFound,
+} from '@/lib/api';
+import { ReviewsSection } from '@/components/store/reviews/reviews-section';
 import {
   bookJsonLd,
   credits,
@@ -91,7 +101,7 @@ export default async function BookPage(props: Props) {
   const { authors, others } = credits(work, edition);
   const author = authors[0];
   const primary = work.breadcrumb.at(-1);
-  const [zones, content, profile, byAuthor, inCategory] = await Promise.all([
+  const [zones, content, profile, byAuthor, inCategory, reviews] = await Promise.all([
     optional(getDeliveryZones(), 'delivery charges'),
     getStoreContent(),
     author ? optional(getContributor(author.slug), 'the author') : null,
@@ -104,6 +114,7 @@ export default async function BookPage(props: Props) {
           `more in ${primary.name}`,
         )
       : null,
+    optional(getWorkReviews(work.slug), 'the reviews'),
   ]);
   const stock = stockStatus(edition.availability);
   const origin = siteUrl();
@@ -156,7 +167,9 @@ export default async function BookPage(props: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: jsonLd(bookJsonLd(origin, work, edition, coverUrl(edition.coverPath, process.env.COVERS_BASE_URL))),
+          __html: jsonLd(
+            bookJsonLd(origin, work, edition, coverUrl(edition.coverPath, process.env.COVERS_BASE_URL), reviews),
+          ),
         }}
       />
       <WhatsAppTopic topic={topic} />
@@ -432,6 +445,8 @@ export default async function BookPage(props: Props) {
             <span className="sr-only">(opens Goodreads)</span>
           </a>
         </section>
+
+        {reviews && <ReviewsSection slug={work.slug} reviews={reviews} />}
       </div>
 
       {moreInCategory.length > 0 && primary && (
