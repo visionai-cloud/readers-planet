@@ -19,7 +19,9 @@ import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { Shelf } from '@/components/store/shelf';
 import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
+import { togetherPicks } from '@/lib/also-bought';
 import {
+  getAlsoBought,
   getContributor,
   getDeliveryZones,
   getStoreContent,
@@ -104,7 +106,7 @@ export default async function BookPage(props: Props) {
   const { authors, others } = credits(work, edition);
   const author = authors[0];
   const primary = work.breadcrumb.at(-1);
-  const [zones, content, profile, byAuthor, inCategory, reviews] = await Promise.all([
+  const [zones, content, profile, byAuthor, inCategory, reviews, bought] = await Promise.all([
     optional(getDeliveryZones(), 'delivery charges'),
     getStoreContent(),
     author ? optional(getContributor(author.slug), 'the author') : null,
@@ -118,6 +120,7 @@ export default async function BookPage(props: Props) {
         )
       : null,
     optional(getWorkReviews(work.slug), 'the reviews'),
+    optional(getAlsoBought(work.slug), 'books bought with this one'),
   ]);
   const stock = stockStatus(edition.availability);
   const origin = siteUrl();
@@ -158,9 +161,11 @@ export default async function BookPage(props: Props) {
       ? [['Category', work.breadcrumb.map((c) => c.name).join(' › ')] as [string, string]]
       : []),
   ];
+  const alsoBought = bought?.alsoBought ?? [];
   const moreByAuthor = byAuthor?.items.filter((b) => b.slug !== work.slug) ?? [];
-  const moreInCategory =
-    inCategory?.items.filter((b) => b.slug !== work.slug && !moreByAuthor.some((m) => m.slug === b.slug)) ?? [];
+  // Each book once on the page: the category's shelf leaves out what the others show.
+  const shown = new Set([...alsoBought, ...moreByAuthor].map((b) => b.slug));
+  const moreInCategory = inCategory?.items.filter((b) => b.slug !== work.slug && !shown.has(b.slug)) ?? [];
 
   return (
     <>
@@ -312,6 +317,7 @@ export default async function BookPage(props: Props) {
                 author: author?.name,
                 coverPath: edition.coverPath,
               }}
+              together={togetherPicks(bought?.together ?? [])}
             />
             <div className="flex flex-wrap items-center gap-x-6">
               <WishlistButton slug={work.slug} title={work.title} variant="full" className="-ml-2" />
@@ -456,6 +462,8 @@ export default async function BookPage(props: Props) {
         {reviews && <ReviewsSection slug={work.slug} reviews={reviews} />}
       </div>
 
+      {/* Readers' own pairings (two customers or more): nothing until orders make some. */}
+      <Shelf id="shelf-also-bought" title="Readers also bought" books={alsoBought} />
       {moreInCategory.length > 0 && primary && (
         <Shelf
           id="shelf-category"

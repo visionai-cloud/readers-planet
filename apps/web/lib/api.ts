@@ -1,5 +1,13 @@
 import type { ReviewSort, WorkReviews } from '@rp/shared/reviews';
-import type { CategoryNode, ContributorProfile, WorkCard, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
+import type {
+  AlsoBought,
+  AlsoLike,
+  CategoryNode,
+  ContributorProfile,
+  WorkCard,
+  WorkDetail,
+  WorkListResponse,
+} from '@rp/shared/catalog';
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import type { PaymentMethods } from '@rp/shared/payments';
 import type { CustomerPrintJob, PrintOffer } from '@rp/shared/print';
@@ -197,6 +205,12 @@ export const getAuthors = () =>
 export const getContributor = cache((slug: string) =>
   apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),
 );
+
+/** What a book's customers bought too (its page's shelf and the Added sheet's picks). */
+export const getAlsoBought = (slug: string) => apiGet<AlsoBought>(`v1/works/${encodeURIComponent(slug)}/also-bought`);
+
+/** The authors an author's customers bought too (their page's Readers also like). */
+export const getAlsoLike = (slug: string) => apiGet<AlsoLike>(`v1/contributors/${encodeURIComponent(slug)}/also-like`);
 
 /**
  * A customer's order, with the secret from their link: never cached (it changes as staff confirm it, and is private).

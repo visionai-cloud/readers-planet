@@ -107,6 +107,8 @@ enter it, and never makes it up.
   - "All books by …" with the language and In stock buttons and Sort, and the books across the page: no filter column
     (a filter from an older link is listed, to take off)
 - [ ] Author page: "Follow: tell me about new books" (comes with alerts) and Readers also read (needs order data). Later.
+- [x] Author page: Readers also like (2026-12-24): authors their customers bought too, from counted sales, shown once
+  two different customers made the pairing. Empty until orders come.
 
 ## Book page
 
@@ -120,12 +122,15 @@ enter it, and never makes it up.
 - [x] About this book: clamped to four lines with Read more; the details box inside it.
 - [x] Goodreads stars and a "Read reviews on Goodreads" link.
 - [x] More by the author (shelf).
-- [ ] Readers also bought: needs order data.
+- [x] Readers also bought (2026-12-24): from counted sales, a book once two different customers bought both; empty
+  until orders come.
 - [x] A sticky buy bar once Add to cart scrolls away.
 - [x] Added to cart:
   - the button shows "✓ Added"
   - the cart count bumps
   - a bottom sheet with the line, progress to free delivery, and Checkout
+  - Often bought together (2026-12-24): up to three books from the same orders that can be ordered now, each added
+    with "+ Rs N" (the free-delivery line is priced again)
 - [x] Look inside (built 2026-12-24): staff add sample pages per edition (images, up to 20, with captions, in an
   order they set) and a flip-through video (a YouTube link) in the edition editor. The book page shows Look inside
   and Video under the cover (a Look inside label over the cover on phones), and a Look inside section: the video tile
@@ -203,7 +208,7 @@ enter it, and never makes it up.
   Books and Delivering to in columns; Print on demand's dark hero, How it works as four cards, Example prices worked
   out from the current rates (the design's file specs and turnaround are the printer's facts, left out); Delivery's
   days per zone and a rate table (cities, not the staff-only zone names).
-- [ ] Desktop, not built: phone-code sign-in, Readers also bought.
+- [ ] Desktop, not built: phone-code sign-in.
 - [x] Home: "From our shelves to your feed" (built 2026-12-24). Staff add posts in Admin → Social posts (a picture
   uploaded to the store, the post's link on Instagram, TikTok, YouTube or Facebook, and a few words). The home page
   shows the first six as pictures that open the posts, with buttons to the shop's pages from Store details, and leaves

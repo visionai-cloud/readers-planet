@@ -558,6 +558,15 @@ as author (translators, editors and foreword writers don't have author pages). A
 `301` with `{ error: { code: 'MOVED', message, slug } }` when the new one has a page (else `404`); the store's author
 page redirects permanently. The store's own cache (60 s) can show a renamed page at its old address for up to a minute.
 
+### `GET /api/v1/contributors/:slug/also-like`
+
+Readers also like, on an author's page: `{ authors: { slug, name, nameUr, photoPath }[] }`, up to 8. These are the
+other authors whose books this author's customers bought in counted sales: confirmed or completed orders that weren't
+refused at the door or refunded, the same sales the bestsellers count. Customers are phone numbers. An author shows
+only once at least two different customers bought from both (`MIN_PAIRING_CUSTOMERS`), so no one's basket can be read
+off the page. Most customers first, then the most recent sale, then by name. Only authors with a page of their own.
+`404` like `GET /api/v1/contributors/:slug` (no redirect from an old slug: the page calls it with the current one).
+
 ### `GET /api/v1/cards?slugs=a,b,c`
 
 Cards (`WorkCard`, as in listings) for up to 50 books, in the order asked: a guest's wishlist page. Books shoppers can't
@@ -581,3 +590,15 @@ publisher, details, price, availability and edition-level contributors (such as 
 or is only in hidden categories. A book's old address (staff changed it) is `301` with `Location:
 /api/v1/works/<new slug>` and `{ error: { code: 'MOVED', message, slug } }`; the store's book page redirects
 permanently (308) to the new address.
+
+### `GET /api/v1/works/:slug/also-bought`
+
+Books bought with this one, from counted sales and only once at least two different customers made the pairing (as
+`GET /api/v1/contributors/:slug/also-like`): `{ alsoBought, together }`, both `WorkCard[]` as in listings.
+- `alsoBought`, Readers also bought on the book page: up to 6, bought by this book's customers in any of their orders.
+- `together`, the Added sheet's Often bought together: up to 3, in the same orders as this book, and only books that
+  can be ordered now (`canBuy`).
+
+Both are ordered by most customers, then the most recent sale, then by title. They leave out books shoppers can't see,
+and the book's own family (its original and translations), which its page lists as editions. Both are empty until
+orders make pairings. `404` for an unknown or hidden book.

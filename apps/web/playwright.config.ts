@@ -19,13 +19,13 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['Pixel 7'] },
       testIgnore:
-        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts/,
+        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts|also-bought/,
     },
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'] },
       testIgnore:
-        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts/,
+        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts|also-bought/,
     },
     // Adds books and takes stock: runs after the rest, whose book counts and stock it would otherwise change.
     // If any of those fail, this is skipped and the run is already red. Alone: `--project catalog-editing --no-deps`.
@@ -33,7 +33,7 @@ export default defineConfig({
       name: 'catalog-editing',
       use: { ...devices['Desktop Chrome'] },
       testMatch:
-        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts/,
+        /admin-books|admin-catalog|admin-orders|bank-transfer|checkout|print|content|account|show-more|discounts|also-bought/,
       dependencies: ['mobile', 'desktop'],
       fullyParallel: false,
     },

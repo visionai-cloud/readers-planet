@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from '@rp/db';
 import { availabilityOf, effectivePrice, goodreadsOf, type WorkCard, type WorkList } from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
+import { COUNTED_SALE } from './sales';
 import { editionMatch, searchHits, searchScore } from './search';
 import { visibleWork } from './visibility';
 
@@ -52,17 +53,11 @@ const ORDER: Record<Exclude<ListQuery['sort'], 'relevance'>, Prisma.Sql> = {
   title: sql`lower(w.title) ASC`,
 };
 
-/**
- * Copies sold in the last 90 days, for the works being listed only. Only confirmed or completed orders that weren't
- * refused at the door or refunded count: unconfirmed or refused COD orders cost nothing to place, so counting them
- * would let anyone push a title up the bestsellers.
- */
+/** Copies sold in the last 90 days (counted sales only: sales.ts), for the works being listed only. */
 const SOLD = sql`LEFT JOIN (
   SELECT ed."workId", SUM(oi.quantity) AS sold
   FROM "OrderItem" oi JOIN "Edition" ed ON ed.id = oi."editionId" JOIN "Order" o ON o.id = oi."orderId"
-  WHERE ed."workId" IN (SELECT "workId" FROM m)
-    AND o."placedAt" > now() - interval '90 days' AND o.status IN ('CONFIRMED', 'COMPLETED')
-    AND o."fulfilmentStatus" <> 'RETURNED_TO_ORIGIN' AND o."paymentStatus" <> 'REFUNDED'
+  WHERE ed."workId" IN (SELECT "workId" FROM m) AND o."placedAt" > now() - interval '90 days' AND ${COUNTED_SALE}
   GROUP BY ed."workId") s ON s."workId" = m."workId"`;
 
 type FacetRow = { facet: string; value: string | null; label: string | null; count: number };

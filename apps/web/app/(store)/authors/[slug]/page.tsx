@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlertButton } from '@/components/store/alerts/alert-button';
 import { AuthorAvatar } from '@/components/store/author-avatar';
+import { ReadersAlsoLike } from '@/components/store/readers-also-like';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ReadMore } from '@/components/store/book/read-more';
 import { BookCover } from '@/components/store/book-cover';
@@ -18,7 +19,7 @@ import { ListingPendingProvider } from '@/components/store/listing/listing-pendi
 import { SortForm } from '@/components/store/listing/sort-form';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
 import { buttonVariants } from '@/components/ui/button';
-import { getContributor, getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
+import { getAlsoLike, getContributor, getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
 import { authorLine } from '@/lib/author';
 import { formatLabel, languageName } from '@/lib/edition';
 import {
@@ -82,6 +83,7 @@ const EMPTY = {
 export default async function AuthorPage(props: Props) {
   const { slug, listing, author, data, facets } = await load(props);
   const basePath = authorHref(slug);
+  const alsoLike = await optional(getAlsoLike(slug), `authors ${author.name}’s readers like`);
   const trail = [
     { name: 'Home', path: '/' },
     { name: 'Authors', path: AUTHORS_HREF },
@@ -215,6 +217,7 @@ export default async function AuthorPage(props: Props) {
           </section>
         </div>
       </ListingPendingProvider>
+      <ReadersAlsoLike authors={alsoLike?.authors ?? []} />
     </>
   );
 }

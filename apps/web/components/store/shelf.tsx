@@ -12,12 +12,12 @@ interface ShelfProps {
   titleUr?: string;
   /** A line beside the title on desktop ("What readers ordered most…"). */
   note?: string;
-  /** The full listing ("View all"). */
-  href: string;
+  /** The full listing ("View all"), when there is one. */
+  href?: string;
   books: WorkCard[];
 }
 
-/** A homepage shelf: a swipeable row on phones, a row of six on desktop. Renders nothing when it has no books. */
+/** A shelf of books (homepage, book page): a swipeable row on phones, a row of six on desktop. Nothing when empty. */
 export function Shelf({ id, title, titleUr, note, href, books }: ShelfProps) {
   if (books.length === 0) return null;
   return (
@@ -34,13 +34,15 @@ export function Shelf({ id, title, titleUr, note, href, books }: ShelfProps) {
           )}
           {note && <span className="hidden text-[15px] text-ink-3 lg:inline">{note}</span>}
         </div>
-        <Link
-          href={href}
-          className="relative inline-flex min-h-11 shrink-0 items-center font-bold underline underline-offset-2 hover:decoration-2 lg:text-[15px] lg:font-semibold"
-        >
-          View all<span className="sr-only"> {title}</span>
-          <LinkPending />
-        </Link>
+        {href && (
+          <Link
+            href={href}
+            className="relative inline-flex min-h-11 shrink-0 items-center font-bold underline underline-offset-2 hover:decoration-2 lg:text-[15px] lg:font-semibold"
+          >
+            View all<span className="sr-only"> {title}</span>
+            <LinkPending />
+          </Link>
+        )}
       </div>
       {/* `relative` keeps the cards' screen-reader text (positioned) inside the scroll box: outside it, that text
           widened the page on phones. */}
