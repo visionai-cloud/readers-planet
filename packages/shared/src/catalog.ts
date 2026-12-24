@@ -2,6 +2,7 @@
 // The request schema lives in catalog-query.ts (server side).
 // Types only from content.ts (which imports zod): erased in the build, so the browser bundle stays zod-free.
 import type { GoodreadsRating } from './content';
+import type { SamplePage } from './look-inside';
 
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
 export const BOOK_FORMATS = ['PAPERBACK', 'HARDCOVER', 'BOARD_BOOK', 'SPIRAL', 'BOX_SET', 'OTHER'] as const;
@@ -191,6 +192,9 @@ export interface WorkDetail {
     heightMm: number | null;
     weightGrams: number | null;
     coverPath: string | null;
+    /** Look inside: a YouTube link (look-inside.ts), and the sample pages in order. */
+    videoUrl: string | null;
+    samplePages: SamplePage[];
     isDefault: boolean;
     price: Price;
     availability: Availability;
@@ -220,8 +224,13 @@ export interface ContributorProfile {
   name: string;
   nameUr: string | null;
   bio: string | null;
+  /** A few words under their name, like "Novelist and screenwriter"; null for none. */
+  tagline: string | null;
+  /** In the public covers bucket; null for none (the page shows their initials). */
   photoPath: string | null;
   workCount: number;
+  /** The languages their books are on sale in, the one most of their books are in first. */
+  languages: string[];
   /** Active editions of those books, as their book pages list them (out of stock and out of print included). */
   editionCount: number;
   series: {
@@ -237,6 +246,8 @@ export interface ContributorProfile {
       price: Price;
       /** Every language the book's editions are in, the shown one first. */
       languages: string[];
+      /** The edition its card shows: for the cover beside it, and Buy the set. */
+      edition: { id: string; format: BookFormat; coverPath: string | null; availability: Availability };
     }[];
   }[];
 }

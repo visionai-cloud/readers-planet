@@ -16,7 +16,14 @@ import { isSavedAddress } from '@/lib/account';
 import { cartSavings } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
-import { checkoutTotal, codDetail, fetchPaymentMethods, orderBlocked, submitOrder } from '@/lib/checkout-client';
+import {
+  checkoutTotal,
+  codDetail,
+  fetchPaymentMethods,
+  giftWrapFee,
+  orderBlocked,
+  submitOrder,
+} from '@/lib/checkout-client';
 import { codeForOrder } from '@/lib/discount-code';
 import { useDiscountCode } from '@/lib/use-discount-code';
 import { deliveryDays } from '@/lib/delivery';
@@ -75,7 +82,10 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     return () => clearTimeout(t);
   }, [city, form.cityChoice]);
   const { code, setCode } = useDiscountCode();
-  const { quote, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined, code);
+  const [giftWrap, setGiftWrap] = useState(false);
+  const { quote, latest, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined, code, giftWrap);
+  // Gift wrap, while the shop offers it: from the last quote, so the box stays put while a new total loads.
+  const wrapOffer = (quote ?? latest)?.giftWrap ?? null;
   // How to pay: bank transfer while the shop has an account; cash on delivery unless the city's zone doesn't allow it.
   const [bankAvailable, setBankAvailable] = useState(false);
   const loadPaymentMethods = useCallback(
@@ -197,6 +207,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
       expectedTotalPaisa: quote?.delivery ? quote.totalPaisa : undefined,
       // Only a code that applies: the total shown includes it.
       code: codeForOrder(quote),
+      // Only while offered: a box ticked before the shop stopped offering it is dropped with the box.
+      giftWrap: giftWrap && wrapOffer !== null,
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
@@ -280,6 +292,12 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
                   <span className="shrink-0 tabular-nums">{formatPKR(l.unitPricePaisa * l.quantity)}</span>
                 </li>
               ))}
+              {quote.giftWrap?.chosen && (
+                <li className="flex justify-between gap-3">
+                  <span>Gift wrap</span>
+                  <span className="shrink-0 tabular-nums">{giftWrapFee(quote.giftWrap.feePaisa)}</span>
+                </li>
+              )}
               {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (
                 <li className="flex justify-between gap-3">
                   <span>Discount ({quote.code.code})</span>
@@ -445,6 +463,14 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               Message us on WhatsApp and we’ll help.
             </p>
           )}
+          {wrapOffer && (
+            <CheckboxField
+              id="giftWrap"
+              label={`Gift wrap this order (${wrapOffer.feePaisa ? formatPKR(wrapOffer.feePaisa) : 'free'})`}
+              checked={giftWrap}
+              onChange={(e) => setGiftWrap(e.target.checked)}
+            />
+          )}
           <TextArea
             {...field('note')}
             label={OPTIONAL('Note for us')}
@@ -609,6 +635,12 @@ function Summary({
               {quote.delivery.feePaisa > 0 && quote.delivery.freeOverPaisa != null
                 ? ` Free delivery on orders over ${formatPKR(quote.delivery.freeOverPaisa)}.`
                 : ''}
+            </p>
+          )}
+          {quote.giftWrap?.chosen && (
+            <p className="flex justify-between gap-4">
+              <span>Gift wrap</span>
+              <span className="tabular-nums">{giftWrapFee(quote.giftWrap.feePaisa)}</span>
             </p>
           )}
           {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (

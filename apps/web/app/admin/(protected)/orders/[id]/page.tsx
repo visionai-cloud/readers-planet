@@ -9,6 +9,7 @@ import { NoteForm, OrderActions } from '@/components/admin/orders/order-actions'
 import { OrderStatusLabel } from '@/components/admin/orders/order-status';
 import { FormSection } from '@/components/forms/fields';
 import { buttonVariants } from '@/components/ui/button';
+import { customersHref, noteChanged } from '@/lib/admin-customers';
 import { eventLabel, historyBadges, orderTime, shelfLabel } from '@/lib/admin-orders';
 import { adminGetById } from '@/lib/admin-session';
 
@@ -94,6 +95,19 @@ export default async function OrderPage({ params }: Props) {
                 ))}
               </ul>
             </div>
+            {/* Before the call buttons: whoever calls reads them first. */}
+            {order.staffNote && (
+              <div className="flex flex-col gap-1">
+                <h3 className="text-sm font-bold">Staff notes on this customer</h3>
+                <p className="rounded-lg bg-soft px-3 py-2 break-words whitespace-pre-line">{order.staffNote.text}</p>
+                <p className="text-[13px] text-ink-3">
+                  {noteChanged(order.staffNote)}{' '}
+                  <Link href={customersHref({ q: phone })} className="font-semibold text-ink-2 underline">
+                    Change them on Customers
+                  </Link>
+                </p>
+              </div>
+            )}
             <div className="flex flex-wrap gap-3">
               <a href={`tel:${order.phone}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                 Call {phone}
@@ -123,6 +137,12 @@ export default async function OrderPage({ params }: Props) {
           </FormSection>
 
           <FormSection title="Books">
+            {order.giftWrap && (
+              <p className="rounded-[10px] bg-marigold-soft px-3.5 py-2.5 text-sm font-semibold">
+                Gift wrap this order: the customer asked for it
+                {order.giftWrapPaisa ? ` (${formatPKR(order.giftWrapPaisa)})` : ' (free)'}.
+              </p>
+            )}
             <div className="-mx-5 overflow-x-auto sm:-mx-6">
               <table className="w-full min-w-[480px] text-left text-sm">
                 <thead className="border-b border-line text-ink-3">
@@ -160,6 +180,12 @@ export default async function OrderPage({ params }: Props) {
                 <dt>Delivery</dt>
                 <dd className="tabular-nums">{order.shippingPaisa ? formatPKR(order.shippingPaisa) : 'Free'}</dd>
               </div>
+              {order.giftWrap && (
+                <div className="flex justify-between gap-4">
+                  <dt>Gift wrap</dt>
+                  <dd className="tabular-nums">{order.giftWrapPaisa ? formatPKR(order.giftWrapPaisa) : 'Free'}</dd>
+                </div>
+              )}
               {order.discountPaisa > 0 && (
                 <div className="flex justify-between gap-4">
                   <dt>Discount{order.discountCode && ` (${order.discountCode})`}</dt>

@@ -41,6 +41,7 @@ describe('storeSettingsSchema', () => {
         address: null,
         supportHours: 'Mon–Sat, 10 am – 7 pm',
         returnDays: 7,
+        giftWrapPaisa: 15_000,
         instagram: 'https://instagram.com/readersplanet',
         facebook: '',
         tiktok: null,
@@ -53,6 +54,7 @@ describe('storeSettingsSchema', () => {
       address: null,
       supportHours: 'Mon–Sat, 10 am – 7 pm',
       returnDays: 7,
+      giftWrapPaisa: 15_000,
       instagram: 'https://instagram.com/readersplanet',
       facebook: null,
       tiktok: null,
@@ -62,12 +64,22 @@ describe('storeSettingsSchema', () => {
       supportEmail: 'not an email',
       instagram: 'instagram.com/x',
       returnDays: 0,
+      giftWrapPaisa: -100,
     });
     expect(bad.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
       ['supportEmail', 'Enter an email address, like help@example.pk'],
       ['returnDays', 'Enter 1 to 90 days, or leave it blank'],
+      ['giftWrapPaisa', 'Enter a fee of Rs 0 to Rs 10,000, or leave it blank'],
       ['instagram', 'Enter the full link, starting https://'],
     ]);
+  });
+
+  it('offers gift wrap at a fee (free at 0), or not at all when blank', () => {
+    expect(storeSettingsSchema.parse({}).giftWrapPaisa).toBeNull();
+    expect(storeSettingsSchema.parse({ giftWrapPaisa: null }).giftWrapPaisa).toBeNull();
+    expect(storeSettingsSchema.parse({ giftWrapPaisa: 0 }).giftWrapPaisa).toBe(0);
+    expect(storeSettingsSchema.safeParse({ giftWrapPaisa: 1_000_001 }).success).toBe(false);
+    expect(storeSettingsSchema.safeParse({ giftWrapPaisa: 150.5 }).success).toBe(false);
   });
 });
 

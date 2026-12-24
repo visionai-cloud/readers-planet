@@ -3,6 +3,7 @@ import type { WorkCard } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
 import {
   buyAgain,
+  reviewableBooks,
   inStockEditions,
   isSavedAddress,
   itemsTitle,
@@ -89,12 +90,41 @@ describe('itemsTitle', () => {
   });
 });
 
+describe('reviewableBooks (Write a review on an order)', () => {
+  const order = (state: Partial<Parameters<typeof reviewableBooks>[0]>) => ({
+    status: 'COMPLETED' as const,
+    fulfilmentStatus: 'DELIVERED' as const,
+    paymentMethod: 'COD' as const,
+    paymentStatus: 'PAID' as const,
+    items: [
+      { title: 'Atomic Habits', quantity: 1, editionId: 'e1', coverPath: null, workSlug: 'atomic-habits' },
+      { title: 'Atomic Habits (hardcover)', quantity: 1, editionId: 'e2', coverPath: null, workSlug: 'atomic-habits' },
+      { title: 'Gone', quantity: 1, editionId: null, coverPath: null, workSlug: null },
+      { title: 'Raja Gidh', quantity: 2, editionId: 'e3', coverPath: null, workSlug: 'raja-gidh' },
+    ],
+    ...state,
+  });
+
+  it('is each book of a delivered order once (one review covers every edition), skipping ones gone from the shop', () => {
+    expect(reviewableBooks(order({}))).toEqual([
+      { slug: 'atomic-habits', title: 'Atomic Habits' },
+      { slug: 'raja-gidh', title: 'Raja Gidh' },
+    ]);
+  });
+
+  it('is nothing until the order reaches them, or when it was cancelled or came back', () => {
+    expect(reviewableBooks(order({ status: 'CONFIRMED', fulfilmentStatus: 'SHIPPED' }))).toEqual([]);
+    expect(reviewableBooks(order({ status: 'CANCELLED', fulfilmentStatus: 'UNFULFILLED' }))).toEqual([]);
+    expect(reviewableBooks(order({ status: 'CANCELLED', fulfilmentStatus: 'RETURNED_TO_ORIGIN' }))).toEqual([]);
+  });
+});
+
 describe('buyAgain', () => {
   it('adds each book’s copies to the cart, skipping ones no longer sold', () => {
     const items = [
-      { title: 'A', quantity: 2, editionId: 'e1', coverPath: null },
-      { title: 'Gone', quantity: 1, editionId: null, coverPath: null },
-      { title: 'B', quantity: 1, editionId: 'e2', coverPath: null },
+      { title: 'A', quantity: 2, editionId: 'e1', coverPath: null, workSlug: 'a' },
+      { title: 'Gone', quantity: 1, editionId: null, coverPath: null, workSlug: null },
+      { title: 'B', quantity: 1, editionId: 'e2', coverPath: null, workSlug: 'b' },
     ];
     expect(buyAgain([{ editionId: 'e2', quantity: 1 }], items)).toEqual({
       cart: [

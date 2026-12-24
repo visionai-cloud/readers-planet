@@ -1,19 +1,25 @@
 import type { Wishlist } from '@rp/shared/account';
+import type { AccountAlert } from '@rp/shared/alerts';
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AlertList } from '@/components/store/account/alert-list';
 import { WishlistActions, WishlistHeading } from '@/components/store/account/wishlist-parts';
 import { WishlistGrid } from '@/components/store/account/wishlist-grid';
 import { accountGet } from '@/lib/account-server';
-import { WISHLIST_HREF } from '@/lib/routes';
+import { PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
 import { siteUrl } from '@/lib/site';
 
-export const metadata: Metadata = { title: 'Wishlist', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Wishlist and alerts', robots: { index: false, follow: false } };
 
 /**
  * The books the customer keeps for later (design: Wishlist.dc.html), newest first, as cards with their price and
- * stock. Back-in-stock alerts wait for automatic messages.
+ * stock; then their alerts (back in stock, a lower price, new books by an author), each with Stop.
  */
 export default async function WishlistPage() {
-  const { items } = await accountGet<Wishlist>('/wishlist', WISHLIST_HREF);
+  const [{ items }, { alerts }] = await Promise.all([
+    accountGet<Wishlist>('/wishlist', WISHLIST_HREF),
+    accountGet<{ alerts: AccountAlert[] }>('/alerts', WISHLIST_HREF),
+  ]);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -21,6 +27,18 @@ export default async function WishlistPage() {
         <WishlistActions cards={items} origin={siteUrl()} />
       </div>
       <WishlistGrid items={items} />
+      <section aria-labelledby="alerts" className="mt-10 flex flex-col gap-3">
+        <h2 id="alerts" className="font-serif text-2xl font-bold">
+          Alerts
+        </h2>
+        <p className="text-sm text-ink-3">
+          We tell you by WhatsApp when your account has a mobile number, otherwise by email.{' '}
+          <Link href={PROFILE_HREF} className="font-semibold underline underline-offset-2 hover:decoration-2">
+            Add or change your number
+          </Link>
+        </p>
+        <AlertList alerts={alerts} />
+      </section>
     </>
   );
 }

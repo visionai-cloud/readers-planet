@@ -2,3 +2,6 @@
 
 /** Pages that have their own back bar on phones instead of the full header (each renders a BackBar). */
 export const hasBackBar = (path: string) => /^\/(books\/[^/]+|authors\/[^/]+|cart|checkout|track|print)$/.test(path);
+
+/** Pages with their own quiet header and footer instead of the store's (design: Checkout.dc.html): the checkout. */
+export const hasOwnChrome = (path: string) => path === '/checkout';

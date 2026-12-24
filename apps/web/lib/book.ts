@@ -1,3 +1,4 @@
+import type { WorkReviews } from '@rp/shared/reviews';
 import { formatPKR, paisaToRupees } from '@rp/shared';
 import type { Availability, AvailabilityState, ContributorRole, Price, WorkDetail } from '@rp/shared/catalog';
 import { formatLabel, languageName } from './edition';
@@ -73,7 +74,13 @@ const SCHEMA_FORMAT: Partial<Record<Edition['format'], string>> = {
  * schema.org data for a book page: a Book that is also a Product, with the shown edition's offer (price in PKR,
  * stock), so search engines can show price and availability. Absent catalog fields are left out, never invented.
  */
-export function bookJsonLd(origin: string, work: WorkDetail, e: Edition, coverUrl: string | null) {
+export function bookJsonLd(
+  origin: string,
+  work: WorkDetail,
+  e: Edition,
+  coverUrl: string | null,
+  reviews?: WorkReviews | null,
+) {
   const url = new URL(bookHref(work.slug), origin).toString();
   const { authors } = credits(work, e);
   const format = SCHEMA_FORMAT[e.format];
@@ -103,6 +110,26 @@ export function bookJsonLd(origin: string, work: WorkDetail, e: Edition, coverUr
       availability: SCHEMA_AVAILABILITY[e.availability.state],
       itemCondition: 'https://schema.org/NewCondition',
     },
+    // Only the shop's own published reviews (customers who bought the book), never Goodreads' ratings.
+    ...(reviews && reviews.summary.count > 0 && reviews.summary.average != null
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: reviews.summary.average,
+            reviewCount: reviews.summary.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.items.slice(0, 3).map((r) => ({
+            '@type': 'Review',
+            ...(r.title ? { name: r.title } : {}),
+            ...(r.body ? { reviewBody: r.body } : {}),
+            reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+            author: { '@type': 'Person', name: r.name },
+            datePublished: r.date,
+          })),
+        }
+      : {}),
   };
 }
 

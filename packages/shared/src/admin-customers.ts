@@ -40,6 +40,8 @@ export interface AdminCustomer {
   /** The totals of their delivered orders. */
   spentPaisa: number;
   prepay: CustomerPrepay;
+  /** Staff's notes on the number, if any. */
+  note: CustomerNoteView | null;
   firstOrderAt: string;
   lastOrderAt: string;
 }
@@ -69,19 +71,44 @@ export interface CustomerPrepay {
   staff: { choice: 'on' | 'lifted'; by: string | null; at: string } | null;
 }
 
+/** A customer's number in any form, kept as E.164 (the key staff see customers by). */
+const phoneField = z.string().transform((v, ctx) => {
+  const phone = normalizePakistaniMobile(v);
+  if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter a mobile number, like 0300 1234567' });
+  return phone ?? '';
+});
+
 /**
  * PUT /api/v1/admin/customers/prepay: staff put a number on prepay, or lift it. `refused`: the refused parcels the
  * panel showed; the choice is refused if another came back since (a lift covers the refusals staff saw).
  */
 export const prepaySchema = z
   .object({
-    phone: z.string().transform((v, ctx) => {
-      const phone = normalizePakistaniMobile(v);
-      if (!phone) ctx.addIssue({ code: 'custom', message: 'Enter a mobile number, like 0300 1234567' });
-      return phone ?? '';
-    }),
+    phone: phoneField,
     prepayOnly: z.boolean(),
     refused: z.number().int().min(0).max(1_000_000),
   })
   .strict();
 export type PrepayInput = z.infer<typeof prepaySchema>;
+
+export const MAX_CUSTOMER_NOTE = 1000;
+
+/** Staff's notes on a customer's number (design: customers.html's Notes): the text, who last changed it, and when. */
+export interface CustomerNoteView {
+  text: string;
+  by: string | null;
+  at: string;
+}
+
+/** PUT /api/v1/admin/customers/note: staff's notes on a number; blank clears them. */
+export const customerNoteSchema = z
+  .object({
+    phone: phoneField,
+    note: z
+      .string()
+      .trim()
+      .max(MAX_CUSTOMER_NOTE, 'Keep notes under 1,000 characters')
+      .transform((v) => v || null),
+  })
+  .strict();
+export type CustomerNoteInput = z.infer<typeof customerNoteSchema>;

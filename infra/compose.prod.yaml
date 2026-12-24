@@ -1,0 +1,82 @@
+# The store on the VPS (docs/OPERATIONS.md, Deploying). The deploy workflow copies this file, Caddyfile.prod and
+# deploy.sh to /opt/readers-planet and runs deploy.sh with the release's image tag. Settings come from
+# /opt/readers-planet/.env, written by hand on the server and never committed.
+#
+# Caddy runs on the host's network, so the firewall (server-setup.sh: ports 80 and 443 from Cloudflare only) applies
+# to it: ports Docker publishes skip the firewall. The web and the API are published on 127.0.0.1 only, for Caddy.
+name: readers-planet
+
+services:
+  # Applies pending migrations, then exits: `docker compose run --rm migrate` (deploy.sh), never with `up`.
+  migrate:
+    image: ghcr.io/visionai-cloud/readers-planet-migrate:${IMAGE_TAG:?set by deploy.sh}
+    profiles: [migrate]
+    environment:
+      DIRECT_URL: ${DIRECT_URL:?}
+    restart: 'no'
+
+  api:
+    image: ghcr.io/visionai-cloud/readers-planet-api:${IMAGE_TAG:?set by deploy.sh}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      SITE_URL: ${SITE_URL:?}
+      # Caddy's requests reach the API through the port on 127.0.0.1 (arriving from Docker's network); the web's come
+      # from its container. Trusted for the visitor's address (X-Forwarded-For, set by Caddy) and nothing else.
+      TRUST_PROXY: loopback, uniquelocal
+      APP_VERSION: ${IMAGE_TAG}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+    ports:
+      - '127.0.0.1:4000:4000'
+    restart: unless-stopped
+
+  # Background jobs: cancels bank-transfer orders not paid in time.
+  worker:
+    image: ghcr.io/visionai-cloud/readers-planet-worker:${IMAGE_TAG:?set by deploy.sh}
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+    # A running job gets 30 s to finish on SIGTERM (worker.ts).
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/visionai-cloud/readers-planet-web:${IMAGE_TAG:?set by deploy.sh}
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      SITE_URL: ${SITE_URL:?}
+      WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    network_mode: host
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?}
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      # Written by server-setup.sh: Cloudflare's addresses, the only ones whose visitor address Caddy believes.
+      - ./cloudflare-ips.caddy:/etc/caddy/cloudflare-ips.caddy:ro
+      # The Cloudflare origin certificate (SSL/TLS mode Full (strict)): origin.pem and origin.key.
+      - ./certs:/etc/caddy/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

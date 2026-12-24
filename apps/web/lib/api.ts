@@ -1,3 +1,4 @@
+import type { ReviewSort, WorkReviews } from '@rp/shared/reviews';
 import type {
   AlsoBought,
   AlsoLike,
@@ -10,6 +11,7 @@ import type {
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import type { PaymentMethods } from '@rp/shared/payments';
 import type { CustomerPrintJob, PrintOffer } from '@rp/shared/print';
+import type { SocialPost } from '@rp/shared/social';
 import { storeSettingsSchema, type HelpPage, type StoreContent } from '@rp/shared/content';
 import { notFound, permanentRedirect, unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
@@ -157,6 +159,10 @@ export const getStoreContent = cache(
   async () => (await optional(apiGet<StoreContent>('v1/store'), 'store details')) ?? NO_STORE_CONTENT,
 );
 
+/** The home page's social posts (the first six); none when the API fails, and the section is left out. */
+export const getSocialPosts = async () =>
+  (await optional(apiGet<{ posts: SocialPost[] }>('v1/social'), 'social posts'))?.posts ?? [];
+
 /** How the shop takes payment besides cash on delivery (its bank accounts); none when the API fails. */
 export const getPaymentMethods = cache(
   async () => (await optional(apiGet<PaymentMethods>('v1/payment-methods'), 'payment methods')) ?? { bankAccounts: [] },
@@ -184,6 +190,12 @@ export const getHelpPage = cache((slug: string) => apiGet<HelpPage>(`v1/pages/${
 
 // Memoized per request, so a page and its generateMetadata share one call.
 export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${encodeURIComponent(slug)}`));
+
+/** A book's published reviews, newest first unless asked, 10 a page, with how many give each number of stars. */
+export const getWorkReviews = cache((slug: string, sort: ReviewSort = 'newest', page = 1) => {
+  const query = new URLSearchParams({ sort, page: String(page) });
+  return apiGet<WorkReviews>(`v1/works/${encodeURIComponent(slug)}/reviews?${query}`);
+});
 /** Every author with a book on the store, A to Z. */
 export const getAuthors = () =>
   apiGet<{ authors: { slug: string; name: string; nameUr: string | null; workCount: number }[] }>(

@@ -1,6 +1,7 @@
 // Staff's side of orders: the order's states and actions, request schemas, and the admin API's answers. Server side
 // and admin pages only (it imports zod).
 import { z } from 'zod';
+import type { CustomerNoteView } from './admin-customers';
 import { cityKey, orderLabel, type PaymentMethod, type PaymentStatus } from './checkout';
 import { formatPKR } from './money';
 
@@ -198,6 +199,8 @@ export interface AdminOrderSummary {
   city: string;
   totalPaisa: number;
   itemCount: number;
+  /** The customer asked for gift wrap: the packer wraps it. */
+  giftWrap: boolean;
   status: OrderStatus;
   fulfilmentStatus: FulfilmentStatus;
   paymentMethod: PaymentMethod;
@@ -256,10 +259,14 @@ export interface AdminOrder extends AdminOrderSummary {
   email: string | null;
   address: { city: string; area: string; line1: string; landmark: string | null };
   customerNote: string | null;
+  /** Staff's notes on the customer's number (customers.html), for whoever calls them. */
+  staffNote: CustomerNoteView | null;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   subtotalPaisa: number;
   shippingPaisa: number;
+  /** Gift wrap's fee as charged (0 without gift wrap, or when it was free: see `giftWrap`). */
+  giftWrapPaisa: number;
   discountPaisa: number;
   /** The discount code used, if any. */
   discountCode: string | null;
