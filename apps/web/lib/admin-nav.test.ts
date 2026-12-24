@@ -26,6 +26,15 @@ describe('adminNav', () => {
       ['/admin/customers', undefined],
       ['/admin/requests', 3],
     ]);
+    // Suppliers (staff only, not in the design) sit with the other lists the book editor picks from.
+    expect(nav.find((g) => g.title === 'Catalog')!.links.map((l) => l.href)).toEqual([
+      '/admin/books',
+      '/admin/categories',
+      '/admin/authors',
+      '/admin/publishers',
+      '/admin/suppliers',
+      '/admin/books/import',
+    ]);
     // Discount codes sit with the rest of the store's selling (design: promotions.html).
     expect(nav.find((g) => g.title === 'Storefront')!.links.map((l) => l.href)).toEqual([
       '/admin/discounts',

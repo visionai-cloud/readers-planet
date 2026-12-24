@@ -105,6 +105,10 @@ model Edition {
   format           BookFormat
   publisherId      String?    @db.Uuid
   publisher        Publisher? @relation(fields: [publisherId], references: [id], onDelete: Restrict)
+  /// Where the shop buys its copies. Staff only: never shown or sent to the store. Needed for a new edition; some
+  /// editions added before suppliers existed have none.
+  supplierId       String?    @db.Uuid
+  supplier         Supplier?  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   editionStatement String?
   publishedOn      DateTime?  @db.Date
   pages            Int?
@@ -130,6 +134,7 @@ model Edition {
 
   @@index([workId])
   @@index([publisherId])
+  @@index([supplierId])
   @@index([titleAsPrinted(ops: raw("gin_trgm_ops"))], type: Gin, map: "Edition_titleAsPrinted_trgm_idx")
 }
 
@@ -139,7 +144,10 @@ model Contributor {
   name      String
   nameUr    String?
   bio       String?
+  /// Storage object key in the public covers bucket (`authors/<id>/<hash>.jpg`).
   photoPath String?
+  /// A few words under their name on their page, like "Novelist and screenwriter".
+  tagline   String?
   /// Other spellings, so search and import can match them.
   aliases   String[] @default([])
   createdAt DateTime @default(now()) @db.Timestamptz(3)
@@ -196,8 +204,30 @@ model Publisher {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   editions Edition[]
+  /// When the shop buys straight from this publisher: the supplier record that is them.
+  supplier Supplier?
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Publisher_name_trgm_idx")
+}
+
+/// Where the shop buys an edition's copies: a publisher, an importer or a distributor. Staff only: never on the store.
+/// Names are unique whatever their case (a hand-written index in the migration).
+model Supplier {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  name        String
+  /// The publisher this supplier is, when the shop buys straight from them. One supplier per publisher.
+  publisherId String?    @unique @db.Uuid
+  publisher   Publisher? @relation(fields: [publisherId], references: [id], onDelete: SetNull)
+  contactName String?
+  phone       String?
+  email       String?
+  city        String?
+  address     String?
+  notes       String?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  editions Edition[]
 }
 
 model Series {

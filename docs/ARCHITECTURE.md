@@ -111,12 +111,14 @@ covered by `packages/db/test/`.
 - **Catalog (work and editions):**
   - `Work`: the book as a creative work (title, Urdu title, original language, description, slug).
     A translation is its own `Work`, linked to the original by `originalWorkId` and `relationType`.
-  - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, pages, size,
-    price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock with
-    notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
+  - `Edition`: one sellable printing of a work: ISBN-13, format, language, publisher, supplier, pages,
+    size, price and sale price, stock, cover. `supply` says what happens at zero stock (out of stock
+    with notify-me, on order with `etaDays`, pre-order with `releaseDate`, out of print). One default
     edition per work.
-  - `Contributor` (authors, translators…) with `WorkContributor` and `EditionContributor` roles;
-    `Publisher`; `Series` with `SeriesWork` reading order.
+  - `Contributor` (authors, translators…; a photo and a line under their name for their page) with
+    `WorkContributor` and `EditionContributor` roles; `Publisher`; `Series` with `SeriesWork` reading order.
+  - `Supplier` (staff only, never on the store): where the shop buys an edition, with how to reach them; a new
+    edition names one. A supplier can be a publisher (`publisherId`, one each). Names are unique whatever their case.
   - `Category` tree (`parentId`, materialized `path`, `depth`); `WorkCategory` cross-lists a work in
     several categories with exactly one primary, which drives the breadcrumb and canonical URL.
 - **Customers:** `User` (role `CUSTOMER` | `ADMIN`, phone in E.164), `PrepayRule` (staff's prepay choice for one
