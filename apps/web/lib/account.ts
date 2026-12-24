@@ -25,7 +25,7 @@ export function orderGroup(o: OrderState): Exclude<OrderFilter, 'all'> {
 export const parseOrderFilter = (v: unknown): OrderFilter =>
   ORDER_FILTERS.some(([key]) => key === v) ? (v as OrderFilter) : 'all';
 
-export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral';
+export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral' | 'bad';
 
 /** The order's state in a few words, for its badge, and the colour that goes with it. */
 export function orderBadge(o: OrderState): { label: string; tone: BadgeTone } {

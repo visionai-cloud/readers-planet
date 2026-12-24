@@ -5,6 +5,7 @@ import type { FulfilmentStatus, OrderStatus } from './admin-orders';
 import type { WorkCard } from './catalog';
 import type { PaymentMethod, PaymentStatus } from './checkout';
 import { normalizePakistaniMobile } from './phone';
+import type { PrintStatus } from './print';
 
 /** Customers' passwords (staff need 12 characters and an authenticator app). */
 export const CUSTOMER_PASSWORD_MIN = 8;
@@ -132,6 +133,22 @@ export interface AccountOrderSummary {
     coverPath: string | null;
     workSlug: string | null;
   }[];
+}
+
+/**
+ * One row of GET /api/v1/account/print-jobs, newest first: a print job the customer sent while signed in. `token`
+ * opens the job's own page.
+ */
+export interface AccountPrintJob {
+  number: number;
+  token: string;
+  title: string;
+  status: PrintStatus;
+  copies: number;
+  /** Staff's price once the files are checked (`priceFinal`), the calculator's quote until then. */
+  pricePaisa: number;
+  priceFinal: boolean;
+  createdAt: string;
 }
 
 /** GET /api/v1/account/wishlist: the books still in the store, newest first. */

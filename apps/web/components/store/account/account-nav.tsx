@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { accountAuth } from '@/lib/account-client';
-import { ACCOUNT_HREF, ADDRESSES_HREF, PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
+import { ACCOUNT_HREF, ADDRESSES_HREF, PRINT_JOBS_HREF, PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
 import { refreshAccount } from '@/lib/use-account';
 import { cn } from '@/lib/utils';
 import { useHydrated } from '@/lib/use-hydrated';
@@ -13,6 +13,7 @@ const LINKS = [
   [ACCOUNT_HREF, 'Orders'],
   [WISHLIST_HREF, 'Wishlist and alerts'],
   [ADDRESSES_HREF, 'Addresses'],
+  [PRINT_JOBS_HREF, 'Print jobs'],
   [PROFILE_HREF, 'Profile'],
 ] as const;
 
