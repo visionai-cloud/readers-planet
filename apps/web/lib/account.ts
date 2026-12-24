@@ -54,6 +54,19 @@ export function itemsTitle(items: { title: string }[]): string {
   return rest.length ? `${first.title} and ${rest.length} more` : first.title;
 }
 
+/**
+ * The books a customer can review from an order (Write a review): each book once (a review covers every edition), only
+ * once the order has reached them; books gone from the shop are left out.
+ */
+export function reviewableBooks(
+  order: OrderState & Pick<AccountOrderSummary, 'items'>,
+): { slug: string; title: string }[] {
+  if (orderGroup(order) !== 'delivered') return [];
+  const books = new Map<string, string>();
+  for (const i of order.items) if (i.workSlug && !books.has(i.workSlug)) books.set(i.workSlug, i.title);
+  return [...books].map(([slug, title]) => ({ slug, title }));
+}
+
 /** The order's books put back in the cart, each as many copies as before; ones no longer sold are left out. */
 export function buyAgain(cart: CartItem[], items: AccountOrderSummary['items']): { cart: CartItem[]; added: number } {
   let next = cart;

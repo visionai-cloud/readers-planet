@@ -13,9 +13,9 @@ export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
 /** The template staff download: the columns in order, and two sample rows to show the format (delete them). */
 export const IMPORT_TEMPLATE = [
-  'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category',
-  '9780735211292,Sample book (delete this row),,Sample Author,English,Paperback,Sample Publisher,"1,460","1,095",12,non-fiction/self-help',
-  ',Sample Urdu book (delete this row),نمونہ,Sample Author; Second Author,Urdu,Hardcover,,850,,0,urdu-books/novels',
+  'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Supplier,Price,Sale price,Stock,Category',
+  '9780735211292,Sample book (delete this row),,Sample Author,English,Paperback,Sample Publisher,Sample Publisher,"1,460","1,095",12,non-fiction/self-help',
+  ',Sample Urdu book (delete this row),نمونہ,Sample Author; Second Author,Urdu,Hardcover,,Sample Supplier,850,,0,urdu-books/novels',
   '',
 ].join('\r\n');
 
@@ -31,6 +31,8 @@ export interface ImportRow {
   languageCode: string;
   format: BookFormat;
   publisher: string | null;
+  /** Where the shop buys it (staff only). A new edition needs one; on an existing edition, blank leaves it as it is. */
+  supplier: string | null;
   pricePaisa: number | null;
   /** null: no sale (the cell said 0); undefined: blank, leave as it is. */
   salePricePaisa: number | null | undefined;
@@ -82,6 +84,7 @@ type Column =
   | 'language'
   | 'format'
   | 'publisher'
+  | 'supplier'
   | 'price'
   | 'sale'
   | 'stock'
@@ -105,6 +108,10 @@ const COLUMNS: Record<string, Column> = {
   format: 'format',
   binding: 'format',
   publisher: 'publisher',
+  supplier: 'supplier',
+  supplier_name: 'supplier',
+  vendor: 'supplier',
+  distributor: 'supplier',
   price: 'price',
   price_rs: 'price',
   mrp: 'price',
@@ -211,6 +218,8 @@ export function readImport(text: string): { rows: ImportRow[]; problems: string[
     if (authors.some((a) => a.length > 200)) errors.push('Author: each name up to 200 characters');
     const publisher = get('publisher') || null;
     if (publisher && publisher.length > 200) errors.push('Publisher: up to 200 characters');
+    const supplier = get('supplier') || null;
+    if (supplier && supplier.length > 200) errors.push('Supplier: up to 200 characters');
 
     const rawLanguage = get('language');
     const languageCode = rawLanguage
@@ -253,6 +262,7 @@ export function readImport(text: string): { rows: ImportRow[]; problems: string[
       languageCode: languageCode ?? 'en',
       format: format ?? 'PAPERBACK',
       publisher,
+      supplier,
       pricePaisa,
       salePricePaisa,
       stockQty,
@@ -271,7 +281,7 @@ export interface ImportResultRow {
   action: ImportAction;
   title: string | null;
   isbn: string | null;
-  /** What will change (updates), what is new (people, publishers), notes, or what is wrong. */
+  /** What will change (updates), what is new (people, publishers, suppliers), notes, or what is wrong. */
   messages: string[];
 }
 

@@ -1,4 +1,4 @@
-import type { AdminCategory, AdminEdition, AdminWork } from '@rp/shared/catalog-admin';
+import { PHOTO_TOO_LARGE, type AdminCategory, type AdminEdition, type AdminWork } from '@rp/shared/catalog-admin';
 import { describe, expect, it } from 'vitest';
 import {
   bulkMessage,
@@ -27,6 +27,7 @@ const P1 = '11111111-1111-4111-8111-111111111111';
 const C1 = '22222222-2222-4222-8222-222222222222';
 const K1 = '33333333-3333-4333-8333-333333333333';
 const K2 = '44444444-4444-4444-8444-444444444444';
+const S1 = '55555555-5555-4555-8555-555555555555';
 
 const edition = (over: Partial<AdminEdition> = {}): AdminEdition => ({
   id: 'e1',
@@ -35,6 +36,7 @@ const edition = (over: Partial<AdminEdition> = {}): AdminEdition => ({
   languageCode: 'en',
   format: 'PAPERBACK',
   publisher: { id: P1, name: 'Sample Press' },
+  supplier: { id: S1, name: 'Liberty Books' },
   isbn13: '9780735211292',
   editionStatement: null,
   publishedOn: '2018-10-16',
@@ -43,6 +45,8 @@ const edition = (over: Partial<AdminEdition> = {}): AdminEdition => ({
   heightMm: null,
   weightGrams: 380,
   coverPath: null,
+  videoUrl: null,
+  samplePages: [],
   pricePaisa: 146_000,
   salePricePaisa: 109_550,
   stockQty: 2,
@@ -78,6 +82,16 @@ describe('the books list address', () => {
       '/admin/books?q=peer+e+kamil&stock=out',
     );
     expect(booksHref({ status: 'hidden', page: 2 })).toBe('/admin/books?status=hidden&page=2');
+  });
+
+  it('keeps the supplier filter: one supplier, or the books with an edition that has none yet', () => {
+    expect(parseBooksQuery({ supplier: S1 }).supplier).toBe(S1);
+    expect(parseBooksQuery({ supplier: 'none' }).supplier).toBe('none');
+    expect(parseBooksQuery({ supplier: 'liberty' }).supplier).toBeUndefined();
+    expect(booksHref({ supplier: 'none', page: 2 })).toBe('/admin/books?supplier=none&page=2');
+    expect(booksApiPath(parseBooksQuery({ supplier: S1, stock: 'low' }))).toBe(
+      `v1/admin/catalog/works?stock=low&supplier=${S1}`,
+    );
   });
 
   it('asks the API for the same page', () => {
@@ -192,6 +206,7 @@ describe('the edition form', () => {
       publishedOn: '2018-10-16',
       isbn13: '9780735211292',
       publisher: { id: P1, name: 'Sample Press' },
+      supplier: { id: S1, name: 'Liberty Books' },
       isActive: true,
       makeDefault: true,
     });
@@ -205,8 +220,26 @@ describe('the edition form', () => {
       price: '',
       stockQty: '0',
       supply: 'STOCKED',
+      supplier: null,
       isActive: true,
       makeDefault: false,
+    });
+  });
+
+  it('needs a supplier for a new edition, and lets one added before suppliers save without', () => {
+    const fresh = {
+      ...editionToForm(undefined, { title: 'Mindset', titleUr: null, originalLanguage: 'en' }),
+      price: '900',
+    };
+    expect(editionFromForm(fresh, true)).toEqual({ ok: false, errors: { supplier: 'Choose a supplier' } });
+    expect(editionFromForm({ ...fresh, supplier: { id: S1, name: 'Liberty Books' } }, true)).toMatchObject({
+      ok: true,
+      data: { supplierId: S1, pricePaisa: 90_000 },
+    });
+    const older = editionToForm(edition({ supplier: null }));
+    expect(editionFromForm(older)).toMatchObject({ ok: true, data: { supplierId: null } });
+    expect(editionFieldErrors({ supplierId: 'This supplier does not exist' })).toEqual({
+      supplier: 'This supplier does not exist',
     });
   });
 
@@ -481,6 +514,10 @@ describe('coverFileProblem', () => {
     expect(coverFileProblem({ type: 'image/gif', size: 1000 })).toBe('Choose a JPEG, PNG or WebP image.');
     // Unknown to this system (no WebP type, say): the API reads the type from the file.
     expect(coverFileProblem({ type: '', size: 1000 })).toBeNull();
+    // An author's photo, by the same rules.
+    expect(coverFileProblem({ type: 'image/jpeg', size: 6_000_000 }, PHOTO_TOO_LARGE)).toBe(
+      'Photos can be up to 5 MB. Save it smaller and try again.',
+    );
   });
 });
 

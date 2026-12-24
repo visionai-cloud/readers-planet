@@ -19,6 +19,7 @@ let fiction: { id: string };
 let classics: { id: string };
 let hiddenCategory: { id: string };
 let publisher: { id: string };
+let supplier: { id: string };
 let author: { id: string };
 
 beforeEach(async () => {
@@ -32,6 +33,7 @@ beforeEach(async () => {
     data: { slug: 'archive', path: 'archive', depth: 0, name: 'Archive', isActive: false },
   });
   publisher = await db.publisher.create({ data: { slug: 'sample-publisher', name: 'Sample Publisher' } });
+  supplier = await db.supplier.create({ data: { name: 'Sample Publisher', publisherId: publisher.id } });
   author = await db.contributor.create({
     data: { slug: 'james-clear', name: 'James Clear', aliases: ['Jaymz Clear'] },
   });
@@ -52,6 +54,7 @@ const edition = (extra: object = {}) => ({
   languageCode: 'en',
   format: 'PAPERBACK',
   publisherId: publisher.id,
+  supplierId: supplier.id,
   pricePaisa: 146_000,
   stockQty: 12,
   ...extra,
@@ -311,7 +314,14 @@ describe('every admin catalog route', () => {
     [
       'POST',
       `${A}/works/${ID}/editions`,
-      { titleAsPrinted: 'X', languageCode: 'en', format: 'PAPERBACK', publisherId: null, pricePaisa: 1 },
+      {
+        titleAsPrinted: 'X',
+        languageCode: 'en',
+        format: 'PAPERBACK',
+        publisherId: null,
+        supplierId: ID,
+        pricePaisa: 1,
+      },
     ],
     ['PATCH', `${A}/editions/${ID}`, { stockQty: 1 }],
     ['GET', `${A}/contributors?q=x`],

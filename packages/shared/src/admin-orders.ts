@@ -198,6 +198,8 @@ export interface AdminOrderSummary {
   city: string;
   totalPaisa: number;
   itemCount: number;
+  /** The customer asked for gift wrap: the packer wraps it. */
+  giftWrap: boolean;
   status: OrderStatus;
   fulfilmentStatus: FulfilmentStatus;
   paymentMethod: PaymentMethod;
@@ -260,6 +262,8 @@ export interface AdminOrder extends AdminOrderSummary {
   paymentStatus: PaymentStatus;
   subtotalPaisa: number;
   shippingPaisa: number;
+  /** Gift wrap's fee as charged (0 without gift wrap, or when it was free: see `giftWrap`). */
+  giftWrapPaisa: number;
   discountPaisa: number;
   /** The discount code used, if any. */
   discountCode: string | null;

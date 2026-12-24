@@ -29,7 +29,13 @@ const codeField = z
 
 /** POST /api/v1/checkout/quote: the cart priced now, with delivery when the city is known, and a discount code. */
 export const quoteRequestSchema = z
-  .object({ items: cartItems, city: z.string().trim().max(60).optional(), code: codeField })
+  .object({
+    items: cartItems,
+    city: z.string().trim().max(60).optional(),
+    code: codeField,
+    /** Gift wrap ticked: its fee goes in the total, when the shop offers it. */
+    giftWrap: z.boolean().default(false),
+  })
   .strict();
 
 const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
@@ -70,6 +76,8 @@ export const orderRequestSchema = z
     paymentMethod: z.enum(['COD', 'BANK_TRANSFER']),
     /** A discount code: the order is refused, saying why, if it doesn't apply now. */
     code: codeField,
+    /** Gift wrap: the order is refused, saying so, if the shop doesn't offer it now. */
+    giftWrap: z.boolean().default(false),
     /** The total the customer was shown: the order is refused if it differs now (a price or fee changed). */
     expectedTotalPaisa: z.number().int().min(0).optional(),
   })
@@ -177,7 +185,9 @@ export interface CheckoutQuote {
    * and nothing taken off). Null when none was asked.
    */
   code: QuoteCode | null;
-  /** Subtotal and delivery, less the discount. */
+  /** Gift wrap, when the shop offers it: its fee, and whether it was asked for (then in the total). Null: not offered. */
+  giftWrap: { feePaisa: number; chosen: boolean } | null;
+  /** Subtotal, delivery and gift wrap, less the discount. */
   totalPaisa: number;
   /** Why the order can't be placed as it is: a line, or delivery. Empty when it can. */
   problems: string[];
@@ -226,6 +236,9 @@ export interface CustomerOrder {
   items: { title: string; formatLabel: string; quantity: number; unitPricePaisa: number; lineTotalPaisa: number }[];
   subtotalPaisa: number;
   shippingPaisa: number;
+  /** Gift wrap was asked for, and its fee as charged (0 when free). */
+  giftWrap: boolean;
+  giftWrapPaisa: number;
   discountPaisa: number;
   /** The discount code used, if any. */
   discountCode: string | null;

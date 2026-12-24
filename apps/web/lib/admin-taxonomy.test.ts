@@ -9,6 +9,7 @@ import {
   directoryHref,
   parentOptions,
   parseDirectoryQuery,
+  parsePeopleQuery,
 } from './admin-taxonomy';
 
 const cat = (id: string, path: string, name: string, over: Partial<AdminCategory> = {}): AdminCategory => ({
@@ -98,5 +99,21 @@ describe('categoryTree (the admin’s folding tree)', () => {
 
   it('keeps a category whose parent is missing from the list at the top, so none goes missing', () => {
     expect(categoryTree([cat('x', 'gone/x', 'Orphan', { parentId: 'gone' })]).map((n) => n.category.id)).toEqual(['x']);
+  });
+});
+
+describe("the people list's filter", () => {
+  it("keeps people missing a photo or a bio in the address and the API's request", () => {
+    expect(parsePeopleQuery({ q: 'tol', missing: 'photo', page: '2' })).toEqual({
+      q: 'tol',
+      missing: 'photo',
+      page: 2,
+    });
+    expect(parsePeopleQuery({ missing: 'books' })).toEqual({ page: 1 });
+    expect(directoryHref('/admin/authors', { missing: 'bio', page: 1 })).toBe('/admin/authors?missing=bio');
+    expect(directoryApiPath('contributors', { q: 'a', missing: 'photo', page: 3 })).toBe(
+      'v1/admin/catalog/contributors/list?q=a&missing=photo&page=3',
+    );
+    expect(directoryApiPath('suppliers', { page: 1 })).toBe('v1/admin/catalog/suppliers/list');
   });
 });

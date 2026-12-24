@@ -30,6 +30,11 @@ export function coverPathFor(editionId: string, file: Buffer, kind: ImageKind): 
   return `editions/${editionId}/${hash}.${fileExtension(kind)}`;
 }
 
+/** `authors/<id>/<hash>.jpg`, an author's photo in the same bucket, named by its content as covers are. */
+export function photoPathFor(contributorId: string, file: Buffer, kind: ImageKind): string {
+  return `authors/${contributorId}/${contentHash(file)}.${fileExtension(kind)}`;
+}
+
 export interface CoverStore {
   put(path: string, body: Buffer, contentType: string): Promise<void>;
   remove(path: string): Promise<void>;

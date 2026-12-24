@@ -31,9 +31,9 @@ describe('readImport', () => {
   it('reads the template’s own columns into rows, with line numbers as staff see them in the spreadsheet', () => {
     const { rows, problems } = readImport(
       csv(
-        'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Price,Sale price,Stock,Category',
-        '978-0-7352-1129-2,Atomic Habits,,James Clear,English,Paperback,Sample Press,"Rs 1,460","1,095",12,non-fiction/self-help',
-        ',Peer-e-Kamil,پیر کامل,Umera Ahmed; Another Writer,Urdu,hardcover,,1200,,,',
+        'ISBN,Title,Title (Urdu),Author,Language,Format,Publisher,Supplier,Price,Sale price,Stock,Category',
+        '978-0-7352-1129-2,Atomic Habits,,James Clear,English,Paperback,Sample Press,Liberty Books,"Rs 1,460","1,095",12,non-fiction/self-help',
+        ',Peer-e-Kamil,پیر کامل,Umera Ahmed; Another Writer,Urdu,hardcover,,,1200,,,',
       ),
     );
     expect(problems).toEqual([]);
@@ -47,6 +47,7 @@ describe('readImport', () => {
         languageCode: 'en',
         format: 'PAPERBACK',
         publisher: 'Sample Press',
+        supplier: 'Liberty Books',
         pricePaisa: 146_000,
         salePricePaisa: 109_500,
         stockQty: 12,
@@ -62,6 +63,7 @@ describe('readImport', () => {
         languageCode: 'ur',
         format: 'HARDCOVER',
         publisher: null,
+        supplier: null,
         pricePaisa: 120_000,
         salePricePaisa: undefined,
         stockQty: null,
@@ -129,8 +131,8 @@ describe('readImport', () => {
     const long = 'x'.repeat(301);
     const { rows } = readImport(
       [
-        'title,title (urdu),author,publisher,language,format',
-        `${long},${'ا'.repeat(301)},${'y'.repeat(201)},${'z'.repeat(201)},constructor,__proto__`,
+        'title,title (urdu),author,publisher,supplier,language,format',
+        `${long},${'ا'.repeat(301)},${'y'.repeat(201)},${'z'.repeat(201)},${'s'.repeat(201)},constructor,__proto__`,
       ].join('\n'),
     );
     expect(rows[0]!.errors).toEqual([
@@ -138,6 +140,7 @@ describe('readImport', () => {
       'Title (Urdu): up to 300 characters',
       'Author: each name up to 200 characters',
       'Publisher: up to 200 characters',
+      'Supplier: up to 200 characters',
       'Language: use a name like English or Urdu, or a code like en',
       'Format: use Paperback, Hardcover, Board book, Spiral-bound, Box set or Other',
     ]);
@@ -169,10 +172,18 @@ describe('readImport', () => {
     ]);
   });
 
+  it('takes the supplier under its usual other names', () => {
+    for (const header of ['supplier', 'Supplier name', 'vendor', 'Distributor']) {
+      expect(readImport(csv(`title,${header}`, 'Mindset,Liberty Books')).rows[0]!.supplier).toBe('Liberty Books');
+    }
+  });
+
   it('reads its own template without problems', () => {
     const { rows, problems } = readImport(IMPORT_TEMPLATE);
     expect(problems).toEqual([]);
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((r) => r.errors.length === 0)).toBe(true);
+    // A new edition needs its supplier, so the template's sample rows show one.
+    expect(rows.every((r) => r.supplier)).toBe(true);
   });
 });
