@@ -72,7 +72,12 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
     include: {
       items: {
         orderBy: { id: 'asc' },
-        select: { title: true, quantity: true, editionId: true, edition: { select: { coverPath: true } } },
+        select: {
+          title: true,
+          quantity: true,
+          editionId: true,
+          edition: { select: { coverPath: true, work: { select: { slug: true } } } },
+        },
       },
     },
   });
@@ -90,6 +95,7 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
       quantity: i.quantity,
       editionId: i.editionId,
       coverPath: i.edition?.coverPath ?? null,
+      workSlug: i.edition?.work.slug ?? null,
     })),
   }));
 }

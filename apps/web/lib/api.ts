@@ -1,3 +1,4 @@
+import type { ReviewSort, WorkReviews } from '@rp/shared/reviews';
 import type { CategoryNode, ContributorProfile, WorkCard, WorkDetail, WorkListResponse } from '@rp/shared/catalog';
 import type { CustomerOrder, DeliveryZones } from '@rp/shared/checkout';
 import type { PaymentMethods } from '@rp/shared/payments';
@@ -181,6 +182,12 @@ export const getHelpPage = cache((slug: string) => apiGet<HelpPage>(`v1/pages/${
 
 // Memoized per request, so a page and its generateMetadata share one call.
 export const getWork = cache((slug: string) => apiGet<WorkDetail>(`v1/works/${encodeURIComponent(slug)}`));
+
+/** A book's published reviews, newest first unless asked, 10 a page, with how many give each number of stars. */
+export const getWorkReviews = cache((slug: string, sort: ReviewSort = 'newest', page = 1) => {
+  const query = new URLSearchParams({ sort, page: String(page) });
+  return apiGet<WorkReviews>(`v1/works/${encodeURIComponent(slug)}/reviews?${query}`);
+});
 /** Every author with a book on the store, A to Z. */
 export const getAuthors = () =>
   apiGet<{ authors: { slug: string; name: string; nameUr: string | null; workCount: number }[] }>(

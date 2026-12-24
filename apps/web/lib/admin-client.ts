@@ -76,9 +76,13 @@ export const adminApi = <T = unknown>(
 export const adminUpload = <T = unknown>(path: string, file: Blob, fetchImpl: typeof fetch = fetch) =>
   request<T>('PUT', `catalog/${path}`, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);
 
+/** A file added to a list (a sample page), POSTed as it is, like adminUpload. */
+export const adminAddFile = <T = unknown>(path: string, file: Blob, fetchImpl: typeof fetch = fetch) =>
+  request<T>('POST', `catalog/${path}`, { data: file, type: file.type || 'application/octet-stream' }, fetchImpl);
+
 /** A lookup for the editor (people, publishers), by what staff typed. Empty when it fails: the picker says so. */
 export async function adminLookup<T>(
-  kind: 'contributors' | 'publishers',
+  kind: 'contributors' | 'publishers' | 'suppliers',
   q: string,
   signal?: AbortSignal,
 ): Promise<T[] | null> {

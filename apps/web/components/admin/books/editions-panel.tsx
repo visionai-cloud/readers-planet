@@ -17,6 +17,7 @@ import { adminSend } from '@/lib/admin-client';
 import { editionLabel, formatLabel } from '@/lib/edition';
 import { CheckboxField, FormSection, SaveStatus, SelectField, TextField } from '@/components/forms/fields';
 import { CoverField } from './cover-field';
+import { LookInsideField } from './look-inside-field';
 import { EditionPrice } from './edition-price';
 import { EditionStatus } from './edition-status';
 import { DISCARD_QUESTION, useFocusFirstError, useUnsavedWarning } from '@/components/forms/form-guard';
@@ -74,6 +75,7 @@ export function EditionsPanel({ work, openEdition }: { work: AdminWork; openEdit
               <tr>
                 <th className="py-2 pr-3 pl-5 font-semibold sm:pl-6">Edition</th>
                 <th className="hidden px-3 py-2 font-semibold lg:table-cell">Publisher</th>
+                <th className="hidden px-3 py-2 font-semibold xl:table-cell">Supplier</th>
                 <th className="hidden px-3 py-2 font-semibold md:table-cell">ISBN</th>
                 <th className="px-3 py-2 text-right font-semibold">Price</th>
                 <th className="px-3 py-2 text-right font-semibold">Stock</th>
@@ -96,6 +98,7 @@ export function EditionsPanel({ work, openEdition }: { work: AdminWork; openEdit
                     {e.titleAsPrinted !== work.title && <span className="block text-ink-3">{e.titleAsPrinted}</span>}
                   </td>
                   <td className="hidden px-3 py-3 lg:table-cell">{e.publisher?.name ?? '—'}</td>
+                  <td className="hidden px-3 py-3 xl:table-cell">{e.supplier?.name ?? 'Not set'}</td>
                   <td className="hidden px-3 py-3 tabular-nums md:table-cell">{e.isbn13 ?? '—'}</td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     <EditionPrice edition={e} />
@@ -164,7 +167,9 @@ function EditionFormView({
   // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
   const hydrated = useHydrated();
   const set = <K extends keyof EditionForm>(key: K, value: EditionForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const field = (key: Exclude<keyof EditionForm, 'publisher' | 'isActive' | 'makeDefault' | 'format' | 'supply'>) => ({
+  const field = (
+    key: Exclude<keyof EditionForm, 'publisher' | 'supplier' | 'isActive' | 'makeDefault' | 'format' | 'supply'>,
+  ) => ({
     id: `edition-${key}`,
     value: form[key],
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
@@ -175,7 +180,7 @@ function EditionFormView({
     e.preventDefault();
     if (pending) return;
     setError(null);
-    const result = editionFromForm(form);
+    const result = editionFromForm(form, !edition);
     if (!result.ok) {
       setErrors(result.errors);
       setError('Check the highlighted fields.');
@@ -212,7 +217,7 @@ function EditionFormView({
         {edition ? (
           <CoverField work={work} edition={edition} />
         ) : (
-          <p className="text-sm text-ink-3">Add the edition first, then upload its cover.</p>
+          <p className="text-sm text-ink-3">Add the edition first, then upload its cover and sample pages.</p>
         )}
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField label="Title as printed" required maxLength={300} {...field('titleAsPrinted')} />
@@ -255,6 +260,14 @@ function EditionFormView({
           )}
           {errors.publisher && <p className="text-sm font-semibold text-bad">{errors.publisher}</p>}
         </div>
+
+        <SupplierField
+          supplier={form.supplier}
+          publisher={form.publisher}
+          required={!edition}
+          error={errors.supplier}
+          onChange={(s) => set('supplier', s)}
+        />
 
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
@@ -329,6 +342,7 @@ function EditionFormView({
             />
           )}
         </div>
+        {edition && <LookInsideField edition={edition} />}
       </div>
 
       <div className="flex flex-wrap items-center gap-4 border-t border-line p-4">
@@ -338,5 +352,76 @@ function EditionFormView({
         <SaveStatus error={error} saved={null} />
       </div>
     </form>
+  );
+}
+
+/**
+ * Where the shop buys the edition (staff only: never on the store). Found as staff type, or added by name; when the
+ * publisher is also the supplier, one tap makes that publisher the supplier (Suppliers keeps one record for them).
+ */
+function SupplierField({
+  supplier,
+  publisher,
+  required,
+  error,
+  onChange,
+}: {
+  supplier: { id: string; name: string } | null;
+  publisher: { id: string; name: string } | null;
+  required: boolean;
+  error?: string;
+  onChange: (supplier: { id: string; name: string } | null) => void;
+}) {
+  const [linking, setLinking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const fromPublisher = async (p: { id: string; name: string }) => {
+    setLinking(true);
+    setProblem(null);
+    const res = await adminSend<{ id: string; name: string }>('POST', 'suppliers/from-publisher', {
+      publisherId: p.id,
+    });
+    setLinking(false);
+    if (res.ok) onChange(res.data);
+    else setProblem(res.message);
+  };
+
+  if (supplier) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <p className="text-sm font-bold">Supplier</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">{supplier.name}</span>
+          <Button type="button" variant="link" size="sm" onClick={() => onChange(null)}>
+            Change<span className="sr-only"> supplier</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <LookupPicker
+        kind="suppliers"
+        label={required ? 'Supplier' : 'Supplier (not set yet)'}
+        hint="Where you buy it. Only staff see this."
+        error={error}
+        onPick={onChange}
+      />
+      {publisher && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={linking}
+            onClick={() => void fromPublisher(publisher)}
+          >
+            {linking ? 'Setting…' : `Buy from ${publisher.name}`}
+          </Button>
+          <span className="text-[13px] text-ink-3">The publisher is the supplier.</span>
+        </div>
+      )}
+      {problem && <p className="text-sm font-semibold text-bad">{problem}</p>}
+    </div>
   );
 }
