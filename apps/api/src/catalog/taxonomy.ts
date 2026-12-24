@@ -10,6 +10,7 @@ import type {
   CategoryPatch,
   ContributorPatch,
   DirectoryQuery,
+  PeopleQuery,
   PublisherPatch,
 } from '@rp/shared/catalog-admin';
 import { ApiProblem } from '../errors';
@@ -268,12 +269,21 @@ const creditedWorks = sql`(SELECT count(*) FROM (
     UNION SELECT e."workId" FROM "EditionContributor" ec JOIN "Edition" e ON e.id = ec."editionId"
     WHERE ec."contributorId" = c.id) AS credited)::int`;
 
-const PERSON_COLUMNS = sql`c.id, c.slug, c.name, c."nameUr", c.bio, c.aliases, ${creditedWorks} AS "workCount"`;
+const PERSON_COLUMNS = sql`c.id, c.slug, c.name, c."nameUr", c.bio, c.tagline, c."photoPath", c.aliases,
+  ${creditedWorks} AS "workCount"`;
 
-/** Everyone, alphabetically, or those matching `q` by any of their names (as the store's search), closest first. */
-export async function listContributors(db: PrismaClient, q: DirectoryQuery): Promise<AdminDirectory<AdminContributor>> {
+/**
+ * Everyone, alphabetically, or those matching `q` by any of their names (as the store's search), closest first; or
+ * only those whose page has no photo, or no bio, yet.
+ */
+export async function listContributors(db: PrismaClient, q: PeopleQuery): Promise<AdminDirectory<AdminContributor>> {
   const s = q.q ? searchTerm(q.q) : null;
-  const where = s ? sql`WHERE ${contributorMatch(s)}` : sql``;
+  const conditions = [
+    ...(s ? [contributorMatch(s)] : []),
+    ...(q.missing === 'photo' ? [sql`c."photoPath" IS NULL`] : []),
+    ...(q.missing === 'bio' ? [sql`c.bio IS NULL`] : []),
+  ];
+  const where = conditions.length ? sql`WHERE ${Prisma.join(conditions, ' AND ')}` : sql``;
   // The slug last: people with the same name keep one order, so no one is on two pages or none.
   const order = s ? sql`${contributorScore(s)} DESC, c.name, c.slug` : sql`c.name, c.slug`;
   const offset = (q.page - 1) * PAGE_SIZE;
@@ -313,7 +323,14 @@ async function saveContributor(db: PrismaClient, id: string, patch: ContributorP
     }
     await tx.contributor.update({
       where: { id },
-      data: { slug, name: patch.name, nameUr: patch.nameUr ?? null, bio: patch.bio ?? null, aliases: patch.aliases },
+      data: {
+        slug,
+        name: patch.name,
+        nameUr: patch.nameUr ?? null,
+        bio: patch.bio ?? null,
+        tagline: patch.tagline ?? null,
+        aliases: patch.aliases,
+      },
     });
     return (await getContributorForStaff(tx, id))!;
   });

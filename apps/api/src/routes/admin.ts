@@ -8,7 +8,9 @@ import { adminContentRoutes } from './admin-content';
 import { adminCouponRoutes } from './admin-coupons';
 import { adminCustomerRoutes } from './admin-customers';
 import { adminOrderRoutes } from './admin-orders';
+import { adminAlertRoutes } from './admin-alerts';
 import { adminPrintRoutes } from './admin-print';
+import { adminReviewRoutes } from './admin-reviews';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
 
 export interface Staff {
@@ -61,6 +63,8 @@ export const adminRoutes: FastifyPluginAsync<{
   app.register(adminOrderRoutes, { db, receipts });
   app.register(adminContentRoutes, { db });
   app.register(adminCustomerRoutes, { db });
+  app.register(adminReviewRoutes, { db });
+  app.register(adminAlertRoutes, { db });
   app.register(adminCouponRoutes, { db });
   app.register(adminPrintRoutes, { db, files: printFiles });
 

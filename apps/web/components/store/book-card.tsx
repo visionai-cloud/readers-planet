@@ -6,7 +6,6 @@ import { Fragment } from 'react';
 import { editionLabel } from '@/lib/edition';
 import { authorHref, bookHref } from '@/lib/routes';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
-import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
@@ -32,13 +31,6 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
   const { price } = edition;
   const stock = stockStatus(edition.availability);
   const author = book.authors[0]?.name;
-  const { whatsapp } = storeConfig();
-  const notifyHref =
-    whatsapp &&
-    whatsappHref(
-      whatsapp,
-      whatsappText(`please tell me when ${book.title}${author ? ` by ${author}` : ''} is back in stock`),
-    );
   const rating = book.rating && ratingLabel(book.rating);
 
   return (
@@ -117,12 +109,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
           <span aria-hidden className={cn('mt-[5px] size-[7px] shrink-0 rounded-full', DOT[stock.tone])} />
           {stock.label}
         </p>
-        <CardAction
-          editionId={edition.id}
-          title={book.title}
-          state={edition.availability.state}
-          notifyHref={notifyHref}
-        />
+        <CardAction editionId={edition.id} title={book.title} state={edition.availability.state} />
       </div>
     </article>
   );

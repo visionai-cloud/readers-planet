@@ -133,6 +133,8 @@ const editionFields = {
   languageCode: language,
   format: z.enum(BOOK_FORMATS),
   publisherId: uuid.nullable(),
+  /** Where the shop buys its copies (staff only). A new edition needs one; one saved before suppliers may have none. */
+  supplierId: uuid.nullable(),
   /** ISBN-10 or -13, hyphens allowed; stored as ISBN-13 digits. Blank: none (some local editions have none). */
   isbn13: z
     .string()
@@ -162,8 +164,7 @@ const editionFields = {
   isActive: z.boolean(),
 };
 
-/** POST /api/v1/admin/catalog/works/:id/editions */
-export const editionInputSchema = z
+const editionObject = z
   .object({
     ...editionFields,
     salePricePaisa: editionFields.salePricePaisa.default(null),
@@ -173,11 +174,22 @@ export const editionInputSchema = z
     isDefault: editionFields.isDefault.default(false),
     isActive: editionFields.isActive.default(true),
   })
-  .strict()
-  .superRefine((e, ctx) => {
-    const problem = saleProblem(e);
-    if (problem) ctx.addIssue({ code: 'custom', path: ['salePricePaisa'], message: problem });
-  });
+  .strict();
+const checkSale = (e: { pricePaisa: number; salePricePaisa: number | null }, ctx: z.RefinementCtx) => {
+  const problem = saleProblem(e);
+  if (problem) ctx.addIssue({ code: 'custom', path: ['salePricePaisa'], message: problem });
+};
+
+/** POST /api/v1/admin/catalog/works/:id/editions: a new edition names its supplier. */
+export const editionInputSchema = editionObject
+  .extend({ supplierId: z.uuid({ error: 'Choose a supplier' }) })
+  .superRefine(checkSale);
+
+/**
+ * The editor saving an edition that exists (a PATCH of every field): one added before suppliers were kept can be saved
+ * without one.
+ */
+export const editionEditSchema = editionObject.superRefine(checkSale);
 
 /**
  * PATCH /api/v1/admin/catalog/editions/:id: any subset. A sale price is checked against the edition's price after the
@@ -200,6 +212,43 @@ export const contributorInputSchema = z
 
 /** POST /api/v1/admin/catalog/publishers */
 export const publisherInputSchema = z.object({ name: text(200), nameUr: optionalText(200) }).strict();
+
+const PHONE_MESSAGE = 'Enter a phone number, like 0300 1234567';
+const EMAIL_MESSAGE = 'Enter an email address, like name@example.com';
+/** Any phone number (a landline, a mobile, one abroad): digits with spaces, +, -, dots and brackets; 7 digits or more. */
+const phoneText = z
+  .string()
+  .trim()
+  .max(40, PHONE_MESSAGE)
+  .nullable()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v == null || (/^[0-9+()\-.\s]+$/.test(v) && v.replace(/\D/g, '').length >= 7), PHONE_MESSAGE);
+const emailText = z
+  .string()
+  .trim()
+  .max(200, EMAIL_MESSAGE)
+  .nullable()
+  .transform((v) => (v ? v : null))
+  .pipe(z.email({ error: EMAIL_MESSAGE }).nullable());
+
+/**
+ * POST /api/v1/admin/catalog/suppliers: from the Suppliers page (with its details) or from an edition in the book
+ * editor (a name alone). Staff only: suppliers are never shown on the store.
+ */
+export const supplierInputSchema = z
+  .object({
+    name: text(200),
+    contactName: optionalText(200),
+    phone: phoneText.optional(),
+    email: emailText.optional(),
+    city: optionalText(100),
+    address: optionalText(500),
+    notes: optionalText(2000),
+  })
+  .strict();
+
+/** POST /api/v1/admin/catalog/suppliers/from-publisher: the supplier that is this publisher, made if there is none. */
+export const supplierFromPublisherSchema = z.object({ publisherId: uuid }).strict();
 
 /** A web address part staff may type (`literary-fiction`): lower case letters, digits and single hyphens. */
 const slugField = z
@@ -257,6 +306,8 @@ export const contributorPatchSchema = z
     nameUr: keptText(200),
     slug: slugField,
     bio: keptText(5000),
+    /** A few words under their name on their page, like "Novelist and screenwriter". */
+    tagline: keptText(120),
     aliases: z.array(text(200)).max(20),
   })
   .strict();
@@ -264,22 +315,43 @@ export const contributorPatchSchema = z
 /** PATCH /api/v1/admin/catalog/publishers/:id. */
 export const publisherPatchSchema = z.object({ name: text(200), nameUr: keptText(200), slug: slugField }).strict();
 
-/** GET …/contributors/list and …/publishers/list: everyone, or those matching `q`, a page at a time. */
+/** PATCH /api/v1/admin/catalog/suppliers/:id: the whole supplier (a blank detail is none; one left out is refused). */
+export const supplierPatchSchema = z
+  .object({
+    name: text(200),
+    contactName: keptText(200),
+    phone: phoneText,
+    email: emailText,
+    city: keptText(100),
+    address: keptText(500),
+    notes: keptText(2000),
+  })
+  .strict();
+
+/** GET …/contributors/list, …/publishers/list and …/suppliers/list: everyone, or those matching `q`, a page at a time. */
 export const directoryQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).max(500).default(1),
 });
 
+/** GET …/contributors/list: the directory, or only the people their page is missing a photo or a bio for. */
+export const peopleQuerySchema = directoryQuerySchema.extend({ missing: z.enum(['photo', 'bio']).optional() });
+
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type CategoryPatch = z.infer<typeof categoryPatchSchema>;
 export type ContributorPatch = z.infer<typeof contributorPatchSchema>;
 export type PublisherPatch = z.infer<typeof publisherPatchSchema>;
+export type SupplierInput = z.infer<typeof supplierInputSchema>;
+export type SupplierPatch = z.infer<typeof supplierPatchSchema>;
 export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;
+export type PeopleQuery = z.infer<typeof peopleQuerySchema>;
 
 /** Cover images: the public `covers` bucket's own limits, checked by the admin before uploading and by the API. */
 export const COVER_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const MAX_COVER_BYTES = 5 * 1024 * 1024;
 export const COVER_TOO_LARGE = 'Covers can be up to 5 MB. Save it smaller and try again.';
+/** An author's photo: the same bucket, types and size as covers. */
+export const PHOTO_TOO_LARGE = 'Photos can be up to 5 MB. Save it smaller and try again.';
 
 /** Copies at or below which a kept-in-stock edition counts as low (the list's `stock=low` filter and its label). */
 export const LOW_STOCK = 5;
@@ -291,6 +363,8 @@ export const adminWorksQuerySchema = z.object({
   status: z.enum(['all', 'active', 'hidden']).default('all'),
   /** `low`: an active stocked edition with 1–5 copies; `out`: one with none. */
   stock: z.enum(['any', 'low', 'out']).default('any'),
+  /** Books with an edition from this supplier, or (`none`) with an edition that has no supplier yet. */
+  supplier: z.union([z.uuid(), z.literal('none')]).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -355,6 +429,8 @@ export interface AdminEdition {
   languageCode: string;
   format: (typeof BOOK_FORMATS)[number];
   publisher: { id: string; name: string } | null;
+  /** Staff only. Null for an edition added before suppliers were kept. */
+  supplier: { id: string; name: string } | null;
   isbn13: string | null;
   editionStatement: string | null;
   /** YYYY-MM-DD. */
@@ -415,6 +491,7 @@ export interface AdminWorkSummary {
     AdminEdition,
     | 'id'
     | 'publisher'
+    | 'supplier'
     | 'format'
     | 'languageCode'
     | 'isbn13'
@@ -458,6 +535,10 @@ export interface AdminCategory {
 /** A person, in the admin's list and editor (…/contributors/list, …/contributors/:id). */
 export interface AdminContributor extends AdminLookupItem {
   bio: string | null;
+  /** A few words under their name on their page. */
+  tagline: string | null;
+  /** Their photo in the covers bucket; null for none (their page shows initials). */
+  photoPath: string | null;
   aliases: string[];
   /** Books and editions crediting them, in any role. */
   workCount: number;
@@ -473,7 +554,29 @@ export interface AdminPublisher extends AdminLookupItem {
   editionCount: number;
 }
 
-/** A page of the admin's lists of people or publishers, alphabetical (50 a page). */
+/** A supplier, in the admin's list and editor (…/suppliers/list, …/suppliers/:id). Staff only. */
+export interface AdminSupplier {
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+  address: string | null;
+  notes: string | null;
+  /** When the supplier is a publisher: that publisher. */
+  publisher: { id: string; name: string } | null;
+  /** Editions bought from them. */
+  editionCount: number;
+}
+
+/** A supplier in the editor's lookups and the books list's filter (GET …/suppliers?q=, …/suppliers/options). */
+export interface AdminSupplierOption {
+  id: string;
+  name: string;
+}
+
+/** A page of the admin's lists of people, publishers or suppliers, alphabetical (50 a page). */
 export interface AdminDirectory<T> {
   items: T[];
   total: number;

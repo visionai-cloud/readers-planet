@@ -4,10 +4,11 @@ import { goodreadsLink, ratingLabel } from '@rp/shared/content';
 import { ExternalLinkIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AuthorInitials } from '@/components/store/author-initials';
+import { AuthorAvatar } from '@/components/store/author-avatar';
 import { notFound } from 'next/navigation';
 import { Fragment } from 'react';
 import { BookCover } from '@/components/store/book-cover';
+import { AlertButton } from '@/components/store/alerts/alert-button';
 import { BackBar } from '@/components/store/book/back-bar';
 import { BuyBox } from '@/components/store/book/buy-box';
 import { LookInside, LookInsideCoverLink, LookInsideLinks } from '@/components/store/book/look-inside';
@@ -18,7 +19,17 @@ import { Breadcrumbs } from '@/components/store/listing/breadcrumbs';
 import { Shelf } from '@/components/store/shelf';
 import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
 import { WhatsAppTopic } from '@/components/store/whatsapp-topic';
-import { getContributor, getDeliveryZones, getStoreContent, getWork, getWorks, optional, orNotFound } from '@/lib/api';
+import {
+  getContributor,
+  getDeliveryZones,
+  getStoreContent,
+  getWork,
+  getWorkReviews,
+  getWorks,
+  optional,
+  orNotFound,
+} from '@/lib/api';
+import { ReviewsSection } from '@/components/store/reviews/reviews-section';
 import {
   bookJsonLd,
   credits,
@@ -93,7 +104,7 @@ export default async function BookPage(props: Props) {
   const { authors, others } = credits(work, edition);
   const author = authors[0];
   const primary = work.breadcrumb.at(-1);
-  const [zones, content, profile, byAuthor, inCategory] = await Promise.all([
+  const [zones, content, profile, byAuthor, inCategory, reviews] = await Promise.all([
     optional(getDeliveryZones(), 'delivery charges'),
     getStoreContent(),
     author ? optional(getContributor(author.slug), 'the author') : null,
@@ -106,6 +117,7 @@ export default async function BookPage(props: Props) {
           `more in ${primary.name}`,
         )
       : null,
+    optional(getWorkReviews(work.slug), 'the reviews'),
   ]);
   const stock = stockStatus(edition.availability);
   const origin = siteUrl();
@@ -159,7 +171,9 @@ export default async function BookPage(props: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: jsonLd(bookJsonLd(origin, work, edition, coverUrl(edition.coverPath, process.env.COVERS_BASE_URL))),
+          __html: jsonLd(
+            bookJsonLd(origin, work, edition, coverUrl(edition.coverPath, process.env.COVERS_BASE_URL), reviews),
+          ),
         }}
       />
       <WhatsAppTopic topic={topic} />
@@ -320,18 +334,7 @@ export default async function BookPage(props: Props) {
         {rows.length > 1 && (
           <>
             <PhoneEditions rows={rows} />
-            <DesktopEditions
-              rows={rows}
-              notify={(r) =>
-                whatsapp &&
-                whatsappHref(
-                  whatsapp,
-                  whatsappText(
-                    `please tell me when ${work.title}${author ? ` by ${author.name}` : ''} (${r.label}) is back in stock`,
-                  ),
-                )
-              }
-            />
+            <DesktopEditions rows={rows} />
           </>
         )}
 
@@ -378,7 +381,13 @@ export default async function BookPage(props: Props) {
               className="mt-6 flex flex-col gap-3 self-start rounded-xl border border-line bg-surface p-5 lg:mt-0 lg:p-6"
             >
               <div className="flex items-center gap-3.5">
-                <AuthorInitials name={profile.name} slug={profile.slug} className="size-14 text-xl" />
+                <AuthorAvatar
+                  name={profile.name}
+                  slug={profile.slug}
+                  photoPath={profile.photoPath}
+                  sizes="56px"
+                  className="size-14 text-xl"
+                />
                 <div className="flex flex-col">
                   <p className="text-[13px] font-semibold text-ink-3">About the author</p>
                   <h2 id="author" className="font-serif text-2xl font-bold">
@@ -387,12 +396,22 @@ export default async function BookPage(props: Props) {
                 </div>
               </div>
               {profile.bio && <p className="text-[15px] leading-relaxed text-ink-2">{profile.bio}</p>}
-              <Link
-                href={authorHref(profile.slug)}
-                className="inline-flex min-h-11 items-center self-start rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-semibold hover:bg-ink hover:text-paper"
-              >
-                All books by {profile.name} ({profile.workCount})
-              </Link>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Link
+                  href={authorHref(profile.slug)}
+                  className="inline-flex min-h-11 items-center self-start rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-semibold hover:bg-ink hover:text-paper"
+                >
+                  All books by {profile.name} ({profile.workCount})
+                </Link>
+                <AlertButton
+                  target={{ kind: 'NEW_BOOKS', authorSlug: profile.slug }}
+                  label="Notify me of new books"
+                  setLabel="We’ll tell you about new books"
+                  look="link"
+                  detail={`by ${profile.name}`}
+                  className="text-sm"
+                />
+              </div>
             </aside>
           )}
         </div>
@@ -433,6 +452,8 @@ export default async function BookPage(props: Props) {
             <span className="sr-only">(opens Goodreads)</span>
           </a>
         </section>
+
+        {reviews && <ReviewsSection slug={work.slug} reviews={reviews} />}
       </div>
 
       {moreInCategory.length > 0 && primary && (
@@ -565,7 +586,7 @@ function PhoneEditions({ rows }: { rows: EditionRow[] }) {
 }
 
 /** Desktop: "All editions and translations", a table to compare them (design: Product.dc.html). */
-function DesktopEditions({ rows, notify }: { rows: EditionRow[]; notify: (row: EditionRow) => string | null }) {
+function DesktopEditions({ rows }: { rows: EditionRow[] }) {
   const translators = rows.some((r) => r.translator);
   const years = rows.some((r) => r.year);
   return (
@@ -612,7 +633,7 @@ function DesktopEditions({ rows, notify }: { rows: EditionRow[]; notify: (row: E
           <tbody>
             {rows.map((r) => {
               const s = stockStatus(r.availability);
-              const notifyHref = r.availability.state === 'out_of_stock' && !r.current ? notify(r) : null;
+              const outOfStock = r.availability.state === 'out_of_stock' && !r.current;
               return (
                 <tr key={r.id} className={cn('border-t border-line', r.current && 'bg-[#fffbf0]')}>
                   <td className="px-4 py-3.5">
@@ -646,15 +667,14 @@ function DesktopEditions({ rows, notify }: { rows: EditionRow[]; notify: (row: E
                       <span className="inline-flex min-h-10 items-center rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-semibold">
                         Selected
                       </span>
-                    ) : notifyHref ? (
-                      <a
-                        href={notifyHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-10 items-center rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-ink hover:text-paper"
-                      >
-                        Notify me<span className="sr-only">: {r.label}, on WhatsApp</span>
-                      </a>
+                    ) : outOfStock ? (
+                      <AlertButton
+                        target={{ kind: 'BACK_IN_STOCK', editionId: r.id }}
+                        label="Notify me"
+                        setLabel="We’ll tell you"
+                        look="small"
+                        detail={r.label}
+                      />
                     ) : (
                       <Link
                         href={r.href}
