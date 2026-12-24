@@ -10,7 +10,8 @@ import { SaveStatus, TextField } from '@/components/forms/fields';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { coverContentType } from '@/lib/admin-books';
 import { adminAddFile, adminApi, adminSend } from '@/lib/admin-client';
-import { addedMessage, moved, pageFileProblem, videoLinkProblem } from '@/lib/admin-look-inside';
+import { addedMessage, pageFileProblem, videoLinkProblem } from '@/lib/admin-look-inside';
+import { moved } from '@/lib/move';
 import { coverUrl } from '@/lib/covers';
 import { cn } from '@/lib/utils';
 
