@@ -224,6 +224,7 @@ describe('the admin’s waiting counts', () => {
       newRequests: 0,
       printToCheck: 1,
       reviewsToCheck: 0,
+      alertsDue: 0,
     });
   });
 });

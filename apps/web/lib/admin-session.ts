@@ -17,6 +17,8 @@ export interface AdminWaiting {
   printToCheck: number;
   /** Customers' reviews waiting to be checked. */
   reviewsToCheck: number;
+  /** Customers' alerts ready to send. */
+  alertsDue: number;
 }
 
 /**

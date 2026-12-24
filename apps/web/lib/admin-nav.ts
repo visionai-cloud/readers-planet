@@ -9,6 +9,8 @@ export interface AdminCounts {
   printToCheck: number;
   /** Customers' reviews waiting to be checked before they show. */
   reviewsToCheck: number;
+  /** Customers to tell now: a book back in stock or cheaper, a new book by an author they follow. */
+  alertsDue: number;
 }
 
 export interface AdminLink {
@@ -53,6 +55,7 @@ export function adminNav(counts: AdminCounts | null): { title: string; links: Ad
       links: [
         { href: '/admin/customers', label: 'Customers', icon: 'users' },
         { href: '/admin/reviews', label: 'Reviews', icon: 'star', count: counts?.reviewsToCheck },
+        { href: '/admin/alerts', label: 'Alerts to send', icon: 'bell', count: counts?.alertsDue },
         { href: '/admin/requests', label: 'Book requests', icon: 'inbox', count: counts?.newRequests },
       ],
     },

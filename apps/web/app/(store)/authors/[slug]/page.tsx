@@ -4,6 +4,7 @@ import { SLUG_PATTERN } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AlertButton } from '@/components/store/alerts/alert-button';
 import { AuthorAvatar } from '@/components/store/author-avatar';
 import { BackBar } from '@/components/store/book/back-bar';
 import { ReadMore } from '@/components/store/book/read-more';
@@ -127,33 +128,34 @@ export default async function AuthorPage(props: Props) {
               </div>
               <p className="text-[15px] text-ink-3">{authorLine(author)}</p>
             </div>
-            {(author.bio || whatsapp) && (
-              <div
-                className={cn(
-                  'col-span-2 flex max-w-3xl flex-col gap-4 lg:col-span-1 lg:col-start-2',
-                  // With only the WhatsApp button (desktop only), phones get no empty space here.
-                  !author.bio && 'max-lg:hidden',
-                )}
-              >
-                {author.bio && (
-                  <ReadMore lines={3}>
-                    <p className="whitespace-pre-line">{author.bio}</p>
-                  </ReadMore>
-                )}
+            <div className="col-span-2 flex max-w-3xl flex-col gap-4 lg:col-span-1 lg:col-start-2">
+              {author.bio && (
+                <ReadMore lines={3}>
+                  <p className="whitespace-pre-line">{author.bio}</p>
+                </ReadMore>
+              )}
+              <div className="flex flex-wrap items-start gap-3">
+                {/* Design: Author.dc.html's Follow; the alert is in the account (Wishlist and alerts). */}
+                <AlertButton
+                  target={{ kind: 'NEW_BOOKS', authorSlug: slug }}
+                  label="Follow: tell me about new books"
+                  setLabel="Following: we’ll tell you about new books"
+                  look="primary"
+                />
                 {/* Desktop; phones have the WhatsApp button with this topic. */}
                 {whatsapp && (
                   <a
                     href={whatsappHref(whatsapp, whatsappText(topic))}
                     target="_blank"
                     rel="noreferrer"
-                    className={cn(buttonVariants({ variant: 'outline' }), 'self-start max-lg:hidden')}
+                    className={cn(buttonVariants({ variant: 'outline' }), 'max-lg:hidden')}
                   >
                     Ask about {author.name}’s books on WhatsApp
                     <span className="sr-only"> (opens WhatsApp)</span>
                   </a>
                 )}
               </div>
-            )}
+            </div>
           </div>
 
           {author.series.map((s) => (

@@ -3,7 +3,15 @@ import { adminNav, isCurrentLink } from './admin-nav';
 
 describe('adminNav', () => {
   it('groups the sections as the design does, with counts where there is work waiting', () => {
-    const nav = adminNav({ toConfirm: 6, toVerify: 0, toShip: 2, newRequests: 3, printToCheck: 1, reviewsToCheck: 4 });
+    const nav = adminNav({
+      toConfirm: 6,
+      toVerify: 0,
+      toShip: 2,
+      newRequests: 3,
+      printToCheck: 1,
+      reviewsToCheck: 4,
+      alertsDue: 5,
+    });
     expect(nav.map((g) => g.title)).toEqual([
       'Overview',
       'Orders',
@@ -22,10 +30,11 @@ describe('adminNav', () => {
     ]);
     expect(adminNav(null)[1]!.links[1]!.count).toBeUndefined();
     const customers = nav.find((g) => g.title === 'Customers')!.links;
-    // Reviews to check sit with the customers who wrote them (design: admin.js).
+    // Reviews to check and alerts to send sit with the customers they come from (design: admin.js).
     expect(customers.map((l) => [l.href, l.count])).toEqual([
       ['/admin/customers', undefined],
       ['/admin/reviews', 4],
+      ['/admin/alerts', 5],
       ['/admin/requests', 3],
     ]);
     // Suppliers (staff only, not in the design) sit with the other lists the book editor picks from.

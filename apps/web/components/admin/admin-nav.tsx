@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BellIcon,
   BookOpenIcon,
   CalculatorIcon,
   Building2Icon,
@@ -34,6 +35,7 @@ import { adminNav, isCurrentLink, type AdminCounts } from '@/lib/admin-nav';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
+  bell: BellIcon,
   home: HomeIcon,
   list: ListIcon,
   phone: PhoneIcon,

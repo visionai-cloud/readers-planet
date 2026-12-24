@@ -27,6 +27,8 @@ import {
 } from '../account/account';
 import { myReviews, reviewEligibility, saveReview } from '../reviews/reviews';
 import { reviewInputSchema, type ReviewInput } from '@rp/shared/reviews';
+import { createAlert, deleteAlert, listAlerts } from '../alerts/alerts';
+import { alertInputSchema, type AlertInput } from '@rp/shared/alerts';
 import type { CategoryCache } from '../catalog/categories';
 import type { CustomerAuth } from '../customer-auth';
 import { deny, fromSite, renewed, sessionHeaders } from './guard';
@@ -108,6 +110,15 @@ export const accountRoutes: FastifyPluginAsync<{
       await visibleIds(),
     ),
   );
+  // Alerts (alerts/alerts.ts): back in stock, a lower price, new books by an author.
+  app.get('/alerts', async (request) => ({ alerts: await listAlerts(db, me(request)) }));
+  app.post('/alerts', { schema: { body: alertInputSchema } }, async (request, reply) =>
+    reply.status(201).send(await createAlert(db, me(request), request.body as AlertInput, await visibleIds())),
+  );
+  app.delete('/alerts/:id', { schema: { params: idParams } }, async (request, reply) => {
+    await deleteAlert(db, me(request), (request.params as { id: string }).id);
+    return reply.status(204).send();
+  });
 
   app.get('/wishlist', async (request) => ({ items: await wishlist(db, me(request), await visibleIds()) }));
   app.get('/wishlist/slugs', async (request) => ({ slugs: await wishlistSlugs(db, me(request), await visibleIds()) }));

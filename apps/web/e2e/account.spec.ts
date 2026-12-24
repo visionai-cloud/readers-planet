@@ -320,3 +320,56 @@ test("a customer reviews a book that reached them; staff publish it and reply; t
   await expect(review).toContainText('Reply from Readers Planet');
   await expect(review).toContainText('Thank you for reading with us.');
 });
+
+test('a customer asks to hear when a book is back; staff see them once it is, send it and mark them told', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/books/raja-gidh');
+  // A guest signs in first, and comes back to the book.
+  await page.getByRole('link', { name: 'Notify me when it’s back (sign in first)' }).click();
+  await expect(page).toHaveURL('/sign-in?next=%2Fbooks%2Fraja-gidh');
+  await createAccount(page, 'alert', 'E2E account watcher');
+  await expect(page).toHaveURL('/books/raja-gidh');
+  await page.getByRole('button', { name: 'Notify me when it’s back', exact: true }).click();
+  await expect(page.getByText('We’ll tell you when it’s back')).toBeVisible();
+
+  await page.goto('/account/wishlist');
+  const alerts = page.getByRole('region', { name: 'Alerts' });
+  await expect(alerts).toContainText('Raja Gidh, paperback');
+  await expect(alerts).toContainText('Out of stock. We’ll tell you when it’s back.');
+  // No mobile number on the account: by email.
+  await expect(alerts).toContainText('By email');
+
+  // The book's card in a list is the same alert: shown as set, and stopped and set again from there.
+  await page.goto('/authors/bano-qudsia');
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Raja Gidh' }) });
+  await expect(card.getByText(/^We’ll tell you/)).toBeVisible();
+  await card.getByRole('button', { name: /^Stop/ }).click();
+  await card.getByRole('button', { name: /^Notify me/ }).click();
+  await expect(card.getByText(/^We’ll tell you/)).toBeVisible();
+
+  // Back in stock: staff see them with the email ready, send it, and mark them told.
+  sql(`UPDATE "Edition" SET "stockQty" = 3 WHERE "workId" = (SELECT id FROM "Work" WHERE slug = 'raja-gidh')`);
+  try {
+    const staff = await browser.newPage();
+    await enrolledStaff(staff);
+    await staff.goto('/admin/alerts');
+    const row = staff
+      .getByRole('article', { name: 'Raja Gidh' })
+      .getByRole('listitem')
+      .filter({ hasText: 'E2E account watcher' });
+    await expect(row.getByRole('link', { name: /^Send an email/ })).toHaveAttribute(
+      'href',
+      /^mailto:e2e-account-alert-\d+@example\.test\?subject=Back%20in%20stock%3A%20Raja%20Gidh&body=Hello%20E2E/,
+    );
+    await row.getByRole('button', { name: /^Mark as told/ }).click();
+    await expect(row).toBeHidden();
+    await staff.close();
+  } finally {
+    // Other tests count Raja Gidh as out of stock.
+    sql(`UPDATE "Edition" SET "stockQty" = 0 WHERE "workId" = (SELECT id FROM "Work" WHERE slug = 'raja-gidh')`);
+  }
+  await page.goto('/account/wishlist');
+  await expect(page.getByRole('region', { name: 'Alerts' })).toContainText('We told you on');
+});

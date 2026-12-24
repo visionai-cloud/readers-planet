@@ -86,6 +86,13 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
   → their review. Only for a book a delivered order of theirs had in it (else `403 NOT_A_BUYER`); one per book, all
   editions: a second PUT replaces it. Every write waits for staff (`PENDING`), and a change takes away the shop's reply
   to what it said before. A book shoppers can't see is `404`.
+- Alerts (`@rp/shared/alerts`): `GET /api/v1/account/alerts` → `{ alerts }` (newest first: `kind`, `channel`, the
+  `book` and edition or the `author`, `belowPaisa`, `createdAt`, `notifiedAt`); `POST /api/v1/account/alerts`
+  (`alertInputSchema`: `{ kind: 'BACK_IN_STOCK' | 'PRICE_DROP', editionId }` or `{ kind: 'NEW_BOOKS', authorSlug }`)
+  → 201 with the alert; `DELETE /api/v1/account/alerts/:id` (204; another customer's is `404`). The channel is
+  `WHATSAPP` when the account has a mobile number, else `EMAIL`. A price drop is told once the edition costs less than
+  `belowPaisa` (its price, sale included, when asked). Back in stock for an edition in stock is `409 IN_STOCK`; a book
+  or author shoppers can't see is `404`. Asking again changes nothing, or switches a sent one-off alert back on.
 - `POST /api/v1/account/wishlist/merge` `{ slugs }` (at most 50) → `{ added }`: a guest's wishlist, kept in their
   browser (cookie `rp-wishlist`), taken in when they sign in. Books shoppers can't see, or already there, are skipped;
   it stops at the limit.
@@ -204,6 +211,18 @@ publish it.
   reply, shown under the review.
 - `GET /counts`: what waits for staff, for the sidebar: the order queues, `newRequests`, `printToCheck` and
   `reviewsToCheck`.
+### Alerts (`/api/v1/admin`)
+
+Customers' alerts are sent by hand for now (no message provider yet).
+
+- `GET /alerts`: what to send now, `{ groups, due, waiting }`. A group is something that happened (`kind`, the `book`
+  with its edition and current price, or the `author`) with its `recipients`: `{ alertId, name, phone, email, channel,
+  since, newBooks }`, the ones waiting longest first. Due: an edition the store shows with copies again (back in
+  stock); costing less than when they asked (price drop); visible books by the author added since they asked or were
+  last told (`newBooks`). `waiting`: the open alerts not due yet.
+- `POST /alerts/notified` (`alertsNotifiedSchema`: 1–200 `ids`) → `{ notified }`: they were told, now. Back in stock
+  and price drop are then done; following an author carries on, for the books after that.
+- `GET /counts` also gives `alertsDue`, for the sidebar.
 
 ### Store content (`/api/v1/admin`)
 
