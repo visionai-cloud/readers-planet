@@ -103,14 +103,15 @@ export async function dashboard(db: PrismaClient): Promise<AdminDashboard> {
 }
 
 /**
- * What waits for staff, for the admin's sidebar and home: the order queues, new book requests, and print jobs whose
- * files have arrived to be checked (a job whose upload never came isn't staff's to check yet).
+ * What waits for staff, for the admin's sidebar and home: the order queues, new book requests, print jobs whose
+ * files have arrived to be checked (a job whose upload never came isn't staff's to check yet), and reviews to check.
  */
 export async function waitingCounts(db: PrismaClient) {
-  const [orders, newRequests, printToCheck] = await Promise.all([
+  const [orders, newRequests, printToCheck, reviewsToCheck] = await Promise.all([
     orderCounts(db),
     db.bookRequest.count({ where: { status: 'NEW' } }),
     db.printJob.count({ where: { status: 'RECEIVED', interiorPath: { not: null } } }),
+    db.review.count({ where: { status: 'PENDING' } }),
   ]);
-  return { ...orders, newRequests, printToCheck };
+  return { ...orders, newRequests, printToCheck, reviewsToCheck };
 }

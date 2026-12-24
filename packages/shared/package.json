@@ -20,6 +20,7 @@
     "./print": "./src/print.ts",
     "./account": "./src/account.ts",
     "./coupons": "./src/coupons.ts",
+    "./reviews": "./src/reviews.ts",
     "./alerts": "./src/alerts.ts"
   },
   "scripts": {

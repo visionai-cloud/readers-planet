@@ -111,20 +111,16 @@ test('on a wide screen, page links after Show more books go to one page each', a
   await context.close();
 });
 
-test('on an author’s page the Filter and Sort bar stays right under the back bar', async ({ page }) => {
+test('an author’s page lists their books under All books, with Sort and no filter column (design)', async ({
+  page,
+}) => {
   await page.goto('/authors/e2e-more-author');
   await expect(page.getByText('Showing 24 of 130')).toBeVisible();
-  await expect(page.getByText('130 books · 130 editions')).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
-  const back = (await page
-    .getByRole('link', { name: /^Back to/ })
-    .locator('xpath=..')
-    .boundingBox())!;
-  const bar = (await page
-    .getByRole('button', { name: /^Filter/ })
-    .locator('xpath=..')
-    .boundingBox())!;
-  expect(Math.round(bar.y)).toBe(Math.round(back.y + back.height));
+  await expect(page.getByText('130 books · in English and Urdu')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^All books/ })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Sort by' }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Filter/ })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Filters' })).toHaveCount(0);
 });
 
 test('an author’s All books chips narrow the list in one tap, counting all their books', async ({ page }) => {
@@ -136,7 +132,7 @@ test('an author’s All books chips narrow the list in one tap, counting all the
   await expect(page).toHaveURL('/authors/e2e-more-author?language=ur');
   await expect(page.getByRole('article')).toHaveCount(13);
   // The header keeps the author's totals; the count shown is still announced to screen readers.
-  await expect(page.getByText('130 books · 130 editions')).toBeVisible();
+  await expect(page.getByText('130 books · in English and Urdu')).toBeVisible();
   await expect(page.getByText('13 books shown')).toBeAttached();
   // Still counted from all their books, the current chip marked.
   await expect(chips.getByRole('link', { name: 'Urdu 13' })).toHaveAttribute('aria-current', 'page');

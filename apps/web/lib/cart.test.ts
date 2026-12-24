@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCopies,
+  addSetToCart,
   addToCart,
+  buySetMessage,
   cartCount,
   cartSavings,
   readCart,
@@ -141,5 +143,44 @@ describe('cartSavings (the cart summary’s You save)', () => {
       ]),
     ).toBe(73_000);
     expect(cartSavings([{ unitPricePaisa: 85_000, wasPaisa: null, quantity: 3 }])).toBe(0);
+  });
+});
+
+describe("addSetToCart (Buy the set on an author's page)", () => {
+  const C = '0190f1e6-7b5c-7cc0-8000-00000000000c';
+  it('adds one copy of each book not in the cart yet, and says which were there already', () => {
+    expect(addSetToCart([{ editionId: B, quantity: 2 }], [A, B, C])).toEqual({
+      cart: [
+        { editionId: B, quantity: 2 },
+        { editionId: A, quantity: 1 },
+        { editionId: C, quantity: 1 },
+      ],
+      added: 2,
+      already: 1,
+      left: 0,
+    });
+  });
+
+  it('stops at a full cart, counting the books left out', () => {
+    const full = Array.from({ length: 29 }, (_, i) => ({
+      editionId: `0190f1e6-7b5c-7cc0-8000-${String(i).padStart(12, '0')}`,
+      quantity: 1,
+    }));
+    const result = addSetToCart(full, [A, B]);
+    expect(result).toMatchObject({ added: 1, already: 0, left: 1 });
+    expect(result.cart).toHaveLength(30);
+  });
+});
+
+describe('buySetMessage (what Buy the set says)', () => {
+  it("says what went in, and what didn't and why", () => {
+    expect(buySetMessage({ added: 3, already: 0, left: 0, unavailable: 0 })).toBe('3 books added to your cart.');
+    expect(buySetMessage({ added: 1, already: 1, left: 0, unavailable: 1 })).toBe(
+      '1 book added to your cart. 1 was in it already. 1 can’t be ordered now.',
+    );
+    expect(buySetMessage({ added: 0, already: 2, left: 0, unavailable: 0 })).toBe('They’re all in your cart already.');
+    expect(buySetMessage({ added: 1, already: 0, left: 2, unavailable: 0 })).toBe(
+      '1 book added to your cart. 2 didn’t fit: an order takes up to 30 different books.',
+    );
   });
 });
