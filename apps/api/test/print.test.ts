@@ -298,6 +298,8 @@ describe('the admin’s waiting counts', () => {
       shipped: 0,
       newRequests: 0,
       printToCheck: 1,
+      reviewsToCheck: 0,
+      alertsDue: 0,
     });
   });
 });

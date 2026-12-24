@@ -122,8 +122,17 @@ export interface AccountOrderSummary {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   totalPaisa: number;
-  /** `editionId` is null for an edition since deleted (it can't be bought again). */
-  items: { title: string; quantity: number; editionId: string | null; coverPath: string | null }[];
+  /**
+   * `editionId` is null for an edition since deleted (it can't be bought again); `workSlug` is its book's address, for
+   * "Write a review" once the order has reached them.
+   */
+  items: {
+    title: string;
+    quantity: number;
+    editionId: string | null;
+    coverPath: string | null;
+    workSlug: string | null;
+  }[];
 }
 
 /**

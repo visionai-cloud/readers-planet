@@ -2,6 +2,7 @@
 // The request schema lives in catalog-query.ts (server side).
 // Types only from content.ts (which imports zod): erased in the build, so the browser bundle stays zod-free.
 import type { GoodreadsRating } from './content';
+import type { SamplePage } from './look-inside';
 
 /** Mirrors the Prisma enums; shared so the web app doesn't import the database package. */
 export const BOOK_FORMATS = ['PAPERBACK', 'HARDCOVER', 'BOARD_BOOK', 'SPIRAL', 'BOX_SET', 'OTHER'] as const;
@@ -191,6 +192,9 @@ export interface WorkDetail {
     heightMm: number | null;
     weightGrams: number | null;
     coverPath: string | null;
+    /** Look inside: a YouTube link (look-inside.ts), and the sample pages in order. */
+    videoUrl: string | null;
+    samplePages: SamplePage[];
     isDefault: boolean;
     price: Price;
     availability: Availability;
@@ -220,8 +224,13 @@ export interface ContributorProfile {
   name: string;
   nameUr: string | null;
   bio: string | null;
+  /** A few words under their name, like "Novelist and screenwriter"; null for none. */
+  tagline: string | null;
+  /** In the public covers bucket; null for none (the page shows their initials). */
   photoPath: string | null;
   workCount: number;
+  /** The languages their books are on sale in, the one most of their books are in first. */
+  languages: string[];
   /** Active editions of those books, as their book pages list them (out of stock and out of print included). */
   editionCount: number;
   series: {
@@ -237,8 +246,29 @@ export interface ContributorProfile {
       price: Price;
       /** Every language the book's editions are in, the shown one first. */
       languages: string[];
+      /** The edition its card shows: for the cover beside it, and Buy the set. */
+      edition: { id: string; format: BookFormat; coverPath: string | null; availability: Availability };
     }[];
   }[];
+}
+
+/**
+ * A pairing shows once at least this many different customers (phone numbers) made it in counted sales, so no one
+ * customer's basket can be read off a page.
+ */
+export const MIN_PAIRING_CUSTOMERS = 2;
+
+/** GET /api/v1/works/:slug/also-bought: books bought with this one, from counted sales (confirmed, kept, not refunded). */
+export interface AlsoBought {
+  /** Bought by the same customers, in any of their orders (design: "Readers also bought"), most customers first. */
+  alsoBought: WorkCard[];
+  /** In the same orders, and orderable now (design: the Added sheet's "Often bought together"). */
+  together: WorkCard[];
+}
+
+/** GET /api/v1/contributors/:slug/also-like: authors whose books this author's readers bought too, most readers first. */
+export interface AlsoLike {
+  authors: { slug: string; name: string; nameUr: string | null; photoPath: string | null }[];
 }
 
 /** GET /api/v1/search/suggest: a few books and authors while the shopper types. */

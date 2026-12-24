@@ -42,6 +42,10 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
 
   await page.getByRole('link', { name: 'Checkout' }).click();
   await expect(page).toHaveURL('/checkout');
+  // The checkout's own quiet header and footer (design: Checkout.dc.html): no search or menus to wander off to.
+  await expect(page.getByRole('banner')).toContainText('Secure checkout');
+  await expect(page.getByRole('search')).toHaveCount(0);
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Delivery and charges' })).toBeVisible();
   // Nothing filled in: each field says what it needs.
   await page.getByRole('button', { name: /^Place order/ }).click();
   await expect(page.getByText('Enter a mobile number, like 0300 1234567')).toBeVisible();

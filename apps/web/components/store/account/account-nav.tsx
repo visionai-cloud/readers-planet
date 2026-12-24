@@ -11,7 +11,7 @@ import { useHydrated } from '@/lib/use-hydrated';
 
 const LINKS = [
   [ACCOUNT_HREF, 'Orders'],
-  [WISHLIST_HREF, 'Wishlist'],
+  [WISHLIST_HREF, 'Wishlist and alerts'],
   [ADDRESSES_HREF, 'Addresses'],
   [PRINT_JOBS_HREF, 'Print jobs'],
   [PROFILE_HREF, 'Profile'],

@@ -3,6 +3,7 @@ import {
   adminCustomersQuerySchema,
   type AdminCustomer,
   type AdminCustomersQuery,
+  type CustomerNoteView,
   type CustomerPrepay,
 } from '@rp/shared/admin-customers';
 import { PREPAY_AFTER_REFUSALS } from '@rp/shared/checkout';
@@ -109,3 +110,25 @@ export interface PrepayView {
 /** The view when the list gives the customer's prepay state: new data from the list replaces a save's answer, whatever it says. */
 export const prepayView = (v: PrepayView, fromList: CustomerPrepay): PrepayView =>
   fromList === v.seen ? v : { local: null, seen: fromList };
+
+const NOTES_SEEN_BY = 'Only staff see notes: here, and on this customer’s orders.';
+
+/** `Last changed by Ayesha on 23 Dec 2026.` */
+export const noteChanged = (note: CustomerNoteView) =>
+  `Last changed by ${note.by ?? 'staff'} on ${customerDay(note.at)}.`;
+
+/** The line under a customer's Notes: who last changed them and when, and who sees them. */
+export const customerNoteLine = (note: CustomerNoteView | null) =>
+  note ? `${noteChanged(note)} ${NOTES_SEEN_BY}` : NOTES_SEEN_BY;
+
+/** The Notes box: its text, and the notes the list last gave (staff may have typed since). */
+export interface NoteDraft {
+  text: string;
+  seen: string;
+}
+/**
+ * The box when the list gives the customer's notes: newer notes (a colleague's, or this box's save coming back) replace
+ * the text unless staff have typed since; typing is never lost.
+ */
+export const noteDraft = (d: NoteDraft, fromList: string): NoteDraft =>
+  fromList === d.seen ? d : { text: d.text === d.seen ? fromList : d.text, seen: fromList };

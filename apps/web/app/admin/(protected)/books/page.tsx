@@ -1,4 +1,4 @@
-import type { AdminCategory, AdminWorkList } from '@rp/shared/catalog-admin';
+import type { AdminCategory, AdminSupplierOption, AdminWorkList } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatPKR } from '@rp/shared';
@@ -31,9 +31,10 @@ const STOCK = [
 /** Every book, hidden ones included, newest first, with each edition's price, stock and state. */
 export default async function BooksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const query = parseBooksQuery(await searchParams);
-  const [list, { categories }] = await Promise.all([
+  const [list, { categories }, { items: suppliers }] = await Promise.all([
     adminGet<AdminWorkList>(booksApiPath(query)),
     adminGet<{ categories: AdminCategory[] }>('v1/admin/catalog/categories'),
+    adminGet<{ items: AdminSupplierOption[] }>('v1/admin/catalog/suppliers/options'),
   ]);
   const byId = new Map(categories.map((c) => [c.id, c]));
   const categoryOptions = categories
@@ -41,7 +42,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
     .sort((a, b) => a.label.localeCompare(b.label));
   // The page's books, for the bulk bar to keep its count in step when they change.
   const rows = list.items.map((w) => w.id).join(',');
-  const filtered = Boolean(query.q) || query.status !== 'all' || query.stock !== 'any';
+  const filtered = Boolean(query.q) || query.status !== 'all' || query.stock !== 'any' || Boolean(query.supplier);
 
   const first = (list.page - 1) * list.pageSize + 1;
   const books = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'book' : 'books'}`;
@@ -111,6 +112,23 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
               </option>
             ))}
           </select>
+          <label htmlFor="supplier" className="sr-only">
+            Supplier
+          </label>
+          <select
+            id="supplier"
+            name="supplier"
+            defaultValue={query.supplier ?? ''}
+            className={cn(inputClass, FILTER, 'max-w-[14rem]')}
+          >
+            <option value="">Any supplier</option>
+            <option value="none">No supplier yet</option>
+            {suppliers.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
           <button type="submit" className={buttonVariants({ variant: 'dark', size: 'sm' })}>
             Search
           </button>
@@ -156,7 +174,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                     </th>
                     <th className="py-2.5 pr-3 pl-2 font-bold">Book / edition</th>
                     <th className="px-3 py-2.5 font-bold">Language, format</th>
-                    <th className="px-3 py-2.5 font-bold">Publisher</th>
+                    <th className="px-3 py-2.5 font-bold">Publisher, supplier</th>
                     <th className="px-3 py-2.5 font-bold">ISBN</th>
                     <th className="px-3 py-2.5 text-right font-bold">Price</th>
                     <th className="px-3 py-2.5 text-right font-bold">Sale</th>
@@ -233,7 +251,12 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">{label}</td>
-                          <td className="max-w-[180px] truncate px-3 py-2">{e.publisher?.name ?? '—'}</td>
+                          <td className="max-w-[180px] px-3 py-2">
+                            <span className="block truncate">{e.publisher?.name ?? '—'}</span>
+                            <span className="block truncate text-xs text-ink-3">
+                              {e.supplier ? `Supplier: ${e.supplier.name}` : 'No supplier yet'}
+                            </span>
+                          </td>
                           <td className="px-3 py-2 tabular-nums">{e.isbn13 ?? '—'}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{formatPKR(e.pricePaisa)}</td>
                           <td className="px-3 py-2 text-right tabular-nums">

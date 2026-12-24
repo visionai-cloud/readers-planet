@@ -98,7 +98,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Build only; publishing to GHCR comes with the deploy pipeline.
+      # Build only: deploy.yml builds and publishes a release's images.
       - run: docker build -f infra/Dockerfile --target api -t readers-planet-api .
       - run: docker build -f infra/Dockerfile --target worker -t readers-planet-worker .
       - run: docker build -f infra/Dockerfile --target web -t readers-planet-web .

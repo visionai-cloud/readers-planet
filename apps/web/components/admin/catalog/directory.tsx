@@ -23,9 +23,18 @@ export function Directory<T extends { id: string; name: string }>({
   placeholder,
   columns,
   editHref,
+  keep = {},
+  filters,
+  emptyFiltered,
 }: {
   base: string;
   query: DirectoryQuery;
+  /** Other filters the address carries, kept when searching (the people list's `missing`). */
+  keep?: Record<string, string | undefined>;
+  /** Links that narrow the list, above it. */
+  filters?: ReactNode;
+  /** What an empty list says when those links narrowed it (no search typed). */
+  emptyFiltered?: string;
   list: AdminDirectory<T>;
   noun: [one: string, many: string];
   placeholder: string;
@@ -34,7 +43,11 @@ export function Directory<T extends { id: string; name: string }>({
 }) {
   return (
     <>
+      {filters}
       <form method="get" action={base} className="flex flex-wrap items-end gap-3" role="search">
+        {Object.entries(keep).map(([name, value]) =>
+          value ? <input key={name} type="hidden" name={name} value={value} /> : null,
+        )}
         <div className="flex min-w-[min(100%,320px)] flex-1 flex-col gap-1.5">
           <label htmlFor="q" className="text-sm font-bold">
             Search
@@ -53,7 +66,10 @@ export function Directory<T extends { id: string; name: string }>({
           Search
         </button>
         {query.q && (
-          <Link href={base} className={buttonVariants({ variant: 'link' })}>
+          <Link
+            href={directoryHref(base, { ...query, q: undefined, page: 1 })}
+            className={buttonVariants({ variant: 'link' })}
+          >
             Clear
           </Link>
         )}
@@ -71,9 +87,11 @@ export function Directory<T extends { id: string; name: string }>({
               ? 'Nothing on this page.'
               : query.q
                 ? `No ${noun[1]} match this search.`
-                : `No ${noun[1]} yet. They’re added from a book’s editor, or by importing a spreadsheet.`}
+                : emptyFiltered && Object.values(keep).some(Boolean)
+                  ? emptyFiltered
+                  : `No ${noun[1]} yet. They’re added from a book’s editor, or by importing a spreadsheet.`}
           </p>
-          {(list.total > 0 || query.q) && (
+          {(list.total > 0 || query.q || Object.values(keep).some(Boolean)) && (
             <Link href={base} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               Show them all
             </Link>

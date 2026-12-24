@@ -75,6 +75,7 @@ model Work {
   series       SeriesWork[]
   wishedBy     WishlistItem[]
   oldSlugs     WorkSlug[]
+  reviews      Review[]
 
   @@index([originalWorkId])
   // Trigram indexes for search (migration 20261215120000_search_trigram); declared so Prisma keeps them. The
@@ -105,6 +106,10 @@ model Edition {
   format           BookFormat
   publisherId      String?    @db.Uuid
   publisher        Publisher? @relation(fields: [publisherId], references: [id], onDelete: Restrict)
+  /// Where the shop buys its copies. Staff only: never shown or sent to the store. Needed for a new edition; some
+  /// editions added before suppliers existed have none.
+  supplierId       String?    @db.Uuid
+  supplier         Supplier?  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   editionStatement String?
   publishedOn      DateTime?  @db.Date
   pages            Int?
@@ -113,6 +118,8 @@ model Edition {
   weightGrams      Int?
   /// Storage object key in the public covers bucket.
   coverPath        String?
+  /// Look inside: a flip-through video on YouTube, kept as https://www.youtube.com/watch?v=… or /shorts/… (CHECK).
+  videoUrl         String?
   pricePaisa       Int
   salePricePaisa   Int?
   stockQty         Int        @default(0)
@@ -127,10 +134,31 @@ model Edition {
 
   contributors EditionContributor[]
   orderItems   OrderItem[]
+  reviews      Review[]
+  alerts       Alert[]
+  samplePages  SamplePage[]
 
   @@index([workId])
   @@index([publisherId])
+  @@index([supplierId])
   @@index([titleAsPrinted(ops: raw("gin_trgm_ops"))], type: Gin, map: "Edition_titleAsPrinted_trgm_idx")
+}
+
+/// Look inside: one of an edition's sample pages, an image in the public covers bucket, shown in `position` order.
+model SamplePage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  editionId String   @db.Uuid
+  edition   Edition  @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  /// Storage object key in the public covers bucket: editions/<edition>/pages/<content hash>.<ext>.
+  path      String
+  /// From 0; ties (two uploads at once) go by id.
+  position  Int
+  /// "Contents", "Chapter 1, p. 13"; up to 60 characters (CHECK).
+  caption   String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([editionId, path])
+  @@index([editionId, position])
 }
 
 model Contributor {
@@ -139,17 +167,35 @@ model Contributor {
   name      String
   nameUr    String?
   bio       String?
+  /// Storage object key in the public covers bucket (`authors/<id>/<hash>.jpg`).
   photoPath String?
+  /// A few words under their name on their page, like "Novelist and screenwriter".
+  tagline   String?
   /// Other spellings, so search and import can match them.
   aliases   String[] @default([])
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  works    WorkContributor[]
-  editions EditionContributor[]
-  oldSlugs ContributorSlug[]
+  works     WorkContributor[]
+  editions  EditionContributor[]
+  oldSlugs  ContributorSlug[]
+  alerts    Alert[]
+  distinctA ContributorDistinct[] @relation("distinctA")
+  distinctB ContributorDistinct[] @relation("distinctB")
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Contributor_name_trgm_idx")
+}
+
+/// Two people staff said are different (the admin's Possible duplicates, Not the same): not suggested again. aId < bId.
+model ContributorDistinct {
+  aId       String      @db.Uuid
+  a         Contributor @relation("distinctA", fields: [aId], references: [id], onDelete: Cascade)
+  bId       String      @db.Uuid
+  b         Contributor @relation("distinctB", fields: [bId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@id([aId, bId])
+  @@index([bId])
 }
 
 /// A person's earlier web addresses: their page redirects from these to the current one.
@@ -196,8 +242,30 @@ model Publisher {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   editions Edition[]
+  /// When the shop buys straight from this publisher: the supplier record that is them.
+  supplier Supplier?
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Publisher_name_trgm_idx")
+}
+
+/// Where the shop buys an edition's copies: a publisher, an importer or a distributor. Staff only: never on the store.
+/// Names are unique whatever their case (a hand-written index in the migration).
+model Supplier {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  name        String
+  /// The publisher this supplier is, when the shop buys straight from them. One supplier per publisher.
+  publisherId String?    @unique @db.Uuid
+  publisher   Publisher? @relation(fields: [publisherId], references: [id], onDelete: SetNull)
+  contactName String?
+  phone       String?
+  email       String?
+  city        String?
+  address     String?
+  notes       String?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  editions Edition[]
 }
 
 model Series {
@@ -293,16 +361,19 @@ model User {
   image            String?
   twoFactorEnabled Boolean  @default(false)
 
-  addresses   Address[]
-  orders      Order[]
-  wishlist    WishlistItem[]
-  sessions    Session[]
-  accounts    Account[]
-  twoFactors  TwoFactor[]
+  addresses     Address[]
+  orders        Order[]
+  wishlist      WishlistItem[]
+  reviews       Review[]
+  alerts        Alert[]
+  sessions      Session[]
+  accounts      Account[]
+  twoFactors    TwoFactor[]
   /// Prepay-only choices this staff member made.
-  prepayRules PrepayRule[]
+  prepayRules   PrepayRule[]
+  customerNotes CustomerNote[]
   /// Print jobs this customer sent while signed in.
-  printJobs   PrintJob[]
+  printJobs     PrintJob[]
 }
 
 // Sign-in tables, in the shape Better Auth 1.7 expects (getAuthTables). Ids are uuids made by Prisma, like every other
@@ -415,6 +486,20 @@ model PrepayRule {
   @@index([setByUserId])
 }
 
+/// Staff's notes on a customer, by phone number as staff see customers ("Refused 2 Nov: ordered by mistake"): on their
+/// panel in the customers list, and on each of their orders for whoever calls to confirm.
+model CustomerNote {
+  /// E.164, e.g. +923001234567 (CHECK).
+  phone       String   @id
+  /// Up to 1,000 characters (CHECK). Cleared notes are deleted, not kept blank.
+  note        String
+  updatedById String?  @db.Uuid
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([updatedById])
+}
+
 model Address {
   id            String   @id @default(uuid(7)) @db.Uuid
   userId        String   @db.Uuid
@@ -488,11 +573,14 @@ model Order {
   paymentMethod    PaymentMethod
   subtotalPaisa    Int
   shippingPaisa    Int
+  /// Gift wrap's fee as charged (StoreSettings.giftWrapPaisa when ordered); 0 without gift wrap (CHECK) or when free.
+  giftWrapPaisa    Int              @default(0)
   discountPaisa    Int              @default(0)
-  /// Always subtotal + shipping − discount (CHECK constraint).
+  /// Always subtotal + shipping + gift wrap − discount (CHECK constraint).
   totalPaisa       Int
   couponId         String?          @db.Uuid
   coupon           Coupon?          @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  /// The customer asked for gift wrap (its fee: giftWrapPaisa).
   giftWrap         Boolean          @default(false)
   customerNote     String?
   /// Made once per checkout page: a repeated submit returns this order instead of placing another.
@@ -513,6 +601,7 @@ model Order {
   events    OrderEvent[]
   payments  Payment[]
   shipments Shipment[]
+  reviews   Review[]
 
   @@index([status, placedAt])
   @@index([userId])
@@ -685,20 +774,22 @@ model Coupon {
 
 /// Store details staff set in the admin (footer, help, legal lines). One row (id 1). A detail left blank isn't shown.
 model StoreSettings {
-  id           Int      @id @default(1)
-  legalName    String?
-  ntn          String?
-  supportEmail String?
-  address      String?
+  id            Int      @id @default(1)
+  legalName     String?
+  ntn           String?
+  supportEmail  String?
+  address       String?
   /// Like "Mon–Sat, 10 am – 7 pm".
-  supportHours String?
+  supportHours  String?
   /// Days a customer has to return a book, for the promise on the home page; the returns page has the terms.
-  returnDays   Int?
-  instagram    String?
-  facebook     String?
-  tiktok       String?
-  youtube      String?
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  returnDays    Int?
+  /// Gift wrap's fee, offered at checkout; null: not offered (0: free).
+  giftWrapPaisa Int?
+  instagram     String?
+  facebook      String?
+  tiktok        String?
+  youtube       String?
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
 }
 
 /// A help or policy page (about, returns, terms…) that staff write in the admin. Shown, and linked, once published.
@@ -710,6 +801,24 @@ model HelpPage {
   body        String
   isPublished Boolean  @default(false)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// "From our shelves to your feed" on the home page: a post from the shop's Instagram, TikTok, YouTube or Facebook,
+/// shown as its picture (kept in the public covers bucket, not embedded) that opens the post. The first six show.
+model SocialPost {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  /// Storage object key in the public covers bucket: social/<content hash>.<ext> (CHECK).
+  imagePath String
+  /// The post itself, https (CHECK; the API takes only the four networks).
+  url       String
+  /// A few words shown on the picture, up to 80 characters (CHECK).
+  label     String
+  /// From 0; ties (two posts added at once) go by id.
+  position  Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([position])
 }
 
 enum BookRequestStatus {
@@ -820,4 +929,89 @@ model PrintJob {
   @@index([phone, createdAt])
   @@index([clientIp, createdAt])
   @@index([userId, number])
+}
+
+/// Whether a review shows on the store: staff check each one first (new or edited), then publish it or reject it.
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+/// A customer's review of a book they bought and received: one per customer per book (all editions). Shown on the store
+/// only once staff publish it, with their first name, the order's city and the edition they bought.
+model Review {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  workId      String       @db.Uuid
+  work        Work         @relation(fields: [workId], references: [id], onDelete: Restrict)
+  userId      String       @db.Uuid
+  /// A customer whose account goes takes their reviews with them.
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The delivered order that makes them a verified buyer, and the edition from it.
+  orderId     String       @db.Uuid
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  editionId   String       @db.Uuid
+  edition     Edition      @relation(fields: [editionId], references: [id], onDelete: Restrict)
+  /// 1 to 5 stars (CHECK constraint).
+  rating      Int
+  title       String?
+  body        String?
+  status      ReviewStatus @default(PENDING)
+  /// The shop's answer, shown under the review ("Reply from Readers Planet").
+  reply       String?
+  repliedAt   DateTime?    @db.Timestamptz(3)
+  /// When staff last published or rejected it.
+  moderatedAt DateTime?    @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, workId])
+  @@index([workId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([orderId])
+  @@index([editionId])
+}
+
+/// What a customer asked to be told about.
+enum AlertKind {
+  /// An edition out of stock is back.
+  BACK_IN_STOCK
+  /// An edition costs less than when they asked.
+  PRICE_DROP
+  /// A new book by an author they follow.
+  NEW_BOOKS
+}
+
+/// How the shop tells them: WhatsApp when their account has a number, else email.
+enum AlertChannel {
+  WHATSAPP
+  EMAIL
+}
+
+/// A customer's alert. Staff send them by hand for now (a prepared WhatsApp message or email in the admin), then mark
+/// them told: back in stock and price drop are then done; new books carry on, for the books after that.
+model Alert {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  userId        String       @db.Uuid
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          AlertKind
+  /// BACK_IN_STOCK and PRICE_DROP: the edition (CHECK constraint).
+  editionId     String?      @db.Uuid
+  edition       Edition?     @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  /// NEW_BOOKS: the author (CHECK constraint).
+  contributorId String?      @db.Uuid
+  contributor   Contributor? @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  /// PRICE_DROP: the price when they asked; told once it costs less.
+  belowPaisa    Int?
+  channel       AlertChannel
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+  /// When staff last told them.
+  notifiedAt    DateTime?    @db.Timestamptz(3)
+
+  @@unique([userId, kind, editionId])
+  @@unique([userId, kind, contributorId])
+  @@index([editionId])
+  @@index([contributorId])
+  @@index([kind, notifiedAt])
 }
