@@ -1,5 +1,6 @@
 'use client';
 
+import { paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
 import { storeSettingsSchema, type StoreSettings } from '@rp/shared/content';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
@@ -12,8 +13,11 @@ import { useHydrated } from '@/lib/use-hydrated';
 
 type Form = Record<keyof StoreSettings, string>;
 
-const toForm = (s: StoreSettings): Form =>
-  Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v == null ? '' : String(v)])) as Form;
+/** Each detail as typed: blank for not set, and gift wrap's fee in rupees (the API keeps paisa). */
+const toForm = (s: StoreSettings): Form => ({
+  ...(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v == null ? '' : String(v)])) as Form),
+  giftWrapPaisa: s.giftWrapPaisa == null ? '' : paisaToRupees(s.giftWrapPaisa),
+});
 
 /**
  * The store's details. Each one shows in the store only once it is filled in: the footer, help pages and homepage
@@ -51,9 +55,12 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
     if (pending) return;
     setError(null);
     const days = form.returnDays.trim();
+    const wrap = form.giftWrapPaisa.trim();
     const parsed = storeSettingsSchema.safeParse({
       ...form,
       returnDays: days === '' ? null : /^\d+$/.test(days) ? Number(days) : -1,
+      // Not an amount: -1, which the schema refuses with its message.
+      giftWrapPaisa: wrap === '' ? null : (parseRupeesToPaisa(wrap) ?? -1),
     });
     if (!parsed.success) {
       const found: Record<string, string> = {};
@@ -99,6 +106,18 @@ export function SettingsEditor({ settings }: { settings: StoreSettings }) {
             hint="The homepage shows “N-day returns” once this is set and the Returns page is published."
             inputMode="numeric"
             maxLength={2}
+          />
+        </div>
+      </SettingsCard>
+
+      <SettingsCard title="Checkout" note="What customers can add to an order">
+        <div className="grid gap-x-5 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+          <TextField
+            {...field('giftWrapPaisa')}
+            label="Gift wrap (Rs)"
+            hint="Offered at checkout at this price. Leave it blank not to offer gift wrap; 0 wraps for free."
+            inputMode="decimal"
+            maxLength={9}
           />
         </div>
       </SettingsCard>

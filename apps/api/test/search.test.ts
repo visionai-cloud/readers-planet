@@ -305,8 +305,11 @@ describe('GET /api/v1/contributors/:slug', () => {
       name: 'James Clear',
       nameUr: null,
       bio: null,
+      tagline: null,
       photoPath: null,
       workCount: 2,
+      // Atomic Habits is on sale in English, the translation in Urdu: one book each, so by code.
+      languages: ['en', 'ur'],
       // Atomic Habits' three editions and the Urdu translation's one.
       editionCount: 4,
       series: [
@@ -323,6 +326,13 @@ describe('GET /api/v1/contributors/:slug', () => {
               languageCode: 'en',
               languages: ['en'],
               price: { pricePaisa: 109_500, wasPaisa: 146_000, percentOff: 25 },
+              // That edition, for its cover beside the title and Buy the set.
+              edition: {
+                id: expect.any(String),
+                format: 'PAPERBACK',
+                coverPath: null,
+                availability: { state: 'in_stock', canBuy: true },
+              },
             },
           ],
         },

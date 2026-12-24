@@ -138,6 +138,12 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <dt>Delivery</dt>
             <dd className="tabular-nums">{order.shippingPaisa === 0 ? 'Free' : formatPKR(order.shippingPaisa)}</dd>
           </div>
+          {order.giftWrap && (
+            <div className="flex justify-between gap-4">
+              <dt>Gift wrap</dt>
+              <dd className="tabular-nums">{order.giftWrapPaisa ? formatPKR(order.giftWrapPaisa) : 'Free'}</dd>
+            </div>
+          )}
           {order.discountPaisa > 0 && (
             <div className="flex justify-between gap-4">
               <dt>Discount{order.discountCode && ` (${order.discountCode})`}</dt>

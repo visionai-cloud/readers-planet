@@ -101,8 +101,27 @@ describe('order rules', () => {
     expect(order.number).toBeGreaterThanOrEqual(10_001);
   });
 
-  it('requires total = subtotal + shipping − discount', async () => {
+  it('requires total = subtotal + shipping + gift wrap − discount', async () => {
     await expect(db.order.create({ data: orderData({ totalPaisa: 225_000 }) })).rejects.toThrow();
+    const wrapped = await db.order.create({
+      data: orderData({ giftWrap: true, giftWrapPaisa: 15_000, totalPaisa: 235_000 }),
+    });
+    expect(wrapped.totalPaisa).toBe(235_000);
+    await expect(
+      db.order.create({ data: orderData({ giftWrap: true, giftWrapPaisa: 15_000, totalPaisa: 220_000 }) }),
+    ).rejects.toThrow();
+  });
+
+  it('charges for gift wrap only on an order that asked for it, and never a negative fee', async () => {
+    await expect(
+      db.order.create({ data: orderData({ giftWrap: false, giftWrapPaisa: 15_000, totalPaisa: 235_000 }) }),
+    ).rejects.toThrow();
+    // Free gift wrap: asked for, nothing charged.
+    expect((await db.order.create({ data: orderData({ giftWrap: true }) })).giftWrapPaisa).toBe(0);
+    await expect(
+      db.order.create({ data: orderData({ giftWrap: true, giftWrapPaisa: -100, totalPaisa: 219_900 }) }),
+    ).rejects.toThrow();
+    await expect(db.storeSettings.create({ data: { giftWrapPaisa: -1 } })).rejects.toThrow();
   });
 
   it('requires a positive quantity and line total = unit price × quantity', async () => {

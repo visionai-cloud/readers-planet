@@ -11,6 +11,7 @@ import {
   MAX_EXTRA_CATEGORIES,
   MAX_STOCK,
   type AdminCategory,
+  editionEditSchema,
   editionInputSchema,
   workInputSchema,
   type AdminEdition,
@@ -42,14 +43,21 @@ export function parseBooksQuery(params: SearchParams): AdminWorksQuery {
     const parsed = shape.safeParse(one(params[key]));
     return parsed.success && parsed.data !== undefined ? { [key]: parsed.data } : {};
   };
-  return { ...LIST_DEFAULTS, ...field('q'), ...field('status'), ...field('stock'), ...field('page') };
+  return {
+    ...LIST_DEFAULTS,
+    ...field('q'),
+    ...field('status'),
+    ...field('stock'),
+    ...field('supplier'),
+    ...field('page'),
+  };
 }
 
 /** `q=…&status=…`, leaving defaults out, in a fixed order. */
 function listQuery(q: Partial<AdminWorksQuery>): string {
   const params = new URLSearchParams();
   if (q.q) params.set('q', q.q);
-  for (const key of ['status', 'stock', 'page', 'pageSize'] as const) {
+  for (const key of ['status', 'stock', 'supplier', 'page', 'pageSize'] as const) {
     const value = q[key];
     if (value !== undefined && value !== LIST_DEFAULTS[key]) params.set(key, String(value));
   }
@@ -207,11 +215,14 @@ export function coverContentType(type: string): string {
  * Why a chosen cover file can't be uploaded, or null. A file of unknown type (some systems have no WebP type) goes
  * up anyway: the API reads the type from the file itself.
  */
-export function coverFileProblem(file: { type: string; size: number }): string | null {
+export function coverFileProblem(
+  file: { type: string; size: number },
+  tooLarge: string = COVER_TOO_LARGE,
+): string | null {
   if (file.type && coverContentType(file.type) === 'application/octet-stream' && !COVER_ALIASES.includes(file.type)) {
     return 'Choose a JPEG, PNG or WebP image.';
   }
-  if (file.size > MAX_COVER_BYTES) return COVER_TOO_LARGE;
+  if (file.size > MAX_COVER_BYTES) return tooLarge;
   return null;
 }
 
@@ -323,6 +334,8 @@ export interface EditionForm {
   languageCode: string;
   format: BookFormat;
   publisher: { id: string; name: string } | null;
+  /** Where the shop buys it (staff only); a new edition needs one. */
+  supplier: { id: string; name: string } | null;
   isbn13: string;
   editionStatement: string;
   /** YYYY-MM-DD, as a date input gives it; blank for none. */
@@ -356,6 +369,7 @@ export function editionToForm(
     languageCode: e?.languageCode ?? work?.originalLanguage ?? 'en',
     format: e?.format ?? 'PAPERBACK',
     publisher: e?.publisher ?? null,
+    supplier: e?.supplier ?? null,
     isbn13: e?.isbn13 ?? '',
     editionStatement: e?.editionStatement ?? '',
     publishedOn: e?.publishedOn ?? '',
@@ -391,11 +405,13 @@ const EDITION_MESSAGES: Record<string, string> = {
   supply: 'Choose how this edition is supplied',
   etaDays: 'Enter a number of days, up to 365',
   releaseDate: 'Enter a date',
+  supplier: 'Choose a supplier',
 };
 const EDITION_FIELDS: Record<string, string> = {
   pricePaisa: 'price',
   salePricePaisa: 'salePrice',
   publisherId: 'publisher',
+  supplierId: 'supplier',
 };
 
 /** The API's errors on an edition request (pricePaisa…) as errors on the form's fields (price…). */
@@ -405,11 +421,20 @@ export function editionFieldErrors(errors: Record<string, string>): Record<strin
   );
 }
 
-/** Without `isDefault: false`: a default moves by making another edition the default, never by unticking one. */
-export type EditionRequest = Omit<EditionInput, 'isDefault'> & { isDefault?: true };
+/**
+ * Without `isDefault: false`: a default moves by making another edition the default, never by unticking one. The
+ * supplier is null only for an edition added before suppliers were kept.
+ */
+export type EditionRequest = Omit<EditionInput, 'isDefault' | 'supplierId'> & {
+  isDefault?: true;
+  supplierId: string | null;
+};
 
-/** The edition form as the API's request (POST, or a PATCH of every field), or the form's errors. */
-export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
+/**
+ * The edition form as the API's request (POST, or a PATCH of every field), or the form's errors. A new edition
+ * (`isNew`) needs its supplier; one added before suppliers were kept saves without.
+ */
+export function editionFromForm(form: EditionForm, isNew = false): FormResult<EditionRequest> {
   const errors: Record<string, string> = {};
   const money = (field: 'price' | 'salePrice', required: boolean) => {
     const value = form[field].trim();
@@ -435,12 +460,13 @@ export function editionFromForm(form: EditionForm): FormResult<EditionRequest> {
   // Only read for "ordered in": the field is hidden otherwise, and a hidden mistake must not block the save.
   const etaDays = form.supply === 'ON_ORDER' ? whole('etaDays') : null;
 
-  const parsed = editionInputSchema.safeParse({
+  const parsed = (isNew ? editionInputSchema : editionEditSchema).safeParse({
     titleAsPrinted: form.titleAsPrinted,
     titleAsPrintedUr: form.titleAsPrintedUr,
     languageCode: form.languageCode,
     format: form.format,
     publisherId: form.publisher?.id ?? null,
+    supplierId: form.supplier?.id ?? null,
     isbn13: form.isbn13,
     editionStatement: form.editionStatement,
     publishedOn: form.publishedOn || null,

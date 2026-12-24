@@ -7,6 +7,7 @@ import { CheckIcon, MinusIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { AlertButton } from '@/components/store/alerts/alert-button';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -88,15 +89,26 @@ export function BuyBox(props: BuyBoxProps) {
   };
 
   if (!label) {
-    return state === 'out_of_stock' && notifyHref ? (
-      <a
-        href={notifyHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={buttonVariants({ variant: 'outline', className: 'h-[52px] w-full lg:w-auto lg:self-start lg:px-8' })}
-      >
-        Notify me on WhatsApp when it’s back
-      </a>
+    // Out of stock: an alert in the account (signed in), or a question on WhatsApp.
+    return state === 'out_of_stock' ? (
+      <div className="flex flex-col gap-2 lg:items-start">
+        <AlertButton
+          target={{ kind: 'BACK_IN_STOCK', editionId }}
+          label="Notify me when it’s back"
+          setLabel="We’ll tell you when it’s back"
+          big
+        />
+        {notifyHref && (
+          <a
+            href={notifyHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:decoration-2"
+          >
+            Or ask us on WhatsApp<span className="sr-only"> (opens WhatsApp)</span>
+          </a>
+        )}
+      </div>
     ) : null;
   }
 
@@ -151,6 +163,13 @@ export function BuyBox(props: BuyBoxProps) {
         <p role="alert" className="text-sm font-semibold text-bad empty:hidden">
           {problem}
         </p>
+        <AlertButton
+          target={{ kind: 'PRICE_DROP', editionId }}
+          label="Tell me if the price drops"
+          setLabel="We’ll tell you if the price drops"
+          look="link"
+          className="text-sm"
+        />
       </div>
 
       {/* Phones: the price and the button, once the main ones have scrolled away. */}

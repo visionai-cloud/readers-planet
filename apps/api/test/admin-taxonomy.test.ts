@@ -17,7 +17,7 @@ afterAll(async () => {
 const A = '/api/v1/admin/catalog';
 // What an edit sends besides the fields a test changes: the admin's editors send every field.
 const CATEGORY = { nameUr: null, sortOrder: 0, isActive: true };
-const PERSON = { nameUr: null, bio: null };
+const PERSON = { nameUr: null, bio: null, tagline: null };
 const PUBLISHER = { nameUr: null };
 let staff: Browser;
 let fiction: { id: string };
