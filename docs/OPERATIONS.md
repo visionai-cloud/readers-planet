@@ -13,7 +13,76 @@ them.
 | `worker` | Background jobs (pg-boss): cancels bank-transfer orders not paid in 48 hours, every 5 minutes | `DATABASE_URL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT` |
 | `migrate` | Applies Prisma migrations, then exits | `DIRECT_URL` |
 
-Logs: `docker compose logs -f api worker web`. A crashed container restarts on its own (`restart: unless-stopped`).
+Logs: `docker compose logs -f api worker web` (on the server: `docker compose -f compose.prod.yaml logs -f api worker
+web`, in `/opt/readers-planet`). A crashed container restarts on its own (`restart: unless-stopped`).
+
+## Deploying
+
+One VPS (Ubuntu 24.04) behind Cloudflare runs `infra/compose.prod.yaml`: Caddy, the web, the API and the worker.
+`.github/workflows/deploy.yml` builds the images on GitHub (never on the server: a Next.js build can run a small VPS
+out of memory), pushes them to GitHub's registry, and puts them live over SSH with `infra/deploy.sh`: migrations
+first, then the containers that changed.
+
+### Once: the server
+
+1. On your own computer, make the key the workflow signs in with (no passphrase; it is only for the workflow):
+   `ssh-keygen -t ed25519 -N '' -C readers-planet-deploy -f readers-planet-deploy`.
+2. On the server, as root, copy `infra/server-setup.sh` up and run it with the key's public half:
+   `DEPLOY_KEY="ssh-ed25519 AAAA… readers-planet-deploy" bash server-setup.sh`. It:
+   - turns on automatic security updates, and installs Docker from Docker's repository;
+   - adds the `deploy` user (signs in with that key only, runs Docker) and `/opt/readers-planet`;
+   - turns SSH passwords off, once root signs in with a key;
+   - sets the firewall: SSH from anywhere, ports 80 and 443 from Cloudflare's addresses only. Caddy runs on the
+     host's network so the firewall covers it (ports Docker publishes skip the firewall), and the web and the API
+     are published on 127.0.0.1 only;
+   - writes Cloudflare's addresses for Caddy, which believes the visitor's address (`CF-Connecting-IP`) only from
+     them. Run the script again if Cloudflare changes its addresses (cloudflare.com/ips).
+3. In Cloudflare (more under Cloudflare below):
+   - add the domain;
+   - point an `A` record at the server (and `AAAA` if it has IPv6), proxied;
+   - set SSL/TLS to **Full (strict)**;
+   - under SSL/TLS → Origin Server → Create certificate, make one for the domain and `*.domain`, 15 years. Save it
+     on the server as `/opt/readers-planet/certs/origin.pem` and `origin.key` (owner `deploy`, mode 640).
+4. Write the store's settings in `/opt/readers-planet/.env` (owner `deploy`, mode 600), one `NAME=value` a line:
+
+   | Setting | What it is |
+   |---|---|
+   | `SITE_DOMAIN` | The domain alone, like `readersplanet.pk` |
+   | `SITE_URL` | `https://` and the domain |
+   | `DATABASE_URL` | Supabase, Connect → **Session pooler** (port 5432). The API, and the worker's job queue, which needs a session |
+   | `DIRECT_URL` | Supabase's direct connection, for migrations (the session pooler if the server has no IPv6) |
+   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`, made once and kept: it encrypts staff's authenticator secrets |
+   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Storage: covers, receipts, print files |
+   | `WHATSAPP_NUMBER` | The shop's WhatsApp number, like `0300 1234567` |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | Email (Customer email below), optional |
+   | `SENTRY_DSN` | Error reports (Error tracking below), optional |
+
+5. In GitHub, under Settings → Environments, create `production` with:
+   - **secrets:** `DEPLOY_HOST` (the server's address), `DEPLOY_USER` (`deploy`), `DEPLOY_SSH_KEY` (the private key
+     file's text), and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan -t ed25519 <address>`). Check that key's fingerprint
+     against the provider's console before trusting it;
+   - **variables:** `SITE_URL`, `COVERS_BASE_URL` (Supabase → Storage → `covers`: the public address, up to
+     `/covers/`), and `NEXT_PUBLIC_SENTRY_DSN` (optional);
+   - optionally, required reviewers, so a release waits for someone's yes.
+6. After the first release, make the staff accounts on the server:
+   `docker compose -f compose.prod.yaml exec -it api node dist/scripts/create-staff.mjs --email … --name "…"`.
+
+### Each release
+
+- A release is a pull request from `develop` to `prod`. Merging it starts Deploy:
+  1. it builds and pushes the four images;
+  2. it applies migrations, so a failed migration stops there with the old release still serving;
+  3. it replaces the containers that changed and waits for their health checks;
+  4. it checks the store answers through Cloudflare.
+- Watch it under GitHub → Actions → Deploy.
+- On the server, `docker compose -f compose.prod.yaml ps` shows the containers, and `releases.log` lists what went live
+  and when.
+
+### Going back
+
+Run `cd /opt/readers-planet && IMAGE_TAG=<an earlier release's commit> bash deploy.sh`. Images of the last 7 days are
+kept. Migrations aren't undone: go back only to a release that works with the database as it now is, and otherwise
+fix forward with a new release.
 
 ## Customer email (Resend)
 
@@ -109,7 +178,7 @@ Content-Security-Policy, it must allow `static.cloudflareinsights.com` and `clou
 **Nightly copy:** cron on the VPS, at 03:00 Pakistan time, using the Postgres 17 image (which has `pg_dump`):
 
 ```cron
-0 22 * * * docker run --rm --network host -v /opt/readers-planet/infra/backup:/scripts:ro -v /var/backups/readers-planet:/out -e DATABASE_URL -e BACKUP_DIR=/out postgres:17.12-alpine sh /scripts/db-backup.sh
+0 22 * * * docker run --rm --network host -v /opt/readers-planet/backup:/scripts:ro -v /var/backups/readers-planet:/out -e DATABASE_URL -e BACKUP_DIR=/out postgres:17.12-alpine sh /scripts/db-backup.sh
 ```
 
 (22:00 UTC is 03:00 in Pakistan. `DATABASE_URL` comes from cron's environment and must be a session or direct
