@@ -12,6 +12,7 @@
     "./cart": "./src/cart.ts",
     "./catalog-admin": "./src/catalog-admin.ts",
     "./catalog-import": "./src/catalog-import.ts",
+    "./duplicates": "./src/duplicates.ts",
     "./checkout": "./src/checkout.ts",
     "./edition": "./src/edition.ts",
     "./look-inside": "./src/look-inside.ts",

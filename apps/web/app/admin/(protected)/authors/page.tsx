@@ -1,8 +1,10 @@
 import type { AdminContributor, AdminDirectory } from '@rp/shared/catalog-admin';
 import type { Metadata } from 'next';
+import type { DuplicatePair } from '@rp/shared/duplicates';
 import Link from 'next/link';
 import { Badge } from '@/components/admin/badge';
 import { Directory } from '@/components/admin/catalog/directory';
+import { PossibleDuplicates } from '@/components/admin/catalog/possible-duplicates';
 import { AUTHORS_PATH, directoryApiPath, directoryHref, parsePeopleQuery } from '@/lib/admin-taxonomy';
 import { cn } from '@/lib/utils';
 import { adminGet } from '@/lib/admin-session';
@@ -18,7 +20,10 @@ export default async function AuthorsPage({ searchParams }: { searchParams: Prom
     { label: 'No photo yet', missing: 'photo' as const },
     { label: 'No bio yet', missing: 'bio' as const },
   ];
-  const list = await adminGet<AdminDirectory<AdminContributor>>(directoryApiPath('contributors', query));
+  const [list, { pairs }] = await Promise.all([
+    adminGet<AdminDirectory<AdminContributor>>(directoryApiPath('contributors', query)),
+    adminGet<{ pairs: DuplicatePair[] }>('v1/admin/catalog/contributors/duplicates'),
+  ]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-3xl flex-col gap-1">
@@ -28,6 +33,7 @@ export default async function AuthorsPage({ searchParams }: { searchParams: Prom
           editor says who is credited on it.
         </p>
       </div>
+      {pairs.length > 0 && <PossibleDuplicates pairs={pairs} />}
       <Directory
         base={AUTHORS_PATH}
         query={query}

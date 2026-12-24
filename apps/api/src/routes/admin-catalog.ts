@@ -94,6 +94,7 @@ import {
 } from '../catalog/covers';
 import { ApiProblem } from '../errors';
 import { samplePageRoutes } from './admin-sample-pages';
+import { duplicateRoutes } from './admin-duplicates';
 
 const idParams = z.object({ id: z.uuid() });
 type Id = { id: string };
@@ -108,6 +109,7 @@ export const adminCatalogRoutes: FastifyPluginAsync<{ db: PrismaClient; covers?:
   { db, covers = unavailableCoverStore },
 ) => {
   const changed = () => app.categoryCache.invalidate();
+  app.register(duplicateRoutes, { db });
   app.register(coverRoutes, { db, covers });
   app.register(samplePageRoutes, { db, covers });
 

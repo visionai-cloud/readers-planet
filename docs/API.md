@@ -337,6 +337,19 @@ counts follow at once; other storefront pages follow within a minute (their own 
   (a supplier of that name not yet tied to a publisher is tied to this one; one tied to another publisher is `409`).
 - `PUT /contributors/:id/photo` and `DELETE /contributors/:id/photo`: a person's photo for their page, by the same rules
   and in the same bucket as covers (below), at `authors/<id>/<content hash>.<ext>`: `{ photoPath }`.
+- Possible duplicate people (`@rp/shared/duplicates`):
+  - `GET /contributors/duplicates`: `{ pairs: [{ keep, other, why }] }`, up to 20. Each person is
+    `{ id, slug, name, nameUr, workCount }`; the one with more books is `keep` (on a tie, the one added first).
+    `why` is `spacing` (the same name without spaces and punctuation), `urdu` (the same Urdu name), `sound` (the same
+    consonants, so other vowels or doubled letters: Hamid, Hameed) or `spelling` (pg_trgm similarity 0.6 or more).
+    Pairs staff said are different are left out.
+  - `POST /contributors/:id/merge` (`{ into }`): in one transaction, the person's book and edition credits move to
+    `into` (once, where both were credited the same way); their page address and old addresses lead to `into`'s
+    page (`301 MOVED` on the store's API); their name and other spellings join `into`'s other spellings; `into`'s
+    blank Urdu name, biography or photo are filled from theirs. Then they are deleted. Answers `{ kept: { id, slug,
+    name } }`. Merging someone into themselves is `400 SAME_PERSON`.
+  - `POST /contributors/distinct` (`{ a, b }`): the two are different people, not suggested again (`204`; again: no
+    change).
 - `PUT /editions/:id/cover`: the edition's front cover. The body is the image itself, sent as `image/jpeg`,
   `image/png`, `image/webp` or `application/octet-stream` (other types `415`). Its real type is read from its bytes,
   whatever the browser called it: JPEG, PNG or WebP, else `400 NOT_AN_IMAGE`. Up to 5 MB (`413 TOO_LARGE`). Stored in the public `covers` bucket at `editions/<id>/<content hash>.<ext>`,

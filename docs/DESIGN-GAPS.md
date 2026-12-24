@@ -240,11 +240,15 @@ enter it, and never makes it up.
     cancelled jobs as lists. Chosen 2026-12-22: our stages, not the design's seven (no binding, quality check or ready
     to ship stages: that needs a migration and changes the customer's status page). Not built: the automatic file
     checks, "Override check", the production schedule, the selected job's panel beside the board (cards open the job).
-  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, merging duplicate
-  authors, and the reviews, homepage shelves and reports pages.
+  Already close: books list, settings. Not built: payment checks beside the receipt and bank-statement matching, and
+  the reviews, homepage shelves and reports pages.
 - [x] Authors (admin authors.html, 2026-12-23): Upload photo; the list's Photo and Bio columns, and "No photo yet" and
-  "No bio yet" to find the people missing one; the line under their name. Not built: Possible duplicates (merging) and
-  Followed by readers (comes with alerts).
+  "No bio yet" to find the people missing one; the line under their name. Not built: Followed by readers.
+- [x] Possible duplicates (admin authors.html, built 2026-12-24): above the people list, pairs that may be one person
+  (the same name spaced or punctuated differently, the same Urdu name, names that sound alike, or a close spelling),
+  the one with more books as the one to keep. Merge (asked first) moves the other's books, editions, page address and
+  spellings to them; Swap keeps the other instead; Not the same stops suggesting the pair. People only: publisher
+  duplicates aren't suggested yet.
 - [x] Suppliers (not in the design; asked for 2026-12-23): where the shop buys each edition, staff only. A Suppliers
   list (name, contact person, phone, email, city, address, notes); each new edition names its supplier in the book
   editor, where "Buy from <publisher>" makes the publisher the supplier in one tap; the books list filters by supplier

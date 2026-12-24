@@ -176,12 +176,26 @@ model Contributor {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  works    WorkContributor[]
-  editions EditionContributor[]
-  oldSlugs ContributorSlug[]
-  alerts   Alert[]
+  works     WorkContributor[]
+  editions  EditionContributor[]
+  oldSlugs  ContributorSlug[]
+  alerts    Alert[]
+  distinctA ContributorDistinct[] @relation("distinctA")
+  distinctB ContributorDistinct[] @relation("distinctB")
 
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Contributor_name_trgm_idx")
+}
+
+/// Two people staff said are different (the admin's Possible duplicates, Not the same): not suggested again. aId < bId.
+model ContributorDistinct {
+  aId       String      @db.Uuid
+  a         Contributor @relation("distinctA", fields: [aId], references: [id], onDelete: Cascade)
+  bId       String      @db.Uuid
+  b         Contributor @relation("distinctB", fields: [bId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@id([aId, bId])
+  @@index([bId])
 }
 
 /// A person's earlier web addresses: their page redirects from these to the current one.
