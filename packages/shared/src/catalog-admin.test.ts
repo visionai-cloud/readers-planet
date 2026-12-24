@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bulkWorksSchema,
+  salePriceFor,
   adminWorksQuerySchema,
   categoryInputSchema,
   categoryPatchSchema,
@@ -89,6 +90,30 @@ describe('bulkWorksSchema (several books at once)', () => {
     expect(issues({ ids: [], action: 'hide' })).toEqual([['ids', 'Tick the books first']]);
     expect(issues({ ids: Array.from({ length: 101 }, () => id), action: 'hide' })[0]?.[0]).toBe('ids');
     expect(bulkWorksSchema.safeParse({ ids: [id], action: 'delete' }).success).toBe(false);
+  });
+
+  it('puts books on sale at a whole percentage off, 1 to 90, or ends their sale', () => {
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'sale', percent: 15 }).success).toBe(true);
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'end-sale' }).success).toBe(true);
+    const issues = (body: object) =>
+      (bulkWorksSchema.safeParse(body).error?.issues ?? []).map((i) => [i.path.join('.'), i.message]);
+    expect(issues({ ids: [id], action: 'sale' })).toEqual([['percent', 'Enter how much off: 1% to 90%']]);
+    for (const percent of [0, 91, 12.5]) {
+      expect(issues({ ids: [id], action: 'sale', percent })).toEqual([['percent', 'Enter how much off: 1% to 90%']]);
+    }
+  });
+});
+
+describe('salePriceFor (a bulk sale’s price)', () => {
+  it('takes the percentage off, rounded down to the rupee', () => {
+    expect(salePriceFor(100_000, 15)).toBe(85_000);
+    // Rs 1,095 less 15% is Rs 930.75: Rs 930.
+    expect(salePriceFor(109_500, 15)).toBe(93_000);
+    expect(salePriceFor(125_000, 10)).toBe(112_500);
+  });
+
+  it('gives none when nothing would be left to pay', () => {
+    expect(salePriceFor(150, 50)).toBeNull();
   });
 });
 

@@ -341,7 +341,9 @@ test('staff import books from a spreadsheet: checked first, and only saved witho
   await expect(page.getByRole('table')).toContainText('Rs 999');
 });
 
-test('staff tick books in the list to hide or show them, or move them to a category', async ({ page }) => {
+test('staff tick books in the list to hide or show them, move them to a category, or put them on sale', async ({
+  page,
+}) => {
   await enrolledStaff(page);
   await page.goto(`/admin/books?q=${encodeURIComponent(TITLE)}`);
   // Other books from these tests share the start of the title: this one, exactly.
@@ -377,6 +379,21 @@ test('staff tick books in the list to hide or show them, or move them to a categ
   await bar.getByRole('button', { name: 'Move to category' }).click();
   await expect(page.getByText('1 book moved to Fiction › Classics.')).toBeVisible();
   await expect(book).toContainText('Fiction › Classics');
+
+  // On sale at 10% off: Rs 1,250 becomes Rs 1,125, replacing the Rs 999 set by hand. Then back to full price.
+  await box.check();
+  await bar.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('Enter how much off: 1% to 90%.')).toBeVisible();
+  await bar.getByLabel('% off').fill('10');
+  page.once('dialog', (d) => void d.accept());
+  await bar.getByRole('button', { name: 'Put on sale' }).click();
+  await expect(page.getByText('1 book put on sale at 10% off.')).toBeVisible();
+  await expect(book).toContainText('Rs 1,125');
+  await box.check();
+  page.once('dialog', (d) => void d.accept());
+  await bar.getByRole('button', { name: 'End sale' }).click();
+  await expect(page.getByText('1 book taken off sale.')).toBeVisible();
+  await expect(book).not.toContainText('Rs 1,125');
 });
 
 test('a shopper looks inside a book: its video loads from YouTube only when they press Play', async ({ page }) => {
