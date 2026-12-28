@@ -71,6 +71,8 @@ export const LIST_SORTS = ['relevance', 'newest', 'bestselling', 'price_asc', 'p
 export type ListSort = (typeof LIST_SORTS)[number];
 /** Statuses a shopper can filter by (unavailable editions are listed but not offered as a filter). */
 export const AVAILABILITY_FILTERS = ['in_stock', 'on_order', 'preorder', 'out_of_stock'] as const;
+/** The Goodreads rating filter's steps, in stars and up (design: Category.dc.html, "4 stars and up", "3 stars and up"). */
+export const RATING_FILTERS = [4, 3] as const;
 
 /** URL slugs: lowercase letters and digits in hyphen-separated groups (see slugify()). */
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -130,6 +132,11 @@ export interface WorkList {
     author: FacetValue[];
     /** Works on sale (a sale price below the normal one), under every other filter: the On sale filter's count. */
     onSale: number;
+    /**
+     * Works rated at least 4 and at least 3 stars on Goodreads (values `4`, `3`; none at 0), under every other filter:
+     * the Goodreads rating filter's steps (RATING_FILTERS).
+     */
+    rating: FacetValue[];
   } | null;
 }
 

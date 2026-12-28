@@ -311,14 +311,15 @@ counts follow at once; other storefront pages follow within a minute (their own 
   keeps the old one as a permanent redirect (below); going back to one of its own old addresses is allowed. A book with
   no category stays out of the store.
 - `POST /works/bulk` (`bulkWorksSchema`: 1–100 book `ids`, `action` `hide` | `show` | `move` | `add` | `sale` |
-  `end-sale`, `categoryId` for `move` and `add`, `percent` (1–90) for `sale`): books ticked in the list, changed in one
-  transaction. `move` makes the category their main one (the old main goes, extra categories stay); `add` adds it as an
+  `end-sale` | `stock`, `categoryId` for `move` and `add`, `percent` (1–90) for `sale`, `stockQty` (0 or more) for
+  `stock`): books ticked in the list, changed in one transaction. `move` makes the category their main one (the old main goes, extra categories stay); `add` adds it as an
   extra (the main one for a book with none), leaving a book that already has 20 extras, the most the book editor
   saves. `sale` sets every edition's sale price to its price less `percent`, rounded down to the rupee
-  (`salePriceFor`), replacing any it has; `end-sale` clears them. Answers `{ changed, unchanged, missing, offStore,
+  (`salePriceFor`), replacing any it has; `end-sale` clears them. `stock` sets every edition's stock to `stockQty`, as
+  a stock count: set outright, unlike `PUT /editions/:id/stock`, which checks the count staff saw. Answers `{ changed, unchanged, missing, offStore,
   full }`: books changed, already as asked, deleted meanwhile; books shown on the store that can't appear on it after the
   change (no category it shows, counting one under a hidden category, or no edition on sale; never counted for `hide`,
-  `sale` or `end-sale`);
+  `sale`, `end-sale` or `stock`);
   and for `add`, books left because they have the most extras. `400` on the field for a category that doesn't exist.
 - `POST /works/:id/editions` (201) and `PATCH /editions/:id`: an edition. ISBN-10 or -13, hyphens allowed, stored as
   ISBN-13; one another edition has is `409 CONFLICT`. A sale price must be below the price after the change. A book's
@@ -528,6 +529,7 @@ comma-separated values, repeated keys, or both; blank values (`?priceMax=`) coun
 | `publisher` | `sample-publisher-a` | Publisher slugs |
 | `authors` | `james-clear,umera-ahmed` | Books by any of these authors (AUTHOR role): the Author filter. `author` (one) scopes an author's page |
 | `sale` | `true` | Only books on sale (a sale price below the normal one) |
+| `rating` | `4` | Books rated this many stars and up on Goodreads (1–4): the average staff typed, with its count, as cards show it. The store offers 4 and 3 |
 | `priceMin`, `priceMax` | `50000` | Paisa, compared with the price the shopper pays (sale price if any) |
 | `sort` | `newest` | `relevance` (default when searching; needs `q`), `newest` (default otherwise), `bestselling` (copies in confirmed or completed orders in 90 days, excluding refused and refunded), `price_asc`, `price_desc`, `title` |
 | `page`, `pageSize` | `2`, `24` | Page 1–500; 1–48 per page (default 24). Past the last page → `404` |
@@ -540,7 +542,9 @@ Response: `{ items, total, page, pageSize, pageCount, facets, category? }`.
   `etaDays` or `releaseDate`).
 - `facets.language|format|availability|publisher|author`: `[{ value, count, label? }]` (`label`: a publisher's or an
   author's name). Each facet counts as if its own filter were not applied, so other values stay visible after one is
-  picked. `facets.onSale`: how many of the books on the list are on sale.
+  picked. `facets.onSale`: how many of the books on the list are on sale. `facets.rating`: `[{ value: '4' | '3',
+  count }]`, how many are rated at least 4 and at least 3 stars on Goodreads, in that order (steps no book reaches are
+  left out), counted as if the rating filter were not applied.
 - `category` (when filtering by one): `{ path, name, nameUr, breadcrumb, children[{ path, name, nameUr, workCount }] }`.
 
 Page numbers rather than cursors: category pages need stable `?page=N` URLs for shoppers and search engines, and

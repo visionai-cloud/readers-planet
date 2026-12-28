@@ -68,6 +68,8 @@ export interface WorksQuery extends ListingFilter {
   /** Paisa. */
   priceMin?: number;
   priceMax?: number;
+  /** Books rated this many stars and up on Goodreads. */
+  rating?: number;
   page?: number;
   pageSize?: number;
   facets?: boolean;

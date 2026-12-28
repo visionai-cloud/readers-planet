@@ -341,7 +341,7 @@ test('staff import books from a spreadsheet: checked first, and only saved witho
   await expect(page.getByRole('table')).toContainText('Rs 999');
 });
 
-test('staff tick books in the list to hide or show them, move them to a category, or put them on sale', async ({
+test('staff tick books in the list to hide or show them, move them, put them on sale, or set their stock', async ({
   page,
 }) => {
   await enrolledStaff(page);
@@ -394,6 +394,22 @@ test('staff tick books in the list to hide or show them, move them to a category
   await bar.getByRole('button', { name: 'End sale' }).click();
   await expect(page.getByText('1 book taken off sale.')).toBeVisible();
   await expect(book).not.toContainText('Rs 1,125');
+
+  // Set stock: every edition of the book gets the number, asked first.
+  await box.check();
+  await bar.getByRole('button', { name: 'Set stock' }).click();
+  await expect(page.getByText('Enter the copies in stock: a whole number, 0 or more.')).toBeVisible();
+  await bar.getByLabel('Copies').fill('9');
+  let asked = '';
+  page.once('dialog', (d) => {
+    asked = d.message();
+    void d.accept();
+  });
+  await bar.getByRole('button', { name: 'Set stock' }).click();
+  await expect(page.getByText('1 book set to 9 copies in stock.')).toBeVisible();
+  expect(asked).toMatch(/^Set the stock of 1 book to 9 copies\?/);
+  // This book's own rows: another test's book ("… imported") starts with the same title.
+  await expect(book.getByRole('textbox', { name: /^Stock, / }).first()).toHaveValue('9');
 });
 
 test('a shopper looks inside a book: its video loads from YouTube only when they press Play', async ({ page }) => {

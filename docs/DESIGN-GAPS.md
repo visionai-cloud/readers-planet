@@ -96,7 +96,9 @@ enter it, and never makes it up.
 - [x] Filters (phone sheet and desktop sidebar): facets fold open and shut; the design's order; On sale (Offers) with
   its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
 - [x] Filters: an Author filter (`?authors=`, any of them, counted like the others; not on an author's own page).
-- [ ] Filters: Customer rating (Goodreads ratings are typed by staff for some books only). Later.
+- [x] Filters: rating (2026-12-28), "4 stars and up" and "3 stars and up" with counts, between Publisher and Offers as
+  in the design. Chosen: the Goodreads rating staff type in (the stars the cards show), labelled "Goodreads rating",
+  not customer reviews (none yet); its chip removes it.
 - [x] Author page (matched to Author.dc.html and m-author.html, 2026-12-23):
   - their photo (staff upload it), or their initials without one; Urdu name
   - the line under the name: a few words staff write ("Novelist and screenwriter"), their books, the languages those
@@ -275,7 +277,8 @@ enter it, and never makes it up.
   edition" opening that edition, and "Showing N–M of T". Books ticked (each, or every book on the page) can be hidden
   from the store or shown on it, moved to a category (their main one) or added to one, with what happened said
   (2026-12-23). Ticked books can be put on sale at a percentage off, every edition (rounded down to the rupee), or
-  taken off sale (2026-12-24). Not built: ticking editions rather than books, and the bulk bar's Set stock and Add to
+  taken off sale (2026-12-24), and given a stock count, every edition the same (2026-12-28: asked first, saying how
+  many of the books have several editions). Not built: ticking editions rather than books, and the bulk bar's Add to
   homepage shelf (the shelves are fixed lists today); the Category / Language / Format / Publisher / Missing data filters, the Editions only and Bulk edit grid views, and the import box on
   the list (import stays on its own page).
 - [x] Settings (admin settings.html): store details in the design's three-column card; a Payments table showing what

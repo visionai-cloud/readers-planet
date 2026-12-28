@@ -1,5 +1,12 @@
 import { Prisma, type PrismaClient } from '@rp/db';
-import { availabilityOf, effectivePrice, goodreadsOf, type WorkCard, type WorkList } from '@rp/shared/catalog';
+import {
+  availabilityOf,
+  effectivePrice,
+  goodreadsOf,
+  RATING_FILTERS,
+  type WorkCard,
+  type WorkList,
+} from '@rp/shared/catalog';
 import type { ListQuery } from '@rp/shared/catalog-query';
 import { searchTerm, type SearchTerm } from '@rp/shared';
 import { COUNTED_SALE } from './sales';
@@ -31,9 +38,15 @@ function base(q: ListQuery, scopeIds: string[], search?: SearchTerm): Prisma.Sql
     ${q.sale ? sql`AND e."salePricePaisa" < e."pricePaisa"` : empty}`;
 }
 
+/**
+ * Rated at least `stars` on Goodreads, as the card shows it: staff typed both the average (in hundredths) and its count.
+ */
+const ratedAtLeast = (stars: number) => sql`(w."goodreadsCount" IS NOT NULL AND w."goodreadsRating" >= ${stars * 100})`;
+
 /** Each facet filter as a boolean expression (TRUE when the shopper hasn't set it). */
 function facetFlags(q: ListQuery) {
   return {
+    rate: q.rating != null ? ratedAtLeast(q.rating) : sql`TRUE`,
     lang: q.language ? sql`e."languageCode" = ANY(${q.language}::text[])` : sql`TRUE`,
     fmt: q.format ? sql`e."format"::text = ANY(${q.format}::text[])` : sql`TRUE`,
     avail: q.availability ? sql`${AVAILABILITY} = ANY(${q.availability}::text[])` : sql`TRUE`,
@@ -81,7 +94,8 @@ export async function listWorks(
   { search = q.q ? searchTerm(q.q) : undefined, withTotal = true }: { search?: SearchTerm; withTotal?: boolean } = {},
 ): Promise<WorkList> {
   const f = facetFlags(q);
-  const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub} AND ${f.auth}`;
+  const where = sql`${base(q, scopeIds, search)} AND ${f.lang} AND ${f.fmt} AND ${f.avail} AND ${f.pub} AND ${f.auth}
+    AND ${f.rate}`;
   // IS TRUE, not "= isbn": an edition without an ISBN gives NULL, which would sort first under DESC.
   const isbnHit = search?.isbn ? sql`(e."isbn13" = ${search.isbn}) IS TRUE` : sql`FALSE`;
   // Relevance is per work, so it is computed after DISTINCT ON has picked one edition per work.
@@ -105,8 +119,8 @@ export async function listWorks(
     ORDER BY ${order}, w.id
     LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
 
-  // Total and the four facets in one pass, with the books on sale. Each facet counts works matching every filter
-  // except its own, so "Urdu (12)" stays visible after picking English.
+  // Total and the facets in one pass, with the books on sale and the rating steps. Each facet counts works matching
+  // every filter except its own, so "Urdu (12)" stays visible after picking English.
   const facetRows = !withTotal
     ? Promise.resolve([] as FacetRow[])
     : !q.facets
@@ -117,29 +131,40 @@ export async function listWorks(
     WITH x AS (
       SELECT e."workId", e."languageCode" AS lang, e."format"::text AS fmt, ${AVAILABILITY} AS avail,
         p.slug AS pub, p.name AS pub_name, (e."salePricePaisa" < e."pricePaisa") IS TRUE AS on_sale,
-        ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub, ${f.auth} AS f_auth
+        ${f.lang} AS f_lang, ${f.fmt} AS f_fmt, ${f.avail} AS f_avail, ${f.pub} AS f_pub, ${f.auth} AS f_auth,
+        ${f.rate} AS f_rate, ${Prisma.join(
+          RATING_FILTERS.map((n) => sql`${ratedAtLeast(n)} AS ${Prisma.raw(`rated_${n}`)}`),
+          ', ',
+        )}
       ${FROM} WHERE ${base(q, scopeIds, search)}
     )
     SELECT 'total' AS facet, NULL AS value, NULL AS label, count(DISTINCT "workId")::int AS count
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND f_rate
     UNION ALL SELECT 'language', lang, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_fmt AND f_avail AND f_pub AND f_auth GROUP BY lang
+      FROM x WHERE f_fmt AND f_avail AND f_pub AND f_auth AND f_rate GROUP BY lang
     UNION ALL SELECT 'format', fmt, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_avail AND f_pub AND f_auth GROUP BY fmt
+      FROM x WHERE f_lang AND f_avail AND f_pub AND f_auth AND f_rate GROUP BY fmt
     UNION ALL SELECT 'availability', avail, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_pub AND f_auth AND avail <> 'unavailable' GROUP BY avail
+      FROM x WHERE f_lang AND f_fmt AND f_pub AND f_auth AND f_rate AND avail <> 'unavailable' GROUP BY avail
     UNION ALL SELECT 'publisher', pub, pub_name, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_auth AND pub IS NOT NULL GROUP BY pub, pub_name
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_auth AND f_rate AND pub IS NOT NULL GROUP BY pub, pub_name
     UNION ALL SELECT 'author', slug, name, n FROM (
       SELECT ca.slug, ca.name, count(DISTINCT x."workId")::int AS n,
         row_number() OVER (ORDER BY count(DISTINCT x."workId") DESC, ca.name) AS rn
       FROM x JOIN "WorkContributor" wca ON wca."workId" = x."workId" AND wca.role = 'AUTHOR'
         JOIN "Contributor" ca ON ca.id = wca."contributorId"
-      WHERE f_lang AND f_fmt AND f_avail AND f_pub ${q.author ? sql`AND FALSE` : empty}
+      WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_rate ${q.author ? sql`AND FALSE` : empty}
       GROUP BY ca.slug, ca.name) a
     WHERE rn <= ${AUTHOR_FACET_MAX} OR slug = ANY(${q.authors ?? []}::text[])
     UNION ALL SELECT 'sale', NULL, NULL, count(DISTINCT "workId")::int
-      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND on_sale`;
+      FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND f_rate AND on_sale
+    ${Prisma.join(
+      RATING_FILTERS.map(
+        (n) => sql`UNION ALL SELECT 'rating', ${String(n)}::text, NULL, count(DISTINCT "workId")::int
+          FROM x WHERE f_lang AND f_fmt AND f_avail AND f_pub AND f_auth AND ${Prisma.raw(`rated_${n}`)}`,
+      ),
+      ' ',
+    )}`;
 
   const [rows, counts] = await Promise.all([pageRows, facetRows]);
   const total = withTotal ? (counts.find((r) => r.facet === 'total')?.count ?? 0) : null;
@@ -168,6 +193,11 @@ export async function listWorks(
             publisher: facet('publisher'),
             author: facet('author'),
             onSale: counts.find((r) => r.facet === 'sale')?.count ?? 0,
+            // In the filter's own order (4 stars and up first), and only the steps some book reaches.
+            rating: RATING_FILTERS.flatMap((n) => {
+              const c = counts.find((r) => r.facet === 'rating' && r.value === String(n))?.count ?? 0;
+              return c > 0 ? [{ value: String(n), count: c }] : [];
+            }),
           }
         : null,
   };

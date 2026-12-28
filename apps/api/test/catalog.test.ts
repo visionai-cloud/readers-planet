@@ -187,6 +187,44 @@ describe('GET /api/v1/works', () => {
     expect((await get('/api/v1/works?authors=Not_A_Slug')).status).toBe(400);
   });
 
+  it('filters by Goodreads rating, N stars and up, counting each step under the other filters', async () => {
+    const rate = (slug: string, goodreadsRating: number | null, goodreadsCount: number | null) =>
+      db.work.update({ where: { slug }, data: { goodreadsRating, goodreadsCount } });
+    try {
+      // Typed by staff: Atomic Habits 4.32 (1,200 ratings), Peer-e-Kamil 3.95, The Thriller 2.80; the Urdu translation
+      // has none.
+      await rate('atomic-habits', 432, 1200);
+      await rate('peer-e-kamil', 395, 300);
+      await rate('the-thriller', 280, 40);
+      const all = (await get('/api/v1/works?pageSize=48')).body;
+      expect(all.facets.rating).toEqual([
+        { value: '4', count: 1 },
+        { value: '3', count: 2 },
+      ]);
+      const four = (await get('/api/v1/works?rating=4')).body;
+      expect(slugs(four)).toEqual(['atomic-habits']);
+      // Counted as if no rating were picked, so 3 stars and up stays offered.
+      expect(four.facets.rating).toEqual(all.facets.rating);
+      const three = (await get('/api/v1/works?rating=3')).body;
+      expect(slugs(three).sort()).toEqual(['atomic-habits', 'peer-e-kamil']);
+      // The other filters count only the rated books.
+      expect(three.facets.language).toEqual([
+        { value: 'en', count: 1 },
+        { value: 'ur', count: 1 },
+      ]);
+      // And the rating counts follow the other filters.
+      expect((await get('/api/v1/works?language=ur')).body.facets.rating).toEqual([{ value: '3', count: 1 }]);
+      // A rating without its count shows on no card, so it filters nothing in.
+      await rate('the-thriller', 450, null);
+      expect(slugs((await get('/api/v1/works?rating=4')).body)).toEqual(['atomic-habits']);
+      expect((await get('/api/v1/works?rating=5')).status).toBe(400);
+    } finally {
+      for (const slug of ['atomic-habits', 'peer-e-kamil', 'the-thriller']) await rate(slug, null, null);
+    }
+    // No ratings at all: no steps to offer.
+    expect((await get('/api/v1/works?pageSize=48')).body.facets.rating).toEqual([]);
+  });
+
   it('lists the 30 authors with the most books, plus any picked, and none on an author’s own page', async () => {
     const thriller = await db.work.findUniqueOrThrow({ where: { slug: 'the-thriller' } });
     const many = await Promise.all(

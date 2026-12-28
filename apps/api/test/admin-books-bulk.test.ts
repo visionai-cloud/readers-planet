@@ -237,6 +237,48 @@ describe('changing several books at once', () => {
     expect(await bulk({ ids: [atomic.id], action: 'end-sale' })).toMatchObject({ changed: 0, unchanged: 1 });
   });
 
+  it('sets the stock of every edition of the books, a stock count set outright', async () => {
+    const atomic = await book('atomic-habits');
+    const deep = await book('deep-work');
+    await db.edition.create({
+      data: {
+        workId: atomic.id,
+        titleAsPrinted: 'atomic-habits',
+        languageCode: 'ur',
+        format: 'PAPERBACK',
+        pricePaisa: 90_000,
+        stockQty: 4,
+      },
+    });
+    const stock = async (workId: string) =>
+      (await db.edition.findMany({ where: { workId }, orderBy: { pricePaisa: 'desc' } })).map((e) => e.stockQty);
+
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'stock', stockQty: 7 })).toEqual({
+      changed: 2,
+      unchanged: 0,
+      missing: 0,
+      offStore: 0,
+      full: 0,
+    });
+    expect(await stock(atomic.id)).toEqual([7, 7]);
+    expect(await stock(deep.id)).toEqual([7]);
+    // Already so: nothing to change.
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'stock', stockQty: 7 })).toMatchObject({
+      changed: 0,
+      unchanged: 2,
+    });
+    // None left.
+    expect(await bulk({ ids: [deep.id], action: 'stock', stockQty: 0 })).toMatchObject({ changed: 1 });
+    expect(await stock(deep.id)).toEqual([0]);
+    expect(await stock(atomic.id)).toEqual([7, 7]);
+  });
+
+  it('asks how many copies Set stock sets', async () => {
+    const atomic = await book('atomic-habits');
+    expect((await staff('POST', URL, { ids: [atomic.id], action: 'stock' })).statusCode).toBe(400);
+    expect((await staff('POST', URL, { ids: [atomic.id], action: 'stock', stockQty: -1 })).statusCode).toBe(400);
+  });
+
   it('asks how much off a sale is', async () => {
     const atomic = await book('atomic-habits');
     const res = await staff('POST', URL, { ids: [atomic.id], action: 'sale' });

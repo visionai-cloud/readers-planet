@@ -1,5 +1,12 @@
 import { isSearchText, paisaToRupees, parseRupeesToPaisa } from '@rp/shared';
-import { AVAILABILITY_FILTERS, BOOK_FORMATS, LIST_SORTS, SLUG_PATTERN, type BookFormat } from '@rp/shared/catalog';
+import {
+  AVAILABILITY_FILTERS,
+  BOOK_FORMATS,
+  LIST_SORTS,
+  RATING_FILTERS,
+  SLUG_PATTERN,
+  type BookFormat,
+} from '@rp/shared/catalog';
 import type { WorkListResponse } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import type { WorksQuery } from './api';
@@ -23,6 +30,8 @@ const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 type ListingSort = NonNullable<ListingFilter['sort']>;
 type AvailabilityFilter = (typeof AVAILABILITY_FILTERS)[number];
+type RatingFilter = (typeof RATING_FILTERS)[number];
+const RATINGS = RATING_FILTERS.map(String);
 
 export interface Listing {
   /** Search text (the search page): 2–100 characters, as the API accepts. */
@@ -40,6 +49,8 @@ export interface Listing {
   priceMax?: number;
   /** Only books on sale. */
   sale?: true;
+  /** Only books rated this many stars and up on Goodreads. */
+  rating?: RatingFilter;
   page: number;
   /** Phones' "Show more books": pages 1 to `upto` together (2 to MAX_UPTO); `page` is then 1. */
   upto?: number;
@@ -97,6 +108,9 @@ export function readListing(sp: SearchParams, { search = false } = {}): Listing 
   if (min != null) listing.priceMin = min;
   if (max != null) listing.priceMax = max;
   if (one(sp.sale) === 'true') listing.sale = true;
+  // Both steps ticked: the lower one, which takes in the other.
+  const ratings = values(sp.rating, isOneOf(RATINGS));
+  if (ratings.length) listing.rating = Math.min(...ratings.map(Number)) as RatingFilter;
   return listing;
 }
 
@@ -124,6 +138,7 @@ export function listingParams(l: Listing): Record<string, string | undefined> {
     priceMin: rupees(l.priceMin),
     priceMax: rupees(l.priceMax),
     sale: l.sale ? 'true' : undefined,
+    rating: l.rating != null ? String(l.rating) : undefined,
   };
 }
 
@@ -166,15 +181,20 @@ export const filterCount = (l: Listing) =>
   l.authors.length +
   (l.priceMin != null ? 1 : 0) +
   (l.priceMax != null ? 1 : 0) +
-  (l.sale ? 1 : 0);
+  (l.sale ? 1 : 0) +
+  (l.rating != null ? 1 : 0);
 
 export const hasFilters = (l: Listing) => filterCount(l) > 0;
 
 type ListFilter = 'language' | 'format' | 'availability' | 'publisher' | 'authors';
 
 /** The listing without one filter value (or a price bound), back on page 1: the target of an applied-filter chip. */
-export function withoutValue(l: Listing, key: ListFilter | 'priceMin' | 'priceMax' | 'sale', value?: string): Listing {
-  if (key === 'priceMin' || key === 'priceMax' || key === 'sale') {
+export function withoutValue(
+  l: Listing,
+  key: ListFilter | 'priceMin' | 'priceMax' | 'sale' | 'rating',
+  value?: string,
+): Listing {
+  if (key === 'priceMin' || key === 'priceMax' || key === 'sale' || key === 'rating') {
     return { ...l, [key]: undefined, page: 1, upto: undefined };
   }
   return { ...l, [key]: (l[key] as string[]).filter((v) => v !== value), page: 1, upto: undefined };

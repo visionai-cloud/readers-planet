@@ -260,7 +260,7 @@ export async function updateWork(db: PrismaClient, id: string, patch: WorkPatch)
  */
 export async function bulkUpdateWorks(
   db: PrismaClient,
-  { ids, action, categoryId, percent }: BulkWorksInput,
+  { ids, action, categoryId, percent, stockQty }: BulkWorksInput,
   visible: Set<string>,
 ): Promise<BulkWorksResult> {
   const asked = [...new Set(ids)];
@@ -304,6 +304,13 @@ export async function bulkUpdateWorks(
       const moving = priced.filter((e) => e.salePricePaisa !== e.to);
       for (const e of moving) await tx.edition.update({ where: { id: e.id }, data: { salePricePaisa: e.to } });
       changed = [...new Set(moving.map((e) => e.workId))];
+    } else if (action === 'stock') {
+      // Every edition, a stock count set outright (unlike the list's own box, which checks the count staff saw).
+      const target = stockQty!;
+      const where = { workId: { in: works.map((w) => w.id) }, stockQty: { not: target } };
+      const moving = await tx.edition.findMany({ where, select: { workId: true } });
+      await tx.edition.updateMany({ where, data: { stockQty: target } });
+      changed = [...new Set(moving.map((e) => e.workId))];
     } else {
       const target = categoryId!;
       const missingIt = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
@@ -318,9 +325,9 @@ export async function bulkUpdateWorks(
       });
     }
     // Shown books that can't appear on the store as they are now, after a change to where they show (a hidden one is
-    // off it anyway; a price changes nothing there).
+    // off it anyway; a price or a stock count changes nothing there).
     const offStore =
-      action === 'hide' || action === 'sale' || action === 'end-sale'
+      action === 'hide' || action === 'sale' || action === 'end-sale' || action === 'stock'
         ? 0
         : await tx.work.count({
             where: {

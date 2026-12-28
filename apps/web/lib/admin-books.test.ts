@@ -2,6 +2,7 @@ import { PHOTO_TOO_LARGE, type AdminCategory, type AdminEdition, type AdminWork 
 import { describe, expect, it } from 'vitest';
 import {
   bulkMessage,
+  bulkStockQuestion,
   bookEditHref,
   booksApiPath,
   booksHref,
@@ -643,11 +644,33 @@ describe('bulkMessage (what the bulk bar says it did)', () => {
     );
   });
 
+  it('says which books had their stock set', () => {
+    expect(bulkMessage('stock', r({ changed: 2, unchanged: 1 }), '5 copies')).toBe(
+      '2 books set to 5 copies in stock. 1 already had that many.',
+    );
+    expect(bulkMessage('stock', r({ changed: 1 }), '0 copies')).toBe('1 book set to 0 copies in stock.');
+  });
+
   it('says which books went on sale or came off it', () => {
     expect(bulkMessage('sale', r({ changed: 2, unchanged: 1 }), '15%')).toBe(
       '2 books put on sale at 15% off. 1 already was.',
     );
     expect(bulkMessage('end-sale', r({ changed: 1, unchanged: 2 }))).toBe('1 book taken off sale. 2 weren’t on sale.');
     expect(bulkMessage('end-sale', r({ changed: 2, unchanged: 1 }))).toBe('2 books taken off sale. 1 wasn’t on sale.');
+  });
+});
+
+describe('bulkStockQuestion (what Set stock asks first)', () => {
+  it('says how many copies each edition gets, and warns of books with several editions', () => {
+    expect(bulkStockQuestion({ books: 3, several: 0, copies: 5 })).toBe('Set the stock of 3 books to 5 copies?');
+    expect(bulkStockQuestion({ books: 3, several: 2, copies: 5 })).toBe(
+      'Set the stock of 3 books to 5 copies? 2 of them have more than one edition: each edition gets 5 copies.',
+    );
+    expect(bulkStockQuestion({ books: 1, several: 1, copies: 1 })).toBe(
+      'Set the stock of 1 book to 1 copy? It has more than one edition: each edition gets 1 copy.',
+    );
+    expect(bulkStockQuestion({ books: 2, several: 1, copies: 0 })).toBe(
+      'Set the stock of 2 books to 0 copies? 1 of them has more than one edition: each edition gets 0 copies.',
+    );
   });
 });

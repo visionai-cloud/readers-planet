@@ -1,16 +1,19 @@
 'use client';
 
-import type { BulkWorkAction, BulkWorksResult } from '@rp/shared/catalog-admin';
+import { MAX_STOCK, type BulkWorkAction, type BulkWorksResult } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { SaveStatus } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
-import { bulkMessage } from '@/lib/admin-books';
+import { bulkMessage, bulkStockQuestion, copiesLabel } from '@/lib/admin-books';
 import { useHydrated } from '@/lib/use-hydrated';
 
-/** The name of each book's box in the list (the server draws them; these read and set them). */
+/**
+ * The name of each book's box in the list (the server draws them; these read and set them). Each box carries its
+ * book's edition count (`data-editions`), for what Set stock asks.
+ */
 export const BOOK_BOX = 'bulk-book';
 const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[name="${BOOK_BOX}"]`)];
 
@@ -55,9 +58,9 @@ export function SelectAllBooks({ rows }: { rows: string }) {
 }
 
 /**
- * Work on the books ticked (design: books.html's bulk bar): hide them from the store or show them, put every edition on
- * sale at a percentage off or end their sale, or move them to a category (it becomes their main one) or add them to
- * one. Shown once one is ticked; says what it did.
+ * Work on the books ticked (design: books.html's bulk bar): hide them from the store or show them, set every edition's
+ * stock, put every edition on sale at a percentage off or end their sale, or move them to a category (it becomes their
+ * main one) or add them to one. Shown once one is ticked; says what it did.
  */
 export function BooksBulkBar({ rows, categories }: { rows: string; categories: { value: string; label: string }[] }) {
   const router = useRouter();
@@ -65,6 +68,7 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
   const [count, setCount] = useState(0);
   const [category, setCategory] = useState('');
   const [percent, setPercent] = useState('');
+  const [copies, setCopies] = useState('');
   const [pending, setPending] = useState<BulkWorkAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -81,16 +85,24 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
     if (action === 'sale' && !(Number.isInteger(off) && off >= 1 && off <= 90)) {
       return setError('Enter how much off: 1% to 90%.');
     }
-    const ids = boxes()
-      .filter((b) => b.checked)
-      .map((b) => b.value);
+    const stockQty = Number(copies.trim().replace(/,/g, ''));
+    if (action === 'stock' && !(/^[\d,]+$/.test(copies.trim()) && stockQty <= MAX_STOCK)) {
+      return setError('Enter the copies in stock: a whole number, 0 or more.');
+    }
+    const ticked = boxes().filter((b) => b.checked);
+    const ids = ticked.map((b) => b.value);
     const what = ids.length === 1 ? '1 book' : `${ids.length} books`;
     const question = {
       move: `Move ${what} to ${categoryName}? It becomes their main category, replacing the old one.`,
       // Both replace any sale price set by hand on an edition.
       sale: `Put ${what} on sale at ${off}% off? Each edition's sale price becomes its price less ${off}%, rounded down to the rupee, replacing any it has.`,
       'end-sale': `End the sale on ${what}? Every edition goes back to its full price.`,
-    }[action as 'move' | 'sale' | 'end-sale'];
+      stock: bulkStockQuestion({
+        books: ids.length,
+        several: ticked.filter((b) => Number(b.dataset.editions) > 1).length,
+        copies: stockQty,
+      }),
+    }[action as 'move' | 'sale' | 'end-sale' | 'stock'];
     if (question && !window.confirm(question)) return;
     setPending(action);
     setError(null);
@@ -100,10 +112,12 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
       action,
       ...(action === 'move' || action === 'add' ? { categoryId: category } : {}),
       ...(action === 'sale' ? { percent: off } : {}),
+      ...(action === 'stock' ? { stockQty } : {}),
     });
     setPending(null);
     if (!res.ok) return setError(Object.values(res.errors)[0] ?? res.message);
-    setSaved(bulkMessage(action, res.data, action === 'sale' ? `${off}%` : categoryName));
+    const detail = action === 'sale' ? `${off}%` : action === 'stock' ? copiesLabel(stockQty) : categoryName;
+    setSaved(bulkMessage(action, res.data, detail));
     setAll(false);
     router.refresh();
   };
@@ -140,6 +154,32 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
         >
           {pending === 'show' ? 'Showing…' : 'Show on store'}
         </Button>
+        <span className="flex flex-wrap items-center gap-2">
+          <label htmlFor="bulk-copies" className="text-sm">
+            Copies
+          </label>
+          <input
+            id="bulk-copies"
+            inputMode="numeric"
+            autoComplete="off"
+            value={copies}
+            onChange={(e) => {
+              setCopies(e.target.value);
+              setError(null);
+            }}
+            className="h-9 w-16 rounded-md border border-input bg-surface px-2 text-sm text-ink tabular-nums"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="bg-surface text-ink"
+            disabled={busy}
+            onClick={() => void run('stock')}
+          >
+            {pending === 'stock' ? 'Setting stock…' : 'Set stock'}
+          </Button>
+        </span>
         <span className="flex flex-wrap items-center gap-2">
           <label htmlFor="bulk-percent" className="text-sm">
             % off

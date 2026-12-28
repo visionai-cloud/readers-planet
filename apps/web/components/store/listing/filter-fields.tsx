@@ -129,6 +129,16 @@ export function FilterFields({
       {/* None on an author's own page: the API lists no authors there. */}
       <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />
       <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
+      {/* The rating the cards show, typed in by staff: only the steps some book reaches (or the one ticked). */}
+      <Facet
+        title="Goodreads rating"
+        name="rating"
+        options={options(
+          facets.rating,
+          listing.rating != null ? [String(listing.rating)] : [],
+          (v) => `${v} stars and up`,
+        )}
+      />
       <Facet
         title="Offers"
         name="sale"

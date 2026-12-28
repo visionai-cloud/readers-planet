@@ -190,6 +190,7 @@ export default async function BooksPage({ searchParams }: { searchParams: Promis
                           type="checkbox"
                           name={BOOK_BOX}
                           value={work.id}
+                          data-editions={work.editions.length}
                           aria-label={`Select ${work.title}`}
                           className="size-[18px] accent-ink"
                         />

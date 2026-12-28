@@ -71,6 +71,14 @@ describe('effectivePrice', () => {
 });
 
 describe('listQuerySchema', () => {
+  it('reads the Goodreads rating filter as a whole number of stars and up, 1 to 4', () => {
+    expect(listQuerySchema.parse({ rating: '4' }).rating).toBe(4);
+    expect(listQuerySchema.parse({ rating: '' }).rating).toBeUndefined();
+    for (const rating of ['0', '5', '3.5', 'four']) {
+      expect(listQuerySchema.safeParse({ rating }).success, rating).toBe(false);
+    }
+  });
+
   it('applies defaults', () => {
     expect(listQuerySchema.parse({})).toEqual({ sort: 'newest', page: 1, pageSize: 24, facets: true });
     expect(listQuerySchema.parse({ facets: 'false' }).facets).toBe(false);
