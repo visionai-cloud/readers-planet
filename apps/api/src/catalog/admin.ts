@@ -274,6 +274,7 @@ export async function bulkUpdateWorks(
     });
     let changed: string[];
     let full = 0;
+    let noEditions = 0;
     if (action === 'hide' || action === 'show') {
       const show = action === 'show';
       changed = works.filter((w) => w.isActive !== show).map((w) => w.id);
@@ -291,26 +292,32 @@ export async function bulkUpdateWorks(
         data: changed.map((workId) => ({ workId, categoryId: target, isPrimary: true })),
         skipDuplicates: true,
       });
-    } else if (action === 'sale' || action === 'end-sale') {
-      // Every edition, shown or not: the whole book is on sale, or none of it. A hand-set sale price is replaced.
-      const editions = await tx.edition.findMany({
-        where: { workId: { in: works.map((w) => w.id) } },
-        select: { id: true, workId: true, pricePaisa: true, salePricePaisa: true },
-      });
-      const priced = editions.map((e) => ({
-        ...e,
-        to: action === 'sale' ? salePriceFor(e.pricePaisa, percent!) : null,
-      }));
-      const moving = priced.filter((e) => e.salePricePaisa !== e.to);
-      for (const e of moving) await tx.edition.update({ where: { id: e.id }, data: { salePricePaisa: e.to } });
-      changed = [...new Set(moving.map((e) => e.workId))];
-    } else if (action === 'stock') {
-      // Every edition, a stock count set outright (unlike the list's own box, which checks the count staff saw).
-      const target = stockQty!;
-      const where = { workId: { in: works.map((w) => w.id) }, stockQty: { not: target } };
-      const moving = await tx.edition.findMany({ where, select: { workId: true } });
-      await tx.edition.updateMany({ where, data: { stockQty: target } });
-      changed = [...new Set(moving.map((e) => e.workId))];
+    } else if (action === 'sale' || action === 'end-sale' || action === 'stock') {
+      // Every edition, shown or not: the whole book is on sale (a hand-set sale price is replaced) or none of it, or has
+      // the stock count staff set (set outright, unlike the list's own box, which checks the count staff saw).
+      // Locked first, in id order, as checkout and restocking lock editions: in any other order, an order taking the
+      // same editions meanwhile could deadlock with this, and Postgres would cancel one of the two. Locked, the counts
+      // read here are the ones written.
+      const editions = await tx.$queryRaw<
+        { id: string; workId: string; pricePaisa: number; salePricePaisa: number | null; stockQty: number }[]
+      >`
+        SELECT id, "workId", "pricePaisa", "salePricePaisa", "stockQty" FROM "Edition"
+        WHERE "workId" = ANY(${works.map((w) => w.id)}::uuid[]) ORDER BY id FOR UPDATE`;
+      const withEditions = new Set(editions.map((e) => e.workId));
+      noEditions = works.filter((w) => !withEditions.has(w.id)).length;
+      if (action === 'stock') {
+        const moving = editions.filter((e) => e.stockQty !== stockQty);
+        await tx.edition.updateMany({ where: { id: { in: moving.map((e) => e.id) } }, data: { stockQty } });
+        changed = [...new Set(moving.map((e) => e.workId))];
+      } else {
+        const priced = editions.map((e) => ({
+          ...e,
+          to: action === 'sale' ? salePriceFor(e.pricePaisa, percent!) : null,
+        }));
+        const moving = priced.filter((e) => e.salePricePaisa !== e.to);
+        for (const e of moving) await tx.edition.update({ where: { id: e.id }, data: { salePricePaisa: e.to } });
+        changed = [...new Set(moving.map((e) => e.workId))];
+      }
     } else {
       const target = categoryId!;
       const missingIt = works.filter((w) => !w.categories.some((c) => c.categoryId === target));
@@ -341,10 +348,11 @@ export async function bulkUpdateWorks(
           });
     return {
       changed: changed.length,
-      unchanged: works.length - changed.length - full,
+      unchanged: works.length - changed.length - full - noEditions,
       missing: asked.length - works.length,
       offStore,
       full,
+      noEditions,
     };
   });
 }

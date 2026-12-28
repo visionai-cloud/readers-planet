@@ -598,6 +598,7 @@ export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, detail =
     r.offStore
       ? `${r.offStore} can’t appear ${action === 'show' ? 'on it' : 'on the store now'}: no category the store shows, or no edition on sale.`
       : '',
+    r.noEditions ? `${r.noEditions} ${r.noEditions === 1 ? 'has' : 'have'} no editions yet.` : '',
     r.missing ? `${books(r.missing)} ${r.missing === 1 ? 'was' : 'were'} deleted meanwhile.` : '',
   ]
     .filter(Boolean)

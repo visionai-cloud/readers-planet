@@ -97,7 +97,7 @@ export const workPatchSchema = z.object(workFields).partial().strict();
 export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add', 'sale', 'end-sale', 'stock'] as const;
 export type BulkWorkAction = (typeof BULK_WORK_ACTIONS)[number];
 const SALE_PERCENT = 'Enter how much off: 1% to 90%';
-const STOCK_COPIES = 'Enter the copies in stock: a whole number, 0 or more';
+const STOCK_COPIES = 'Enter the copies in stock: a whole number from 0 to 1,000,000';
 /**
  * POST /api/v1/admin/catalog/works/bulk: books ticked in the list, hidden from the store or shown on it, or moved to a
  * category (it becomes their main one, replacing the old main; other categories stay) or added to one (as an extra;
@@ -134,7 +134,8 @@ export type BulkWorksInput = z.infer<typeof bulkWorksSchema>;
 /**
  * What happened: books changed, books already as asked, books gone meanwhile; books shown that can't appear on the
  * store after it (no category the store shows, or no edition on sale); for `add`, books left as they were because they
- * have the most extra categories a book takes.
+ * have the most extra categories a book takes; for `sale`, `end-sale` and `stock`, books with no editions yet (nothing
+ * to set, so not counted as already as asked).
  */
 export interface BulkWorksResult {
   changed: number;
@@ -142,6 +143,7 @@ export interface BulkWorksResult {
   missing: number;
   offStore: number;
   full: number;
+  noEditions: number;
 }
 
 const editionFields = {

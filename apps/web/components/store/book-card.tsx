@@ -7,18 +7,13 @@ import { editionLabel } from '@/lib/edition';
 import { authorHref, bookHref } from '@/lib/routes';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { cn } from '@/lib/utils';
+import { goodreadsStars } from '@/lib/rating';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
 import { QuickViewButton } from './quick-view';
 import { WishlistButton } from './wishlist-button';
 
 const DOT = STOCK_DOT;
-
-/** Five stars, filled to the nearest whole one (the number beside them is exact). */
-const stars = (hundredths: number) => {
-  const full = Math.round(hundredths / 100);
-  return '★'.repeat(full) + '☆'.repeat(5 - full);
-};
 
 /**
  * A book in a shelf or listing: cover on its shelf line, title, authors, Goodreads rating, edition (desktop), price,
@@ -85,7 +80,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
               ★
             </span>
             <span aria-hidden className="hidden tracking-[1px] text-star lg:inline">
-              {stars(book.rating.rating)}
+              {goodreadsStars(book.rating.rating)}
             </span>
             <span aria-hidden>
               {rating.value} <span className="text-ink-3">({book.rating.count.toLocaleString('en')})</span>

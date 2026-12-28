@@ -16,7 +16,7 @@ type Props = Omit<ComponentProps<'form'>, 'action' | 'method' | 'onChange' | 'on
 
 /**
  * The filter and sort form of a listing: a plain GET form, so it works before JavaScript loads. With JavaScript, a
- * ticked box or a new sort applies at once, without a full page load or losing the scroll position; price fields
+ * ticked box, a picked choice or a new sort applies at once, without a full page load or losing the scroll position; price fields
  * apply on Enter or their button. The form stays mounted across these changes, so keyboard focus stays put.
  */
 export function ListingForm({ action, stateKey, onApplied, children, ...props }: Props) {
@@ -38,6 +38,21 @@ export function ListingForm({ action, stateKey, onApplied, children, ...props }:
     startTransition(() => router.push(formHref(action, fields), { scroll: false }));
   };
 
+  // The browser's own change event, not React's onChange: React keeps its own note of each box's state, and the
+  // reset above changes boxes behind its back, so ticking a box a chip had just taken off would go unnoticed.
+  const latestApply = useRef(apply);
+  latestApply.current = apply;
+  useEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    const onChange = (e: Event) => {
+      const field = e.target as HTMLInputElement | HTMLSelectElement;
+      if (field.type === 'checkbox' || field.type === 'radio' || field.tagName === 'SELECT') latestApply.current(el);
+    };
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
+
   return (
     <form
       {...props}
@@ -45,11 +60,7 @@ export function ListingForm({ action, stateKey, onApplied, children, ...props }:
       action={action}
       method="get"
       aria-busy={pending}
-      onChange={(e: FormEvent<HTMLFormElement>) => {
-        const field = e.target as HTMLInputElement | HTMLSelectElement;
-        if (field.type === 'checkbox' || field.tagName === 'SELECT') apply(e.currentTarget);
-      }}
-      onSubmit={(e) => {
+      onSubmit={(e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         apply(e.currentTarget);
         onApplied?.();

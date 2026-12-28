@@ -164,6 +164,15 @@ describe('stockFromServer (the stock field, when the list brings a count)', () =
   });
 });
 
+describe('parseStock: what the bulk bar’s Copies accepts too', () => {
+  it('refuses commas alone or in the wrong place, which would otherwise read as 0 or 12 copies', () => {
+    expect(parseStock(',')).toBeNull();
+    expect(parseStock(',,')).toBeNull();
+    expect(parseStock('1,2')).toBeNull();
+    expect(parseStock('')).toBeNull();
+  });
+});
+
 describe('parseStock', () => {
   it('takes a whole number of copies, spaces around it allowed', () => {
     expect(parseStock('0')).toBe(0);
@@ -616,7 +625,15 @@ describe('dataCheck (the book editor’s Data check)', () => {
 });
 
 describe('bulkMessage (what the bulk bar says it did)', () => {
-  const r = (over: object = {}) => ({ changed: 3, unchanged: 0, missing: 0, offStore: 0, full: 0, ...over });
+  const r = (over: object = {}) => ({
+    changed: 3,
+    unchanged: 0,
+    missing: 0,
+    offStore: 0,
+    full: 0,
+    noEditions: 0,
+    ...over,
+  });
   it('says what changed, and what was already so', () => {
     expect(bulkMessage('hide', r())).toBe('3 books hidden from the store.');
     expect(bulkMessage('hide', r({ changed: 1, unchanged: 2 }))).toBe('1 book hidden from the store. 2 already were.');
@@ -649,6 +666,15 @@ describe('bulkMessage (what the bulk bar says it did)', () => {
       '2 books set to 5 copies in stock. 1 already had that many.',
     );
     expect(bulkMessage('stock', r({ changed: 1 }), '0 copies')).toBe('1 book set to 0 copies in stock.');
+  });
+
+  it('says which books have no editions yet, rather than that they already had that many', () => {
+    expect(bulkMessage('stock', r({ changed: 2, noEditions: 1 }), '5 copies')).toBe(
+      '2 books set to 5 copies in stock. 1 has no editions yet.',
+    );
+    expect(bulkMessage('sale', r({ changed: 1, noEditions: 2 }), '10%')).toBe(
+      '1 book put on sale at 10% off. 2 have no editions yet.',
+    );
   });
 
   it('says which books went on sale or came off it', () => {

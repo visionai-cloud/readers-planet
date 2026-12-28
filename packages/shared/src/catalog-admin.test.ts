@@ -113,7 +113,7 @@ describe('bulkWorksSchema: Set stock', () => {
       (bulkWorksSchema.safeParse(body).error?.issues ?? []).map((i) => [i.path.join('.'), i.message]);
     for (const body of [{}, { stockQty: -1 }, { stockQty: 2.5 }, { stockQty: 1_000_001 }]) {
       expect(issues({ ids: [id], action: 'stock', ...body }), JSON.stringify(body)).toEqual([
-        ['stockQty', 'Enter the copies in stock: a whole number, 0 or more'],
+        ['stockQty', 'Enter the copies in stock: a whole number from 0 to 1,000,000'],
       ]);
     }
   });

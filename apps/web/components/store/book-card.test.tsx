@@ -54,6 +54,7 @@ describe('BookCard actions and rating', () => {
     expect(html(book)).not.toContain('Rated');
     const rated = html({ ...book, rating: { rating: 387, count: 48_210 } });
     expect(rated).toContain('Rated 3.87 out of 5 from 48,210 ratings on Goodreads');
-    expect(rated).toContain('★★★★☆');
+    // Filled to the whole star below: 3.87 isn't in "4 stars and up", so it doesn't show four.
+    expect(rated).toContain('★★★☆☆');
   });
 });

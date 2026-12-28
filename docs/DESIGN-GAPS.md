@@ -97,8 +97,9 @@ enter it, and never makes it up.
   its count; price shortcuts (Under Rs 1,000, Rs 1,000–2,000, Over Rs 2,000), as in the design without counts.
 - [x] Filters: an Author filter (`?authors=`, any of them, counted like the others; not on an author's own page).
 - [x] Filters: rating (2026-12-28), "4 stars and up" and "3 stars and up" with counts, between Publisher and Offers as
-  in the design. Chosen: the Goodreads rating staff type in (the stars the cards show), labelled "Goodreads rating",
-  not customer reviews (none yet); its chip removes it.
+  in the design, as one choice with Any rating (picking 4 replaces 3). Chosen: the Goodreads rating staff type in,
+  labelled "Goodreads rating", not customer reviews (none yet). Cards and the book page now fill their stars to the
+  whole star below the average (3.87 shows three), so they always agree with the filter. Its chip removes it.
 - [x] Author page (matched to Author.dc.html and m-author.html, 2026-12-23):
   - their photo (staff upload it), or their initials without one; Urdu name
   - the line under the name: a few words staff write ("Novelist and screenwriter"), their books, the languages those

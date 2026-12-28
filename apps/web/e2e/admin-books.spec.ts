@@ -398,7 +398,12 @@ test('staff tick books in the list to hide or show them, move them, put them on 
   // Set stock: every edition of the book gets the number, asked first.
   await box.check();
   await bar.getByRole('button', { name: 'Set stock' }).click();
-  await expect(page.getByText('Enter the copies in stock: a whole number, 0 or more.')).toBeVisible();
+  const askCopies = page.getByText('Enter the copies in stock: a whole number from 0 to 1,000,000.');
+  await expect(askCopies).toBeVisible();
+  // A comma alone isn't 0 copies.
+  await bar.getByLabel('Copies').fill(',');
+  await bar.getByRole('button', { name: 'Set stock' }).click();
+  await expect(askCopies).toBeVisible();
   await bar.getByLabel('Copies').fill('9');
   let asked = '';
   page.once('dialog', (d) => {

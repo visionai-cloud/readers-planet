@@ -1,13 +1,13 @@
 'use client';
 
-import { MAX_STOCK, type BulkWorkAction, type BulkWorksResult } from '@rp/shared/catalog-admin';
+import type { BulkWorkAction, BulkWorksResult } from '@rp/shared/catalog-admin';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { SaveStatus } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { adminApi } from '@/lib/admin-client';
 import { cn } from '@/lib/utils';
-import { bulkMessage, bulkStockQuestion, copiesLabel } from '@/lib/admin-books';
+import { bulkMessage, bulkStockQuestion, copiesLabel, parseStock } from '@/lib/admin-books';
 import { useHydrated } from '@/lib/use-hydrated';
 
 /**
@@ -85,9 +85,10 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
     if (action === 'sale' && !(Number.isInteger(off) && off >= 1 && off <= 90)) {
       return setError('Enter how much off: 1% to 90%.');
     }
-    const stockQty = Number(copies.trim().replace(/,/g, ''));
-    if (action === 'stock' && !(/^[\d,]+$/.test(copies.trim()) && stockQty <= MAX_STOCK)) {
-      return setError('Enter the copies in stock: a whole number, 0 or more.');
+    // The same rule as each edition's own stock box: digits only, 0 to 1,000,000.
+    const stockQty = parseStock(copies);
+    if (action === 'stock' && stockQty == null) {
+      return setError('Enter the copies in stock: a whole number from 0 to 1,000,000.');
     }
     const ticked = boxes().filter((b) => b.checked);
     const ids = ticked.map((b) => b.value);
@@ -100,7 +101,7 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
       stock: bulkStockQuestion({
         books: ids.length,
         several: ticked.filter((b) => Number(b.dataset.editions) > 1).length,
-        copies: stockQty,
+        copies: stockQty ?? 0,
       }),
     }[action as 'move' | 'sale' | 'end-sale' | 'stock'];
     if (question && !window.confirm(question)) return;
@@ -112,11 +113,11 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
       action,
       ...(action === 'move' || action === 'add' ? { categoryId: category } : {}),
       ...(action === 'sale' ? { percent: off } : {}),
-      ...(action === 'stock' ? { stockQty } : {}),
+      ...(action === 'stock' ? { stockQty: stockQty! } : {}),
     });
     setPending(null);
     if (!res.ok) return setError(Object.values(res.errors)[0] ?? res.message);
-    const detail = action === 'sale' ? `${off}%` : action === 'stock' ? copiesLabel(stockQty) : categoryName;
+    const detail = action === 'sale' ? `${off}%` : action === 'stock' ? copiesLabel(stockQty!) : categoryName;
     setSaved(bulkMessage(action, res.data, detail));
     setAll(false);
     router.refresh();
@@ -167,7 +168,7 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
               setCopies(e.target.value);
               setError(null);
             }}
-            className="h-9 w-16 rounded-md border border-input bg-surface px-2 text-sm text-ink tabular-nums"
+            className="h-11 w-20 rounded-md border border-input bg-surface px-2 text-base text-ink tabular-nums lg:h-9 lg:w-16 lg:text-sm"
           />
           <Button
             type="button"
@@ -193,7 +194,7 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
               setPercent(e.target.value);
               setError(null);
             }}
-            className="h-9 w-16 rounded-md border border-input bg-surface px-2 text-sm text-ink tabular-nums"
+            className="h-11 w-20 rounded-md border border-input bg-surface px-2 text-base text-ink tabular-nums lg:h-9 lg:w-16 lg:text-sm"
           />
           <Button
             type="button"
@@ -227,7 +228,7 @@ export function BooksBulkBar({ rows, categories }: { rows: string; categories: {
               setCategory(e.target.value);
               setError(null);
             }}
-            className="h-9 max-w-[16rem] rounded-md border border-input bg-surface px-2 text-sm text-ink"
+            className="h-11 max-w-[16rem] rounded-md border border-input bg-surface px-2 text-base text-ink lg:h-9 lg:text-sm"
           >
             <option value="">Choose…</option>
             {categories.map((c) => (

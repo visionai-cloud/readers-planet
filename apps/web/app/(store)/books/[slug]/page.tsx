@@ -53,6 +53,7 @@ import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { goodreadsStars } from '@/lib/rating';
 import { WishlistButton } from '@/components/store/wishlist-button';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
@@ -89,12 +90,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     ...(cover ? { openGraph: { images: [cover] } } : {}),
   };
 }
-
-/** Five stars, filled to the nearest whole one (the number beside them is exact). */
-const stars = (hundredths: number) => {
-  const full = Math.round(hundredths / 100);
-  return '★'.repeat(full) + '☆'.repeat(5 - full);
-};
 
 /**
  * A book (design: m-product.html on phones, Product.dc.html on desktop): cover, title and Goodreads rating; the
@@ -244,7 +239,7 @@ export default async function BookPage(props: Props) {
               {work.rating && rating && (
                 <a href="#ratings" className="inline-flex items-center gap-1.5 text-sm text-ink-2 lg:text-[15px]">
                   <span aria-hidden className="tracking-[1px] text-star">
-                    {stars(work.rating.rating)}
+                    {goodreadsStars(work.rating.rating)}
                   </span>
                   <strong className="text-ink">{rating.value}</strong>
                   <span>({rating.count})</span>
@@ -438,7 +433,7 @@ export default async function BookPage(props: Props) {
                 <span className="text-4xl font-extrabold tabular-nums lg:text-5xl">{rating.value}</span>
                 <span className="flex flex-col">
                   <span aria-hidden className="text-lg tracking-[1px] text-star">
-                    {stars(work.rating.rating)}
+                    {goodreadsStars(work.rating.rating)}
                   </span>
                   <span className="text-[13px] text-ink-3">{rating.count}</span>
                 </span>
