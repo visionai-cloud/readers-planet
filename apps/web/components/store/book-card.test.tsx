@@ -52,9 +52,19 @@ describe('BookCard actions and rating', () => {
 
   it('shows the Goodreads rating only when staff have entered one', () => {
     expect(html(book)).not.toContain('Rated');
+    expect(html(book)).not.toContain('Goodreads');
     const rated = html({ ...book, rating: { rating: 387, count: 48_210 } });
     expect(rated).toContain('Rated 3.87 out of 5 from 48,210 ratings on Goodreads');
-    // Filled to the whole star below: 3.87 isn't in "4 stars and up", so it doesn't show four.
-    expect(rated).toContain('★★★☆☆');
+  });
+
+  it('says on the card itself that the rating is Goodreads’, so shoppers don’t take it for the shop’s own', () => {
+    const rated = html({ ...book, rating: { rating: 387, count: 48_210 } });
+    // What sighted shoppers see: the card without its screen-reader-only text.
+    const seen = rated.replace(/<span class="sr-only">[^<]*<\/span>/g, '');
+    expect(seen).toContain('3.87 on Goodreads');
+    // One star and the exact average: a row of five, the count and "on Goodreads" don't fit a phone's card. A row
+    // filled to 3 for 3.87 also looked like a poor score.
+    expect(seen).not.toContain('★★');
+    expect(seen).not.toContain('48,210');
   });
 });

@@ -425,8 +425,9 @@ export default async function BookPage(props: Props) {
           className="flex scroll-mt-16 flex-col gap-3 pt-7 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:pt-0"
         >
           <div className="flex flex-col gap-2">
+            {/* Named for its source: beside the shop's own Reviews, a bare "Ratings" over a big 3.87 reads as ours. */}
             <h2 id="ratings-title" className="font-serif text-xl font-semibold lg:text-[28px]">
-              Ratings
+              Goodreads ratings
             </h2>
             {work.rating && rating ? (
               <div className="flex items-center gap-3">

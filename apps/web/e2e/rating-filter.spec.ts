@@ -60,8 +60,8 @@ test('shoppers pick books rated 3 or 4 stars and up on Goodreads, one step at a 
   await expect(page).toHaveURL(`${SHELF}?rating=4`);
   await expect(books).toHaveCount(1);
   await expect(books.first()).toContainText(HIGH);
-  // The card shows the rating that let it in.
-  await expect(books.first()).toContainText('4.40');
+  // The card shows the rating that let it in, and says whose it is.
+  await expect(books.first()).toContainText('4.40 on Goodreads');
   await expect(rating.getByRole('radio', { name: /^3 stars and up/ })).not.toBeChecked();
 
   const chip = page
@@ -78,4 +78,14 @@ test('shoppers pick books rated 3 or 4 stars and up on Goodreads, one step at a 
   await rating.getByRole('radio', { name: 'Any rating' }).check();
   await expect(page).toHaveURL(SHELF);
   await expect(books).toHaveCount(3);
+});
+
+test('the book page heads its rating "Goodreads ratings", so shoppers don’t take it for the shop’s own', async ({
+  page,
+}) => {
+  await page.goto('/books/e2e-rated-high');
+  const ratings = page.getByRole('region', { name: 'Goodreads ratings' });
+  await expect(ratings).toContainText('4.40');
+  await expect(ratings).toContainText('900 ratings on Goodreads');
+  await expect(ratings.getByRole('link', { name: /Read reviews on Goodreads/ })).toBeVisible();
 });
