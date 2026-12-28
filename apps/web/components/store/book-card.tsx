@@ -7,7 +7,6 @@ import { editionLabel } from '@/lib/edition';
 import { authorHref, bookHref } from '@/lib/routes';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { cn } from '@/lib/utils';
-import { goodreadsStars } from '@/lib/rating';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
 import { QuickViewButton } from './quick-view';
@@ -74,17 +73,14 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
           </p>
         )}
         <p className="hidden text-[13px] text-faint lg:block">{editionLabel(edition.format, edition.languageCode)}</p>
-        {book.rating && rating && (
-          <p className="flex items-center gap-1.5 text-xs text-ink-2 lg:text-[13px]">
-            <span aria-hidden className="text-star lg:hidden">
+        {/* Says whose rating it is where shoppers see it: a bare "3.87" reads as the shop's own score. One star and the
+            exact average, since a row of stars and the count leave no room for "on Goodreads" on a phone's card. */}
+        {rating && (
+          <p className="flex items-center gap-1 text-xs text-ink-2 lg:text-[13px]">
+            <span aria-hidden className="text-star">
               ★
             </span>
-            <span aria-hidden className="hidden tracking-[1px] text-star lg:inline">
-              {goodreadsStars(book.rating.rating)}
-            </span>
-            <span aria-hidden>
-              {rating.value} <span className="text-ink-3">({book.rating.count.toLocaleString('en')})</span>
-            </span>
+            <span aria-hidden>{rating.value} on Goodreads</span>
             <span className="sr-only">
               Rated {rating.value} out of 5 from {rating.count}
             </span>
