@@ -70,6 +70,8 @@ export const listQuerySchema = z.preprocess(
       priceMax: paisa.optional(),
       /** Only editions on sale (a sale price below the normal one): the "High discounts" link. */
       sale: z.stringbool().optional(),
+      /** Books rated this many stars and up on Goodreads (the rating staff type in, as the cards show it). */
+      rating: z.coerce.number().int().min(1).max(4).optional(),
       /** Search text: title (English or Urdu), author, publisher or ISBN. */
       q: searchTextSchema.optional(),
       /** Defaults to relevance when searching, newest otherwise. */

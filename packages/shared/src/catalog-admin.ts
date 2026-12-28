@@ -94,13 +94,15 @@ export const workInputSchema = z
 /** PATCH /api/v1/admin/catalog/works/:id: any subset of the fields. */
 export const workPatchSchema = z.object(workFields).partial().strict();
 
-export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add', 'sale', 'end-sale'] as const;
+export const BULK_WORK_ACTIONS = ['hide', 'show', 'move', 'add', 'sale', 'end-sale', 'stock'] as const;
 export type BulkWorkAction = (typeof BULK_WORK_ACTIONS)[number];
 const SALE_PERCENT = 'Enter how much off: 1% to 90%';
+const STOCK_COPIES = 'Enter the copies in stock: a whole number from 0 to 1,000,000';
 /**
  * POST /api/v1/admin/catalog/works/bulk: books ticked in the list, hidden from the store or shown on it, or moved to a
  * category (it becomes their main one, replacing the old main; other categories stay) or added to one (as an extra;
- * the main one for a book with none); or every edition put on sale at `percent` off (salePriceFor), or taken off sale.
+ * the main one for a book with none); or every edition put on sale at `percent` off (salePriceFor), or taken off sale;
+ * or every edition's stock set to `stockQty` (a stock count: set outright).
  */
 export const bulkWorksSchema = z
   .object({
@@ -108,6 +110,7 @@ export const bulkWorksSchema = z
     action: z.enum(BULK_WORK_ACTIONS),
     categoryId: z.uuid().optional(),
     percent: z.number(SALE_PERCENT).int(SALE_PERCENT).min(1, SALE_PERCENT).max(90, SALE_PERCENT).optional(),
+    stockQty: z.number(STOCK_COPIES).int(STOCK_COPIES).min(0, STOCK_COPIES).max(MAX_STOCK, STOCK_COPIES).optional(),
   })
   .strict()
   .superRefine((b, ctx) => {
@@ -116,6 +119,9 @@ export const bulkWorksSchema = z
     }
     if (b.action === 'sale' && b.percent == null) {
       ctx.addIssue({ code: 'custom', path: ['percent'], message: SALE_PERCENT });
+    }
+    if (b.action === 'stock' && b.stockQty == null) {
+      ctx.addIssue({ code: 'custom', path: ['stockQty'], message: STOCK_COPIES });
     }
   });
 
@@ -128,7 +134,8 @@ export type BulkWorksInput = z.infer<typeof bulkWorksSchema>;
 /**
  * What happened: books changed, books already as asked, books gone meanwhile; books shown that can't appear on the
  * store after it (no category the store shows, or no edition on sale); for `add`, books left as they were because they
- * have the most extra categories a book takes.
+ * have the most extra categories a book takes; for `sale`, `end-sale` and `stock`, books with no editions yet (nothing
+ * to set, so not counted as already as asked).
  */
 export interface BulkWorksResult {
   changed: number;
@@ -136,6 +143,7 @@ export interface BulkWorksResult {
   missing: number;
   offStore: number;
   full: number;
+  noEditions: number;
 }
 
 const editionFields = {

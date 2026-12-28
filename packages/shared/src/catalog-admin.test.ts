@@ -104,6 +104,21 @@ describe('bulkWorksSchema (several books at once)', () => {
   });
 });
 
+describe('bulkWorksSchema: Set stock', () => {
+  const id = '0190f1e6-7b5c-7cc0-8000-00000000000a';
+  it('sets a whole number of copies, 0 (none left) or more', () => {
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'stock', stockQty: 0 }).success).toBe(true);
+    expect(bulkWorksSchema.safeParse({ ids: [id], action: 'stock', stockQty: 12 }).success).toBe(true);
+    const issues = (body: object) =>
+      (bulkWorksSchema.safeParse(body).error?.issues ?? []).map((i) => [i.path.join('.'), i.message]);
+    for (const body of [{}, { stockQty: -1 }, { stockQty: 2.5 }, { stockQty: 1_000_001 }]) {
+      expect(issues({ ids: [id], action: 'stock', ...body }), JSON.stringify(body)).toEqual([
+        ['stockQty', 'Enter the copies in stock: a whole number from 0 to 1,000,000'],
+      ]);
+    }
+  });
+});
+
 describe('salePriceFor (a bulk sale’s price)', () => {
   it('takes the percentage off, rounded down to the rupee', () => {
     expect(salePriceFor(100_000, 15)).toBe(85_000);

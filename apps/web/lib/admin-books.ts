@@ -560,11 +560,26 @@ const DONE: Record<BulkWorkAction, (detail: string) => [string, string]> = {
   add: (c) => [`added to ${c}`, 'were already in it'],
   sale: (off) => [`put on sale at ${off} off`, 'already were'],
   'end-sale': () => ['taken off sale', 'weren’t on sale'],
+  stock: (copies) => [`set to ${copies} in stock`, 'already had that many'],
 };
+
+/** `0 copies`, `1 copy`, `5 copies`. */
+export const copiesLabel = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'copy' : 'copies'}`;
+
+/**
+ * What the bulk bar asks before Set stock: how many copies each edition gets, and how many of the books ticked have
+ * more than one edition (each gets the same number).
+ */
+export function bulkStockQuestion({ books: n, several, copies }: { books: number; several: number; copies: number }) {
+  const ask = `Set the stock of ${books(n)} to ${copiesLabel(copies)}?`;
+  if (several === 0) return ask;
+  const who = n === 1 ? 'It has' : `${several} of them ${several === 1 ? 'has' : 'have'}`;
+  return `${ask} ${who} more than one edition: each edition gets ${copiesLabel(copies)}.`;
+}
 
 /**
  * What the bulk bar says it did: `3 books moved to History. 1 already had it as its main category.` `detail`: the
- * category's name, or a sale's percentage (`15%`).
+ * category's name, a sale's percentage (`15%`), or the copies set (`5 copies`).
  */
 export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, detail = ''): string {
   const [done, already] = DONE[action](detail);
@@ -583,6 +598,7 @@ export function bulkMessage(action: BulkWorkAction, r: BulkWorksResult, detail =
     r.offStore
       ? `${r.offStore} can’t appear ${action === 'show' ? 'on it' : 'on the store now'}: no category the store shows, or no edition on sale.`
       : '',
+    r.noEditions ? `${r.noEditions} ${r.noEditions === 1 ? 'has' : 'have'} no editions yet.` : '',
     r.missing ? `${books(r.missing)} ${r.missing === 1 ? 'was' : 'were'} deleted meanwhile.` : '',
   ]
     .filter(Boolean)

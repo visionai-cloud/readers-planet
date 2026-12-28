@@ -2,6 +2,7 @@ import { PHOTO_TOO_LARGE, type AdminCategory, type AdminEdition, type AdminWork 
 import { describe, expect, it } from 'vitest';
 import {
   bulkMessage,
+  bulkStockQuestion,
   bookEditHref,
   booksApiPath,
   booksHref,
@@ -160,6 +161,15 @@ describe('stockFromServer (the stock field, when the list brings a count)', () =
     const saved = stockFromServer({ shown: 2, known: 6, was: 6, value: '6' }, 6);
     const five = stockFromServer(saved, 5);
     expect(stockFromServer(five, 6)).toEqual({ shown: 6, known: null, was: 6, value: '6' });
+  });
+});
+
+describe('parseStock: what the bulk bar’s Copies accepts too', () => {
+  it('refuses commas alone or in the wrong place, which would otherwise read as 0 or 12 copies', () => {
+    expect(parseStock(',')).toBeNull();
+    expect(parseStock(',,')).toBeNull();
+    expect(parseStock('1,2')).toBeNull();
+    expect(parseStock('')).toBeNull();
   });
 });
 
@@ -615,7 +625,15 @@ describe('dataCheck (the book editor’s Data check)', () => {
 });
 
 describe('bulkMessage (what the bulk bar says it did)', () => {
-  const r = (over: object = {}) => ({ changed: 3, unchanged: 0, missing: 0, offStore: 0, full: 0, ...over });
+  const r = (over: object = {}) => ({
+    changed: 3,
+    unchanged: 0,
+    missing: 0,
+    offStore: 0,
+    full: 0,
+    noEditions: 0,
+    ...over,
+  });
   it('says what changed, and what was already so', () => {
     expect(bulkMessage('hide', r())).toBe('3 books hidden from the store.');
     expect(bulkMessage('hide', r({ changed: 1, unchanged: 2 }))).toBe('1 book hidden from the store. 2 already were.');
@@ -643,11 +661,42 @@ describe('bulkMessage (what the bulk bar says it did)', () => {
     );
   });
 
+  it('says which books had their stock set', () => {
+    expect(bulkMessage('stock', r({ changed: 2, unchanged: 1 }), '5 copies')).toBe(
+      '2 books set to 5 copies in stock. 1 already had that many.',
+    );
+    expect(bulkMessage('stock', r({ changed: 1 }), '0 copies')).toBe('1 book set to 0 copies in stock.');
+  });
+
+  it('says which books have no editions yet, rather than that they already had that many', () => {
+    expect(bulkMessage('stock', r({ changed: 2, noEditions: 1 }), '5 copies')).toBe(
+      '2 books set to 5 copies in stock. 1 has no editions yet.',
+    );
+    expect(bulkMessage('sale', r({ changed: 1, noEditions: 2 }), '10%')).toBe(
+      '1 book put on sale at 10% off. 2 have no editions yet.',
+    );
+  });
+
   it('says which books went on sale or came off it', () => {
     expect(bulkMessage('sale', r({ changed: 2, unchanged: 1 }), '15%')).toBe(
       '2 books put on sale at 15% off. 1 already was.',
     );
     expect(bulkMessage('end-sale', r({ changed: 1, unchanged: 2 }))).toBe('1 book taken off sale. 2 weren’t on sale.');
     expect(bulkMessage('end-sale', r({ changed: 2, unchanged: 1 }))).toBe('2 books taken off sale. 1 wasn’t on sale.');
+  });
+});
+
+describe('bulkStockQuestion (what Set stock asks first)', () => {
+  it('says how many copies each edition gets, and warns of books with several editions', () => {
+    expect(bulkStockQuestion({ books: 3, several: 0, copies: 5 })).toBe('Set the stock of 3 books to 5 copies?');
+    expect(bulkStockQuestion({ books: 3, several: 2, copies: 5 })).toBe(
+      'Set the stock of 3 books to 5 copies? 2 of them have more than one edition: each edition gets 5 copies.',
+    );
+    expect(bulkStockQuestion({ books: 1, several: 1, copies: 1 })).toBe(
+      'Set the stock of 1 book to 1 copy? It has more than one edition: each edition gets 1 copy.',
+    );
+    expect(bulkStockQuestion({ books: 2, several: 1, copies: 0 })).toBe(
+      'Set the stock of 2 books to 0 copies? 1 of them has more than one edition: each edition gets 0 copies.',
+    );
   });
 });

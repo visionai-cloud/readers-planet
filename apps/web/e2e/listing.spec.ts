@@ -61,6 +61,11 @@ test('desktop: ticking a filter narrows the results at once, and its chip remove
   await expect(page).toHaveURL('/books');
   await expect(results(page)).toHaveCount(6);
   await expect(sidebar.getByRole('checkbox', { name: /^Urdu \d/ })).not.toBeChecked();
+
+  // Ticked again after its chip took it off: it applies again (the form reset the box behind React's back).
+  await sidebar.getByRole('checkbox', { name: /^Urdu \d/ }).check();
+  await expect(page).toHaveURL('/books?language=ur');
+  await expect(results(page)).toHaveCount(3);
 });
 
 test('desktop: On sale and the price shortcuts narrow the list, and show when they are set', async ({

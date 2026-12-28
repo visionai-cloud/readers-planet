@@ -41,6 +41,14 @@ export function AppliedFilters({
       label: publisherName.get(v) ?? v,
       href: listingHref(basePath, withoutValue(listing, 'publisher', v)),
     })),
+    ...(listing.rating != null
+      ? [
+          {
+            label: `Goodreads ${listing.rating} stars and up`,
+            href: listingHref(basePath, withoutValue(listing, 'rating')),
+          },
+        ]
+      : []),
     ...(listing.priceMin != null
       ? [
           {

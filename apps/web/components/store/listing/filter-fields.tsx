@@ -1,6 +1,6 @@
 import { paisaToRupees } from '@rp/shared';
 import { ChevronDownIcon } from 'lucide-react';
-import type { FacetValue, WorkList } from '@rp/shared/catalog';
+import { RATING_FILTERS, type FacetValue, type WorkList } from '@rp/shared/catalog';
 import { formatLabel, languageName } from '@/lib/edition';
 import Link from 'next/link';
 import { priceBands, type Listing } from '@/lib/listing';
@@ -13,7 +13,8 @@ const count = new Intl.NumberFormat('en');
 interface Option {
   value: string;
   label: string;
-  count: number;
+  /** None for a choice that narrows nothing (Any rating). */
+  count?: number;
   checked: boolean;
 }
 
@@ -32,29 +33,40 @@ function options(facet: FacetValue[], selected: string[], label: (value: string)
 /** Options shown before "Show N more": the rest stay in the form, folded away. */
 const SHOWN = 8;
 
-function Choice({ o, name }: { o: Option; name: string }) {
+function Choice({ o, name, type }: { o: Option; name: string; type: 'checkbox' | 'radio' }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] lg:min-h-9 lg:text-sm">
       <input
-        type="checkbox"
+        type={type}
         name={name}
         value={o.value}
         defaultChecked={o.checked}
         className="size-5 shrink-0 accent-ink lg:size-[18px]"
       />
       <span className="min-w-0 flex-1">{o.label}</span>
-      <span className="text-[13px] text-ink-3 tabular-nums">{count.format(o.count)}</span>
+      {o.count != null && <span className="text-[13px] text-ink-3 tabular-nums">{count.format(o.count)}</span>}
     </label>
   );
 }
 
 /**
  * One filter, folded open under its name (native details: no script needed). A long list shows its first few, ticked
- * ones first, and folds the rest under "Show N more".
+ * ones first, and folds the rest under "Show N more". `single`: one choice (radio buttons), kept in its own order.
  */
-function Facet({ title, name, options }: { title: string; name: string; options: Option[] }) {
+function Facet({
+  title,
+  name,
+  options,
+  single = false,
+}: {
+  title: string;
+  name: string;
+  options: Option[];
+  single?: boolean;
+}) {
   if (options.length === 0) return null;
-  const ordered = [...options.filter((o) => o.checked), ...options.filter((o) => !o.checked)];
+  const ordered = single ? options : [...options.filter((o) => o.checked), ...options.filter((o) => !o.checked)];
+  const type = single ? 'radio' : 'checkbox';
   const shown = ordered.slice(0, SHOWN);
   const rest = ordered.slice(SHOWN);
   return (
@@ -69,7 +81,7 @@ function Facet({ title, name, options }: { title: string; name: string; options:
       <fieldset className="flex flex-col pb-4">
         <legend className="sr-only">{title}</legend>
         {shown.map((o) => (
-          <Choice key={o.value} o={o} name={name} />
+          <Choice key={o.value} o={o} name={name} type={type} />
         ))}
         {rest.length > 0 && (
           <details className="group/more">
@@ -77,7 +89,7 @@ function Facet({ title, name, options }: { title: string; name: string; options:
               Show {rest.length} more
             </summary>
             {rest.map((o) => (
-              <Choice key={o.value} o={o} name={name} />
+              <Choice key={o.value} o={o} name={name} type={type} />
             ))}
           </details>
         )}
@@ -87,6 +99,20 @@ function Facet({ title, name, options }: { title: string; name: string; options:
 }
 
 const rupees = (paisa: number | undefined) => (paisa == null ? undefined : paisaToRupees(paisa));
+
+/**
+ * The Goodreads rating's choices: Any rating, then each step some book reaches (or the one picked), 4 stars and up
+ * first. One choice: picking 4 stars and up replaces 3 and up. None at all when no book on the list has a rating.
+ */
+function ratingOptions(facet: FacetValue[], picked: number | undefined): Option[] {
+  const steps = RATING_FILTERS.flatMap((n) => {
+    const found = facet.find((f) => f.value === String(n))?.count ?? 0;
+    return found > 0 || picked === n
+      ? [{ value: String(n), label: `${n} stars and up`, count: found, checked: picked === n }]
+      : [];
+  });
+  return steps.length ? [{ value: '', label: 'Any rating', checked: picked == null }, ...steps] : [];
+}
 
 /** Rupees, optionally with thousands commas or paisa; the browser stops the form and says so otherwise. */
 const PRICE_PATTERN = '[0-9][0-9,]*(\\.[0-9]{1,2})?';
@@ -129,6 +155,8 @@ export function FilterFields({
       {/* None on an author's own page: the API lists no authors there. */}
       <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />
       <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
+      {/* The rating the cards show, typed in by staff. */}
+      <Facet title="Goodreads rating" name="rating" single options={ratingOptions(facets.rating, listing.rating)} />
       <Facet
         title="Offers"
         name="sale"

@@ -115,6 +115,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 0,
       full: 0,
+      noEditions: 0,
     });
     expect(await db.work.count({ where: { isActive: true } })).toBe(0);
 
@@ -124,6 +125,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 2,
       full: 0,
+      noEditions: 0,
     });
     expect(await db.work.count({ where: { isActive: true } })).toBe(4);
   });
@@ -140,6 +142,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 0,
       full: 0,
+      noEditions: 0,
     });
     expect(await categoriesOf(a.id)).toEqual(['*history', 'poetry']);
     // History was an extra: it is the main one now, and Poetry (the old main) is gone.
@@ -159,6 +162,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 0,
       full: 0,
+      noEditions: 0,
     });
     expect(await categoriesOf(a.id)).toEqual(['*fiction', 'poetry']);
     expect(await categoriesOf(b.id)).toEqual(['*fiction', 'poetry']);
@@ -179,6 +183,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 0,
       full: 1,
+      noEditions: 0,
     });
     expect((await categoriesOf(full.id)).length).toBe(21);
   });
@@ -193,6 +198,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 1,
       full: 0,
+      noEditions: 0,
     });
     // Added as an extra, the main category still shows it.
     const other = await book('other');
@@ -222,6 +228,7 @@ describe('changing several books at once', () => {
       missing: 0,
       offStore: 0,
       full: 0,
+      noEditions: 0,
     });
     expect(await sales(atomic.id)).toEqual([93_000, 85_000]);
     expect(await sales(deep.id)).toEqual([85_000]);
@@ -235,6 +242,109 @@ describe('changing several books at once', () => {
     expect(await sales(atomic.id)).toEqual([null, null]);
     expect(await sales(deep.id)).toEqual([85_000]);
     expect(await bulk({ ids: [atomic.id], action: 'end-sale' })).toMatchObject({ changed: 0, unchanged: 1 });
+  });
+
+  it('sets the stock of every edition of the books, a stock count set outright', async () => {
+    const atomic = await book('atomic-habits');
+    const deep = await book('deep-work');
+    await db.edition.create({
+      data: {
+        workId: atomic.id,
+        titleAsPrinted: 'atomic-habits',
+        languageCode: 'ur',
+        format: 'PAPERBACK',
+        pricePaisa: 90_000,
+        stockQty: 4,
+      },
+    });
+    const stock = async (workId: string) =>
+      (await db.edition.findMany({ where: { workId }, orderBy: { pricePaisa: 'desc' } })).map((e) => e.stockQty);
+
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'stock', stockQty: 7 })).toEqual({
+      changed: 2,
+      unchanged: 0,
+      missing: 0,
+      offStore: 0,
+      full: 0,
+      noEditions: 0,
+    });
+    expect(await stock(atomic.id)).toEqual([7, 7]);
+    expect(await stock(deep.id)).toEqual([7]);
+    // Already so: nothing to change.
+    expect(await bulk({ ids: [atomic.id, deep.id], action: 'stock', stockQty: 7 })).toMatchObject({
+      changed: 0,
+      unchanged: 2,
+    });
+    // None left.
+    expect(await bulk({ ids: [deep.id], action: 'stock', stockQty: 0 })).toMatchObject({ changed: 1 });
+    expect(await stock(deep.id)).toEqual([0]);
+    expect(await stock(atomic.id)).toEqual([7, 7]);
+  });
+
+  it('counts books with no editions yet apart, not as already set', async () => {
+    const atomic = await book('atomic-habits');
+    const fresh = await book('fresh', { edition: false });
+    expect(await bulk({ ids: [atomic.id, fresh.id], action: 'stock', stockQty: 5 })).toMatchObject({
+      changed: 1,
+      unchanged: 0,
+      noEditions: 1,
+    });
+    expect(await bulk({ ids: [atomic.id, fresh.id], action: 'sale', percent: 10 })).toMatchObject({
+      changed: 1,
+      unchanged: 0,
+      noEditions: 1,
+    });
+  });
+
+  for (const change of [
+    { action: 'stock', stockQty: 5 },
+    { action: 'sale', percent: 10 },
+  ]) {
+    it(`waits behind an order holding an edition, never deadlocking with it (${change.action})`, async () => {
+      // Ids chosen so book A's editions fall either side of book B's (A1 < B1 < A2), stored A1, A2, B1. Checkout locks
+      // editions in id order: an order holding B1 takes A2 next.
+      const A1 = '01940000-0000-7000-8000-000000000001';
+      const B1 = '01940000-0000-7000-8000-000000000002';
+      const A2 = '01940000-0000-7000-8000-000000000003';
+      const a = await book('book-a', { edition: false });
+      const b = await book('book-b', { edition: false });
+      const edition = (id: string, workId: string) =>
+        db.edition.create({
+          data: { id, workId, titleAsPrinted: 'x', languageCode: 'en', format: 'PAPERBACK', pricePaisa: 100_000 },
+        });
+      await edition(A1, a.id);
+      await edition(A2, a.id);
+      await edition(B1, b.id);
+      let answer: ReturnType<typeof staff> | undefined;
+      await db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM "Edition" WHERE id = ${B1}::uuid FOR UPDATE`;
+          answer = staff('POST', URL, { ids: [a.id, b.id], ...change });
+          await expect
+            .poll(
+              async () =>
+                (
+                  await db.$queryRaw<{ n: number }[]>`
+                    SELECT count(*)::int AS n FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND datname = current_database()`
+                )[0]!.n,
+              { timeout: 8_000 },
+            )
+            .toBeGreaterThan(0);
+          // The order goes on to its next edition: free, as the change waits its turn at B1.
+          await tx.$queryRaw`SELECT 1 FROM "Edition" WHERE id = ${A2}::uuid FOR UPDATE`;
+        },
+        { timeout: 15_000 },
+      );
+      expect((await answer!).statusCode).toBe(200);
+      expect((await db.edition.findMany({ where: { workId: { in: [a.id, b.id] } } })).length).toBe(3);
+    });
+  }
+
+  it('asks how many copies Set stock sets', async () => {
+    const atomic = await book('atomic-habits');
+    expect((await staff('POST', URL, { ids: [atomic.id], action: 'stock' })).statusCode).toBe(400);
+    expect((await staff('POST', URL, { ids: [atomic.id], action: 'stock', stockQty: -1 })).statusCode).toBe(400);
   });
 
   it('asks how much off a sale is', async () => {
@@ -255,6 +365,7 @@ describe('changing several books at once', () => {
       missing: 1,
       offStore: 0,
       full: 0,
+      noEditions: 0,
     });
   });
 });

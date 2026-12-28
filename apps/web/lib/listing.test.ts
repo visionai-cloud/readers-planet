@@ -189,6 +189,7 @@ describe('listingParams', () => {
       priceMin: '1095.50',
       priceMax: undefined,
       sale: undefined,
+      rating: undefined,
     });
   });
 });
@@ -337,6 +338,7 @@ describe('quickFilters (an author’s All books chips)', () => {
     publisher: [],
     author: [],
     onSale: 0,
+    rating: [],
   };
 
   it('offers all, each language, and in stock, each with its count, keeping the sort', () => {
@@ -403,5 +405,27 @@ describe('the Author filter', () => {
     expect(filterCount(l)).toBe(3);
     expect(withoutValue(l, 'authors', 'james-clear').authors).toEqual(['umera-ahmed']);
     expect(withoutFilters(l).authors).toEqual([]);
+  });
+});
+
+describe('the Goodreads rating filter', () => {
+  it('reads N stars and up, travels in links and forms, counts as a filter and can be removed', () => {
+    const l = readListing({ rating: '4', language: 'ur' });
+    expect(l.rating).toBe(4);
+    expect(listingHref('/books', l)).toBe('/books?language=ur&rating=4');
+    expect(listingQuery(l)).toMatchObject({ rating: 4 });
+    expect(filterCount(l)).toBe(2);
+    expect(listingHref('/books', withoutValue(l, 'rating'))).toBe('/books?language=ur');
+    expect(withoutFilters(l).rating).toBeUndefined();
+  });
+
+  it('takes the lower step when both are ticked (3 stars and up takes in 4), and only the steps offered', () => {
+    expect(
+      formHref('/books', [
+        ['rating', '4'],
+        ['rating', '3'],
+      ]),
+    ).toBe('/books?rating=3');
+    for (const rating of ['5', '2', '3.5', 'x']) expect(readListing({ rating }).rating, rating).toBeUndefined();
   });
 });
