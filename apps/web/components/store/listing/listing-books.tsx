@@ -45,7 +45,7 @@ export function ListingBooks({
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] lg:gap-x-6 lg:gap-y-9">
           {data.items.map((book, i) => (
             // Each card's place in the list (#book-25), so Show more can land on the first new one.
-            <li key={book.slug} id={`book-${first + i}`} className="min-w-0 scroll-mt-[190px]">
+            <li key={book.slug} id={`book-${first + i}`} className="min-w-0 scroll-mt-[80px]">
               {/* The first row on a phone (two covers) is in the first screen: load those at once. */}
               <BookCard book={book} eager={i < 2} />
             </li>

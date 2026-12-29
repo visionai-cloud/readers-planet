@@ -57,7 +57,7 @@ export function NoResults({ q, closest }: { q: string; closest: { q: string; tot
 
       <section
         aria-labelledby="still-cant-find"
-        className="flex max-w-2xl flex-col gap-3 rounded-xl border border-marigold/40 bg-marigold-soft p-5"
+        className="flex max-w-2xl flex-col gap-3 rounded-xl border border-brand/40 bg-brand-soft p-5"
       >
         <h2 id="still-cant-find" className="font-sans text-base font-bold">
           Still can’t find it?

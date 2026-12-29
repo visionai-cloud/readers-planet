@@ -52,7 +52,7 @@ export function BankTransfer({
   return (
     <section
       aria-labelledby="pay"
-      className="flex flex-col gap-4 rounded-xl border-[1.5px] border-marigold bg-marigold-soft p-5"
+      className="flex flex-col gap-4 rounded-xl border-[1.5px] border-brand bg-brand-soft p-5"
     >
       <h2 id="pay" className="font-serif text-xl font-bold">
         Pay by bank transfer

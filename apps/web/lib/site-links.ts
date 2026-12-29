@@ -86,12 +86,6 @@ export function footerLinks(pages: StoreContent['pages'], { print }: { print: bo
   };
 }
 
-/** The header's Help link: the FAQ once published, else the contact page, else none. */
-export function helpLink(pages: StoreContent['pages']): string | null {
-  const slugs = new Set(pages.map((p) => p.slug));
-  return slugs.has('faq') ? helpHref('faq') : slugs.has('contact') ? helpHref('contact') : null;
-}
-
 /** A help page's address, once staff publish it; null before (so nothing links to an empty page). */
 export function publishedHelpHref(pages: StoreContent['pages'], slug: HelpSlug): string | null {
   return pages.some((p) => p.slug === slug) ? helpHref(slug) : null;

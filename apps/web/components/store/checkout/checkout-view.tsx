@@ -694,7 +694,7 @@ function PaymentOption({
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-[10px] border-[1.5px] border-input p-4 has-[:checked]:border-ink has-[:checked]:bg-marigold-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
+        'flex cursor-pointer items-start gap-3 rounded-[10px] border-[1.5px] border-input p-4 has-[:checked]:border-ink has-[:checked]:bg-brand-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
       )}
     >
       <input

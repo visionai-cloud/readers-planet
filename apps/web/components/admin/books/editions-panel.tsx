@@ -91,7 +91,7 @@ export function EditionsPanel({ work, openEdition }: { work: AdminWork; openEdit
                   <td className="py-3 pr-3 pl-5 sm:pl-6">
                     <span className="font-semibold">{editionLabel(e.format, e.languageCode) || 'Edition'}</span>
                     {e.isDefault && (
-                      <span className="ml-2 rounded-md bg-marigold-soft px-1.5 py-0.5 text-xs font-bold text-marigold-ink">
+                      <span className="ml-2 rounded-md bg-brand-soft px-1.5 py-0.5 text-xs font-bold text-brand-ink">
                         Default
                       </span>
                     )}

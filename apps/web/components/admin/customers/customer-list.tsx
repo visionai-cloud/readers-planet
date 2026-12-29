@@ -95,7 +95,7 @@ export function CustomerTable({ items }: { items: AdminCustomer[] }) {
                 key={c.phone}
                 className={cn(
                   'border-b border-line align-top last:border-b-0',
-                  current && 'bg-marigold-soft/50 shadow-[inset_3px_0_0_var(--color-marigold)]',
+                  current && 'bg-brand-soft/50 shadow-[inset_3px_0_0_var(--color-brand)]',
                 )}
               >
                 <td className="px-4 py-3">

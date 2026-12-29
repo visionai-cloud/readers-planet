@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { allOf } from '@/lib/categories';
 import { AUTHORS_HREF, booksHref, categoryHref, PRINT_HREF, REQUEST_BOOK_HREF, SAVED_HREF } from '@/lib/routes';
 import { cn } from '@/lib/utils';
+import { AccountRow } from './account-links';
 
 const count = new Intl.NumberFormat('en');
 const ROW =
@@ -45,7 +46,7 @@ const Chevron = () => <ChevronRightIcon aria-hidden className="size-[18px] shrin
 /**
  * The two-tap category menu (CLAUDE.md, from Readings): tap a category, then pick one of its subcategories or all of
  * it. Phones only: desktop has the mega menu (mega-menu.tsx).
- * Below the categories: the store's services (Print on demand once it is open), Request a book, Track your order and
+ * First the account; below the categories: the store's services (Print on demand once it is open), Request a book, Track your order and
  * the Wishlist.
  */
 export function CategoryMenu({ categories, print }: { categories: CategoryNode[]; print: boolean }) {
@@ -79,9 +80,9 @@ export function CategoryMenu({ categories, print }: { categories: CategoryNode[]
         if (!next) setAtSub(false);
       }}
     >
-      <SheetTrigger className="inline-flex h-12 min-w-12 flex-col items-center justify-center gap-px rounded-[10px] px-1 text-[11px] font-bold hover:bg-soft active:scale-[.97]">
-        <MenuIcon aria-hidden className="size-6" />
-        Menu
+      <SheetTrigger className="inline-flex size-11 items-center justify-center rounded-full border border-line-strong/60 bg-surface hover:bg-soft active:scale-[.97]">
+        <MenuIcon aria-hidden className="size-5" />
+        <span className="sr-only">Menu</span>
       </SheetTrigger>
       <SheetContent side="left">
         <div className="flex min-h-14 shrink-0 items-center border-b border-line pr-14 pl-4">
@@ -93,6 +94,9 @@ export function CategoryMenu({ categories, print }: { categories: CategoryNode[]
               <Link href={booksHref()} onClick={close} className={buttonVariants({ className: 'w-full' })}>
                 New releases and bestsellers
               </Link>
+            </div>
+            <div className="mb-3 border-y border-line bg-surface">
+              <AccountRow className={ROW} onClick={close} />
             </div>
             <ul className="border-y border-line bg-surface">
               {categories.map((c) => (
@@ -132,7 +136,7 @@ export function CategoryMenu({ categories, print }: { categories: CategoryNode[]
                 <li>
                   <Link href={PRINT_HREF} onClick={close} className={ROW}>
                     <span className="min-w-0 flex-1">Print on demand</span>
-                    <span className="inline-flex h-6 items-center rounded-md bg-marigold-soft px-2 text-xs font-bold text-marigold-ink">
+                    <span className="inline-flex h-6 items-center rounded-md bg-brand-soft px-2 text-xs font-bold text-brand-ink">
                       New
                     </span>
                     <Chevron />

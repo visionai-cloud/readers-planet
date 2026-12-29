@@ -36,7 +36,7 @@ export function OrderProgress({ steps, wide = false }: { steps: ProgressStep[]; 
             className={cn(
               'flex size-6 items-center justify-center rounded-full border-2',
               s.state === 'done' && 'border-ok bg-ok text-surface',
-              s.state === 'current' && 'border-marigold bg-marigold-soft',
+              s.state === 'current' && 'border-brand bg-brand-soft',
               s.state === 'upcoming' && 'border-line-strong bg-surface',
               s.state === 'cancelled' && 'border-bad bg-bad text-surface',
             )}

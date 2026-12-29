@@ -155,7 +155,7 @@ export function OrderActions({ order }: { order: AdminOrder }) {
   return (
     <FormSection title="Next step">
       {changed && (
-        <p role="alert" className="rounded-[10px] bg-marigold-soft px-3.5 py-3 text-sm font-semibold">
+        <p role="alert" className="rounded-[10px] bg-brand-soft px-3.5 py-3 text-sm font-semibold">
           {changed} It’s shown as it is now.
         </p>
       )}

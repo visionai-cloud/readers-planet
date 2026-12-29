@@ -32,5 +32,7 @@ describe('Shelf', () => {
 
   it('shows nothing without books', () => {
     expect(renderToStaticMarkup(<Shelf id="s" title="Readers also bought" books={[]} />)).toBe('');
+    // Nor a gap where it would have been.
+    expect(renderToStaticMarkup(<Shelf id="s" title="Coming soon" books={[]} belowFold />)).toBe('');
   });
 });

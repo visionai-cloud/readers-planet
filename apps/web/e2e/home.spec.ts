@@ -6,10 +6,9 @@ test('home page shows the shelves from the catalog, without errors, out of searc
   const res = await page.goto('/');
   expect(res?.status()).toBe(200);
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Books delivered across Pakistan. Pay when they arrive.',
-  );
-  for (const shelf of ['New releases', 'Bestsellers', 'Urdu literature']) {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Every book is a world.');
+  await expect(page.getByRole('region', { name: 'Buying from Readers Planet' })).toContainText('Cash on delivery');
+  for (const shelf of ['Pick a world', 'New releases', 'Bestsellers', 'Urdu literature']) {
     await expect(page.getByRole('heading', { level: 2, name: shelf })).toBeVisible();
   }
   // The sample catalog has no pre-orders, so the Coming soon shelf is left out rather than shown empty.
@@ -104,18 +103,127 @@ test('choosing a subcategory closes the menu, and it reopens at the top level', 
   ).toHaveCount(0);
 });
 
-test('desktop shows the top categories in the header', async ({ page, isMobile }) => {
+test('desktop: the header leads to the busiest shelves, and stays while the page scrolls', async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'Desktop only');
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Categories' });
   await expect(nav.getByRole('link', { name: 'Urdu books' })).toHaveAttribute('href', '/categories/urdu-books');
+  await expect(nav.getByRole('link', { name: 'Bestsellers' })).toHaveAttribute('href', '/books?sort=bestselling');
   await expect(nav.getByRole('button', { name: 'Browse categories' })).toBeVisible();
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('link', { name: 'Track your order' })).toHaveAttribute('href', '/track');
+  await expect(header.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+
+  await nav.getByRole('link', { name: 'Urdu books' }).click();
+  await expect(page).toHaveURL('/categories/urdu-books');
+  await expect(nav.getByRole('link', { name: 'Urdu books' })).toHaveAttribute('aria-current', 'page');
+  await page.mouse.wheel(0, 1200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  await expect(header.getByRole('link', { name: /^Cart/ })).toBeInViewport();
 });
 
-test('desktop: Browse categories opens the mega menu under the nav, not the phone drawer', async ({
+test('phones: the menu starts with the account', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'Phones only: desktop has it in the header');
+  await page.goto('/categories/fiction');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page
+    .getByRole('dialog', { name: 'Browse' })
+    .getByRole('link', { name: 'Sign in or create an account' })
+    .click();
+  await expect(page).toHaveURL('/sign-in?next=%2Fcategories%2Ffiction');
+  await expect(page.getByRole('dialog', { name: 'Browse' })).toBeHidden();
+});
+
+test('Bestsellers puts the first book in front, ready to buy, and the next four in order', async ({ page }) => {
+  await page.goto('/');
+  const best = page.getByRole('region', { name: 'Bestsellers' });
+  await expect(best.getByRole('list').getByRole('listitem')).toHaveCount(5);
+  const first = best.getByRole('listitem').first();
+  const title = (await first.getByRole('heading', { level: 3 }).textContent())!;
+  // Add to cart, Order now or Pre-order, whichever its stock allows.
+  await first.getByRole('button', { name: `: ${title}` }).click();
+  await expect(page.getByRole('status').filter({ hasText: `${title} added` })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Cart, 1 book' })).toBeVisible();
+});
+
+test('Can’t find a book? fills in the title on the request page, without script too', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/');
+  const ask = page.getByRole('region', { name: 'Can’t find a book?' });
+  await ask.getByLabel('Book title or author').fill('A book nobody stocks');
+  await ask.getByRole('button', { name: 'Request a book' }).click();
+  await expect(page).toHaveURL('/request-a-book?title=A+book+nobody+stocks');
+  await expect(page.getByLabel(/^Book title/)).toHaveValue('A book nobody stocks');
+  await context.close();
+});
+
+test.describe('the drawing', () => {
+  const scene = (page: Page) => page.getByRole('img', { name: /^Drawing: a young woman/ });
+
+  test('starts to move once the page has loaded, pauses, and draws itself again', async ({ page }) => {
+    await page.goto('/');
+    await expect(scene(page)).toBeVisible();
+    const plays = await page.evaluate(() =>
+      document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"'),
+    );
+    test.skip(!plays, 'This browser build has no H.264; the still picture stays');
+
+    const pause = page.getByRole('button', { name: 'Pause the drawing' });
+    await expect(pause).toBeVisible({ timeout: 15_000 });
+    const film = page.locator('video').first();
+    await pause.click();
+    await expect(page.getByRole('button', { name: 'Play the drawing' })).toBeVisible();
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+
+    // The drawing being drawn plays over it once, then hands back to the reader.
+    const again = page.getByRole('button', { name: 'Draw it again' });
+    await again.click();
+    const drawing = page.locator('video').nth(1);
+    await expect(drawing).toHaveCSS('opacity', '1');
+    await expect(again).toHaveAttribute('aria-disabled', 'true');
+    // Pressed again half way, from the keyboard too, it goes on: it doesn't start over.
+    const time = () => drawing.evaluate((v: HTMLVideoElement) => v.currentTime);
+    await expect.poll(time).toBeGreaterThan(0.5);
+    const at = await time();
+    await again.press('Enter');
+    expect(await time()).toBeGreaterThanOrEqual(at);
+    await expect(drawing).toHaveCSS('opacity', '0', { timeout: 15_000 });
+    await expect.poll(() => film.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  });
+
+  test('stays a still picture for people who turn motion off, and no film is downloaded', async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const films: string[] = [];
+    page.on('request', (r) => void (r.url().includes('/art/') && films.push(r.url())));
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(scene(page)).toBeVisible();
+    await expect(page.locator('video')).toHaveCount(0);
+    expect(films).toEqual([]);
+    await context.close();
+  });
+});
+
+test('the search is in the hero on the home page and under the header everywhere else, never twice', async ({
   page,
   isMobile,
 }) => {
+  await page.goto('/');
+  await expect(page.getByRole('search')).toHaveCount(1);
+  await expect(page.getByRole('main').getByRole('search')).toHaveCount(1);
+  // On phones the cart has its own bar, with a link to the search.
+  for (const path of ['/categories/fiction', '/request-a-book', ...(isMobile ? [] : ['/cart'])]) {
+    await page.goto(path);
+    await expect(page.getByRole('main').getByRole('search')).toHaveCount(0);
+    await expect(page.getByRole('search')).toHaveCount(1);
+  }
+});
+
+test('desktop: Categories opens the mega menu under the header, not the phone drawer', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Desktop only');
   await page.goto('/');
   const trigger = page

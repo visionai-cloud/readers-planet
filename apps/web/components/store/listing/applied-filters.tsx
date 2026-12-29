@@ -75,7 +75,7 @@ export function AppliedFilters({
           <Link
             href={c.href}
             scroll={false}
-            className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full border border-marigold bg-accent pr-2.5 pl-3.5 text-sm font-medium hover:bg-marigold"
+            className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand bg-accent pr-2.5 pl-3.5 text-sm font-medium hover:bg-brand"
           >
             {c.label}
             <XIcon aria-hidden className="size-4" />

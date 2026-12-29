@@ -1,7 +1,7 @@
 'use client';
 
 import type { CategoryNode } from '@rp/shared/catalog';
-import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, MenuIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
@@ -10,7 +10,8 @@ import { AUTHORS_HREF, CATEGORIES_HREF, categoryHref } from '@/lib/routes';
 import { useHydrated } from '@/lib/use-hydrated';
 import { cn } from '@/lib/utils';
 
-const TRIGGER = '-ml-4 inline-flex h-[46px] items-center gap-2 px-4 font-bold hover:bg-soft';
+const TRIGGER =
+  'inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 -mx-3.5 whitespace-nowrap hover:bg-brand-soft';
 
 /** Shelves listed under each group before its View all (the design shows five). */
 const SHELF_LINKS = 5;
@@ -21,7 +22,7 @@ const SHELF_LINKS = 5;
 const HOVER_INTENT_MS = 150;
 
 /**
- * Desktop: Browse categories opens a panel under the nav row (design: MegaMenu.dc.html). The departments run down the
+ * Desktop: Categories opens a panel under the header (design: MegaMenu.dc.html). The departments run down the
  * left; resting the pointer on one (or choosing it with Enter) shows its shelves on the right, with View all and the
  * way to every category and author. Escape, a click outside, scrolling the page or following any of its links closes
  * it; a panel taller than the screen scrolls on its own. Phones keep the two-tap drawer (category-menu.tsx).
@@ -42,7 +43,7 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
   // A new page closes it (its own links close it too, even to the page already open).
   useEffect(() => setOpen(false), [pathname]);
   const close = () => setOpen(false);
-  // The panel fits the screen below the nav row, and scrolls itself when taller.
+  // The panel fits the screen below the header, and scrolls itself when taller.
   useLayoutEffect(() => {
     if (open && panel.current) setMaxHeight(window.innerHeight - panel.current.getBoundingClientRect().top - 12);
   }, [open]);
@@ -57,8 +58,7 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
     const onOutside = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
-    // The header doesn't follow the page on desktop: scrolling the page away closes the menu, rather than leave its
-    // dimmed backdrop behind.
+    // Scrolling the page is moving on: the menu closes.
     const onScroll = () => setOpen(false);
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onOutside);
@@ -74,7 +74,6 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
   }, [open]);
 
   const dept = categories[current];
-  const Chevron = open ? ChevronUpIcon : ChevronDownIcon;
 
   return (
     <div ref={root} className="contents">
@@ -82,6 +81,7 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
         <button
           ref={trigger}
           type="button"
+          aria-label="Browse categories"
           aria-expanded={open}
           aria-controls={open ? panelId : undefined}
           onClick={() => {
@@ -89,17 +89,15 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
             if (!open) setCurrent(0);
             setOpen(!open);
           }}
-          className={cn(TRIGGER, open && 'bg-ink text-paper hover:bg-ink')}
+          className={cn(TRIGGER, open && 'bg-brand-soft')}
         >
-          <MenuIcon aria-hidden className="size-[18px]" />
-          Browse categories
-          <Chevron aria-hidden className="size-4" />
+          Categories
+          <ChevronDownIcon aria-hidden className={cn('size-4 transition-transform', open && 'rotate-180')} />
         </button>
       ) : (
         // Until the page's script runs (or without it), the same control leads to every category.
-        <Link href={CATEGORIES_HREF} className={TRIGGER}>
-          <MenuIcon aria-hidden className="size-[18px]" />
-          Browse categories
+        <Link href={CATEGORIES_HREF} aria-label="Browse categories" className={TRIGGER}>
+          Categories
           <ChevronDownIcon aria-hidden className="size-4" />
         </Link>
       )}
@@ -144,7 +142,7 @@ export function MegaMenu({ categories }: { categories: CategoryNode[] }) {
                       className={cn(
                         'flex min-h-11 w-full items-center justify-between gap-2 pr-[18px] pl-[22px] text-left text-[15px] font-medium hover:bg-soft',
                         i === current &&
-                          'bg-marigold-soft font-bold shadow-[inset_4px_0_0_var(--color-marigold)] hover:bg-marigold-soft',
+                          'bg-brand-soft font-bold shadow-[inset_4px_0_0_var(--color-brand)] hover:bg-brand-soft',
                       )}
                     >
                       <span className="flex min-w-0 items-baseline gap-2">

@@ -49,11 +49,11 @@ export default async function StoreNotFound() {
           minLength={2}
           maxLength={100}
           placeholder="Title, author or ISBN"
-          className="h-12 min-w-0 flex-1 rounded-l-[10px] border-[1.5px] border-r-0 border-input bg-surface px-3.5"
+          className="h-12 min-w-0 flex-1 rounded-l-full border-[1.5px] border-r-0 border-input bg-surface pr-3 pl-5"
         />
         <button
           type="submit"
-          className="inline-flex h-12 items-center gap-2 rounded-r-[10px] bg-marigold px-5 font-bold text-ink hover:brightness-95"
+          className="inline-flex h-12 items-center gap-2 rounded-r-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary-hover"
         >
           <SearchIcon aria-hidden className="size-4" />
           Search

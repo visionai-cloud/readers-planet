@@ -28,6 +28,12 @@ const config: NextConfig = {
       : [],
   },
   reactStrictMode: true,
+  // The home page's films (lib/hero-film.ts): their names carry a version, so a browser keeps them for a year.
+  async headers() {
+    return [
+      { source: '/art/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+    ];
+  },
   // Behind Caddy (Compose, production) /api goes straight to the API and never reaches Next. Anywhere else (pnpm dev,
   // a plain `next start` as in the e2e tests) Next forwards it, so the browser can call /api (search suggestions).
   async rewrites() {

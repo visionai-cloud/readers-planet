@@ -83,7 +83,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   <Link
                     href={ordersHref({ view: t.view, q: query.q })}
                     aria-current={current ? 'page' : undefined}
-                    className="-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-marigold aria-[current=page]:text-ink"
+                    className="-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-ink"
                   >
                     {t.label}
                     {t.count && (

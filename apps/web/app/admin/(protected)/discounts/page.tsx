@@ -83,7 +83,7 @@ export default async function DiscountsPage({ searchParams }: { searchParams: Pr
                         key={c.id}
                         className={cn(
                           'border-b border-line last:border-b-0',
-                          editing?.id === c.id && 'bg-marigold-soft/50 shadow-[inset_3px_0_0_var(--color-marigold)]',
+                          editing?.id === c.id && 'bg-brand-soft/50 shadow-[inset_3px_0_0_var(--color-brand)]',
                         )}
                       >
                         <td className="px-4 py-3">

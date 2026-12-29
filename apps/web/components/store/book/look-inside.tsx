@@ -49,7 +49,7 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
               {/* Two pages of an open book behind the play button (design: Product.dc.html). */}
               <span
                 aria-hidden
-                className="absolute top-[20%] left-[18%] h-[58%] w-[34%] -rotate-6 rounded-[2px_4px_4px_2px] bg-marigold"
+                className="absolute top-[20%] left-[18%] h-[58%] w-[34%] -rotate-6 rounded-[2px_4px_4px_2px] bg-brand"
               />
               <span
                 aria-hidden

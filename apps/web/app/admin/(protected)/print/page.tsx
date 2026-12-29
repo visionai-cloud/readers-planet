@@ -32,7 +32,7 @@ const DONE: [PrintStatus, string][] = [
 ];
 
 const TAB =
-  '-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-marigold aria-[current=page]:text-ink';
+  '-mb-px flex min-h-11 items-center gap-2 border-b-[3px] border-transparent px-3 text-sm font-semibold whitespace-nowrap text-ink-3 hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-ink';
 
 /**
  * Print-on-demand jobs (design: admin/print-jobs.html): the ones still being worked as a board, one column per stage,

@@ -27,18 +27,19 @@ function Trail({ trail, current, className }: { trail: Crumb[]; current: boolean
 
 /**
  * The trail to this page, root first; the last item is the current page. `phoneTrail`: a shorter trail for phones,
- * all links (a book page's phone trail is just its categories: the back bar already names the book).
+ * all links (a book page's phone trail is just its categories: the back bar already names the book). On desktop the
+ * header's search sits at the right of the same line (header-search.tsx), so a long trail wraps before it.
  */
 export function Breadcrumbs({ trail, phoneTrail }: { trail: Crumb[]; phoneTrail?: Crumb[] }) {
   if (phoneTrail && phoneTrail.length === 0) {
     return (
-      <nav aria-label="Breadcrumb" className="hidden text-sm text-ink-3 lg:block">
+      <nav aria-label="Breadcrumb" className="hidden text-sm text-ink-3 lg:block lg:pr-[400px]">
         <Trail trail={trail} current />
       </nav>
     );
   }
   return (
-    <nav aria-label="Breadcrumb" className="text-sm text-ink-3">
+    <nav aria-label="Breadcrumb" className="text-sm text-ink-3 lg:pr-[400px]">
       {phoneTrail ? (
         <>
           <Trail trail={phoneTrail} current={false} className="lg:hidden" />

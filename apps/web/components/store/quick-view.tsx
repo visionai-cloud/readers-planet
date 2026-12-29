@@ -45,7 +45,7 @@ export function QuickViewButton({ className, ...book }: Target & { className?: s
       type="button"
       onClick={() => setTarget(book)}
       className={cn(
-        'absolute inset-x-[22px] bottom-3 hidden h-[38px] items-center justify-center rounded-lg bg-ink/90 text-sm font-semibold text-paper opacity-0 transition-opacity duration-120 group-hover:opacity-100 focus-visible:opacity-100 lg:pointer-fine:flex motion-reduce:transition-none',
+        'absolute bottom-3 left-3 right-[62px] hidden h-[38px] items-center justify-center rounded-full bg-ink/90 text-sm font-semibold text-paper opacity-0 transition-opacity duration-120 group-hover:opacity-100 focus-visible:opacity-100 lg:pointer-fine:flex motion-reduce:transition-none',
         className,
       )}
     >
@@ -204,7 +204,7 @@ function Details({ work, editionId, onAdded }: { work: WorkDetail; editionId: st
                 onClick={() => setChosenId(c.id)}
                 className={cn(
                   'min-h-11 rounded-[10px] border-[1.5px] border-input px-3.5 text-[15px] hover:bg-soft',
-                  c.id === chosen.id && 'border-ink bg-marigold-soft font-semibold hover:bg-marigold-soft',
+                  c.id === chosen.id && 'border-ink bg-brand-soft font-semibold hover:bg-brand-soft',
                 )}
               >
                 {c.label}

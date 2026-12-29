@@ -62,7 +62,7 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
               <Link
                 href={href}
                 aria-current={current ? 'page' : undefined}
-                className={cn(ITEM, current && 'bg-marigold-soft font-bold hover:bg-marigold-soft')}
+                className={cn(ITEM, current && 'bg-brand-soft font-bold hover:bg-brand-soft')}
               >
                 {label}
               </Link>

@@ -38,7 +38,7 @@ export default async function PrintPage() {
       <div className="mx-auto flex max-w-[1280px] flex-col gap-8 px-4 pt-[18px] pb-10 lg:gap-12 lg:px-8 lg:pt-8">
         {/* Desktop: the design's dark hero (PrintService.dc.html); phones: as m-print.html. */}
         <section className="flex flex-col gap-2 lg:gap-4 lg:rounded-2xl lg:bg-ink lg:px-12 lg:py-14 lg:text-paper">
-          <span className="inline-flex h-6 items-center self-start rounded-md bg-marigold-soft px-2 text-xs font-bold text-marigold-ink">
+          <span className="inline-flex h-6 items-center self-start rounded-md bg-brand-soft px-2 text-xs font-bold text-brand-ink">
             Print on demand
           </span>
           <h1 className="max-w-[680px] font-serif text-[26px] leading-[1.15] font-bold lg:text-[48px]">
