@@ -1,5 +1,6 @@
 import type { WorkCard } from '@rp/shared/catalog';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { LinkPending } from '@/components/store/link-pending';
 import { cn } from '@/lib/utils';
 import { BookCard } from './book-card';
@@ -11,7 +12,7 @@ interface ShelfProps {
   title: string;
   titleUr?: string;
   /** A line beside the title on desktop ("What readers ordered most…"). */
-  note?: string;
+  note?: ReactNode;
   /** The full listing ("View all"), when there is one. */
   href?: string;
   books: WorkCard[];
