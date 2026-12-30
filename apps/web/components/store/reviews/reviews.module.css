@@ -1,0 +1,199 @@
+/* Customers' reviews: cards that hang from an oak shelf's edge on clips, as a bookshop's do (review-card.tsx,
+   review-shelf.tsx), and drawn stars. */
+.stars {
+  display: inline-block;
+  width: calc(var(--star, 26px) * 5);
+  height: var(--star, 26px);
+  background: url('../../../assets/art/reviews/star-empty.webp') 0 0 / var(--star, 26px) 100% repeat-x;
+  vertical-align: middle;
+}
+.stars > span {
+  display: block;
+  height: 100%;
+  background: url('../../../assets/art/reviews/star.webp') 0 0 / var(--star, 26px) 100% repeat-x;
+}
+
+/* One star to choose. */
+.star {
+  width: 44px;
+  height: 44px;
+  background: url('../../../assets/art/reviews/star-empty.webp') 0 0 / 100% 100% no-repeat;
+}
+.star[data-on] {
+  background-image: url('../../../assets/art/reviews/star.webp');
+}
+
+.card {
+  position: relative;
+  isolation: isolate;
+  padding: 36px 24px 20px 22px;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -5px -9px 0;
+  border: solid transparent;
+  border-width: 22px 28px 28px 24px;
+  border-image: url('../../../assets/art/reviews/card.webp') 44 56 56 48 fill stretch;
+}
+/* Over the shelf's edge: a little to one side or the other, as they fall. */
+.clip {
+  position: absolute;
+  top: -27px;
+  left: var(--clip, 44%);
+  width: 58px;
+  height: 46px;
+  background: url('../../../assets/art/reviews/clip.webp') 0 0 / 100% 100% no-repeat;
+}
+.title {
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.words {
+  margin-top: 6px;
+  color: var(--color-ink-2);
+  font-size: 17px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.title[data-urdu],
+.words[data-urdu] {
+  font-family: var(--font-urdu);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 2.1;
+}
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+/* The shop's answer, tucked under the card. */
+.note {
+  position: relative;
+  isolation: isolate;
+  margin: -2px 4px 0 26px;
+  padding: 20px 24px 22px 18px;
+  font-size: 16px;
+}
+.note::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -4px -5px 0;
+  border: solid transparent;
+  border-width: 14px 32px 32px 16px;
+  border-image: url('../../../assets/art/reviews/note.webp') 28 64 64 32 fill stretch;
+}
+.review {
+  display: grid;
+  /* However long a word: it breaks, the card stays as wide as its place. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.review > .card {
+  z-index: 1;
+}
+
+/* ---- shelves */
+.shelf {
+  position: relative;
+  display: grid;
+}
+.shelf > li {
+  position: relative;
+  min-width: 0;
+  padding: 24px 12px 0;
+}
+.shelf > li:nth-child(3n + 2) {
+  --clip: 18%;
+}
+.shelf > li:nth-child(3n) {
+  --clip: 62%;
+}
+/* Many shelves: each card has its own piece of the board above it. */
+.many {
+  margin-inline: -12px;
+  row-gap: 44px;
+}
+.many > li::before,
+.one::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 20px;
+  background: url('../../../assets/art/category/board.webp') 0 0 / 260px 100% repeat-x;
+}
+.many > li::before {
+  background-size: 100% 100%;
+}
+/* One shelf. Phones: the cards slide along it. */
+.one {
+  overflow-x: auto;
+  margin-inline: -22px;
+  padding-bottom: 12px;
+  grid-auto-columns: min(84%, 340px);
+  grid-auto-flow: column;
+  scroll-padding-inline: 10px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.one::-webkit-scrollbar {
+  display: none;
+}
+.one::before {
+  width: calc(var(--cards) * min(84%, 340px));
+  min-width: 100%;
+}
+.one > li {
+  padding-inline: 10px;
+  scroll-snap-align: start;
+}
+.one[data-count='1'] {
+  --cards: 1;
+  grid-auto-columns: 100%;
+}
+.one[data-count='2'] {
+  --cards: 2;
+}
+.one[data-count='3'] {
+  --cards: 3;
+}
+
+@media (min-width: 48rem) {
+  .many {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .one {
+    overflow: visible;
+    margin-inline: -12px;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .one[data-count='1'] {
+    grid-template-columns: minmax(0, 520px);
+  }
+  .one[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 480px));
+  }
+  .one::before {
+    width: 100%;
+  }
+  .one > li {
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 75rem) {
+  .many {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

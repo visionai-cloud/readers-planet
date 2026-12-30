@@ -88,6 +88,7 @@ test('the book page heads its rating "Goodreads ratings", so shoppers don’t ta
   await page.goto('/books/e2e-rated-high');
   const ratings = page.getByRole('region', { name: 'Goodreads ratings' });
   await expect(ratings).toContainText('4.40');
-  await expect(ratings).toContainText('900 ratings on Goodreads');
+  // The whole line: it once said "on Goodreads on Goodreads".
+  await expect(ratings.getByText('900 ratings on Goodreads', { exact: true })).toBeVisible();
   await expect(ratings.getByRole('link', { name: /Read reviews on Goodreads/ })).toBeVisible();
 });

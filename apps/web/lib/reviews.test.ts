@@ -5,6 +5,7 @@ import {
   reviewDay,
   reviewsHref,
   starShares,
+  starsWidth,
   starText,
   starWords,
   writeReviewHref,
@@ -44,5 +45,14 @@ describe("the reviews' words and addresses", () => {
     expect(parseReviewsQuery({ sort: 'highest', page: '3' })).toEqual({ sort: 'highest', page: 3 });
     expect(parseReviewsQuery({ sort: 'helpful', page: '-1' })).toEqual({ sort: 'newest', page: 1 });
     expect(parseReviewsQuery({ sort: ['lowest', 'highest'] })).toEqual({ sort: 'newest', page: 1 });
+  });
+});
+
+describe('starsWidth (how much of five drawn stars is filled)', () => {
+  it('fills whole stars wholly, and the last one as far as the rating goes', () => {
+    expect(starsWidth(5)).toBe('100%');
+    expect(starsWidth(3)).toBe('60%');
+    expect(starsWidth(4.3)).toBe('86%');
+    expect(starsWidth(0)).toBe('0%');
   });
 });

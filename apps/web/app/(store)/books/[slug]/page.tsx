@@ -421,7 +421,7 @@ export default async function BookPage(props: Props) {
         <section
           aria-labelledby="readers"
           className={cn(
-            'mb-3 grid gap-[30px] rounded-3xl bg-soft px-[22px] py-7 lg:rounded-[28px] lg:p-[34px] xl:px-12 xl:py-[42px]',
+            'mb-3 grid grid-cols-[minmax(0,1fr)] gap-[30px] rounded-3xl bg-soft px-[22px] py-7 lg:rounded-[28px] lg:p-[34px] xl:px-12 xl:py-[42px]',
             // Beside each other while there is nothing to read yet; with reviews, one under the other.
             !reviews?.summary.count && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-11',
           )}
@@ -444,7 +444,7 @@ export default async function BookPage(props: Props) {
                     <span aria-hidden className="text-[21px] leading-none tracking-[2px] text-star">
                       {goodreadsStars(work.rating.rating)}
                     </span>
-                    <span className="mt-1.5">{rating.count} on Goodreads</span>
+                    <span className="mt-1.5">{rating.count}</span>
                   </span>
                 </div>
               ) : (
@@ -454,7 +454,7 @@ export default async function BookPage(props: Props) {
                 href={goodreads}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={buttonVariants({ variant: 'outline' })}
+                className={cn(buttonVariants({ variant: 'outline' }), 'max-[359px]:px-3.5')}
               >
                 Read reviews on Goodreads
                 <ExternalLinkIcon aria-hidden className="size-4" />

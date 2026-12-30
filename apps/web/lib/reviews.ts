@@ -4,8 +4,10 @@ import { bookHref } from './routes';
 
 // Customers' reviews on the store: how stars, counts and dates read, and the addresses of a book's reviews.
 
-/** A rating as stars, for show: `★★★★☆`. Screen readers get starWords instead. */
+/** A rating as stars, for the admin's lists: `★★★★☆`. Screen readers get starWords instead. */
 export const starText = (rating: number) => '★'.repeat(rating) + '☆'.repeat(5 - rating);
+/** How much of five drawn stars is filled: 4.3 → `86%`. Screen readers get starWords instead. */
+export const starsWidth = (rating: number) => `${Math.round(rating * 20)}%`;
 /** `4 out of 5 stars`. */
 export const starWords = (rating: number) => `${rating} out of 5 stars`;
 
