@@ -475,7 +475,18 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
   const order = await db.order.findUniqueOrThrow({
     where: { id },
     include: {
-      items: { orderBy: { id: 'asc' } },
+      items: {
+        orderBy: { id: 'asc' },
+        include: {
+          edition: {
+            select: {
+              titleAsPrintedUr: true,
+              coverPath: true,
+              work: { select: { slug: true, title: true, titleUr: true } },
+            },
+          },
+        },
+      },
       ...progressInclude,
       payments: { where: { receiptPath: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
       coupon: { select: { code: true } },
@@ -509,6 +520,12 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
       quantity: i.quantity,
       unitPricePaisa: i.unitPricePaisa,
       lineTotalPaisa: i.lineTotalPaisa,
+      cover: {
+        slug: i.edition.work.slug,
+        title: i.edition.work.title,
+        titleUr: i.edition.titleAsPrintedUr ?? i.edition.work.titleUr,
+        coverPath: i.edition.coverPath,
+      },
     })),
     subtotalPaisa: order.subtotalPaisa,
     shippingPaisa: order.shippingPaisa,

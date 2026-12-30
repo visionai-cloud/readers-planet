@@ -62,7 +62,13 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
 
   await expect(page).toHaveURL(/\/orders\/\d+\?t=[A-Za-z0-9_-]+$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Thank you, E2E. Your order is placed.');
-  await expect(page.getByText(/^Order RP-\d+ · Cash on delivery/)).toBeVisible();
+  await expect(page.getByText(/^Order RP-\d+, cash on delivery, Rs [\d,]+$/)).toBeVisible();
+  // The parcel, closed and stamped, with its label; and the books on the slip.
+  const parcel = page.getByRole('img', { name: /^Drawing: your parcel, closed and stamped Cash on delivery/ });
+  await expect(parcel).toContainText('E2E shopperHouse 12, Street 4Gulberg III, Lahore');
+  await expect(page.getByRole('region', { name: 'Your books' }).getByRole('listitem')).toContainText(
+    /Atomic Habits.*Rs 2,190/,
+  );
   await expect(page.getByText(`0${phone.slice(1, 4)} •••• ${phone.slice(-3)}`).first()).toBeVisible();
   await expect(page.getByRole('link', { name: 'Cart, empty' })).toBeVisible();
 
@@ -201,19 +207,17 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('button', { name: 'Checkout' }).last()).toBeDisabled();
 
     await page.goto('/checkout');
-    // The fixed bar's button comes first; the summary's own is at the end of the page.
+    // On phones the button is in the bar at the foot of the screen, and only there.
     const placeOrder = page.getByRole('button', { name: 'Place order', exact: true });
-    const bar = placeOrder.first();
-    await expect(placeOrder).toHaveCount(2);
-    await expect(placeOrder.nth(0)).toBeDisabled();
-    await expect(placeOrder.nth(1)).toBeDisabled();
+    await expect(placeOrder).toHaveCount(1);
+    await expect(placeOrder).toBeDisabled();
     // The reason sits in the bar at the foot of the screen, next to the button.
-    await expect(bar.locator('..')).toContainText('Some books in your cart can’t be ordered as they are.');
+    await expect(placeOrder.locator('..')).toContainText('Some books in your cart can’t be ordered as they are.');
 
     // Fixed in the cart: Place order works again.
     await page.goto('/cart');
     await page.getByRole('button', { name: /^Change to \d+$/ }).click();
     await page.goto('/checkout');
-    await expect(page.getByRole('button', { name: 'Place order', exact: true }).first()).toBeEnabled();
+    await expect(placeOrder).toBeEnabled();
   });
 });

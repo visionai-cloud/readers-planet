@@ -15,7 +15,9 @@ import { setWishlisted, useAccount } from '@/lib/use-account';
 import { showToast } from '../toast';
 
 /** Books shown here at most; the rest are on the wishlist page. */
-const SHOWN = 5;
+const SHOWN = 6;
+/** The shadow of a cover lying beside its line. */
+export const COVER_SHADOW = 'block rounded-[2px_5px_5px_2px] shadow-[0_10px_16px_-9px_rgb(70_20_32/0.55)]';
 
 /**
  * Under the cart (design: Cart.dc.html): the wishlist's books not in the cart, each with Move to cart, which puts it in
@@ -64,51 +66,50 @@ export function SavedForLater({
   };
 
   return (
-    <section aria-labelledby="saved-for-later" className="flex flex-col">
-      <div className="flex items-center justify-between gap-3 py-2.5">
-        <h2 id="saved-for-later" className="text-[15px] font-bold">
+    <section aria-labelledby="saved-for-later" className="mt-11 text-left">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 id="saved-for-later" className="font-serif text-[23px] leading-tight font-[650] lg:text-[27px]">
           Saved for later {account.wishlist.size <= GUEST_WISHLIST_MAX && `(${saved.length})`}
         </h2>
         {(saved.length > SHOWN || account.wishlist.size > GUEST_WISHLIST_MAX) && (
-          <Link href={SAVED_HREF} className="text-sm font-semibold underline underline-offset-2">
+          <Link href={SAVED_HREF} className="font-bold underline underline-offset-4 hover:decoration-2">
             View all
           </Link>
         )}
       </div>
-      <ul className="-mx-4 flex flex-col border-y border-line bg-surface lg:mx-0 lg:rounded-xl lg:border">
+      <ul className="grid gap-[22px] sm:grid-cols-2">
         {saved.slice(0, SHOWN).map((card) => (
-          <li key={card.slug} className="flex items-center gap-3.5 border-b border-line px-4 py-3 last:border-b-0">
-            <Link href={bookHref(card.slug)} tabIndex={-1} aria-hidden className="w-10 shrink-0">
+          <li key={card.slug} className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-4">
+            <Link href={bookHref(card.slug)} tabIndex={-1} aria-hidden className={COVER_SHADOW}>
               <BookCover
                 slug={card.slug}
                 title={card.title}
                 titleUr={card.titleUr}
                 coverPath={card.edition.coverPath}
-                sizes="40px"
-                bare
+                sizes="64px"
               />
             </Link>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Link href={bookHref(card.slug)} className="truncate font-semibold hover:underline">
+            <div className="flex min-w-0 flex-col items-start">
+              <Link
+                href={bookHref(card.slug)}
+                className="line-clamp-2 font-serif text-[17.5px] leading-[1.22] font-[640] underline-offset-4 hover:underline"
+              >
                 {card.title}
               </Link>
-              <span className="truncate text-sm text-ink-3">
-                {[
-                  card.authors[0]?.name,
-                  editionLabel(card.edition.format, card.edition.languageCode),
-                  formatPKR(card.edition.price.pricePaisa),
-                ]
+              <span className="mt-0.5 text-[14.5px] text-ink-3">
+                {[card.authors[0]?.name, editionLabel(card.edition.format, card.edition.languageCode)]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(', ')}
               </span>
+              <strong className="mt-1 mb-2.5 tabular-nums">{formatPKR(card.edition.price.pricePaisa)}</strong>
+              {card.edition.availability.canBuy ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => void move(card)}>
+                  Move to cart<span className="sr-only"> {card.title}</span>
+                </Button>
+              ) : (
+                <span className="text-sm text-ink-3">Not available now</span>
+              )}
             </div>
-            {card.edition.availability.canBuy ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => void move(card)}>
-                Move to cart<span className="sr-only"> {card.title}</span>
-              </Button>
-            ) : (
-              <span className="shrink-0 text-sm text-ink-3">Not available now</span>
-            )}
           </li>
         ))}
       </ul>

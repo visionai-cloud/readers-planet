@@ -1,0 +1,175 @@
+/* The library trolley that carries the cart's books (trolley.tsx), drawn 640 × 326: --u is one of its units. */
+.scene {
+  position: relative;
+  width: 100%;
+  max-width: 700px;
+  aspect-ratio: 640 / 326;
+  container-type: inline-size;
+  overflow: clip;
+  --ease: cubic-bezier(0.22, 1.1, 0.36, 1);
+}
+.scene > *,
+.trolley > * {
+  --u: calc(100cqw / 640);
+  position: absolute;
+}
+.wall {
+  inset: 0;
+  background: url('../../../assets/art/checkout/trolley-wall.webp') 0 0 / 100% 100%;
+  opacity: 0.55;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(transparent, #000 20%);
+  mask-composite: intersect;
+}
+.floor {
+  inset: auto 0 0;
+  height: calc(var(--u) * 20);
+  background: url('../../../assets/art/checkout/trolley-floor.webp') 0 0 / 100% 100%;
+}
+.trolley {
+  inset: 0;
+  animation: roll-in 0.95s var(--ease) both;
+}
+.trolley[data-leaving] {
+  transform: translateX(-118%);
+  transition: transform 0.62s cubic-bezier(0.55, 0, 0.75, 0.4);
+  animation: none;
+}
+@keyframes roll-in {
+  from {
+    transform: translateX(67%);
+  }
+}
+.back,
+.front {
+  inset: 0;
+  background: url('../../../assets/art/checkout/trolley-back.webp') 0 0 / 100% 100%;
+}
+.front {
+  background-image: url('../../../assets/art/checkout/trolley-front.webp');
+  pointer-events: none;
+}
+.wheel {
+  top: calc(var(--u) * 282);
+  left: calc(var(--u) * var(--at));
+  width: calc(var(--u) * 36);
+  height: calc(var(--u) * 36);
+  background: url('../../../assets/art/checkout/wheel.webp') 0 0 / 100% 100%;
+  animation: wheel-in 0.95s var(--ease) both;
+}
+.trolley[data-leaving] .wheel {
+  rotate: -3.5turn;
+  transition: rotate 0.62s cubic-bezier(0.55, 0, 0.75, 0.4);
+  animation: none;
+}
+@keyframes wheel-in {
+  from {
+    rotate: 4turn;
+  }
+}
+
+/* A book: --x is the middle of its foot, --y the shelf it stands on. */
+.book {
+  top: 0;
+  left: 0;
+  width: calc(var(--u) * 65);
+  transform: translate(calc(var(--u) * (var(--x) - 32.5)), calc(var(--u) * (var(--y) - 97.5 + var(--lift, 0))));
+  transition:
+    transform 0.36s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.2s ease;
+  animation: set-down 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+  animation-delay: calc(var(--n) * 40ms);
+}
+.book[data-lifted] {
+  --lift: -9;
+}
+.book[data-leaving] {
+  --lift: -54;
+  opacity: 0;
+}
+@keyframes set-down {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--u) * (var(--x) - 32.5)), calc(var(--u) * (var(--y) - 171.5)));
+  }
+}
+/* An inked edge, and up to three more copies behind it. */
+.cover {
+  position: relative;
+  box-shadow: 0 0 0 1.4px var(--ink);
+  --ink: #7c414b;
+  --behind: #6b4a50;
+}
+.cover[data-copies='2'] {
+  box-shadow:
+    0 0 0 1.4px var(--ink),
+    4px -3px 0 0 var(--behind),
+    4px -3px 0 1.4px var(--ink);
+}
+.cover[data-copies='3'] {
+  box-shadow:
+    0 0 0 1.4px var(--ink),
+    4px -3px 0 0 var(--behind),
+    4px -3px 0 1.4px var(--ink),
+    8px -6px 0 0 var(--behind),
+    8px -6px 0 1.4px var(--ink);
+}
+.cover[data-copies='4'] {
+  box-shadow:
+    0 0 0 1.4px var(--ink),
+    4px -3px 0 0 var(--behind),
+    4px -3px 0 1.4px var(--ink),
+    8px -6px 0 0 var(--behind),
+    8px -6px 0 1.4px var(--ink),
+    12px -9px 0 0 var(--behind),
+    12px -9px 0 1.4px var(--ink);
+}
+/* Where books could stand: an empty cart. */
+.gap {
+  left: calc(var(--u) * var(--x));
+  bottom: calc(100% - var(--u) * var(--y));
+  width: calc(var(--u) * var(--w));
+  height: calc(var(--u) * var(--h));
+  border: 2px dashed var(--color-brand);
+  background: rgb(255 255 255 / 0.85);
+}
+
+/* The tag on the handle, with how many books. */
+.tag {
+  top: calc(var(--u) * 34);
+  left: calc(var(--u) * 575);
+  display: flex;
+  width: calc(var(--u) * 62);
+  height: calc(var(--u) * 78);
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * 35);
+  background: url('../../../assets/art/checkout/tag.webp') 0 0 / 100% 100%;
+  color: var(--color-ink-3);
+  font-size: calc(var(--u) * 9.5);
+  font-weight: 600;
+  line-height: 1.2;
+  transform-origin: 50% 0;
+  animation: swing 1.7s ease-out both;
+}
+.tag > b {
+  color: var(--color-brand);
+  font-family: var(--font-serif);
+  font-size: calc(var(--u) * 21);
+  font-weight: 650;
+  line-height: 1;
+}
+@keyframes swing {
+  0% {
+    rotate: 22deg;
+  }
+  45% {
+    rotate: -14deg;
+  }
+  65% {
+    rotate: 8deg;
+  }
+  82% {
+    rotate: -4deg;
+  }
+}

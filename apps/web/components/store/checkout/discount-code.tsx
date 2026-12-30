@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { forgetCode } from '@/lib/discount-code';
 import { useHydrated } from '@/lib/use-hydrated';
+import { SlipRow } from './slip';
 
 /**
  * "Have a discount code?" (design: m-cart.html, Checkout.dc.html): type one and apply it, see what it gives or why it
@@ -35,7 +36,7 @@ export function DiscountCode({
 
   if (code) {
     return (
-      <div className="flex flex-col gap-1 rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+      <div className="flex flex-col gap-1 border-y border-rose py-3 text-[15px]">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             Code <strong>{code}</strong>
@@ -59,12 +60,10 @@ export function DiscountCode({
     setTyped('');
   };
   return (
-    <details open={!!notice} className="rounded-[10px] border border-line">
-      <summary className="flex min-h-12 cursor-pointer items-center px-3.5 font-semibold">
-        Have a discount code?
-      </summary>
+    <details open={!!notice} className="border-y border-rose">
+      <summary className="flex min-h-12 cursor-pointer items-center font-semibold">Have a discount code?</summary>
       {/* Not a form: at checkout this sits inside the checkout's form, and Apply (or Enter) mustn't place the order. */}
-      <div className="flex gap-2 px-3.5 pb-3.5">
+      <div className="flex gap-2 pb-3.5">
         <label htmlFor={id} className="sr-only">
           Discount code
         </label>
@@ -84,14 +83,14 @@ export function DiscountCode({
           maxLength={40}
           aria-invalid={notice ? true : undefined}
           aria-describedby={notice ? `${id}-notice` : undefined}
-          className="h-11 min-w-0 flex-1 rounded-lg border-[1.5px] border-input bg-surface px-3 text-base uppercase placeholder:normal-case aria-invalid:border-bad"
+          className="h-11 min-w-0 flex-1 rounded-[10px] border-[1.5px] border-input bg-surface px-3 text-base uppercase placeholder:normal-case aria-invalid:border-bad"
         />
         {/* A press before the page's script runs would do nothing. */}
-        <Button type="button" variant="outline" disabled={!hydrated} onClick={apply}>
+        <Button type="button" variant="outline" size="sm" disabled={!hydrated} onClick={apply}>
           Apply
         </Button>
       </div>
-      <p id={`${id}-notice`} role="alert" className="px-3.5 pb-3.5 text-sm font-semibold text-bad empty:hidden">
+      <p id={`${id}-notice`} role="alert" className="pb-3.5 text-sm font-semibold text-bad empty:hidden">
         {notice}
       </p>
     </details>
@@ -103,10 +102,9 @@ export function DiscountLine({ quote }: { quote: CheckoutQuote | null | undefine
   const c = quote?.code;
   if (!c || c.problem || c.discountPaisa === 0) return null;
   return (
-    <>
-      <dt className="text-ink-2">Discount ({c.code})</dt>
-      <dd className="text-right font-semibold text-ok tabular-nums">−{formatPKR(c.discountPaisa)}</dd>
-    </>
+    <SlipRow label={`Discount (${c.code})`} look="saving">
+      −{formatPKR(c.discountPaisa)}
+    </SlipRow>
   );
 }
 

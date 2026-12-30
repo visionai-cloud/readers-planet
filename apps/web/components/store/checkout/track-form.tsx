@@ -97,7 +97,7 @@ export function TrackForm({
             type="submit"
             variant="dark"
             disabled={pending || !hydrated}
-            className="w-full sm:w-auto sm:self-start sm:px-8 lg:self-end"
+            className="w-full sm:w-auto sm:self-start sm:px-8 lg:h-(--field-height) lg:self-end"
           >
             {pending ? 'Finding your order…' : 'Find my order'}
           </Button>

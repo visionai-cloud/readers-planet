@@ -112,7 +112,7 @@ test('a bank account hidden during checkout stops being offered, and the shopper
   await sql(`UPDATE "BankAccount" SET "isActive" = false WHERE "bankName" = '${bank}'`);
 
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
-  await expect(page.getByText('Bank transfer isn’t available right now.')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Bank transfer isn’t available right now.' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^Bank transfer/ })).toHaveCount(0);
   await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
@@ -220,7 +220,7 @@ test('staff lift Prepay only for that number, and it pays on delivery again', as
   await expect(page.getByRole('radio', { name: /^Cash on delivery/ })).toBeChecked();
   await page.getByRole('button', { name: /^Place order · Rs/ }).click();
   await expect(page).toHaveURL(/\/orders\/\d+\?t=/);
-  await expect(page.getByText(/Cash on delivery/).first()).toBeVisible();
+  await expect(page.getByText(/^Order RP-\d+, cash on delivery/)).toBeVisible();
 });
 
 test('staff write notes on that customer, and whoever opens one of their orders reads them', async ({ page }) => {

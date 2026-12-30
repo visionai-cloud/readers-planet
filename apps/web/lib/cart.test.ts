@@ -6,6 +6,7 @@ import {
   buySetMessage,
   cartCount,
   cartSavings,
+  plural,
   readCart,
   removeFromCart,
   restoreToCart,
@@ -182,5 +183,11 @@ describe('buySetMessage (what Buy the set says)', () => {
     expect(buySetMessage({ added: 1, already: 0, left: 2, unavailable: 0 })).toBe(
       '1 book added to your cart. 2 didn’t fit: an order takes up to 30 different books.',
     );
+  });
+});
+
+describe('plural', () => {
+  it('counts one and many', () => {
+    expect([plural(1, 'book'), plural(3, 'book')]).toEqual(['1 book', '3 books']);
   });
 });

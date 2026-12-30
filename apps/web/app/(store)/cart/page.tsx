@@ -19,18 +19,17 @@ export default async function CartPage() {
     <>
       <WhatsAppTopic topic="I have a question about my cart" />
       <BackBar title={<CartTitle />} backHref="/" backLabel="the shop" />
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-4 pt-3 lg:gap-6 lg:px-8 lg:pt-8">
-        <h1 className="font-serif text-3xl font-bold max-lg:sr-only">Your cart</h1>
-        <CartView />
-      </div>
-      {suggestions && suggestions.items.length > 0 && (
-        <Shelf
-          id="shelf-suggest"
-          title="You might also like"
-          href={booksHref({ sort: 'bestselling' })}
-          books={suggestions.items}
-        />
-      )}
+      <CartView>
+        {suggestions && suggestions.items.length > 0 && (
+          <Shelf
+            id="shelf-suggest"
+            title="You might also like"
+            href={booksHref({ sort: 'bestselling' })}
+            books={suggestions.items}
+            onBoards
+          />
+        )}
+      </CartView>
     </>
   );
 }

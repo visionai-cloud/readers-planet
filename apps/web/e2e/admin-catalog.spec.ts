@@ -64,6 +64,8 @@ test('an author gets a photo and a line under their name, from the list of peopl
   await enrolledStaff(page);
   await page.goto('/admin/authors');
   await page.getByRole('navigation', { name: 'Show' }).getByRole('link', { name: 'No photo yet' }).click();
+  // There first: a search sent sooner would be the whole list's.
+  await expect(page).toHaveURL(/[?&]missing=photo/);
   await page.getByRole('search').getByLabel('Search', { exact: true }).fill(`E2E writer ${run}`);
   await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
   // The search keeps the list to people without a photo.
