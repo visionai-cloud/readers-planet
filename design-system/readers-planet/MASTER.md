@@ -27,6 +27,20 @@ still current, because **the admin keeps its earlier look** (its own palette bel
   quiet (`public/art`, H.264, 760 or 1120 px); it has a pause button, and never loads for people who turn motion off, on
   a data saver or on a slow connection (`apps/web/lib/hero-film.ts`). A changed film gets a new version in its name.
 
+### The bookcase
+
+The home page's "Pick a world" (`components/store/home/bookcase*.tsx`) shows the category tree as books, spine out.
+
+- A department is a thick rose volume; its shelves stand beside it as white books, with an upright between departments.
+  Names are live text over drawn spines (`assets/art/bookcase`), sized by length in `lib/bookcase.ts`. A new category
+  needs no artwork: it gets a spine, an emblem and an icon by itself.
+- Every spine is a plain link. Pointing takes its book down; clicking opens it, turns the pages and goes to the
+  category; a second click skips. A tap takes it down with Open and Put it back. The keyboard moves along the shelf with
+  the arrows and never covers the focused spine. With reduced motion a click goes straight there.
+- The book you hold loads only once the shelf is near, and flies back when the page scrolls.
+- `spines.webp` holds all the spines side by side: a changed picture also changes `FACES` in
+  `lib/bookcase.ts` and its size in `bookcase.module.css` (a test compares them).
+
 ## Colour
 
 | Token | Hex | Use | Contrast |

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Assurances } from '@/components/store/home/assurances';
 import { Bestsellers } from '@/components/store/home/bestsellers';
-import { Departments } from '@/components/store/home/departments';
+import { Bookcase } from '@/components/store/home/bookcase';
 import { Hero } from '@/components/store/home/hero';
 import { HowItWorks } from '@/components/store/home/how-it-works';
 import { PrintBand } from '@/components/store/home/print-band';
@@ -95,7 +95,7 @@ export default async function HomePage() {
         free={zones ? freeDelivery(zones) : null}
         returns={returnsPublished}
       />
-      <Departments categories={categories} />
+      <Bookcase categories={categories} />
       <Shelf {...shelfOf(NEW)} books={fresh!} belowFold />
       {print.open && <PrintBand />}
       <Bestsellers {...shelfOf(BEST)} books={best!} />

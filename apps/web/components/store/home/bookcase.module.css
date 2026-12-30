@@ -1,0 +1,281 @@
+/* The home page's bookcase (bookcase-shelf.tsx): drawn pictures from assets/art/bookcase, live text on top.
+   Its measures are the drawing's own, in CSS pixels; a phone's shelf is a little lower (--ky squeezes the spines). */
+.case {
+  --edge: 44px;
+  --ky: 0.86;
+  --row: 308px;
+  --pad: 26px;
+  --board: 22px;
+  --below: 104px;
+  --fade: 30px;
+  position: relative;
+  container-type: inline-size;
+}
+@media (min-width: 44rem) {
+  .case {
+    --edge: max(68px, calc((100cqw - 1280px) / 2 + 68px));
+    --ky: 1;
+    --row: 356px;
+    --pad: 34px;
+    --board: 26px;
+    --below: 132px;
+    --fade: 72px;
+  }
+}
+.scroller {
+  position: relative;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--edge);
+  scrollbar-width: none;
+}
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+/* The wood: the back wall, the pale shelf below, and the board, each a picture that repeats sideways. */
+.track {
+  position: relative;
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  height: calc(var(--pad) + var(--row) + var(--board) + var(--below));
+  padding-inline: var(--edge);
+  background:
+    url('../../../assets/art/bookcase/wall.webp') 0 0 / auto calc(var(--pad) + var(--row)) repeat-x,
+    url('../../../assets/art/bookcase/below.webp') 0 100% / auto var(--below) repeat-x;
+}
+.board {
+  position: absolute;
+  inset: calc(var(--pad) + var(--row) - 1px) 0 auto;
+  height: calc(var(--board) + 2px);
+  background: url('../../../assets/art/bookcase/board.webp') 0 0 / auto 100% repeat-x;
+}
+/* Pale books past the first and the last department, where a wide screen shows more shelf. */
+.track::before,
+.track::after {
+  content: '';
+  height: var(--row);
+  margin-top: var(--pad);
+}
+.track::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--edge) - 44px);
+}
+.track::after {
+  flex: 1 0 calc(var(--edge) - 44px);
+  margin-right: calc(var(--edge) * -1);
+  margin-left: 44px;
+}
+@media (min-width: 44rem) {
+  .track::before,
+  .track::after {
+    background: url('../../../assets/art/bookcase/ends.webp') 100% 100% / 900px 356px repeat-x;
+  }
+  .track::after {
+    background-position-x: 0;
+  }
+}
+
+.row {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: calc(var(--pad) + var(--row));
+}
+.book {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+}
+.volume:not(:first-child) {
+  margin-left: 58px;
+}
+/* The uprights: one before each department, one after the last. */
+.volume::before,
+.book:last-child::after {
+  content: '';
+  position: absolute;
+  /* From under the top beam. */
+  top: calc(100% - var(--row) - var(--pad) + 6px);
+  bottom: calc((var(--board) + var(--below)) * -1);
+  left: -41px;
+  width: 34px;
+  background: url('../../../assets/art/bookcase/upright.webp') 0 0 / 34px 100% no-repeat;
+}
+.book:last-child::after {
+  left: calc(100% + 18px);
+}
+
+.link {
+  position: relative;
+  display: block;
+  width: var(--w);
+  height: calc(var(--h) * var(--ky));
+  outline: none;
+}
+/* The soft shade a book throws on the wall beside it. */
+.link::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 14px -11px 0 auto;
+  width: 13px;
+  background: var(--color-brand);
+  opacity: 0.09;
+}
+.leaning {
+  /* Room for its top, which is further left than its foot. */
+  margin-left: calc(var(--h) * var(--ky) * 0.068);
+}
+.leaning > .link {
+  transform: rotate(-4deg);
+  transform-origin: 0 100%;
+}
+
+/* A spine: one picture out of the row of drawn spines, a red emblem pressed on it, and its name. The big spine of the
+   book in your hands is the same thing scaled up (held-book.module.css). */
+.spine {
+  --kx: 1;
+  position: absolute;
+  inset: calc(-6px * var(--ky)) calc(-4px * var(--kx)) calc(-4px * var(--ky));
+  background: url('../../../assets/art/bookcase/spines.webp') calc(var(--x) * var(--kx) * -1)
+    calc((332px - var(--h) - 10px) * var(--ky) * -1) / calc(1530px * var(--kx)) calc(332px * var(--ky)) no-repeat;
+  color: var(--color-ink);
+  transform-origin: 0 100%;
+  transition:
+    transform 0.26s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.16s ease;
+}
+.spine[data-emblem]::before,
+.spine[data-volume]::after {
+  --size: calc(19px * var(--ky));
+  content: '';
+  position: absolute;
+  top: calc((var(--emblem-y) + 6px) * var(--ky));
+  left: 50%;
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+  background: var(--color-brand);
+  mask: url('../../../assets/art/bookcase/emblems.webp') calc(var(--size) * var(--emblem) * -1) 0 / auto 100% no-repeat;
+}
+.spine[data-volume]::before,
+.spine[data-volume]::after {
+  --size: calc(29px * var(--ky));
+}
+.spine[data-volume]::after {
+  top: auto;
+  bottom: calc((40px + 4px) * var(--ky));
+  translate: -50% 50%;
+}
+.names {
+  position: absolute;
+  inset: calc(66px * var(--ky)) 0 calc(64px * var(--ky));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.name {
+  max-height: 100%;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--lettering);
+  font-weight: 620;
+  line-height: 1.1;
+  letter-spacing: 0.012em;
+  text-align: center;
+  text-wrap: balance;
+  writing-mode: vertical-rl;
+}
+.spine[data-volume] {
+  color: var(--color-brand-strong);
+}
+.urdu {
+  font-family: var(--font-urdu);
+  font-size: calc(16px * var(--kt, 1));
+  line-height: 1.9;
+  white-space: nowrap;
+}
+.foot {
+  position: absolute;
+  inset: auto 0 calc(23px * var(--ky));
+  display: grid;
+  height: calc(36px * var(--ky));
+  place-items: center;
+  color: var(--color-brand);
+  font-family: var(--font-urdu);
+  font-size: calc(13px * var(--kt, 1));
+  line-height: 1.9;
+  white-space: nowrap;
+}
+
+/* Its outline goes over the books beside it. */
+.book:has(> .link:focus-visible) {
+  z-index: 1;
+}
+.link:focus-visible > .spine {
+  border-radius: 6px;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  transform: translateY(-9px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:hover > .spine {
+    transform: translateY(-9px);
+  }
+}
+/* In your hands: its place is empty, and the next book tips into the gap. */
+.book[data-out] .spine {
+  opacity: 0;
+  transform: translateY(-16px);
+}
+.book[data-out] + .book:not(.volume) .spine {
+  transform: rotate(-2.4deg);
+  transition: transform 0.42s cubic-bezier(0.645, 0.045, 0.355, 1) 0.12s;
+}
+.link[data-pending] > .spine {
+  animation: wait 1s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* The first time the shelf is seen, its books settle onto it one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-arrival='waiting'] .spine {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+  .row[data-arrival='settling'] .spine {
+    transition:
+      transform 0.52s cubic-bezier(0.23, 1, 0.32, 1) calc(var(--n) * 26ms),
+      opacity 0.24s ease calc(var(--n) * 26ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book[data-out] + .book:not(.volume) .spine {
+    transform: none;
+  }
+}
+
+/* The shelf fades into the page at its sides and foot. */
+.fades {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--color-paper), transparent var(--fade)),
+    linear-gradient(270deg, var(--color-paper), transparent var(--fade)),
+    linear-gradient(0deg, var(--color-paper) 8%, transparent) 0 100% / 100% 120px no-repeat;
+}
