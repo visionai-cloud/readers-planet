@@ -9,12 +9,13 @@ import {
 } from '@rp/shared/account';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { FormSection, SaveStatus, TextField } from '@/components/forms/fields';
+import { SaveStatus, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountAuth, accountSend } from '@/lib/account-client';
 import { refreshAccount } from '@/lib/use-account';
 import { useHydrated } from '@/lib/use-hydrated';
+import { AccountSection } from './account-section';
 
 /** The customer's name and mobile number (checkout and new addresses start from them); the email is shown as is. */
 export function ProfileForm({ profile }: { profile: AccountProfile }) {
@@ -60,7 +61,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
   };
 
   return (
-    <FormSection title="Your details">
+    <AccountSection title="Your details">
       <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div className="grid gap-5 md:grid-cols-2">
           <TextField
@@ -87,8 +88,8 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-bold">Email address</span>
-          <span className="text-[15px] text-ink-2">{profile.email}</span>
+          <span className="font-bold">Email address</span>
+          <span className="break-words text-ink-3">{profile.email}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={pending || !hydrated}>
@@ -97,7 +98,7 @@ export function ProfileForm({ profile }: { profile: AccountProfile }) {
           <SaveStatus error={error} saved={saved} />
         </div>
       </form>
-    </FormSection>
+    </AccountSection>
   );
 }
 
@@ -142,7 +143,7 @@ export function PasswordForm() {
   };
 
   return (
-    <FormSection title="Change password">
+    <AccountSection title="Change password">
       <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
         <div className="grid gap-5 md:grid-cols-2">
           <TextField
@@ -170,6 +171,6 @@ export function PasswordForm() {
           <SaveStatus error={error} saved={saved} />
         </div>
       </form>
-    </FormSection>
+    </AccountSection>
   );
 }

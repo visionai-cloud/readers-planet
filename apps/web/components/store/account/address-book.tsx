@@ -3,14 +3,15 @@
 import { formatPakistaniMobile } from '@rp/shared';
 import { ADDRESS_LABELS, addressInputSchema, MAX_ADDRESSES, type AccountAddress } from '@rp/shared/account';
 import { useRef, useState, type FormEvent } from 'react';
-import { Badge } from '@/components/admin/badge';
-import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
+import { CheckboxField, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { accountSend } from '@/lib/account-client';
 import { cn } from '@/lib/utils';
 import { showToast } from '../toast';
 import { useHydrated } from '@/lib/use-hydrated';
+import { AccountSection } from './account-section';
+import styles from './address-book.module.css';
 
 const OTHER = 'other';
 type Form = {
@@ -40,11 +41,12 @@ const formOf = (a: AccountAddress | null, cities: string[], defaults: { name: st
   };
 };
 
-const LINK = 'min-h-11 text-[15px] font-semibold underline underline-offset-2 hover:no-underline';
+const LINK =
+  'inline-flex min-h-11 items-center font-bold underline decoration-line-strong underline-offset-[5px] hover:decoration-current';
 
 /**
- * The customer's saved addresses (design: Addresses.dc.html): each with Edit, Make default and Remove, and the form to
- * add one or change one. Checkout starts from the default.
+ * The customer's saved addresses, each a label on brown paper, with Edit, Make default and Remove; and the form to add
+ * one or change one. Checkout starts from the default.
  */
 export function AddressBook({
   initial,
@@ -152,29 +154,31 @@ export function AddressBook({
   return (
     <>
       {addresses.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-x-7 gap-y-9 md:grid-cols-2">
           {addresses.map((a) => (
-            <li
-              key={a.id}
-              className={cn(
-                'flex min-w-0 flex-col gap-1.5 rounded-[14px] border border-line bg-surface p-5 text-[15px] break-words text-ink-2',
-                a.isDefault && 'border-2 border-ink',
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-sans text-base font-bold text-ink">{a.label ?? 'Address'}</h2>
-                {a.isDefault && <Badge tone="warn">Default</Badge>}
+            <li key={a.id} className="flex min-w-0 flex-col">
+              <h2 className="mb-2.5 font-serif text-[21px] leading-tight font-[650] tracking-tight">
+                {a.label ?? 'Address'}
+              </h2>
+              <div className={styles.paper}>
+                <address className={styles.label}>
+                  <strong>{a.recipientName}</strong>
+                  <span>{a.line1}</span>
+                  <span>
+                    {a.area}, {a.city}
+                  </span>
+                  {a.landmark && <span>Near {a.landmark.replace(/^near\s+/i, '')}</span>}
+                  <span>{formatPakistaniMobile(a.phone)}</span>
+                </address>
+                {a.isDefault && <span className={styles.stamp}>Default</span>}
               </div>
-              <p>
-                {a.recipientName} · {formatPakistaniMobile(a.phone)}
-              </p>
-              <p>
-                {a.line1}, {a.area}, {a.city}
-              </p>
-              {a.landmark && <p className="text-ink-3">Landmark: {a.landmark}</p>}
               {removing === a.id ? (
-                <div role="group" aria-label="Remove this address?" className="flex flex-wrap items-center gap-x-4">
-                  <span className="font-semibold text-ink">Remove this address?</span>
+                <div
+                  role="group"
+                  aria-label="Remove this address?"
+                  className="mt-1.5 flex flex-wrap items-center gap-x-5"
+                >
+                  <span className="font-semibold">Remove this address?</span>
                   <button type="button" onClick={() => remove(a)} className={cn(LINK, 'text-bad')}>
                     Remove
                   </button>
@@ -183,12 +187,12 @@ export function AddressBook({
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-x-4">
-                  <button type="button" onClick={() => startEdit(a)} className={cn(LINK, 'text-ink')}>
+                <div className="mt-1.5 flex flex-wrap gap-x-5">
+                  <button type="button" onClick={() => startEdit(a)} className={LINK}>
                     Edit<span className="sr-only"> {a.label ?? 'address'}</span>
                   </button>
                   {!a.isDefault && (
-                    <button type="button" onClick={() => makeDefault(a)} className={cn(LINK, 'text-ink')}>
+                    <button type="button" onClick={() => makeDefault(a)} className={LINK}>
                       Make default<span className="sr-only"> ({a.label ?? 'this address'})</span>
                     </button>
                   )}
@@ -203,13 +207,13 @@ export function AddressBook({
       )}
 
       {full ? (
-        <p className="rounded-[14px] border border-line bg-surface px-5 py-4 text-ink-2">
+        <p className="rounded-3xl bg-soft px-6 py-5 text-ink-3">
           You’ve saved {MAX_ADDRESSES} addresses, the most we keep. Remove one to add another.
         </p>
       ) : (
-        <FormSection title={editing ? `Edit ${editing.label ?? 'address'}` : 'Add an address'}>
+        <AccountSection title={editing ? `Edit ${editing.label ?? 'address'}` : 'Add an address'}>
           <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-5 md:grid-cols-2">
               <TextField {...field('recipientName')} label="Full name" autoComplete="name" maxLength={100} />
               <TextField
                 {...field('phone')}
@@ -237,15 +241,9 @@ export function AddressBook({
                 {form.cityChoice === OTHER && (
                   <TextField {...field('otherCity')} label="Your city" autoComplete="address-level2" maxLength={60} />
                 )}
+                <TextField {...field('area')} label="Area or town" autoComplete="address-level3" maxLength={100} />
               </div>
             </div>
-            <TextField
-              {...field('area')}
-              label="Area or town"
-              autoComplete="address-level3"
-              maxLength={100}
-              className="md:max-w-[calc((100%-2.5rem)/3)]"
-            />
             <TextArea
               {...field('line1')}
               label="House, street and block"
@@ -255,11 +253,11 @@ export function AddressBook({
             />
             <TextField {...field('landmark')} label="Nearest landmark (optional)" maxLength={200} />
             <fieldset className="flex flex-wrap items-center gap-2.5">
-              <legend className="float-left mr-2 text-sm font-bold">Label</legend>
+              <legend className="float-left mr-2 font-bold">Label</legend>
               {ADDRESS_LABELS.map((l) => (
                 <label
                   key={l}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input px-4 text-[15px] has-checked:border-ink has-checked:bg-soft has-checked:font-semibold"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-line-strong px-4 has-checked:border-brand has-checked:bg-brand/4 has-checked:font-semibold"
                 >
                   <input
                     type="radio"
@@ -267,7 +265,7 @@ export function AddressBook({
                     value={l}
                     checked={form.label === l}
                     onChange={set('label')}
-                    className="size-4 accent-ink"
+                    className="size-[18px] accent-brand"
                   />
                   {l}
                 </label>
@@ -293,7 +291,7 @@ export function AddressBook({
               <SaveStatus error={error} saved={null} />
             </div>
           </form>
-        </FormSection>
+        </AccountSection>
       )}
     </>
   );

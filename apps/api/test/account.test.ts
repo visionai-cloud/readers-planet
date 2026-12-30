@@ -590,7 +590,7 @@ describe('orders', () => {
       status: 'PENDING_CONFIRMATION',
       fulfilmentStatus: 'UNFULFILLED',
       paymentMethod: 'COD',
-      items: [{ title: 'Atomic Habits', quantity: 1, editionId: editions.e1.id, coverPath: null }],
+      items: [{ title: 'Atomic Habits', titleUr: null, quantity: 1, editionId: editions.e1.id, coverPath: null }],
     });
     const page = await browserFor(app)('GET', `/api/v1/orders/${orders[0]!.number}?token=${orders[0]!.token}`);
     expect(page.statusCode).toBe(200);

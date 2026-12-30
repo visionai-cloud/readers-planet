@@ -5,14 +5,14 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { accountAuth } from '@/lib/account-client';
 import { FORGOT_PASSWORD_HREF, SIGN_IN_HREF } from '@/lib/routes';
 import { whatsappHref, whatsappText } from '@/lib/store';
 import { useHydrated } from '@/lib/use-hydrated';
 
-const CARD = 'flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-[26px]';
-const ALERT = 'rounded-lg bg-bad-soft px-3.5 py-2.5 text-sm font-semibold text-bad empty:hidden';
+const CARD = 'flex flex-col items-stretch gap-5';
+const ALERT = 'rounded-2xl bg-bad-soft px-5 py-3 font-semibold text-bad empty:hidden';
 
 /**
  * Asks for a reset link by email. The answer is the same whether or not the address has an account. When the store
@@ -54,12 +54,15 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
   if (sentTo) {
     return (
       <section className={CARD} role="status">
-        <h2 className="font-sans text-lg font-bold">Check your email</h2>
-        <p className="text-[15px] text-ink-2">
+        <h2 className="font-serif text-2xl font-[650]">Check your email</h2>
+        <p className="text-ink-3">
           If an account uses <strong className="font-semibold text-ink">{sentTo}</strong>, we’ve sent it a link to
           choose a new password. The link works for an hour. Check your spam folder if it isn’t there in a few minutes.
         </p>
-        <Link href={SIGN_IN_HREF} className="self-start text-sm font-semibold underline">
+        <Link
+          href={SIGN_IN_HREF}
+          className="inline-flex min-h-11 items-center self-start font-bold underline underline-offset-4 hover:decoration-2"
+        >
           Back to sign in
         </Link>
       </section>
@@ -86,15 +89,18 @@ export function ForgotPasswordForm({ whatsapp }: { whatsapp: string | null }) {
           href={whatsappHref(whatsapp, whatsappText('I forgot my account password'))}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-12 items-center justify-center rounded-[10px] bg-whatsapp font-bold text-surface hover:brightness-110"
+          className={buttonVariants({ variant: 'outline', className: 'h-[54px]' })}
         >
           Message us on WhatsApp
         </a>
       )}
-      <Button type="submit" disabled={pending || !hydrated}>
+      <Button type="submit" disabled={pending || !hydrated} className="h-[54px] text-[17px]">
         {pending ? 'Sending…' : 'Send me a reset link'}
       </Button>
-      <Link href={SIGN_IN_HREF} className="self-start text-sm font-semibold underline">
+      <Link
+        href={SIGN_IN_HREF}
+        className="inline-flex min-h-11 items-center self-start font-bold underline underline-offset-4 hover:decoration-2"
+      >
         Back to sign in
       </Link>
     </form>
@@ -118,7 +124,10 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
         <p role="alert" className={ALERT}>
           This reset link has expired or was already used. Ask for a new one.
         </p>
-        <Link href={FORGOT_PASSWORD_HREF} className="self-start text-sm font-semibold underline">
+        <Link
+          href={FORGOT_PASSWORD_HREF}
+          className="inline-flex min-h-11 items-center self-start font-bold underline underline-offset-4 hover:decoration-2"
+        >
           Ask for a new link
         </Link>
       </section>
@@ -128,14 +137,11 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   if (done) {
     return (
       <section className={CARD} role="status">
-        <h2 className="font-sans text-lg font-bold">Password changed</h2>
-        <p className="text-[15px] text-ink-2">
+        <h2 className="font-serif text-2xl font-[650]">Password changed</h2>
+        <p className="text-ink-3">
           Sign in with your new password. Anyone signed in with the old one has been signed out.
         </p>
-        <Link
-          href={SIGN_IN_HREF}
-          className="inline-flex h-12 items-center justify-center rounded-full border-[1.5px] border-primary bg-primary px-5 font-bold text-primary-foreground hover:brightness-95"
-        >
+        <Link href={SIGN_IN_HREF} className={buttonVariants({ className: 'h-[54px] self-start px-8 text-[17px]' })}>
           Sign in
         </Link>
       </section>
@@ -174,7 +180,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
       <p role="alert" className={ALERT}>
         {error}
       </p>
-      <Button type="submit" disabled={pending || !hydrated}>
+      <Button type="submit" disabled={pending || !hydrated} className="h-[54px] text-[17px]">
         {pending ? 'Saving…' : 'Save new password'}
       </Button>
     </form>

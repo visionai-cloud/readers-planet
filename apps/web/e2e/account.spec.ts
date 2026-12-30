@@ -61,6 +61,45 @@ test('a sign-out that doesn’t reach the shop says so, and stays signed in rath
   await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
 });
 
+test('the reader’s card is written as an account is made, and heads the account’s menu', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('/sign-in?mode=create');
+  const card = page.getByRole('complementary', { name: 'Your reader’s card' });
+  await expect(card.getByRole('listitem')).toHaveCount(3);
+  await page.getByLabel('Your name').fill('E2E card holder');
+  await page.getByLabel('Email address').fill(email('card'));
+  await expect(card).toContainText('E2E card holder');
+  await expect(card).toContainText(email('card'));
+  // The password is never on it.
+  await page.getByLabel('Password').fill(PASSWORD);
+  await expect(card).not.toContainText(PASSWORD);
+  await page.getByRole('form', { name: 'Create account' }).getByRole('button', { name: 'Create account' }).click();
+
+  await expect(page).toHaveURL('/account');
+  const menu = page.getByRole('navigation', { name: 'Your account' });
+  await expect(menu).toContainText('E2E card holder');
+  await expect(menu.getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
+  await menu.getByRole('link', { name: 'Addresses' }).click();
+  await expect(page).toHaveURL('/account/addresses');
+  await expect(menu.getByRole('link', { name: 'Addresses' })).toHaveAttribute('aria-current', 'page');
+  await expect(menu.getByRole('link', { name: 'Orders' })).not.toHaveAttribute('aria-current', 'page');
+
+  // The longest name stays inside the card.
+  const longest = 'Muhammad Abdur Rahman Siddiqui-Chaudhry of Bahawalpur and also of Rahim Yar Khan';
+  await page.goto('/account/profile');
+  await page.getByLabel('Your name').fill(longest);
+  await page.getByRole('button', { name: 'Save details' }).click();
+  const written = menu.getByText(longest);
+  await expect(written).toBeVisible();
+  expect((await written.boundingBox())!.width).toBeLessThan(260);
+
+  // Phones: the menu slides to the page that is open.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/account/profile');
+  await expect(menu.getByRole('link', { name: 'Profile' })).toBeInViewport({ ratio: 1 });
+  expect(errors).toEqual([]);
+});
+
 /** The wishlist itself: a guest's page has a shelf of new releases under it. */
 const onList = (page: Page) => page.getByRole('list', { name: 'Books on your wishlist' });
 
@@ -162,7 +201,7 @@ test('signed in at checkout, the order shows in the account and the address is k
   await expect(page.getByText(new RegExp(`^Order RP-${number}`))).toBeVisible();
 
   await page.goto('/account/addresses');
-  await expect(page.getByRole('listitem').filter({ hasText: 'House 7, Street 3, Model Town, Lahore' })).toContainText(
+  await expect(page.getByRole('listitem').filter({ hasText: /House 7, Street 3\s*Model Town, Lahore/ })).toContainText(
     'Default',
   );
 

@@ -13,16 +13,16 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function AccountLayout({ children }: { children: ReactNode }) {
   const customer = await currentCustomer();
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-4 pt-5 pb-12 lg:flex-row lg:gap-10 lg:px-8 lg:pt-10 lg:pb-20">
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-7 px-4 pt-5 pb-14 lg:flex-row lg:gap-12 lg:px-8 lg:pt-6 lg:pb-[84px] xl:gap-16">
       {customer && (
-        <div className="lg:w-[220px] lg:shrink-0">
+        <div className="lg:w-[268px] lg:shrink-0">
           <AccountNav
             name={customer.name}
             detail={customer.phone ? formatPakistaniMobile(customer.phone) : customer.email}
           />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-5 lg:gap-6">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-6 lg:gap-8">{children}</div>
     </div>
   );
 }

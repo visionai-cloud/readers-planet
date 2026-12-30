@@ -111,6 +111,20 @@ page says in words, so it is one picture with one line for screen readers.
 - The pocket's label says who and where to, and changes when the order is delivered or cancelled.
 - `journey()` in `lib/tracking.ts` gives the steps with their times; the order page's drawings use the same.
 
+### Sign in and the account
+
+The account is a reader's card (`components/store/account/reader-card.tsx`), a library's membership card.
+
+- At sign in it stands on the library's counter (`sign-in-desk.tsx`), and the name and email are written on it as they are
+  typed. The password never is. A forgotten password has the same desk.
+- The account's menu is that card, then a pile of books lying down: a spine for each page, the open one pomegranate and
+  pulled out (`account-nav.tsx`). Phones have a row of buttons, slid to the open one.
+- Orders show their books standing on a board and where they have got to as a stamp (`status-stamp.tsx`): red under way,
+  green once it has arrived, grey when it won't. Print jobs have the same stamp.
+- An address is the label of a parcel on brown paper, as checkout writes it.
+- The wishlist's books stand on oak boards, as in listings.
+- A drawing that is stretched and tilted needs its own colour under it: its nine pieces don't quite meet.
+
 ### Pages with nothing on them
 
 `EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the

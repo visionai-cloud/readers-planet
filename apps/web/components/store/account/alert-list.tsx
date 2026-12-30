@@ -31,26 +31,26 @@ export function AlertList({ alerts: initial }: { alerts: AccountAlert[] }) {
 
   if (alerts.length === 0) {
     return (
-      <p className="text-[15px] text-ink-2">
+      <p className="text-ink-3">
         No alerts yet. Choose Notify me on a book that’s out of stock, or Follow an author, and we’ll tell you.
       </p>
     );
   }
   return (
     <>
-      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+      <ul className="flex flex-col divide-y divide-line border-y border-line">
         {alerts.map((a) => {
           const done = !!a.notifiedAt && a.kind !== 'NEW_BOOKS';
           const title = alertTitle(a);
           return (
-            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
               <span className="w-28 shrink-0">
                 <Badge tone={TONE[a.kind]}>{alertKindLabel(a.kind)}</Badge>
               </span>
               <div className="flex min-w-0 flex-[1_1_220px] flex-col">
                 <Link
                   href={a.book ? bookHref(a.book.slug) : authorHref(a.author?.slug ?? '')}
-                  className="font-semibold break-words hover:underline"
+                  className="font-serif text-[17.5px] leading-snug font-[640] break-words underline-offset-4 hover:underline"
                 >
                   {title}
                 </Link>
@@ -60,7 +60,7 @@ export function AlertList({ alerts: initial }: { alerts: AccountAlert[] }) {
               <button
                 type="button"
                 onClick={() => void stop(a.id)}
-                className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 hover:decoration-2"
+                className="inline-flex min-h-11 items-center font-bold underline decoration-line-strong underline-offset-[5px] hover:decoration-2"
               >
                 {busy === a.id ? (done ? 'Removing…' : 'Stopping…') : done ? 'Remove' : 'Stop'}
                 <span className="sr-only">: {title}</span>

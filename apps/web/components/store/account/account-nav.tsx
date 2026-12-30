@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { accountAuth } from '@/lib/account-client';
 import { ACCOUNT_HREF, ADDRESSES_HREF, PRINT_JOBS_HREF, PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
 import { refreshAccount } from '@/lib/use-account';
-import { cn } from '@/lib/utils';
 import { useHydrated } from '@/lib/use-hydrated';
+import styles from './account-nav.module.css';
+import { ReaderCard } from './reader-card';
 
 const LINKS = [
   [ACCOUNT_HREF, 'Orders'],
@@ -17,17 +18,30 @@ const LINKS = [
   [PROFILE_HREF, 'Profile'],
 ] as const;
 
-const ITEM =
-  'flex min-h-11 shrink-0 items-center rounded-[10px] px-3 text-[15px] font-medium whitespace-nowrap hover:bg-soft';
+/** How far each book is pushed into the pile, and how much shorter it is: none lies quite like the next. */
+const LIES = [
+  [0, 6],
+  [9, 0],
+  [3, 14],
+  [12, 3],
+  [5, 9],
+] as const;
 
 /**
- * The account's sections (design: AccountOrders.dc.html's side menu), and Sign out. Desktop: a column beside the
- * page. Phones: a row that scrolls sideways above it.
+ * The account's menu and Sign out. Desktop: the customer's reader's card, and under it a pile of books, a spine for each
+ * section, the open one red and pulled out. Phones: a row of buttons that slides sideways, above the page.
  */
 export function AccountNav({ name, detail }: { name: string; detail: string }) {
   const pathname = usePathname();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
+  // Phones: the row slides to the page that is open, so it isn't off the screen's edge.
+  const row = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const open = row.current?.querySelector<HTMLElement>('[aria-current]');
+    if (row.current && open)
+      row.current.scrollLeft = open.offsetLeft - (row.current.clientWidth - open.offsetWidth) / 2;
+  }, [pathname]);
   // A press before the page's script runs would do nothing, leaving a shared phone signed in.
   const hydrated = useHydrated();
   const [problem, setProblem] = useState<string | null>(null);
@@ -48,39 +62,44 @@ export function AccountNav({ name, detail }: { name: string; detail: string }) {
     router.refresh();
   };
 
+  const signOutButton = (className: string | undefined) => (
+    <button type="button" onClick={signOut} disabled={leaving || !hydrated} className={className}>
+      {leaving ? 'Signing out…' : 'Sign out'}
+    </button>
+  );
+
   return (
-    <nav aria-label="Your account" className="flex min-w-0 flex-col gap-3 lg:gap-4">
-      <div className="hidden flex-col gap-0.5 px-3 lg:flex">
-        <span className="font-bold">{name}</span>
-        <span className="truncate text-sm text-ink-3">{detail}</span>
-      </div>
-      <ul className="-mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
-        {LINKS.map(([href, label]) => {
+    <nav aria-label="Your account" className="flex min-w-0 flex-col gap-3 lg:gap-0">
+      <ReaderCard
+        small
+        rows={[
+          { label: 'Name', value: name },
+          { label: 'Contact', value: detail },
+        ]}
+        className="hidden lg:mr-3 lg:mb-7 lg:block"
+      />
+      <ul ref={row} className={styles.pile}>
+        {LINKS.map(([href, label], i) => {
           const current = href === ACCOUNT_HREF ? pathname === href : pathname.startsWith(href);
+          const [into, shorter] = LIES[i]!;
           return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={current ? 'page' : undefined}
-                className={cn(ITEM, current && 'bg-brand-soft font-bold hover:bg-brand-soft')}
-              >
+            <li key={href} style={{ '--in': `${into}px`, '--out': `${shorter}px` } as CSSProperties}>
+              <Link href={href} aria-current={current ? 'page' : undefined} className={styles.book}>
                 {label}
               </Link>
             </li>
           );
         })}
-        <li>
-          <button
-            type="button"
-            onClick={signOut}
-            disabled={leaving || !hydrated}
-            className={cn(ITEM, 'w-full text-left')}
-          >
-            {leaving ? 'Signing out…' : 'Sign out'}
-          </button>
-        </li>
+        {/* Phones: at the end of the row. */}
+        <li className="lg:hidden">{signOutButton(styles.book)}</li>
       </ul>
-      <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm font-semibold text-bad empty:hidden">
+      <div aria-hidden className="board mt-[-3px] hidden lg:block" />
+      <div className="mt-4 hidden lg:block">
+        {signOutButton(
+          'inline-flex min-h-11 items-center font-bold underline underline-offset-4 hover:decoration-2 disabled:opacity-60',
+        )}
+      </div>
+      <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-3 font-semibold text-bad empty:hidden lg:mt-3">
         {problem}
       </p>
     </nav>

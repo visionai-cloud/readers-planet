@@ -128,6 +128,8 @@ export interface AccountOrderSummary {
    */
   items: {
     title: string;
+    /** For its cover, when it has an Urdu one. */
+    titleUr: string | null;
     quantity: number;
     editionId: string | null;
     coverPath: string | null;

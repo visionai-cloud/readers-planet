@@ -1,10 +1,11 @@
 import type { AccountPrintJob } from '@rp/shared/account';
 import { printJobLabel } from '@rp/shared/print';
 import type { Metadata } from 'next';
+import { AccountTitle } from '@/components/store/account/account-section';
 import Link from 'next/link';
 import pages from '@/assets/art/print.webp';
 import { AccountEmpty } from '@/components/store/account/account-empty';
-import { Badge } from '@/components/admin/badge';
+import { StatusStamp } from '@/components/store/account/status-stamp';
 import { buttonVariants } from '@/components/ui/button';
 import { printJobAction, printJobBadge, printJobPrice } from '@/lib/account-print';
 import { accountGet } from '@/lib/account-server';
@@ -21,7 +22,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
 });
 
 /**
- * The books the customer sent us to print while signed in, newest first (design: AccountOrders.dc.html's Print jobs):
+ * The books the customer sent us to print while signed in, newest first :
  * where each has got to, its price or quote, and the way to its own page.
  */
 export default async function AccountPrintJobsPage() {
@@ -32,9 +33,7 @@ export default async function AccountPrintJobsPage() {
 
   return (
     <>
-      <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">
-        Your print jobs
-      </h1>
+      <AccountTitle>Your print jobs</AccountTitle>
       {jobs.length === 0 ? (
         <AccountEmpty
           drawing={pages}
@@ -48,39 +47,42 @@ export default async function AccountPrintJobsPage() {
           )}
         </AccountEmpty>
       ) : (
-        <ul className="flex flex-col gap-5">
+        <ul className="flex flex-col">
           {jobs.map((job) => {
             const badge = printJobBadge(job.status);
             return (
               <li key={job.number}>
                 <article
                   aria-labelledby={`job-${job.number}`}
-                  className="overflow-hidden rounded-[14px] border border-line bg-surface"
+                  className="grid items-start gap-x-8 gap-y-3 border-t border-line py-7 sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
-                  <header className="flex flex-wrap items-center gap-x-7 gap-y-1.5 border-b border-line bg-paper px-5 py-3.5 text-sm text-ink-2">
-                    <span>
-                      Print job <strong className="font-bold text-ink">{printJobLabel(job.number)}</strong>
-                    </span>
-                    <span>
-                      Sent <span className="text-ink">{DAY.format(new Date(job.createdAt))}</span>
-                    </span>
-                    <span className="font-bold text-ink tabular-nums">{printJobPrice(job)}</span>
-                    <span className="sm:ml-auto">
-                      <Badge tone={badge.tone}>{badge.label}</Badge>
-                    </span>
-                  </header>
-                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-[18px]">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <h2 id={`job-${job.number}`} className="font-serif text-lg font-bold break-words">
-                        {job.title}
-                      </h2>
-                      <p className="text-sm text-ink-2">
-                        {job.copies} {job.copies === 1 ? 'copy' : 'copies'}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h2
+                      id={`job-${job.number}`}
+                      className="font-serif text-[23px] leading-tight font-[650] tracking-tight break-words lg:text-[26px]"
+                    >
+                      {job.title}
+                    </h2>
+                    <p className="mt-1 text-ink-3">
+                      Print job <span translate="no">{printJobLabel(job.number)}</span>, sent{' '}
+                      {DAY.format(new Date(job.createdAt))}
+                    </p>
+                  </div>
+                  <div>
+                    <StatusStamp tone={badge.tone}>{badge.label}</StatusStamp>
+                  </div>
+                  <div className="min-w-0 sm:col-span-2">
+                    <p className="text-ink-3">
+                      {job.copies} {job.copies === 1 ? 'copy' : 'copies'},{' '}
+                      <strong className="text-ink tabular-nums">{printJobPrice(job)}</strong>
+                    </p>
                     <Link
                       href={printJobHref(job.number, job.token)}
-                      className={buttonVariants({ variant: job.status === 'NEEDS_FIX' ? 'default' : 'outline' })}
+                      className={buttonVariants({
+                        variant: job.status === 'NEEDS_FIX' ? 'default' : 'outline',
+                        size: 'sm',
+                        className: 'mt-4 px-5',
+                      })}
                     >
                       {printJobAction(job.status)}
                       <span className="sr-only">: {job.title}</span>
