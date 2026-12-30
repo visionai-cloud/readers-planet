@@ -18,9 +18,18 @@ const DOT = STOCK_DOT;
 /**
  * A book in a shelf or listing: the cover as a standing book with its heart, title, authors, Goodreads rating, edition
  * (desktop), price, stock, and the button to add it to the cart. `eager` for cards in the first screen of a list:
- * their covers load at once, with high priority (the page's largest paint), not lazily.
+ * their covers load at once, with high priority (the page's largest paint), not lazily. `onBoard`: the cover stands on
+ * a piece of oak shelf (listings, inside an element that sets --shelf-pad).
  */
-export function BookCard({ book, eager = false }: { book: WorkCard; eager?: boolean }) {
+export function BookCard({
+  book,
+  eager = false,
+  onBoard = false,
+}: {
+  book: WorkCard;
+  eager?: boolean;
+  onBoard?: boolean;
+}) {
   const href = bookHref(book.slug);
   const { edition } = book;
   const { price } = edition;
@@ -31,7 +40,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
   return (
     <article className="flex h-full min-w-0 flex-col">
       {/* The title link below is the one in the tab order; the cover is a larger tap target for the same page. */}
-      <div className="group relative">
+      <div className={cn('group relative', onBoard && 'on-board')}>
         <Link href={href} tabIndex={-1} aria-hidden className="flex">
           <StandingBook languageCode={edition.languageCode}>
             <BookCover
@@ -45,12 +54,18 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
             />
           </StandingBook>
         </Link>
-        <QuickViewButton slug={book.slug} title={book.title} author={author} editionId={edition.id} />
+        <QuickViewButton
+          slug={book.slug}
+          title={book.title}
+          author={author}
+          editionId={edition.id}
+          className={cn(onBoard && 'right-20 bottom-7 left-[30px]')}
+        />
         <WishlistButton
           slug={book.slug}
           title={book.title}
           variant="overlay"
-          className="absolute right-2.5 bottom-2.5"
+          className={cn('absolute', onBoard ? 'right-5 bottom-6 lg:right-7 lg:bottom-7' : 'right-2.5 bottom-2.5')}
         />
       </div>
       <div className="flex flex-1 flex-col gap-1 pt-[18px]">

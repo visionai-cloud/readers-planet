@@ -1,8 +1,10 @@
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 import { watchForErrors } from './errors';
 
 // Against the sample catalog: 6 visible books, 3 of them in Urdu, 1 in Fiction; the cheapest is Rs 850.
 
+/** Opens a filter that starts folded. */
+const unfold = (filters: Locator, name: string) => filters.locator('summary').filter({ hasText: name }).click();
 const results = (page: Page) => page.getByRole('region', { name: 'Books' }).getByRole('article');
 
 test('All books lists the catalog with its breadcrumb, without errors', async ({ page }) => {
@@ -25,18 +27,14 @@ test('All books lists the catalog with its breadcrumb, without errors', async ({
   expect(errors).toEqual([]);
 });
 
-test('a category page shows its trail, its subcategories and only its books', async ({ page, isMobile }) => {
+test('a category page shows its trail, its shelves and only its books', async ({ page }) => {
   await page.goto('/categories/fiction');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fiction');
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Fiction');
   await expect(results(page)).toHaveCount(1);
-  const subcategories = isMobile
-    ? page.getByRole('navigation', { name: 'Narrow by category' })
-    : page.getByRole('navigation', { name: 'Categories in this listing' });
-  await expect(subcategories.getByRole('link', { name: /Pakistani writing in English/ })).toHaveAttribute(
-    'href',
-    '/categories/fiction/pakistani-writing-in-english',
-  );
+  await expect(
+    page.getByRole('navigation', { name: 'Contents' }).getByRole('link', { name: /Pakistani writing in English/ }),
+  ).toHaveAttribute('href', '/categories/fiction/pakistani-writing-in-english');
 });
 
 test('unknown categories, malformed paths and pages past the end are real 404s', async ({ page }) => {
@@ -75,6 +73,7 @@ test('desktop: On sale and the price shortcuts narrow the list, and show when th
   test.skip(isMobile, 'The sidebar is desktop only');
   await page.goto('/books');
   const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await unfold(sidebar, 'Offers');
   await sidebar.getByRole('checkbox', { name: /^On sale \d/ }).check();
   await expect(page).toHaveURL('/books?sale=true');
   await expect(results(page).first()).toContainText('%');
@@ -92,6 +91,7 @@ test('desktop: the Author filter narrows the list to their books, and its chip n
   test.skip(isMobile, 'The sidebar is desktop only');
   await page.goto('/books');
   const sidebar = page.getByRole('complementary', { name: 'Filters' });
+  await unfold(sidebar, 'Author');
   await sidebar.getByRole('checkbox', { name: /^James Clear \d/ }).check();
   await expect(page).toHaveURL('/books?authors=james-clear');
   const books = results(page);
@@ -227,4 +227,41 @@ test('All categories finds a category by name and goes to it', async ({ page }) 
   await found.click();
   await expect(page).toHaveURL('/categories/urdu-books/novels');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Novels');
+});
+
+test('desktop: a long filter starts folded, and stays open when its last choice is taken off', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'The sidebar is desktop only');
+  await page.goto('/books?authors=james-clear');
+  const box = page.getByRole('complementary', { name: 'Filters' }).getByRole('checkbox', { name: /^James Clear \d/ });
+  // Open here, since it is in use; folded on the plain list.
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await expect(page).toHaveURL('/books');
+  await expect(results(page)).toHaveCount(6);
+  await expect(box).toBeVisible();
+  await page.reload();
+  await expect(results(page)).toHaveCount(6);
+  await expect(box).toBeHidden();
+});
+
+test('a choice made before the page’s script has loaded is kept, and applied once it has', async ({
+  page,
+  isMobile,
+}) => {
+  // Hold the scripts back, as a slow phone would.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/books', { waitUntil: 'commit' });
+  await page.locator(isMobile ? '#sort-phone' : '#sort-desktop').selectOption('price_asc');
+  await expect(page).toHaveURL('/books');
+  release();
+  await expect(page).toHaveURL('/books?sort=price_asc');
+  await expect(results(page).first()).toContainText('Rs 850');
 });

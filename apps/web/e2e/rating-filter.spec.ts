@@ -44,6 +44,8 @@ test('shoppers pick books rated 3 or 4 stars and up on Goodreads, one step at a 
   // The store keeps a page's books for a minute: another page may have loaded this shelf before the books came.
   await expect(async () => {
     await page.goto(SHELF);
+    // Starts folded, as the long filters do.
+    await sidebar.locator('summary').filter({ hasText: 'Goodreads rating' }).click({ timeout: 2_000 });
     await expect(rating.getByRole('radio', { name: /^4 stars and up 1$/ })).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 90_000 });
   await expect(rating.getByRole('radio', { name: /^3 stars and up 2$/ })).toBeVisible();

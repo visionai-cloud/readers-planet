@@ -122,6 +122,28 @@
     inset: 0 0 0 auto;
     transform: scaleX(-1);
   }
+  /* Books on a shelf: each cover stands on its piece of an oak board, as wide as its place in the row, so a row of
+     cards makes one shelf. --shelf-pad is the card's own padding at the sides. */
+  .on-board {
+    margin-inline: calc(var(--shelf-pad) * -1);
+    padding: 0 calc(var(--shelf-pad) + 5px) 13px;
+  }
+  /* Its shadow falls on the board, not through it. */
+  .on-board .standing-book::before {
+    box-shadow: 0 5px 9px -5px rgb(70 20 32 / 0.6);
+  }
+  .on-board::after,
+  .board {
+    height: 20px;
+    background: url('../assets/art/category/board.webp') 0 0 / 260px 100% repeat-x;
+  }
+  .on-board::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    background-size: 100% 100%;
+    pointer-events: none;
+  }
   @media (hover: hover) and (pointer: fine) {
     .group:hover > .standing-book,
     .group:hover > * > .standing-book {

@@ -41,6 +41,22 @@ The home page's "Pick a world" (`components/store/home/bookcase*.tsx`) shows the
 - `spines.webp` holds all the spines side by side: a changed picture also changes `FACES` in
   `lib/bookcase.ts` and its size in `bookcase.module.css` (a test compares them).
 
+### Category pages
+
+`components/store/listing/open-book.tsx` heads every category page, and All books.
+
+- An open book: the title page on the left (name, number of books, the department's drawing), its Contents on the right.
+  Phones show the title page, with the Contents as a row of buttons under it.
+- `lib/contents.ts` decides what the Contents list: the shelves inside; from a shelf, also the way back up; for a shelf
+  with nothing inside, its neighbours; for a department with no shelves, the other departments.
+- The book is one drawing stretched by `border-image`; only its plain middle grows. The title is set as large as lets
+  its longest word fit one line and all of it three (`titleFit`, from the font's measured letter widths: a new headline
+  font needs new ones).
+- Drawings are in `assets/art/category`, 260 × 220 at twice the size. A department without one gets the pile of books.
+- Books in a listing stand on oak boards (`.on-board` in `globals.css`). An empty list is an empty board with dashed gaps.
+- Filters: Availability, Language, Format and Price start open; the long ones (rating, author, publisher, offers) start
+  folded unless in use.
+
 ## Colour
 
 | Token | Hex | Use | Contrast |

@@ -1,4 +1,3 @@
-import { ChevronRightIcon } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
@@ -6,16 +5,29 @@ type Crumb = { name: string; path: string };
 
 function Trail({ trail, current, className }: { trail: Crumb[]; current: boolean; className?: string }) {
   return (
-    <ol className={cn('flex flex-wrap items-center gap-x-1.5', className)}>
+    <ol
+      className={cn(
+        // Phones: one line that slides sideways when it is long.
+        'flex items-center gap-x-2.5 max-lg:-mx-1.5 max-lg:overflow-x-auto max-lg:px-1.5 max-lg:whitespace-nowrap max-lg:[scrollbar-width:none] lg:flex-wrap',
+        className,
+      )}
+    >
       {trail.map((t, i) => (
-        <li key={t.path} className="flex items-center gap-x-1.5">
-          {i > 0 && <ChevronRightIcon aria-hidden className="size-3.5 shrink-0" />}
+        <li key={t.path} className="flex items-center gap-x-2.5">
+          {i > 0 && (
+            <span aria-hidden className="text-rose-line">
+              /
+            </span>
+          )}
           {current && i === trail.length - 1 ? (
             <span aria-current="page" className="inline-flex min-h-11 items-center lg:min-h-8">
               {t.name}
             </span>
           ) : (
-            <Link href={t.path} className="inline-flex min-h-11 items-center hover:text-ink hover:underline lg:min-h-8">
+            <Link
+              href={t.path}
+              className="inline-flex min-h-11 items-center text-ink underline underline-offset-4 hover:decoration-2 lg:min-h-8"
+            >
               {t.name}
             </Link>
           )}
@@ -33,13 +45,13 @@ function Trail({ trail, current, className }: { trail: Crumb[]; current: boolean
 export function Breadcrumbs({ trail, phoneTrail }: { trail: Crumb[]; phoneTrail?: Crumb[] }) {
   if (phoneTrail && phoneTrail.length === 0) {
     return (
-      <nav aria-label="Breadcrumb" className="hidden text-sm text-ink-3 lg:block lg:pr-[400px]">
+      <nav aria-label="Breadcrumb" className="hidden text-[15px] text-ink-3 lg:block lg:pr-[400px]">
         <Trail trail={trail} current />
       </nav>
     );
   }
   return (
-    <nav aria-label="Breadcrumb" className="text-sm text-ink-3 lg:pr-[400px]">
+    <nav aria-label="Breadcrumb" className="text-[15px] text-ink-3 lg:pr-[400px]">
       {phoneTrail ? (
         <>
           <Trail trail={phoneTrail} current={false} className="lg:hidden" />

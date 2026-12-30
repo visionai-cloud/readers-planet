@@ -12,10 +12,13 @@ export function AppliedFilters({
   basePath,
   listing,
   facets,
+  clearAll = true,
 }: {
   basePath: string;
   listing: Listing;
   facets: WorkList['facets'];
+  /** Off where the page has its own Clear all in view (the desktop sidebar). */
+  clearAll?: boolean;
 }) {
   const publisherName = new Map(facets?.publisher.map((p) => [p.value, p.label ?? p.value]));
   const authorName = new Map(facets?.author.map((a) => [a.value, a.label ?? a.value]));
@@ -75,7 +78,7 @@ export function AppliedFilters({
           <Link
             href={c.href}
             scroll={false}
-            className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand bg-accent pr-2.5 pl-3.5 text-sm font-medium hover:bg-brand"
+            className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rose pr-3 pl-4 text-[14.5px] font-[650] text-brand-ink hover:bg-brand-light max-lg:min-h-11"
           >
             {c.label}
             <XIcon aria-hidden className="size-4" />
@@ -84,16 +87,18 @@ export function AppliedFilters({
           </Link>
         </li>
       ))}
-      <li>
-        <Link
-          href={listingHref(basePath, withoutFilters(listing))}
-          scroll={false}
-          className="relative inline-flex min-h-10 items-center px-2 text-sm font-semibold underline underline-offset-2"
-        >
-          Clear all
-          <LinkPending />
-        </Link>
-      </li>
+      {clearAll && (
+        <li>
+          <Link
+            href={listingHref(basePath, withoutFilters(listing))}
+            scroll={false}
+            className="relative inline-flex min-h-10 items-center px-2 text-sm font-semibold underline underline-offset-2"
+          >
+            Clear all
+            <LinkPending />
+          </Link>
+        </li>
+      )}
     </ul>
   );
 }

@@ -5,6 +5,14 @@ import { useEffect, useRef, type ComponentProps, type FormEvent } from 'react';
 import { formHref } from '@/lib/listing';
 import { useListingTransition } from './listing-pending';
 
+/** Whether a box, a choice or a menu is no longer as the page came. */
+const changed = (form: HTMLFormElement) =>
+  [...form.elements].some((field) =>
+    field instanceof HTMLSelectElement
+      ? [...field.options].some((o) => o.selected !== o.defaultSelected)
+      : field instanceof HTMLInputElement && field.checked !== field.defaultChecked,
+  );
+
 type Props = Omit<ComponentProps<'form'>, 'action' | 'method' | 'onChange' | 'onSubmit'> & {
   /** The listing's path; the form's fields become its query. */
   action: string;
@@ -50,6 +58,8 @@ export function ListingForm({ action, stateKey, onApplied, children, ...props }:
       if (field.type === 'checkbox' || field.type === 'radio' || field.tagName === 'SELECT') latestApply.current(el);
     };
     el.addEventListener('change', onChange);
+    // Picked while the page was still loading, before anything listened: apply it now, rather than lose it.
+    if (changed(el)) latestApply.current(el);
     return () => el.removeEventListener('change', onChange);
   }, []);
 

@@ -39,3 +39,38 @@ describe('FilterFields: the Goodreads rating', () => {
     expect(inputs.map((i) => i.includes('checked'))).toEqual([false, false, true]);
   });
 });
+
+describe('FilterFields: what starts folded', () => {
+  const markup = (search: Record<string, string> = {}) =>
+    renderToStaticMarkup(
+      <FilterFields
+        basePath="/books"
+        listing={readListing(search)}
+        facets={{
+          ...facets,
+          language: [{ value: 'en', count: 3 }],
+          author: [{ value: 'umera-ahmed', label: 'Umera Ahmed', count: 2 }],
+        }}
+        idPrefix="t"
+      />,
+    );
+  /** Whether the filter under this name starts open. */
+  const open = (html: string, name: string) => {
+    const [, details] = html.match(new RegExp(`<details([^>]*)><summary[^>]*>${name}<`))!;
+    return /\bopen\b/.test(details!);
+  };
+
+  it('opens the short ones and folds the long ones', () => {
+    const html = markup();
+    expect(open(html, 'Language')).toBe(true);
+    expect(open(html, 'Price')).toBe(true);
+    expect(open(html, 'Author')).toBe(false);
+    // Any rating is ticked, but it isn't a filter in use.
+    expect(open(html, 'Goodreads rating')).toBe(false);
+  });
+
+  it('opens a long one that is in use', () => {
+    expect(open(markup({ authors: 'umera-ahmed' }), 'Author')).toBe(true);
+    expect(open(markup({ rating: '4' }), 'Goodreads rating')).toBe(true);
+  });
+});
