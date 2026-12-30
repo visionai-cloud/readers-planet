@@ -335,6 +335,8 @@ test("a customer reviews a book that reached them; staff publish it and reply; t
   await page.locator('label', { has: page.getByRole('radio', { name: '5 stars' }) }).click();
   await expect(page.getByRole('radio', { name: '5 stars' })).toBeChecked();
   await page.getByLabel('Your review (optional)').fill(`Short chapters, clear examples (${run}).`);
+  // The card under the book is written as they type (the field has the same words).
+  await expect(page.locator('p').filter({ hasText: `Short chapters, clear examples (${run}).` })).toBeVisible();
   await page.getByRole('button', { name: 'Send review' }).click();
   await expect(page.getByText('Thanks. Your review shows on the book’s page once we’ve checked it.')).toBeVisible();
 
@@ -358,9 +360,24 @@ test("a customer reviews a book that reached them; staff publish it and reply; t
   // On the store: a sort no test has opened yet, so the store's one-minute cache can't hide it.
   await page.goto('/books/atomic-habits/reviews?sort=lowest');
   const review = page.getByRole('article').filter({ hasText: `Short chapters, clear examples (${run}).` });
-  await expect(review).toContainText('E2E, Lahore · Verified buyer · Paperback, English');
+  await expect(review).toContainText('5 out of 5 stars');
+  await expect(review).toContainText('E2E, Lahore');
+  await expect(review).toContainText('Verified buyer');
+  await expect(review).toContainText('Paperback, English');
   await expect(review).toContainText('Reply from Readers Planet');
   await expect(review).toContainText('Thank you for reading with us.');
+  // Phones: one bar at the top, not the store's header and the page's own.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('link', { name: /^Cart/ }).filter({ visible: true })).toHaveCount(1);
+  await expect(review).toBeVisible();
+  for (const path of ['/books/atomic-habits/reviews?sort=lowest', '/books/atomic-habits']) {
+    for (const width of [320, 390, 1024]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over, `${path} at ${width}px`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test('a customer asks to hear when a book is back; staff see them once it is, send it and mark them told', async ({

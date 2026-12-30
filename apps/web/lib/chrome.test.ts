@@ -3,10 +3,27 @@ import { hasBackBar, hasOwnChrome, hasTrail } from './chrome';
 
 describe('hasBackBar', () => {
   it('is true for the pages that draw their own phone bar, and no others', () => {
-    for (const p of ['/books/atomic-habits', '/authors/james-clear', '/cart', '/checkout', '/track', '/print']) {
+    for (const p of [
+      '/books/atomic-habits',
+      '/books/atomic-habits/reviews',
+      '/books/atomic-habits/review',
+      '/authors/james-clear',
+      '/cart',
+      '/checkout',
+      '/track',
+      '/print',
+    ]) {
       expect(hasBackBar(p)).toBe(true);
     }
-    for (const p of ['/', '/books', '/categories/fiction', '/orders/12', '/search', '/cart/x']) {
+    for (const p of [
+      '/',
+      '/books',
+      '/books/atomic-habits/other',
+      '/categories/fiction',
+      '/orders/12',
+      '/search',
+      '/cart/x',
+    ]) {
       expect(hasBackBar(p)).toBe(false);
     }
   });

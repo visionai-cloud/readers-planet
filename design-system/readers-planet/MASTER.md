@@ -165,6 +165,20 @@ pages at its left, and the other copies in a pile at its right. The title goes o
   own page has its book too.
 - A file to send is an empty place for a sheet, dashed until there is one (`file-field.tsx`).
 
+### Customers' reviews
+
+A review is a bookshop's shelf card (`components/store/reviews/review-card.tsx`): it hangs from the edge of an oak shelf on
+a red clip, with drawn stars, the customer's words, their first name and city, and "Verified buyer" stamped on it. The
+shop's reply is a rose note tucked under it.
+
+- The book page has one shelf with the newest three, long words cut with Read more; phones slide it sideways. The reviews
+  page has as many shelves as it needs, in the order of the sort, every word shown.
+- Cards are as tall as what is written on them. The clip sits a little to one side or the other; the card is never tilted,
+  so it stays easy to read.
+- The summary's bars are books lying down, as long as each number of stars' share.
+- Writing one, the book stands on the shelf and its card fills in below as the customer writes (`review-form.tsx`).
+- Only real, published reviews: with none, the page says so and invents nothing.
+
 ### Pages with nothing on them
 
 `EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the
