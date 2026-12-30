@@ -1,0 +1,34 @@
+/* A drawn book with words on its cover (printed-book.tsx). The words' size follows the drawing's width. */
+.book {
+  position: relative;
+  container-type: inline-size;
+}
+.book svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.words {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  color: #fff;
+  pointer-events: none;
+}
+.words > span {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-weight: 640;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  letter-spacing: -0.012em;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+.words > .urdu {
+  font-family: var(--font-urdu);
+  font-weight: 500;
+  -webkit-line-clamp: 3;
+  line-height: 1.95;
+}

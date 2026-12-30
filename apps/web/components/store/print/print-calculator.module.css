@@ -1,0 +1,106 @@
+/* Print on demand (print-calculator.tsx). Phones, top to bottom: the page's title, the bench, the choices, the price,
+   the form. The bench stays at the top while the choices go by under it; the price and the form then cover it. */
+.shop {
+  display: flex;
+  flex-direction: column;
+}
+/* Over the empty top of the drawing. */
+.top {
+  position: relative;
+  z-index: 2;
+}
+.side {
+  display: contents;
+}
+.bench {
+  position: relative;
+  order: 1;
+  z-index: 1;
+  width: calc(100% + 32px);
+  /* The top of the drawing is empty but for the tallest books. */
+  margin: -14px -16px 0;
+  padding: 0 max(16px, calc(50% - 158px)) 10px;
+  background: var(--color-paper);
+}
+/* The choices fade out as they go under it. */
+.bench::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 18px;
+  background: linear-gradient(var(--color-paper), transparent);
+  pointer-events: none;
+}
+@media (max-width: 63.99rem) and (min-height: 700px) {
+  .bench {
+    position: sticky;
+    top: 57px;
+  }
+  /* What the keyboard or a link goes to stops below the bench. */
+  .choices,
+  .choices :is(input, button) {
+    scroll-margin-top: 200px;
+  }
+}
+.choices {
+  order: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding-top: 14px;
+}
+.price,
+.send {
+  position: relative;
+  z-index: 2;
+  margin-inline: -16px;
+  padding: 34px 16px 0;
+  background: var(--color-paper);
+}
+.price {
+  order: 3;
+}
+.send {
+  order: 4;
+}
+
+@media (min-width: 64rem) {
+  .shop {
+    display: grid;
+    align-items: start;
+    column-gap: clamp(40px, 5vw, 76px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    grid-template-rows: auto auto 1fr;
+  }
+  .side {
+    position: sticky;
+    top: 92px;
+    display: block;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .bench {
+    width: auto;
+    max-width: calc(39vh * 660 / 432);
+    margin: 0 auto;
+    padding: 0;
+    background: none;
+  }
+  .bench::after {
+    content: none;
+  }
+  .choices {
+    padding-top: 34px;
+    scroll-margin-top: 80px;
+  }
+  .price {
+    margin: 10px 0 0;
+    padding: 0;
+    background: none;
+  }
+  .send {
+    margin: 0;
+    padding: 54px 0 0;
+    background: none;
+  }
+}

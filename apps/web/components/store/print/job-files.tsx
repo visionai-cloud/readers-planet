@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { FieldShell, SaveStatus, inputClass } from '@/components/forms/fields';
+import { SaveStatus } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
 import { sendPrintFile } from '@/lib/print-client';
-import { cn } from '@/lib/utils';
 import { useHydrated } from '@/lib/use-hydrated';
+import { FileField } from './file-field';
 
 /** Send or replace a job's file from its page (while staff haven't checked the files yet, or asked for a fix). */
 export function JobFiles({
@@ -22,13 +22,12 @@ export function JobFiles({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [sent, setSent] = useState(0);
   // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
   const hydrated = useHydrated();
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Kept before any await: React clears `currentTarget` once the event has been handled.
-    const formEl = e.currentTarget;
-    const form = new FormData(formEl);
+    const form = new FormData(e.currentTarget);
     const files = (['interior', 'cover'] as const)
       .map((kind) => [kind, form.get(kind) as File | null] as const)
       .filter(([, f]) => f && f.size > 0);
@@ -44,38 +43,29 @@ export function JobFiles({
     }
     setPending(false);
     setSaved('Sent. We’ll check it and message you.');
-    formEl.reset();
+    // Empty trays again.
+    setSent((n) => n + 1);
     router.refresh();
   };
-  const field = (kind: 'interior' | 'cover', label: string, accept: string, hint: string) => (
-    <FieldShell id={kind} label={label} hint={hint}>
-      <input
-        id={kind}
-        name={kind}
-        type="file"
-        accept={accept}
-        className={cn(
-          inputClass,
-          'h-auto py-2.5 file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1.5 file:font-semibold',
-        )}
-      />
-    </FieldShell>
-  );
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        {field(
-          'interior',
-          has.interior ? 'Replace the inside pages (PDF)' : 'Inside pages (PDF)',
-          'application/pdf,.pdf',
-          'One PDF. Up to 50 MB.',
-        )}
-        {field(
-          'cover',
-          has.cover ? 'Replace the cover' : 'Cover',
-          'application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png',
-          'A PDF or image. Up to 20 MB.',
-        )}
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <FileField
+          key={`interior-${sent}`}
+          id="interior"
+          label={has.interior ? 'Replace the inside pages (PDF)' : 'Inside pages (PDF)'}
+          hint="One PDF. Up to 50 MB."
+          choose="Choose a PDF"
+          accept="application/pdf,.pdf"
+        />
+        <FileField
+          key={`cover-${sent}`}
+          id="cover"
+          label={has.cover ? 'Replace the cover' : 'Cover'}
+          hint="A PDF or image. Up to 20 MB."
+          choose="Choose a file"
+          accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+        />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending || !hydrated}>

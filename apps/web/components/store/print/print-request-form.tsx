@@ -3,16 +3,17 @@
 import type { PrintSpec } from '@rp/shared/print';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { FieldShell, FormSection, SaveStatus, TextArea, TextField, inputClass } from '@/components/forms/fields';
+import { SaveStatus, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
 import { Button } from '@/components/ui/button';
 import { sendPrintFile, sendPrintJob } from '@/lib/print-client';
 import { printJobHref } from '@/lib/routes';
 import { whatsappHref, whatsappText } from '@/lib/store';
-import { cn } from '@/lib/utils';
 import { useHydrated } from '@/lib/use-hydrated';
+import { FileField } from './file-field';
 
 const MB = 1024 * 1024;
+const HEADING = 'font-serif text-[27px] leading-tight font-[650] tracking-[-0.018em] lg:text-[32px]';
 
 /**
  * Sends the job: the book's title, how to reach the customer, where to deliver, and the files (the inside pages as
@@ -24,11 +25,14 @@ export function PrintRequestForm({
   priceOk,
   whatsapp,
   summary,
+  onTitle,
 }: {
   spec: PrintSpec;
   priceOk: boolean;
   whatsapp: string | null;
   summary: string;
+  /** The book's title as it is typed. */
+  onTitle?: (title: string) => void;
 }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -93,59 +97,49 @@ export function PrintRequestForm({
   };
 
   return (
-    <form
-      ref={formRef}
-      id="send"
-      onSubmit={submit}
-      noValidate
-      className="flex scroll-mt-4 flex-col gap-6 pb-24 lg:pb-0"
-    >
-      <FormSection
-        title="Send your files"
-        description="We check them and message you a proof photo and the final price. Nothing is printed until you’ve seen it and paid."
-      >
-        <TextField id="title" label="Book title" hint="A working title is fine." error={errors.title} maxLength={200} />
-        <div className="grid gap-5 md:grid-cols-2">
-          <FieldShell
+    <form ref={formRef} id="send" onSubmit={submit} noValidate className="grid scroll-mt-6 gap-10">
+      <section aria-labelledby="files" className="grid gap-5">
+        <div>
+          <h2 id="files" className={HEADING}>
+            Send your files
+          </h2>
+          <p className="mt-2 text-[17px] text-ink-3">
+            We check them and message you a proof photo and the final price. Nothing is printed until you’ve seen it and
+            paid.
+          </p>
+        </div>
+        <TextField
+          id="title"
+          label="Book title"
+          hint="A working title is fine."
+          error={errors.title}
+          maxLength={200}
+          onInput={(e) => onTitle?.(e.currentTarget.value)}
+        />
+        <div className="grid items-start gap-5 md:grid-cols-2">
+          <FileField
             id="interior"
             label="Inside pages (PDF)"
             hint="One PDF, every page in order. Up to 50 MB."
+            choose="Choose a PDF"
+            accept="application/pdf,.pdf"
             error={errors.interior}
-          >
-            <input
-              id="interior"
-              name="interior"
-              type="file"
-              accept="application/pdf,.pdf"
-              aria-invalid={errors.interior ? true : undefined}
-              className={cn(
-                inputClass,
-                'h-auto py-2.5 file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1.5 file:font-semibold',
-              )}
-            />
-          </FieldShell>
-          <FieldShell
+          />
+          <FileField
             id="cover"
             label="Cover (optional)"
             hint="A PDF or image with back cover, spine and front. Up to 20 MB. Send it later if it isn’t ready."
+            choose="Choose a file"
+            accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
             error={errors.cover}
-          >
-            <input
-              id="cover"
-              name="cover"
-              type="file"
-              accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
-              aria-invalid={errors.cover ? true : undefined}
-              className={cn(
-                inputClass,
-                'h-auto py-2.5 file:mr-3 file:rounded-md file:border-0 file:bg-soft file:px-3 file:py-1.5 file:font-semibold',
-              )}
-            />
-          </FieldShell>
+          />
         </div>
-      </FormSection>
+      </section>
 
-      <FormSection title="Your details">
+      <section aria-labelledby="details" className="grid gap-5">
+        <h2 id="details" className={HEADING}>
+          Your details
+        </h2>
         <div className="grid gap-5 md:grid-cols-2">
           <TextField
             id="customerName"
@@ -191,12 +185,12 @@ export function PrintRequestForm({
         </div>
         <TextArea id="note" label="Anything else? (optional)" rows={3} error={errors.note} maxLength={1000} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!hydrated || !priceOk || !!progress}>
+          <Button type="submit" disabled={!hydrated || !priceOk || !!progress} className="max-sm:w-full">
             {progress ?? 'Send for checking'}
           </Button>
           <SaveStatus error={error} saved={null} />
         </div>
-        <p className="text-[13px] text-ink-3">
+        <p className="text-[15px] text-ink-3">
           Print jobs are paid in full before printing, by bank transfer; custom prints can’t be cash on delivery. We
           only print books you have the right to print.
           {whatsapp && (
@@ -207,7 +201,7 @@ export function PrintRequestForm({
                 href={whatsappHref(whatsapp, whatsappText(`I want to print a book: ${summary}`))}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-semibold underline"
+                className="font-semibold text-ink underline underline-offset-4"
               >
                 Send them on WhatsApp
               </a>
@@ -215,7 +209,7 @@ export function PrintRequestForm({
             </>
           )}
         </p>
-      </FormSection>
+      </section>
     </form>
   );
 }

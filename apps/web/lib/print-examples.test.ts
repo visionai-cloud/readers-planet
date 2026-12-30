@@ -21,12 +21,22 @@ const rates: PrintRates = printRatesSchema.parse({
 
 describe('examplePrices (Print on demand’s Example prices)', () => {
   it('prices four usual books from the real rates: one copy, and each of 25 (with its discount), in whole rupees', () => {
-    expect(examplePrices(rates)).toEqual([
+    const prices = examplePrices(rates);
+    expect(prices.map(({ spec: _, ...price }) => price)).toEqual([
       { label: '200 pages, A5, paperback, black and white', one: 56_000, each: 50_400 },
       { label: '120 pages, A5, paperback, standard colour', one: 96_000, each: 86_400 },
       { label: '300 pages, A4, hardcover, black and white', one: 154_900, each: 139_400 },
       { label: '80 pages, A4, spiral, standard colour', one: 109_400, each: 98_500 },
     ]);
+    // What each is, for its drawing: the paper and cover its price is for.
+    expect(prices[2]!.spec).toEqual({
+      pages: 300,
+      size: 'A4',
+      binding: 'hardcover',
+      interior: 'bw',
+      paper: '80w',
+      finish: 'matte',
+    });
   });
 
   it('leaves out a book the rates can’t make', () => {

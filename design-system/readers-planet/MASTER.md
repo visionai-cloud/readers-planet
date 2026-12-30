@@ -149,6 +149,22 @@ tab at its side for every other page, the open one pomegranate. Phones have one 
   author as they are typed; once the request is sent, it is a red book. It only repeats the form, so screen readers skip it.
 - The admin's preview of a help page keeps its own look (`HelpBody`, `look`).
 
+### Print on demand
+
+The page is a binder's bench with the customer's book on it (`components/store/print/bench.tsx`), redrawn with every
+choice: its size and thickness to scale against the rule on the bench, its binding, paper and finish, one of its inside
+pages at its left, and the other copies in a pile at its right. The title goes on the cover as it is typed.
+
+- It is the one drawing made in the browser. `lib/ink.ts` is the pen the other drawings are made with, and
+  `lib/print-book.ts` the book's shapes. The same seed draws the same line, so the server's drawing and the browser's agree.
+- A change glides for 280 ms, or happens at once for people who ask for less motion (`lib/use-glide.ts`).
+- Its thickness is a picture's: no number of it is shown.
+- Desktop keeps the bench and the price's slip beside the choices and the form. Phones keep the bench at the top while
+  the choices go by; the price and the form then cover it. On a screen under 700 px tall it scrolls away.
+- Example prices are the books themselves on a shelf, each drawn from what its price is for (`printed-book.tsx`). A job's
+  own page has its book too.
+- A file to send is an empty place for a sheet, dashed until there is one (`file-field.tsx`).
+
 ### Pages with nothing on them
 
 `EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the

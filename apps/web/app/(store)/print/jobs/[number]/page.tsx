@@ -1,17 +1,14 @@
 import { formatPKR } from '@rp/shared';
-import {
-  BINDINGS,
-  FINISHES,
-  INTERIORS,
-  PAPERS,
-  PRINT_SIZES,
-  PRINT_STATUS_LABELS,
-  printJobLabel,
-  type PrintStatus,
-} from '@rp/shared/print';
+import { BINDINGS, FINISHES, INTERIORS, PAPERS, PRINT_SIZES, printJobLabel, type PrintStatus } from '@rp/shared/print';
+import { CheckIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { StatusStamp } from '@/components/store/account/status-stamp';
+import { Slip, SlipRow, SlipTitle } from '@/components/store/checkout/slip';
 import { JobFiles } from '@/components/store/print/job-files';
+import { PrintedBook } from '@/components/store/print/printed-book';
+import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
+import { printJobBadge } from '@/lib/account-print';
 import { getPaymentMethods, getPrintJob } from '@/lib/api';
 import type { SearchParams } from '@/lib/listing';
 import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
@@ -28,10 +25,11 @@ const STEPS: { status: PrintStatus; label: string }[] = [
   { status: 'SHIPPED', label: 'On its way' },
   { status: 'DELIVERED', label: 'Delivered' },
 ];
+const HEADING = 'font-serif text-[25px] leading-tight font-[650] tracking-[-0.018em] lg:text-[28px]';
 const label = (list: readonly { value: string; label: string }[], v: string) =>
   list.find((o) => o.value === v)?.label ?? v;
 
-/** A print job as its customer sees it, through the private link sent when they made it. */
+/** A print job as its customer sees it, through the private link sent when they made it: the book, its price, its progress. */
 export default async function PrintJobPage({ params, searchParams }: Props) {
   const number = Number((await params).number);
   const token = (await searchParams).t;
@@ -44,137 +42,179 @@ export default async function PrintJobPage({ params, searchParams }: Props) {
   const at = STEPS.findIndex((step) => step.status === (job.status === 'NEEDS_FIX' ? 'RECEIVED' : job.status));
   const delivered = job.status === 'DELIVERED';
   const s = job.spec;
-  const summary = [
-    `${s.pages} pages`,
-    label(PRINT_SIZES, s.size),
-    label(BINDINGS, s.binding).toLowerCase(),
-    label(INTERIORS, s.interior).toLowerCase(),
-    label(PAPERS, s.paper),
-    label(FINISHES, s.finish).toLowerCase(),
-    s.copies === 1 ? '1 copy' : `${s.copies} copies`,
-  ].join(' · ');
+  const details: [string, string][] = [
+    ['Pages', String(s.pages)],
+    ['Size', label(PRINT_SIZES, s.size)],
+    ['Binding', label(BINDINGS, s.binding)],
+    ['Inside', label(INTERIORS, s.interior)],
+    ['Paper', label(PAPERS, s.paper)],
+    ['Cover', label(FINISHES, s.finish)],
+    ['Copies', s.copies.toLocaleString('en')],
+  ];
   const canSend = job.status === 'RECEIVED' || job.status === 'NEEDS_FIX';
   // Sent with the job from the print page, a file that didn't arrive (print-request-form.tsx).
   const failed = (await searchParams).failed;
   const missed = failed === 'interior' ? 'inside pages' : failed === 'cover' ? 'cover' : null;
 
+  const badge = printJobBadge(job.status);
+  const toDo = job.status === 'AWAITING_PAYMENT' || job.status === 'NEEDS_FIX' || (canSend && !job.files.interior);
+  const toPay = job.status === 'AWAITING_PAYMENT' && payments && payments.bankAccounts.length > 0;
+
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-8 lg:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-serif text-[28px] font-bold break-words text-balance">
-            <span translate="no">{printJobLabel(job.number)}</span> · {job.title}
-          </h1>
-          <p className="text-sm text-ink-3">{summary}</p>
-        </div>
-        <span
-          className={cn(
-            'inline-flex h-7 items-center rounded-md px-2.5 text-sm font-bold',
-            job.status === 'NEEDS_FIX' || job.status === 'CANCELLED'
-              ? 'bg-bad-soft text-bad'
-              : 'bg-ok-soft text-ok-ink',
-          )}
-        >
-          {PRINT_STATUS_LABELS[job.status]}
-        </span>
-      </div>
-
-      {missed && canSend && !job.files[failed as 'interior' | 'cover'] && (
-        <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3">
-          Your job is saved, but your {missed} didn’t upload. Send the file again below, or on WhatsApp.
+    <div className="mx-auto grid max-w-[1180px] gap-x-16 gap-y-10 px-4 pt-6 pb-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:gap-y-0 lg:px-8 lg:pt-9 lg:pb-20 xl:gap-x-24">
+      <div className="min-w-0">
+        <StatusStamp tone={badge.tone}>{badge.label}</StatusStamp>
+        <h1 className="mt-4 font-serif text-[34px] leading-[1.05] font-[650] tracking-[-0.022em] text-balance break-words lg:text-[50px]">
+          {job.title}
+        </h1>
+        <p className="mt-2 text-[17px] text-ink-3">
+          Print job <span translate="no">{printJobLabel(job.number)}</span>
         </p>
-      )}
 
-      {job.message && (
-        <p
-          role={job.status === 'NEEDS_FIX' ? 'alert' : undefined}
-          className={cn('rounded-xl px-4 py-3', job.status === 'NEEDS_FIX' ? 'bg-bad-soft' : 'bg-soft')}
-        >
-          {job.message}
-        </p>
-      )}
-
-      {job.status !== 'CANCELLED' && (
-        <ol aria-label="Progress" className="grid grid-cols-5 gap-1.5">
-          {STEPS.map((step, i) => {
-            const done = i < at || delivered;
-            const now = i === at && !delivered;
-            return (
-              <li key={step.status} aria-current={now ? 'step' : undefined} className="flex flex-col gap-1.5">
-                <span className={cn('h-1.5 rounded-full', done ? 'bg-ok' : now ? 'bg-brand' : 'bg-line')} />
-                <span className={cn('text-xs', done || now ? 'font-bold' : 'text-ink-3')}>
-                  {i + 1}. {step.label}
-                  <span className="sr-only">{done ? ', done' : now ? ', now' : ''}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5">
-        <h2 className="font-sans text-base font-bold">Price</h2>
-        {job.finalPaisa != null ? (
-          <p className="text-2xl font-extrabold tabular-nums">{formatPKR(job.finalPaisa)}</p>
-        ) : (
-          <p>
-            <span className="text-2xl font-extrabold tabular-nums">{formatPKR(job.quotedPaisa)}</span>{' '}
-            <span className="text-sm text-ink-3">from the calculator; we confirm it once your files are checked.</span>
+        {missed && canSend && !job.files[failed as 'interior' | 'cover'] && (
+          <p role="alert" className="mt-6 rounded-2xl bg-bad-soft px-5 py-4">
+            Your job is saved, but your {missed} didn’t upload. Send the file again below, or on WhatsApp.
           </p>
         )}
-        {job.status === 'AWAITING_PAYMENT' && payments && payments.bankAccounts.length > 0 && (
-          <div className="flex flex-col gap-2 pt-2">
-            <p className="font-semibold">
+
+        {job.message && (
+          <p
+            role={job.status === 'NEEDS_FIX' ? 'alert' : undefined}
+            className={cn(
+              'mt-6 rounded-2xl px-5 py-4 text-[17px] whitespace-pre-line',
+              job.status === 'NEEDS_FIX' ? 'bg-bad-soft' : 'bg-soft',
+            )}
+          >
+            {job.message}
+          </p>
+        )}
+      </div>
+
+      {/* Phones: after the price, unless there is something for the customer to do. */}
+      <div className={cn('min-w-0', !toDo && 'max-lg:order-1')}>
+        {job.status !== 'CANCELLED' && (
+          <ol aria-label="Progress" className="lg:mt-8">
+            {STEPS.map((step, i) => {
+              const done = i < at || delivered;
+              const now = i === at && !delivered;
+              return (
+                <li
+                  key={step.status}
+                  aria-current={now ? 'step' : undefined}
+                  className="relative flex items-center gap-4 pb-5 text-[17px] not-last:before:absolute not-last:before:top-9 not-last:before:bottom-0 not-last:before:left-[17px] not-last:before:border-l-2 not-last:before:border-dotted not-last:before:border-line-strong last:pb-0"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'grid size-9 shrink-0 place-items-center rounded-full font-serif text-[17px] font-[650]',
+                      done ? 'bg-ok text-surface' : now ? 'bg-brand text-surface' : 'bg-rose text-brand-strong',
+                    )}
+                  >
+                    {done ? <CheckIcon className="size-5" strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className={done || now ? 'font-bold' : 'text-ink-3'}>
+                    {step.label}
+                    <span className="sr-only">{done ? ', done' : now ? ', now' : ''}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {toPay && (
+          <section aria-labelledby="pay" className="mt-10">
+            <h2 id="pay" className={HEADING}>
+              How to pay
+            </h2>
+            <p className="mt-2 text-[17px]">
               Pay {formatPKR(job.finalPaisa ?? job.quotedPaisa)} by bank transfer, with {printJobLabel(job.number)} as
               the reference, then send us the receipt on WhatsApp. We print once it arrives.
             </p>
-            <ul className="flex flex-col gap-2">
+            <ul className="mt-4 grid gap-3">
               {payments.bankAccounts.map((a) => (
-                <li key={a.id} className="rounded-lg bg-soft px-3.5 py-2.5 text-sm">
-                  <strong>{a.bankName}</strong> · {a.accountTitle}
-                  <br />
-                  Account{' '}
-                  <span translate="no" className="break-all tabular-nums">
-                    {a.accountNumber}
-                  </span>
-                  {a.iban && (
-                    <>
-                      {' '}
-                      · IBAN{' '}
-                      <span translate="no" className="break-all tabular-nums">
-                        {a.iban}
-                      </span>
-                    </>
-                  )}
+                <li key={a.id} className="rounded-3xl bg-soft px-6 py-5">
+                  <p className="font-serif text-xl font-[650]">{a.bankName}</p>
+                  <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 [&>dt]:text-ink-3">
+                    <dt>Name</dt>
+                    <dd>{a.accountTitle}</dd>
+                    <dt>Account</dt>
+                    <dd translate="no" className="font-semibold break-all tabular-nums">
+                      {a.accountNumber}
+                    </dd>
+                    {a.iban && (
+                      <>
+                        <dt>IBAN</dt>
+                        <dd translate="no" className="font-semibold break-all tabular-nums">
+                          {a.iban}
+                        </dd>
+                      </>
+                    )}
+                  </dl>
                 </li>
               ))}
             </ul>
-          </div>
+          </section>
         )}
-      </section>
 
-      {canSend && (
-        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
-          <h2 className="font-sans text-base font-bold">Your files</h2>
-          <p className="text-sm text-ink-2">
-            Inside pages: {job.files.interior ? 'received' : 'not sent yet'} · Cover:{' '}
-            {job.files.cover ? 'received' : 'not sent yet'}
-          </p>
-          <JobFiles number={job.number} token={token} has={job.files} />
-        </section>
-      )}
+        {canSend && (
+          <section aria-labelledby="files" className="mt-10">
+            <h2 id="files" className={HEADING}>
+              Your files
+            </h2>
+            <p className="mt-2 mb-5 text-[17px] text-ink-3">
+              Inside pages: {job.files.interior ? 'received' : 'not sent yet'} · Cover:{' '}
+              {job.files.cover ? 'received' : 'not sent yet'}
+            </p>
+            <JobFiles number={job.number} token={token} has={job.files} />
+          </section>
+        )}
 
-      {whatsapp && (
-        <a
-          href={whatsappHref(whatsapp, whatsappText(`I have a question about print job ${printJobLabel(job.number)}`))}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-12 items-center justify-center rounded-[10px] bg-whatsapp px-5 font-bold text-surface"
-        >
-          Ask about this job on WhatsApp
-        </a>
-      )}
-      <p className="text-[13px] text-ink-3">Keep this page’s link: it’s how you come back to your job.</p>
+        <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+          {whatsapp && (
+            <a
+              href={whatsappHref(
+                whatsapp,
+                whatsappText(`I have a question about print job ${printJobLabel(job.number)}`),
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-whatsapp px-6 font-bold text-surface hover:brightness-110"
+            >
+              <WhatsAppGlyph className="size-5" />
+              Ask about this job on WhatsApp
+            </a>
+          )}
+          <p className="text-[15px] text-ink-3">Keep this page’s link: it’s how you come back to your job.</p>
+        </div>
+      </div>
+
+      <div className="lg:sticky lg:top-[92px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
+        <PrintedBook spec={s} title={job.title} className="mx-auto w-[46%] lg:w-[58%]" />
+        <div aria-hidden className="board mt-[-5px]" />
+        <Slip main className="mt-6">
+          <SlipTitle>Price</SlipTitle>
+          {job.finalPaisa != null ? (
+            <p className="mt-1 text-[28px] leading-tight font-extrabold tabular-nums">{formatPKR(job.finalPaisa)}</p>
+          ) : (
+            <p className="mt-1">
+              <span className="text-[28px] leading-tight font-extrabold tabular-nums">
+                {formatPKR(job.quotedPaisa)}
+              </span>{' '}
+              <span className="block text-[15px] text-ink-3">
+                from the calculator; we confirm it once your files are checked.
+              </span>
+            </p>
+          )}
+          <dl className="mt-3 border-t border-rose pt-2">
+            {details.map(([name, value]) => (
+              <SlipRow key={name} label={<span className="text-ink-3">{name}</span>}>
+                {value}
+              </SlipRow>
+            ))}
+          </dl>
+        </Slip>
+      </div>
     </div>
   );
 }
