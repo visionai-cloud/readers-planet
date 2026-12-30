@@ -1,0 +1,243 @@
+/* A card catalogue's drawer, pulled open (search-drawer.tsx). Its pieces stretch between their drawn corners. */
+.drawer {
+  --front: 92px;
+  --cards: 60px;
+  display: flex;
+  flex-direction: column-reverse;
+  margin: 10px 0 8px;
+}
+.front {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: var(--front);
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px 14px;
+  border-style: solid;
+  border-width: 0;
+}
+.front::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4px -4px -8px;
+  border: solid transparent;
+  border-width: 36px 40px 28px;
+  border-image: url('../../../assets/art/search/drawer-front.webp') 72 80 56 fill stretch;
+}
+/* The label in its frame: as wide as the words, up to the pull. */
+.label {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  flex: 0 1 auto;
+  align-items: center;
+  padding: 13px 24px 13px;
+}
+.label::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4px;
+  border: solid transparent;
+  border-width: 18px 28px 20px;
+  border-image: url('../../../assets/art/search/label-frame.webp') 38 56 40 fill stretch;
+}
+.label h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Phones: a line of its own, small, so the words have the label's width. */
+.for {
+  display: block;
+  color: var(--color-ink-3);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.pull {
+  width: 64px;
+  height: 35px;
+  flex: none;
+  margin-inline: auto 4px;
+  background: url('../../../assets/art/search/pull.webp') 0 0 / 100% 100% no-repeat;
+}
+
+.inside {
+  position: relative;
+  height: var(--cards);
+  margin-bottom: -10px;
+  padding-inline: 26px;
+}
+.inside::before {
+  content: '';
+  position: absolute;
+  inset: 12px 0 0;
+  border: solid transparent;
+  border-width: 10px 34px 0;
+  border-image: url('../../../assets/art/search/drawer-inside.webp') 20 68 0 fill stretch;
+}
+.blanks {
+  position: absolute;
+  inset: auto 30px 0;
+  height: 46px;
+  background: url('../../../assets/art/search/drawer-cards.webp') 0 0 / 290px 46px repeat-x;
+}
+/* The authors' cards, a row to swipe where they don't fit. Room above them to lift into. */
+.cards {
+  position: relative;
+  height: 100%;
+  margin-inline: -6px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* More cards to swipe to: the last one in view fades at the drawer's side. */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+}
+.cards::-webkit-scrollbar {
+  display: none;
+}
+.cards ul {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  gap: 8px;
+  padding: 8px 6px 0;
+}
+.cards li {
+  height: 100%;
+}
+.cards li:nth-child(even) {
+  padding-top: 3px;
+}
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  height: 100%;
+  max-width: 210px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 11px 16px 0;
+  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px 0 -8px;
+  border: solid transparent;
+  border-width: 14px 14px 0;
+  border-image: url('../../../assets/art/search/index-card.webp') 28 28 0 fill stretch;
+}
+.name {
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 640;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.found {
+  flex: none;
+  color: var(--color-ink-3);
+  font-size: 13.5px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-6px);
+  }
+  .card:hover .name {
+    text-decoration: underline;
+    text-decoration-color: var(--color-rose-line);
+    text-underline-offset: 4px;
+  }
+}
+.card:focus-visible {
+  outline-offset: -4px;
+  transform: translateY(-6px);
+}
+
+@media (min-width: 64rem) {
+  .drawer {
+    --front: 118px;
+    --cards: 86px;
+    margin: 14px 0 38px;
+  }
+  .front {
+    gap: 28px;
+    padding: 26px 48px 18px;
+  }
+  .front::before {
+    border-width: 36px 60px 30px;
+    border-image-slice: 72 120 60 fill;
+  }
+  .label {
+    min-height: 76px;
+    padding: 15px 40px 16px;
+  }
+  .for {
+    display: inline;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  .label h1 {
+    font-size: 34px;
+  }
+  .pull {
+    width: 100px;
+    height: 55px;
+    margin-right: 10px;
+  }
+  .inside {
+    margin-bottom: -12px;
+    padding-inline: 48px;
+  }
+  .inside::before {
+    inset: 14px 0 0;
+    border-width: 14px 50px 0;
+    border-image-slice: 28 100 0 fill;
+  }
+  .blanks {
+    inset: auto 46px 0;
+    height: 58px;
+    background-size: 360px 58px;
+  }
+  .cards {
+    mask-image: none;
+  }
+  .cards ul {
+    gap: 12px;
+    padding-top: 12px;
+  }
+  .card {
+    max-width: 236px;
+    flex-direction: column;
+    gap: 1px;
+    padding: 13px 20px 0;
+  }
+  .card::before {
+    border-width: 15px 15px 0;
+    border-image-slice: 30 30 0 fill;
+  }
+  .name {
+    max-width: 100%;
+    font-size: 18px;
+  }
+  .found {
+    font-size: 14.5px;
+  }
+}

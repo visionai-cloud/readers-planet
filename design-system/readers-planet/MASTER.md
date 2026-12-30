@@ -93,6 +93,24 @@ page says in words, so it is one picture with one line for screen readers.
   orders keep the timeline.
 - On phones the total and the main button stay at the foot of the screen, with what stands in the way of the order.
 
+### Search results
+
+`components/store/listing/search-drawer.tsx` heads the results: a drawer of the library's card catalogue, pulled open.
+
+- The words searched for are on the drawer's label, which grows with them. On phones "Results for" is a small line above.
+- The authors found stand in it as cards, most books first, six at most. Each leads to that author's own page; the
+  Author filter is for narrowing these results.
+- Filters, sort and the books on their boards are the category pages' own.
+
+### Order tracking
+
+`components/store/checkout/date-card.tsx`: the date card of a library book, in its pocket inside the back cover.
+
+- Finding an order slides its card out, and each step's date is stamped, one after the other. A step still to come has a
+  dotted place for its stamp. A step under way says Now; one we still wait for says Next.
+- The pocket's label says who and where to, and changes when the order is delivered or cancelled.
+- `journey()` in `lib/tracking.ts` gives the steps with their times; the order page's drawings use the same.
+
 ### Pages with nothing on them
 
 `EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the

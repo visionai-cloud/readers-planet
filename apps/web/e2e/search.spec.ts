@@ -13,6 +13,17 @@ test('search finds a book through a typo, most relevant first, and stays out of 
   expect(errors).toEqual([]);
 });
 
+test('the authors found stand in the drawer as cards, most books first, and lead to their own pages', async ({
+  page,
+}) => {
+  await page.goto('/search?q=atomic');
+  const cards = page.getByRole('navigation', { name: 'Authors found' }).getByRole('link');
+  await expect(cards).toHaveText(['James Clear 2 found']);
+  await cards.first().click();
+  await expect(page).toHaveURL('/authors/james-clear');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('James Clear');
+});
+
 test('search finds Urdu titles typed in Urdu', async ({ page }) => {
   await page.goto('/search?q=' + encodeURIComponent('پیر کامل'));
   await expect(results(page).first()).toContainText('Peer-e-Kamil');

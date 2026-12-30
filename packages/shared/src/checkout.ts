@@ -239,8 +239,7 @@ export interface CustomerOrder {
     quantity: number;
     unitPricePaisa: number;
     lineTotalPaisa: number;
-    /** What the book's cover is drawn from, as it is in the store today. */
-    cover: { slug: string; title: string; titleUr: string | null; coverPath: string | null };
+    cover: OrderCover;
   }[];
   subtotalPaisa: number;
   shippingPaisa: number;
@@ -252,6 +251,14 @@ export interface CustomerOrder {
   discountCode: string | null;
   totalPaisa: number;
   progress: OrderProgress;
+}
+
+/** What the cover of an ordered book is drawn from, as it is in the store today. */
+export interface OrderCover {
+  slug: string;
+  title: string;
+  titleUr: string | null;
+  coverPath: string | null;
 }
 
 /** Where an order has got to, for its customer: each step's time (ISO 8601), or null until it happens. */
@@ -328,7 +335,7 @@ export interface TrackedOrder {
   area: string;
   paymentMethod: CustomerOrder['paymentMethod'];
   paymentStatus: CustomerOrder['paymentStatus'];
-  items: { title: string; formatLabel: string; quantity: number }[];
+  items: { title: string; formatLabel: string; quantity: number; cover: OrderCover }[];
   totalPaisa: number;
   progress: OrderProgress;
 }

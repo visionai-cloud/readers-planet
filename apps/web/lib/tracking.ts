@@ -4,10 +4,21 @@ import type { CustomerOrder, OrderProgress } from '@rp/shared/checkout';
 // Where an order has got to, as its customer reads it: four steps, or the steps so far and a cancellation (or the
 // parcel coming back).
 
+export interface JourneyStep {
+  label: string;
+  /** When it happened (ISO 8601); null until it does. */
+  at: string | null;
+  /** What to know about it. */
+  note: string | null;
+  /** The courier's number for the parcel, on the courier's step. */
+  trackingNo?: string | null;
+  state: 'done' | 'current' | 'upcoming' | 'cancelled';
+}
+
 export interface ProgressStep {
   label: string;
   detail: string | null;
-  state: 'done' | 'current' | 'upcoming' | 'cancelled';
+  state: JourneyStep['state'];
 }
 
 // Customers are in Pakistan: their times, wherever the server runs.
@@ -29,22 +40,6 @@ const DEADLINE = new Intl.DateTimeFormat('en-GB', {
   hour12: true,
   timeZone: 'Asia/Karachi',
 });
-
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
-
-/**
- * The line under a tracked order's number (design: m-track.html): when it was placed, how it is paid, and the amount,
- * "to pay the rider" while a cash on delivery order is still to arrive.
- */
-export function trackSummary(order: Tracked & { totalPaisa: number }): string {
-  const cod = order.paymentMethod === 'COD';
-  const open = order.status !== 'CANCELLED' && order.status !== 'COMPLETED' && !order.progress.deliveredAt;
-  return [
-    `Placed ${DAY.format(new Date(order.progress.placedAt))}`,
-    cod ? 'Cash on delivery' : 'Bank transfer',
-    `${formatPKR(order.totalPaisa)}${cod && open ? ' to pay the rider' : ''}`,
-  ].join(' · ');
-}
 
 /** A time to pay by, with its weekday: `Sat 19 Dec, 9:00 am`. */
 export const payByLabel = (iso: string) => DEADLINE.format(new Date(iso)).replace(/^(\w+),? /, '$1 ');
@@ -75,37 +70,40 @@ export function orderHeadline(order: Tracked): string {
   return 'Waiting for us to confirm it with you';
 }
 
+type JourneyOptions = { phone?: string; takesReceipt?: boolean };
+
+/** The steps with everything about each in one line: the timeline and the order page's drawings. */
+export const progressSteps = (order: Tracked, options?: JourneyOptions): ProgressStep[] =>
+  journey(order, options).map(({ label, at, note, trackingNo, state }) => {
+    const about = trackingNo ? `${note}, tracking number ${trackingNo}` : note;
+    const when = at && time(at);
+    const parts = state === 'cancelled' ? [when, about] : [about, when];
+    return { label, detail: parts.filter(Boolean).join(' · ') || null, state };
+  });
+
 /**
  * The steps. `phone` (masked) names the number we'll call, where the page may show it; `takesReceipt` says the page
  * itself takes a bank transfer receipt (the order page does; tracking by number and phone doesn't).
  */
-export function progressSteps(
-  order: Tracked,
-  { phone, takesReceipt = false }: { phone?: string; takesReceipt?: boolean } = {},
-): ProgressStep[] {
+export function journey(order: Tracked, { phone, takesReceipt = false }: JourneyOptions = {}): JourneyStep[] {
   const p = order.progress;
-  const placed: ProgressStep = { label: 'Order placed', detail: time(p.placedAt), state: 'done' };
+  const placed: JourneyStep = { label: 'Order placed', at: p.placedAt, note: null, state: 'done' };
   // Cash on delivery: we confirm with the customer. Bank transfer: the payment received confirms the order.
   const confirmLabel = order.paymentMethod === 'BANK_TRANSFER' ? 'Payment received' : 'Confirmed with you';
-  const courier = p.courier
-    ? [`${p.courier}${p.trackingNo ? `, tracking number ${p.trackingNo}` : ''}`, p.shippedAt && time(p.shippedAt)]
-        .filter(Boolean)
-        .join(' · ')
-    : null;
+  const confirmed: JourneyStep[] = p.confirmedAt
+    ? [{ label: confirmLabel, at: p.confirmedAt, note: null, state: 'done' }]
+    : [];
+  const courier = { label: 'With the courier', at: p.shippedAt, note: p.courier, trackingNo: p.trackingNo };
   // Sent, then brought back by the courier (refused at the door, not home): the journey, then that it came back.
   if (p.returned) {
     return [
       placed,
-      ...(p.confirmedAt ? [{ label: confirmLabel, detail: time(p.confirmedAt), state: 'done' as const }] : []),
-      { label: 'With the courier', detail: courier, state: 'done' },
+      ...confirmed,
+      { ...courier, state: 'done' },
       {
         label: 'Returned to us',
-        detail: [
-          p.cancelledAt && time(p.cancelledAt),
-          'The courier brought the parcel back. Message us on WhatsApp if you didn’t expect this',
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        at: p.cancelledAt,
+        note: 'The courier brought the parcel back. Message us on WhatsApp if you didn’t expect this',
         state: 'cancelled',
       },
     ];
@@ -113,56 +111,61 @@ export function progressSteps(
   if (order.status === 'CANCELLED') {
     return [
       placed,
-      ...(p.confirmedAt ? [{ label: confirmLabel, detail: time(p.confirmedAt), state: 'done' as const }] : []),
+      ...confirmed,
       {
         label: 'Cancelled',
-        detail: [
-          p.cancelledAt && time(p.cancelledAt),
-          p.notPaidInTime
-            ? 'We didn’t receive your bank transfer in time, so the books went back on sale'
-            : 'Message us on WhatsApp if you didn’t expect this',
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        at: p.cancelledAt,
+        note: p.notPaidInTime
+          ? 'We didn’t receive your bank transfer in time, so the books went back on sale'
+          : 'Message us on WhatsApp if you didn’t expect this',
         state: 'cancelled',
       },
     ];
   }
-  const state = (done: boolean, current: boolean): ProgressStep['state'] =>
-    done ? 'done' : current ? 'current' : 'upcoming';
+  const waiting =
+    order.paymentMethod !== 'BANK_TRANSFER'
+      ? `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`
+      : order.paymentStatus === 'AWAITING_VERIFICATION'
+        ? 'We’re checking your receipt'
+        : `Send your bank transfer receipt ${takesReceipt ? 'from this page' : 'from the order link you got at checkout'}${p.payBy ? ` by ${payByLabel(p.payBy)}` : ''}`;
   return [
     placed,
-    order.paymentMethod === 'BANK_TRANSFER'
-      ? {
-          label: confirmLabel,
-          detail: p.confirmedAt
-            ? time(p.confirmedAt)
-            : order.paymentStatus === 'AWAITING_VERIFICATION'
-              ? 'We’re checking your receipt'
-              : `Send your bank transfer receipt ${takesReceipt ? 'from this page' : 'from the order link you got at checkout'}${p.payBy ? ` by ${payByLabel(p.payBy)}` : ''}`,
-          state: state(!!p.confirmedAt, !p.confirmedAt),
-        }
-      : {
-          label: confirmLabel,
-          detail: p.confirmedAt
-            ? time(p.confirmedAt)
-            : `We’ll call or WhatsApp you${phone ? ` on ${phone}` : ''} to confirm before we ship`,
-          state: state(!!p.confirmedAt, !p.confirmedAt),
-        },
+    ...(confirmed.length ? confirmed : [{ label: confirmLabel, at: null, note: waiting, state: 'current' as const }]),
     {
-      label: 'With the courier',
+      ...courier,
       // Confirmed but not shipped yet: this is where the order is now.
-      detail: courier ?? (p.confirmedAt ? 'We’re packing your books' : null),
-      state: state(!!p.deliveredAt, !!p.confirmedAt && !p.deliveredAt),
+      note: p.courier ?? (p.confirmedAt ? 'We’re packing your books' : null),
+      state: p.deliveredAt ? 'done' : p.confirmedAt ? 'current' : 'upcoming',
     },
     {
       label: 'Delivered',
-      detail: p.deliveredAt
-        ? time(p.deliveredAt)
-        : order.paymentMethod === 'COD'
-          ? 'You pay the rider when it arrives'
-          : null,
-      state: state(!!p.deliveredAt, false),
+      at: p.deliveredAt,
+      note: !p.deliveredAt && order.paymentMethod === 'COD' ? 'You pay the rider when it arrives' : null,
+      state: p.deliveredAt ? 'done' : 'upcoming',
     },
   ];
+}
+
+const STAMP_DAY = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: 'Asia/Karachi' });
+const STAMP_TIME = new Intl.DateTimeFormat('en-GB', {
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+  timeZone: 'Asia/Karachi',
+});
+/** A time as the date stamp prints it, on two lines: `17 Dec`, `9:00 am`. */
+export const stampOf = (iso: string) => ({
+  day: STAMP_DAY.format(new Date(iso)),
+  time: STAMP_TIME.format(new Date(iso)),
+});
+
+/** What the order costs and how it is, or will be, paid; null with nothing to pay (a code covered it, or cancelled). */
+export function trackMoney(order: Tracked & { totalPaisa: number }): { label: string; amount: string } | null {
+  if (order.status === 'CANCELLED' || order.totalPaisa === 0) return null;
+  const amount = formatPKR(order.totalPaisa);
+  if (order.paymentMethod === 'COD') {
+    const arrived = !!order.progress.deliveredAt || order.status === 'COMPLETED';
+    return { label: arrived ? 'Paid to the rider' : 'To pay the rider', amount };
+  }
+  return { label: order.paymentStatus === 'PAID' ? 'Paid by bank transfer' : 'To pay by bank transfer', amount };
 }

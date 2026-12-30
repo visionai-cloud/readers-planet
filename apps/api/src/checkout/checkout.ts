@@ -21,6 +21,7 @@ import {
   type CheckoutQuote,
   type CustomerOrder,
   type OrderProgress,
+  type OrderCover,
   type TrackedOrder,
   type OrderRequest,
   type PlacedOrder,
@@ -440,12 +441,37 @@ function progressOf(order: {
   };
 }
 
+/** An order's books in the order they were added, each with what its cover is drawn from. */
+const itemsWithCovers = {
+  orderBy: { id: 'asc' },
+  include: {
+    edition: {
+      select: {
+        titleAsPrintedUr: true,
+        coverPath: true,
+        work: { select: { slug: true, title: true, titleUr: true } },
+      },
+    },
+  },
+} satisfies Prisma.Order$itemsArgs;
+
+const coverOf = (edition: {
+  titleAsPrintedUr: string | null;
+  coverPath: string | null;
+  work: { slug: string; title: string; titleUr: string | null };
+}): OrderCover => ({
+  slug: edition.work.slug,
+  title: edition.work.title,
+  titleUr: edition.titleAsPrintedUr ?? edition.work.titleUr,
+  coverPath: edition.coverPath,
+});
+
 /** The order with this number, if it was placed with this phone; null otherwise (the same either way). */
 export async function trackOrder(db: PrismaClient, number: number, phone: string): Promise<TrackedOrder | null> {
   if (!Number.isSafeInteger(number) || number < 1 || number > 2_147_483_647) return null;
   const order = await db.order.findUnique({
     where: { number },
-    include: { items: { orderBy: { id: 'asc' } }, ...progressInclude },
+    include: { items: itemsWithCovers, ...progressInclude },
   });
   if (!order || order.phone !== phone) return null;
   return {
@@ -456,7 +482,12 @@ export async function trackOrder(db: PrismaClient, number: number, phone: string
     area: order.shipArea,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
-    items: order.items.map((i) => ({ title: i.title, formatLabel: i.formatLabel, quantity: i.quantity })),
+    items: order.items.map((i) => ({
+      title: i.title,
+      formatLabel: i.formatLabel,
+      quantity: i.quantity,
+      cover: coverOf(i.edition),
+    })),
     totalPaisa: order.totalPaisa,
     progress: progressOf(order),
   };
@@ -475,18 +506,7 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
   const order = await db.order.findUniqueOrThrow({
     where: { id },
     include: {
-      items: {
-        orderBy: { id: 'asc' },
-        include: {
-          edition: {
-            select: {
-              titleAsPrintedUr: true,
-              coverPath: true,
-              work: { select: { slug: true, title: true, titleUr: true } },
-            },
-          },
-        },
-      },
+      items: itemsWithCovers,
       ...progressInclude,
       payments: { where: { receiptPath: { not: null } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] },
       coupon: { select: { code: true } },
@@ -520,12 +540,7 @@ export async function customerOrder(db: PrismaClient, id: string): Promise<Custo
       quantity: i.quantity,
       unitPricePaisa: i.unitPricePaisa,
       lineTotalPaisa: i.lineTotalPaisa,
-      cover: {
-        slug: i.edition.work.slug,
-        title: i.edition.work.title,
-        titleUr: i.edition.titleAsPrintedUr ?? i.edition.work.titleUr,
-        coverPath: i.edition.coverPath,
-      },
+      cover: coverOf(i.edition),
     })),
     subtotalPaisa: order.subtotalPaisa,
     shippingPaisa: order.shippingPaisa,
