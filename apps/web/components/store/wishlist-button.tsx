@@ -34,11 +34,11 @@ export function WishlistButton({
       ? 'inline-flex size-11 items-center justify-center rounded-full bg-surface/95 text-ink shadow-[0_3px_10px_rgb(40_20_28/0.18)] hover:bg-surface active:scale-[.94]'
       : variant === 'icon'
         ? 'inline-flex size-[52px] shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-ink bg-surface text-ink hover:bg-soft active:scale-[.96]'
-        : 'inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-[15px] font-semibold hover:bg-soft';
+        : 'inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold underline-offset-4 hover:underline';
   const heart = (
     <HeartIcon
       aria-hidden
-      className={cn(overlay ? 'size-5' : 'size-[18px]', on && 'fill-brand text-brand')}
+      className={cn('size-5', !overlay && 'text-brand', on && 'fill-brand text-brand')}
       strokeWidth={2}
     />
   );

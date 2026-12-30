@@ -57,19 +57,19 @@ export function BookCover({ slug, title, titleUr, author, coverPath, sizes, bare
         <span
           lang="ur"
           dir="rtl"
-          className="font-urdu text-[17px] leading-[1.9] @[170px]:text-[26px] @max-[100px]:text-[clamp(8px,12cqw,17px)]"
+          className="font-urdu text-[17px] leading-[1.9] @[170px]:text-[26px] @[250px]:text-[13cqw] @max-[100px]:text-[clamp(8px,12cqw,17px)]"
         >
           {titleUr}
         </span>
       ) : (
         // Card size and up as designed; on covers under 100 px wide (cart thumbnails) the text follows the cover's width,
         // so words aren't split letter by letter. A word too long for any line still breaks.
-        <span className="font-serif text-[15px] leading-[1.15] font-semibold break-words hyphens-auto @[170px]:text-2xl @max-[100px]:text-[clamp(6px,10cqw,15px)]">
+        <span className="font-serif text-[15px] leading-[1.15] font-semibold break-words hyphens-auto @[170px]:text-2xl @[250px]:text-[10cqw] @max-[100px]:text-[clamp(6px,10cqw,15px)]">
           {title}
         </span>
       )}
       {author && (
-        <span className="text-[10px] leading-tight @[170px]:text-[13px] @max-[100px]:text-[clamp(6px,7cqw,10px)]">
+        <span className="text-[10px] leading-tight @[170px]:text-[13px] @[250px]:text-[5.4cqw] @max-[100px]:text-[clamp(6px,7cqw,10px)]">
           {author}
         </span>
       )}

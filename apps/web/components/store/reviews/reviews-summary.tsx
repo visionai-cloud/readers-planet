@@ -22,7 +22,7 @@ export function ReviewsSummary({ summary }: { summary: ReviewSummary }) {
         {[5, 4, 3, 2, 1].map((stars, i) => (
           <Fragment key={stars}>
             <dt className="whitespace-nowrap">{stars === 1 ? '1 star' : `${stars} stars`}</dt>
-            <dd aria-hidden className="h-2 overflow-hidden rounded-full bg-soft">
+            <dd aria-hidden className="h-2 overflow-hidden rounded-full bg-rose">
               <span className="block h-full rounded-full bg-star" style={{ width: `${shares[i]}%` }} />
             </dd>
             <dd className="text-right text-ink-3 tabular-nums">{summary.stars[i]}</dd>

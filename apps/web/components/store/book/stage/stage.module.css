@@ -1,0 +1,440 @@
+/* The book page's reading table (book-stage.tsx): the book stands on it as a real box, sized from its zone (--w), so it
+   is right before any script runs. The table, the lamp and the pile are pictures at the sides; anything wide enough
+   fits between them. Faces are placed as if the box were --d deep. */
+.stage {
+  position: relative;
+  height: clamp(216px, 36svh, 272px);
+  margin-inline: -16px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.wall {
+  position: absolute;
+  inset: 0 0 17%;
+  background: url('../../../../assets/art/book/wall-phone.webp') 50% 100% / cover no-repeat;
+  opacity: 0.62;
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.8) 26%, #000 94%);
+}
+/* The lamp's light, over the wall behind it. */
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 46px 42%,
+    rgb(255 206 120 / 0.75),
+    rgb(255 226 176 / 0.34) 32%,
+    transparent 64%
+  );
+}
+.table {
+  position: absolute;
+  inset: 83% 0 auto;
+  height: 31px;
+  margin-top: -2px;
+  background: url('../../../../assets/art/book/table-phone.webp') 50% 0 / 100% 100% no-repeat;
+}
+.lamp,
+.pile {
+  position: absolute;
+  bottom: calc(17% - 13px);
+  background: 0 100% / contain no-repeat;
+}
+.lamp {
+  left: 0;
+  width: 90px;
+  height: min(205px, 74%);
+  background-image: url('../../../../assets/art/book/lamp-phone.webp');
+}
+.pile {
+  right: 6px;
+  width: 106px;
+  height: 54px;
+  background-image: url('../../../../assets/art/book/pile-phone.webp');
+}
+
+/* Where the book stands, and what a hand can take hold of. */
+.zone {
+  position: absolute;
+  inset: 0 0 calc(17% - 13px);
+  container-type: size;
+  perspective: 1100px;
+  perspective-origin: 50% 42%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.zone:active {
+  cursor: grabbing;
+}
+.shade {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: 100px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(84 44 30 / 0.5), rgb(84 44 30 / 0.22) 55%, transparent);
+  transform: translateX(-50%) scaleX(1.4);
+}
+.book {
+  --w: min(40cqw, 62.5cqh);
+  --d: calc(var(--w) * 0.125);
+  /* How far the covers reach past the pages: a hardback's do. */
+  --o: 1.5px;
+  --bg: var(--color-ink-2);
+  --fg: var(--color-surface);
+  --turn: 1;
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--w) / 2);
+  width: var(--w);
+  height: calc(var(--w) * 1.5);
+  transform: rotateX(-3deg) rotateY(calc(26deg * var(--turn)));
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+}
+.book[data-hard] {
+  --d: calc(var(--w) * 0.165);
+  --o: 4.5px;
+}
+.book[data-bound='right'] {
+  --turn: -1;
+}
+.face {
+  position: absolute;
+  backface-visibility: hidden;
+}
+
+/* The outside. */
+.front,
+.inside,
+.back {
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px 5px 5px 2px;
+  background: var(--bg);
+}
+.front::after {
+  /* The hinge beside the spine, and a little light on the board. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(8 6 30 / 0.2),
+    rgb(255 255 255 / 0.12) 2.4%,
+    rgb(8 6 30 / 0.16) 5%,
+    transparent 9%,
+    transparent 60%,
+    rgb(8 6 30 / 0.07)
+  );
+}
+.back {
+  border-radius: 5px 2px 2px 5px;
+  color: var(--fg);
+  transform: translateZ(calc(var(--d) / -2)) rotateY(180deg);
+}
+.backText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8%;
+  padding: 13% 12% 9%;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.07), rgb(0 0 0 / 0.13));
+}
+.backText > p {
+  overflow: hidden;
+  font-size: calc(var(--w) * 0.05);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.backText > p[lang='ur'] {
+  font-family: var(--font-urdu);
+  line-height: 2.1;
+}
+.backFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  font-family: var(--font-serif);
+  font-size: calc(var(--w) * 0.05);
+  font-weight: 650;
+  line-height: 1;
+}
+.bars {
+  width: 26%;
+  aspect-ratio: 1.5;
+  border: calc(var(--w) * 0.016) solid #fff;
+  background: repeating-linear-gradient(
+    90deg,
+    #1b1420 0 1.5px,
+    #fff 1.5px 3px,
+    #1b1420 3px 6px,
+    #fff 6px 7.5px,
+    #1b1420 7.5px 8.5px,
+    #fff 8.5px 11px
+  );
+}
+.spine {
+  top: 0;
+  left: calc(var(--d) / -2);
+  width: var(--d);
+  height: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--bg) 84%, #0a0818);
+  color: var(--fg);
+  transform: rotateY(-90deg);
+}
+.spine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.1) 36%, rgb(0 0 0 / 0.1));
+}
+/* A line of lettering down the spine: laid out along it, then turned. */
+.lettering {
+  position: absolute;
+  top: 0;
+  left: var(--d);
+  display: flex;
+  width: calc(var(--w) * 1.5);
+  height: var(--d);
+  align-items: center;
+  justify-content: space-between;
+  gap: 4%;
+  padding: 0 9% 0 8%;
+  font-family: var(--font-serif);
+  font-size: min(calc(var(--w) * 0.078), calc(var(--w) * 0.86 / var(--title-ems)));
+  font-weight: 650;
+  line-height: 1;
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+  white-space: nowrap;
+}
+.lettering > [lang='ur'] {
+  font-family: var(--font-urdu);
+  font-size: calc(var(--w) * 0.08);
+  font-weight: 500;
+}
+.lettering > :last-child {
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: calc(var(--w) * 0.042);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+/* With a photographed cover: its own left edge, drawn out over the spine and the back, dark enough to letter on. */
+.edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--w) * 40);
+}
+.edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(24 14 18 / 0.64);
+}
+.fore {
+  top: var(--o);
+  right: calc(var(--d) / -2 + 1px + var(--o));
+  bottom: var(--o);
+  width: calc(var(--d) - 4px);
+  background:
+    linear-gradient(90deg, rgb(120 80 60 / 0.2), transparent 40%),
+    repeating-linear-gradient(90deg, #fbf4e6 0 1.6px, #e4d6bc 1.6px 2.4px);
+  transform: rotateY(90deg);
+}
+.top,
+.bottom {
+  right: var(--o);
+  left: 2px;
+  height: calc(var(--d) - 4px);
+  background: repeating-linear-gradient(0deg, #fbf4e6 0 1.6px, #e4d6bc 1.6px 2.4px);
+}
+.top {
+  top: calc(var(--d) / -2 + 2px + var(--o));
+  transform: rotateX(90deg);
+}
+.bottom {
+  bottom: calc(var(--d) / -2 + 2px + var(--o));
+  transform: rotateX(-90deg);
+}
+.book[data-bound='right'] .spine {
+  right: calc(var(--d) / -2);
+  left: auto;
+  transform: rotateY(90deg);
+}
+.book[data-bound='right'] .fore {
+  right: auto;
+  left: calc(var(--d) / -2 + 1px + var(--o));
+  transform: rotateY(-90deg);
+}
+.book[data-bound='right'] :is(.top, .bottom) {
+  right: 2px;
+  left: var(--o);
+}
+.book[data-bound='right'] .front {
+  border-radius: 5px 2px 2px 5px;
+}
+.book[data-bound='right'] .front::after {
+  transform: scaleX(-1);
+}
+.book[data-bound='right'] .back {
+  border-radius: 2px 5px 5px 2px;
+}
+
+/* The front cover turns on the spine; behind it, only once it opens, the pages (pages.tsx). */
+.cover {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--d) / 2));
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  transition: transform 0.64s cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+.book[data-open] .cover {
+  transform: translateZ(calc(var(--d) / 2)) rotateY(calc(-179deg * var(--turn)));
+  transition-duration: 0.78s;
+}
+.book[data-bound='right'] .cover {
+  transform-origin: 100% 50%;
+}
+.inside {
+  border: calc(var(--o) + 2px) solid var(--bg);
+  background: color-mix(in srgb, var(--bg) 20%, #fff);
+  transform: rotateY(180deg);
+}
+.inside::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg) 50%, #fff);
+  mask: url('../../../../assets/art/bookcase/endpaper.webp') 0 0 / 80px 68px;
+}
+.bookplate {
+  position: absolute;
+  top: 34%;
+  left: 23%;
+  display: flex;
+  width: 54%;
+  height: 31%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  border: 2px solid #7c414b;
+  background: #fffbf6;
+  outline: 1px solid var(--color-rose-line);
+  outline-offset: -7px;
+  color: #4a2c33;
+  font-family: var(--font-serif);
+  font-size: calc(var(--w) * 0.042);
+  font-weight: 650;
+}
+.bookplate::after {
+  content: '';
+  width: 66%;
+  border-bottom: 1.4px solid #7c414b;
+}
+
+.tip {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  display: none;
+  color: #5b3e2a;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.tip[data-gone] {
+  opacity: 0;
+}
+.stage[data-open] {
+  z-index: 2;
+}
+
+/* Small phones: room for the price and Add to cart on the first screen. */
+@media (max-height: 38rem) {
+  .stage {
+    height: max(160px, 28svh);
+  }
+}
+@media (min-width: 40rem) {
+  .stage {
+    height: clamp(216px, 80svh, 380px);
+  }
+}
+@media (min-width: 64rem) {
+  .stage {
+    height: 540px;
+    margin-inline: 0;
+  }
+  .room {
+    mask-image: linear-gradient(90deg, transparent, #000 4.5%, #000 94%, transparent);
+  }
+  .wall {
+    inset: 0 0 14.8%;
+    background-image: url('../../../../assets/art/book/wall-desk.webp');
+    mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.8) 26%, #000 94%);
+  }
+  .wall::after {
+    background: radial-gradient(
+      circle at 118px 52%,
+      rgb(255 206 120 / 0.75),
+      rgb(255 226 176 / 0.34) 30%,
+      transparent 62%
+    );
+  }
+  .table {
+    inset: 85.2% 0 auto;
+    height: 64px;
+    background-image: url('../../../../assets/art/book/table-desk.webp');
+  }
+  .lamp,
+  .pile {
+    bottom: 62px;
+  }
+  .lamp {
+    left: 8px;
+    width: 153px;
+    height: min(352px, 60%);
+    background-image: url('../../../../assets/art/book/lamp-desk.webp');
+  }
+  .pile {
+    right: 8px;
+    width: 160px;
+    height: 80px;
+    background-image: url('../../../../assets/art/book/pile-desk.webp');
+  }
+  .zone {
+    inset: 0 0 62px;
+    perspective: 1700px;
+  }
+  .shade {
+    bottom: -13px;
+    height: 30px;
+    transform: translateX(-50%) scaleX(3);
+  }
+  .book {
+    --w: min(52cqw, 61.5cqh);
+  }
+  .tip {
+    display: block;
+  }
+}
+@media (min-width: 74rem) {
+  .stage {
+    height: 600px;
+  }
+}

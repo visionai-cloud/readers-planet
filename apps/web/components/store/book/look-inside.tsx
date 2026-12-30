@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpenIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useCallback, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -25,12 +25,11 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
   const more = pages.length - shown;
 
   return (
-    <section
-      id="look-inside"
-      aria-labelledby="look-inside-title"
-      className="flex scroll-mt-16 flex-col gap-3 pt-7 lg:gap-4 lg:pt-0"
-    >
-      <h2 id="look-inside-title" className="font-serif text-xl font-semibold lg:text-[28px]">
+    <section id="look-inside" aria-labelledby="look-inside-title" className="flex scroll-mt-28 flex-col gap-3 lg:gap-4">
+      <h2
+        id="look-inside-title"
+        className="font-serif text-[27px] leading-[1.1] font-[650] tracking-[-0.016em] lg:text-[34px]"
+      >
         Look inside
       </h2>
       <ul
@@ -136,7 +135,7 @@ export function LookInside({ title, look }: { title: string; look: LookInsideDat
 }
 
 /** The pages one at a time: swipe, the arrow buttons or the arrow keys; the page's caption and place above it. */
-function PageViewer({
+export function PageViewer({
   title,
   look,
   start,
@@ -234,51 +233,5 @@ function PageViewer({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * Phones: the way in over the foot of the cover (design: m-product.html), so the first screen keeps its height. The
- * tap area is the cover's full width.
- */
-export function LookInsideCoverLink({ look }: { look: LookInsideData }) {
-  return (
-    <a href="#look-inside" className="absolute inset-x-0 bottom-0 flex h-11 items-end justify-center pb-1.5 lg:hidden">
-      <span className="inline-flex items-center gap-1 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-semibold text-paper">
-        {look.pages.length ? (
-          <>
-            <BookOpenIcon aria-hidden className="size-3.5" />
-            Look inside<span className="sr-only">: {samplePagesLabel(look.pages.length)}</span>
-          </>
-        ) : (
-          <>
-            <PlayIcon aria-hidden className="size-3 fill-current" />
-            Video<span className="sr-only">: the flip-through video</span>
-          </>
-        )}
-      </span>
-    </a>
-  );
-}
-
-/** Desktop: the way in under the cover (design: Product.dc.html's thumbnails), to the pages and to the video. */
-export function LookInsideLinks({ look }: { look: LookInsideData }) {
-  const tile =
-    'flex h-[92px] w-[70px] flex-col items-center justify-center gap-1 rounded-lg border p-1.5 text-center text-[11px] font-semibold';
-  return (
-    <div className="hidden justify-center gap-3 pt-5 lg:flex">
-      {look.pages.length > 0 && (
-        <a href="#look-inside" className={cn(tile, 'border-line bg-surface hover:border-ink')}>
-          <BookOpenIcon aria-hidden className="size-[22px]" strokeWidth={1.8} />
-          Look inside<span className="sr-only">: {samplePagesLabel(look.pages.length)}</span>
-        </a>
-      )}
-      {look.video && (
-        <a href="#look-inside" className={cn(tile, 'border-ink bg-ink text-paper hover:bg-ink-2')}>
-          <PlayIcon aria-hidden className="size-[22px] fill-current" />
-          Video<span className="sr-only">: the flip-through video</span>
-        </a>
-      )}
-    </div>
   );
 }

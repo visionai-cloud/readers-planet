@@ -17,6 +17,7 @@ import { addCopies, cartCount } from '@/lib/cart';
 import { fetchQuote } from '@/lib/checkout-client';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
+import { flyToCart } from './fly-to-cart';
 import { TogetherPicks } from './together-picks';
 
 const LABEL: Partial<Record<Availability['state'], string>> = {
@@ -85,11 +86,13 @@ export function BuyBox(props: BuyBoxProps) {
     }
     setProblem(null);
     if (then === 'checkout') return router.push('/checkout');
-    setAdded({
+    const done = {
       copies: result.added,
       note:
         result.outcome === 'most-copies' ? `Added ${result.added}: ${MAX_QUANTITY} is the most for one order.` : null,
-    });
+    };
+    // In the cart already; the sheet follows the cover there.
+    void flyToCart().finally(() => setAdded(done));
   };
 
   if (!label) {
@@ -120,14 +123,14 @@ export function BuyBox(props: BuyBoxProps) {
     <div
       role="group"
       aria-label="Copies"
-      className="flex h-[52px] shrink-0 items-center rounded-[10px] border-[1.5px] border-input bg-surface"
+      className="flex h-[52px] shrink-0 items-center rounded-full border-[1.5px] border-input bg-surface lg:h-14"
     >
       <button
         type="button"
         aria-label="One fewer copy"
         aria-disabled={copies <= 1}
         onClick={() => setCopies((n) => Math.max(1, n - 1))}
-        className="inline-flex h-full w-11 items-center justify-center rounded-l-[10px] hover:bg-soft aria-disabled:text-faint"
+        className="inline-flex h-full w-11 items-center justify-center rounded-full lg:w-[46px] hover:bg-soft aria-disabled:text-faint"
       >
         <MinusIcon aria-hidden className="size-4" />
       </button>
@@ -140,7 +143,7 @@ export function BuyBox(props: BuyBoxProps) {
         aria-label="One more copy"
         aria-disabled={copies >= MAX_QUANTITY}
         onClick={() => setCopies((n) => Math.min(MAX_QUANTITY, n + 1))}
-        className="inline-flex h-full w-11 items-center justify-center rounded-r-[10px] hover:bg-soft aria-disabled:text-faint"
+        className="inline-flex h-full w-11 items-center justify-center rounded-full lg:w-[46px] hover:bg-soft aria-disabled:text-faint"
       >
         <PlusIcon aria-hidden className="size-4" />
       </button>
@@ -152,13 +155,13 @@ export function BuyBox(props: BuyBoxProps) {
       <div ref={mainButton} className="flex flex-col gap-2">
         <div className="flex gap-2.5">
           {stepper}
-          <Button type="button" className="h-[52px] flex-1 text-[17px] lg:max-w-[230px]" onClick={() => add()}>
+          <Button type="button" className="h-[52px] flex-1 text-[17px] lg:h-14 lg:text-[17.5px]" onClick={() => add()}>
             {label}
           </Button>
           <Button
             type="button"
-            variant="dark"
-            className="hidden h-[52px] flex-1 text-[17px] lg:inline-flex lg:max-w-[200px]"
+            variant="outline"
+            className="hidden flex-[0.62] lg:inline-flex lg:h-14 lg:text-[17.5px]"
             onClick={() => add('checkout')}
           >
             Buy now
@@ -167,13 +170,6 @@ export function BuyBox(props: BuyBoxProps) {
         <p role="alert" className="text-sm font-semibold text-bad empty:hidden">
           {problem}
         </p>
-        <AlertButton
-          target={{ kind: 'PRICE_DROP', editionId }}
-          label="Tell me if the price drops"
-          setLabel="We’ll tell you if the price drops"
-          look="link"
-          className="text-sm"
-        />
       </div>
 
       {/* Phones: the price and the button, once the main ones have scrolled away. */}
@@ -231,8 +227,13 @@ function AddedSheet({
 
   return (
     <Sheet open={added != null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="bottom" className="mx-auto w-full max-w-[560px] lg:bottom-6 lg:rounded-2xl">
-        <div aria-hidden className="mx-auto mt-2 h-[5px] w-10 rounded-full bg-line-strong" />
+      <SheetContent
+        side="bottom"
+        overlayClassName="lg:bg-ink/10"
+        // Phones: from the foot of the screen. Desktop: a panel under the cart, where the book went.
+        className="mx-auto w-full max-w-[560px] lg:inset-auto! lg:top-[88px]! lg:right-[max(32px,calc((100vw-1216px)/2))]! lg:mx-0 lg:w-[420px] lg:rounded-[22px]! lg:transition-[transform,opacity] lg:duration-260 lg:data-ending-style:-translate-y-2! lg:data-ending-style:opacity-0 lg:data-starting-style:-translate-y-3! lg:data-starting-style:opacity-0"
+      >
+        <div aria-hidden className="mx-auto mt-2 h-[5px] w-10 rounded-full bg-line-strong lg:hidden" />
         <div className="flex items-center border-b border-line px-4 pt-2 pb-3 pr-14">
           <SheetTitle className="flex items-center gap-2 font-sans text-lg font-extrabold text-ok-ink">
             <CheckIcon aria-hidden className="size-5" strokeWidth={2.6} />
@@ -247,7 +248,7 @@ function AddedSheet({
             <span className="min-w-0 flex-1">
               <strong className="block truncate">{title}</strong>
               <span className="text-[13px] text-ink-3">
-                {editionLabel} · Qty {added?.copies ?? 1}
+                {editionLabel}, {added?.copies ?? 1} {(added?.copies ?? 1) === 1 ? 'copy' : 'copies'}
               </span>
             </span>
             <strong className="tabular-nums">{formatPKR(pricePaisa * (added?.copies ?? 1))}</strong>
@@ -275,7 +276,7 @@ function AddedSheet({
           <Link href="/cart" onClick={onClose} className={buttonVariants({ variant: 'outline', className: 'flex-1' })}>
             View cart ({count})
           </Link>
-          <Link href="/checkout" onClick={onClose} className={buttonVariants({ variant: 'dark', className: 'flex-1' })}>
+          <Link href="/checkout" onClick={onClose} className={buttonVariants({ className: 'flex-1' })}>
             Checkout
           </Link>
         </div>
