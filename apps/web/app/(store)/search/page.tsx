@@ -54,7 +54,6 @@ export default async function SearchPage({ searchParams }: Props) {
       trail={trail}
       listing={listing}
       data={data}
-      nav={{ items: [] }}
       empty={{
         title: `No books match “${listing.q}”`,
         description: 'Check the spelling, or try the author’s name, the publisher or the ISBN.',

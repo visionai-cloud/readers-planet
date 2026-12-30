@@ -1,5 +1,6 @@
 'use client';
 
+import { SlidersHorizontalIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { buttonVariants } from '@/components/ui/button';
@@ -30,10 +31,14 @@ export function FilterSheet({
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger data-js-only className={buttonVariants({ variant: 'outline', className: 'flex-1' })}>
+      <SheetTrigger
+        data-js-only
+        className={buttonVariants({ variant: 'outline', className: 'h-[46px] border-input px-[18px] text-[15.5px]' })}
+      >
+        <SlidersHorizontalIcon aria-hidden className="size-[18px]" />
         Filter
         {activeCount > 0 && (
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-ink px-1.5 text-xs text-paper">
+          <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-brand px-1.5 text-[13px] text-surface">
             {activeCount}
             <span className="sr-only"> applied</span>
           </span>
@@ -59,7 +64,7 @@ export function FilterSheet({
             >
               Clear all
             </Link>
-            <button type="submit" className={buttonVariants({ variant: 'dark', className: 'flex-[2]' })}>
+            <button type="submit" className={buttonVariants({ className: 'flex-[2]' })}>
               Show {count.format(total)} {total === 1 ? 'book' : 'books'}
             </button>
           </div>

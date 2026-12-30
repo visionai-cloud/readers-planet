@@ -63,6 +63,7 @@ const storeOnly: [string, string, string, number][] = [
   ['ink-3 on brand-soft (the print band)', 'ink-3', 'brand-soft', TEXT],
   ['brand-strong on rose (department volumes in the bookcase)', 'brand-strong', 'rose', TEXT],
   ['brand on brand-soft (their covers)', 'brand', 'brand-soft', TEXT],
+  ['brand-ink on brand-light (a filter chip, pointed at)', 'brand-ink', 'brand-light', TEXT],
   ['brand on rose (their emblems)', 'brand', 'rose', UI],
   ['input-border on brand-soft', 'input-border', 'brand-soft', UI],
 ];

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { getNavCategories, getListingWorks, orNotFound } from '@/lib/api';
+import { contentsOf } from '@/lib/contents';
 import { listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
-import { categoryHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
 
 type Props = { searchParams: Promise<SearchParams> };
@@ -44,14 +44,7 @@ export default async function BooksPage({ searchParams }: Props) {
         trail={TRAIL}
         listing={listing}
         data={data}
-        nav={{
-          items: categories.map((c) => ({
-            name: c.name,
-            nameUr: c.nameUr,
-            href: categoryHref(c.path),
-            count: c.workCount,
-          })),
-        }}
+        book={{ contents: contentsOf(categories, null) }}
       />
     </>
   );

@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { listingHref, listingParams, type Listing } from '@/lib/listing';
 import { ListingForm } from './listing-form';
 
@@ -30,28 +31,34 @@ export function SortForm({
     <ListingForm
       stateKey={listingHref(action, listing)}
       action={action}
-      className="flex flex-1 items-center gap-2.5 lg:flex-none"
+      className="flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none"
     >
       {Object.entries(hidden).map(([name, value]) =>
         value ? <input key={name} type="hidden" name={name} value={value} /> : null,
       )}
-      <label htmlFor={id} className="text-[15px] max-lg:sr-only">
+      <label htmlFor={id} className="text-[15px] text-ink-3 max-lg:sr-only">
         Sort by
       </label>
-      <select
-        id={id}
-        name="sort"
-        defaultValue={listing.sort ?? (listing.q ? 'relevance' : 'newest')}
-        className="h-12 w-full min-w-0 rounded-[10px] border-[1.5px] border-input bg-surface px-3 text-[15px] text-ink lg:h-11 lg:w-auto lg:rounded-lg"
-      >
-        {(listing.q ? [['relevance', 'Most relevant'] as const, ...SORTS] : SORTS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {prefixed ? `Sort: ${label}` : label}
-          </option>
-        ))}
-      </select>
+      <span className="relative min-w-0 flex-1 lg:flex-none">
+        <select
+          id={id}
+          name="sort"
+          defaultValue={listing.sort ?? (listing.q ? 'relevance' : 'newest')}
+          className="h-[46px] w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border-[1.5px] border-input bg-surface pr-9 pl-4 text-[15px] font-semibold text-ink lg:pr-11 lg:pl-[18px]"
+        >
+          {(listing.q ? [['relevance', 'Most relevant'] as const, ...SORTS] : SORTS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {prefixed ? `Sort: ${label}` : label}
+            </option>
+          ))}
+        </select>
+        <ChevronDownIcon
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 right-3 size-[18px] -translate-y-1/2 text-ink-3 lg:right-4"
+        />
+      </span>
       <noscript>
-        <button type="submit" className="h-11 rounded-lg border-[1.5px] border-ink px-3 text-sm font-bold">
+        <button type="submit" className="h-11 rounded-full border-[1.5px] border-ink px-4 text-sm font-bold">
           Sort
         </button>
       </noscript>

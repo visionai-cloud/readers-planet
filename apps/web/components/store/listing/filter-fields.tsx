@@ -7,6 +7,9 @@ import { priceBands, type Listing } from '@/lib/listing';
 import { cn } from '@/lib/utils';
 import { AVAILABILITY_LABELS } from '@/lib/stock';
 import type { BookFormat } from '@rp/shared/catalog';
+import type { ReactNode } from 'react';
+import { Fold } from './fold';
+import tick from './tick.module.css';
 
 const count = new Intl.NumberFormat('en');
 
@@ -31,38 +34,53 @@ function options(facet: FacetValue[], selected: string[], label: (value: string)
 }
 
 /** Options shown before "Show N more": the rest stay in the form, folded away. */
-const SHOWN = 8;
+const SHOWN = 6;
 
 function Choice({ o, name, type }: { o: Option; name: string; type: 'checkbox' | 'radio' }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] lg:min-h-9 lg:text-sm">
-      <input
-        type={type}
-        name={name}
-        value={o.value}
-        defaultChecked={o.checked}
-        className="size-5 shrink-0 accent-ink lg:size-[18px]"
-      />
-      <span className="min-w-0 flex-1">{o.label}</span>
-      {o.count != null && <span className="text-[13px] text-ink-3 tabular-nums">{count.format(o.count)}</span>}
+    <label className="flex min-h-[46px] cursor-pointer items-center gap-[11px] text-[16.5px] lg:min-h-9 lg:text-[15px]">
+      <input type={type} name={name} value={o.value} defaultChecked={o.checked} className={tick.tick} />
+      <span className="min-w-0 flex-1 leading-tight">{o.label}</span>
+      {o.count != null && <span className="text-sm text-ink-3 tabular-nums">{count.format(o.count)}</span>}
     </label>
   );
 }
 
+/** One filter under its name, which folds it. A long one starts folded, unless something in it is chosen. */
+function Section({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <Fold open={open} className="group/facet border-b border-line">
+      <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between font-bold [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDownIcon
+          aria-hidden
+          className="size-[18px] text-ink-3 transition-transform group-open/facet:rotate-180"
+        />
+      </summary>
+      <fieldset className="flex min-w-0 flex-col pb-3.5">
+        <legend className="sr-only">{title}</legend>
+        {children}
+      </fieldset>
+    </Fold>
+  );
+}
+
 /**
- * One filter, folded open under its name (native details: no script needed). A long list shows its first few, ticked
- * ones first, and folds the rest under "Show N more". `single`: one choice (radio buttons), kept in its own order.
+ * A filter made of choices. A long list shows its first few, ticked ones first, and folds the rest under "Show N
+ * more". `single`: one choice (radio buttons), kept in its own order. `folded`: starts folded until it is used.
  */
 function Facet({
   title,
   name,
   options,
   single = false,
+  folded = false,
 }: {
   title: string;
   name: string;
   options: Option[];
   single?: boolean;
+  folded?: boolean;
 }) {
   if (options.length === 0) return null;
   const ordered = single ? options : [...options.filter((o) => o.checked), ...options.filter((o) => !o.checked)];
@@ -70,31 +88,21 @@ function Facet({
   const shown = ordered.slice(0, SHOWN);
   const rest = ordered.slice(SHOWN);
   return (
-    <details open className="group/facet border-b border-line">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-bold [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronDownIcon
-          aria-hidden
-          className="size-[18px] text-ink-3 transition-transform group-open/facet:rotate-180"
-        />
-      </summary>
-      <fieldset className="flex flex-col pb-4">
-        <legend className="sr-only">{title}</legend>
-        {shown.map((o) => (
-          <Choice key={o.value} o={o} name={name} type={type} />
-        ))}
-        {rest.length > 0 && (
-          <details className="group/more">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold underline underline-offset-2 group-open/more:hidden [&::-webkit-details-marker]:hidden">
-              Show {rest.length} more
-            </summary>
-            {rest.map((o) => (
-              <Choice key={o.value} o={o} name={name} type={type} />
-            ))}
-          </details>
-        )}
-      </fieldset>
-    </details>
+    <Section title={title} open={!folded || options.some((o) => o.checked && o.value !== '')}>
+      {shown.map((o) => (
+        <Choice key={o.value} o={o} name={name} type={type} />
+      ))}
+      {rest.length > 0 && (
+        <details className="group/more">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center text-[15px] font-[650] text-brand underline underline-offset-4 group-open/more:hidden [&::-webkit-details-marker]:hidden">
+            Show {rest.length} more
+          </summary>
+          {rest.map((o) => (
+            <Choice key={o.value} o={o} name={name} type={type} />
+          ))}
+        </details>
+      )}
+    </Section>
   );
 }
 
@@ -114,6 +122,8 @@ function ratingOptions(facet: FacetValue[], picked: number | undefined): Option[
   return steps.length ? [{ value: '', label: 'Any rating', checked: picked == null }, ...steps] : [];
 }
 
+const PRICE_BOX =
+  'h-12 w-full min-w-0 rounded-[10px] border-[1.5px] border-input bg-surface px-2.5 text-base placeholder:text-[14.5px] placeholder:text-ink-3 lg:h-[42px]';
 /** Rupees, optionally with thousands commas or paisa; the browser stops the form and says so otherwise. */
 const PRICE_PATTERN = '[0-9][0-9,]*(\\.[0-9]{1,2})?';
 
@@ -152,23 +162,26 @@ export function FilterFields({
         name="format"
         options={options(facets.format, listing.format, (v) => formatLabel(v as BookFormat))}
       />
-      {/* None on an author's own page: the API lists no authors there. */}
-      <Facet title="Author" name="authors" options={options(facets.author, listing.authors, (v) => v)} />
-      <Facet title="Publisher" name="publisher" options={options(facets.publisher, listing.publisher, (v) => v)} />
-      {/* The rating the cards show, typed in by staff. */}
-      <Facet title="Goodreads rating" name="rating" single options={ratingOptions(facets.rating, listing.rating)} />
-      <Facet
-        title="Offers"
-        name="sale"
-        options={
-          facets.onSale > 0 || listing.sale
-            ? [{ value: 'true', label: 'On sale', count: facets.onSale, checked: !!listing.sale }]
-            : []
-        }
-      />
-      <fieldset className="flex flex-col gap-2.5 py-4">
-        <legend className="float-left w-full pb-1.5 text-[15px] font-bold">Price (Rs)</legend>
-        <div className="flex items-center gap-2">
+      <Section title="Price" open>
+        <ul className="mb-3 flex flex-wrap gap-2">
+          {priceBands(basePath, listing).map((b) => (
+            <li key={b.label}>
+              <Link
+                href={b.href}
+                aria-current={b.current ? 'true' : undefined}
+                className={cn(
+                  'inline-flex min-h-11 items-center rounded-full border px-[13px] text-[15px] font-semibold whitespace-nowrap lg:min-h-9 lg:text-sm',
+                  b.current
+                    ? 'border-brand bg-brand text-surface'
+                    : 'border-line-strong bg-surface hover:bg-brand-soft',
+                )}
+              >
+                {b.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-[7px]">
           <label htmlFor={`${idPrefix}-price-min`} className="sr-only">
             Lowest price in rupees
           </label>
@@ -181,9 +194,9 @@ export function FilterFields({
             autoComplete="off"
             placeholder="From"
             defaultValue={rupees(listing.priceMin)}
-            className="h-11 w-full min-w-0 rounded-lg border-[1.5px] border-input bg-surface px-3 text-base placeholder:text-ink-3 lg:text-sm"
+            className={PRICE_BOX}
           />
-          <span aria-hidden className="text-ink-3">
+          <span aria-hidden className="text-[14.5px] text-ink-3">
             to
           </span>
           <label htmlFor={`${idPrefix}-price-max`} className="sr-only">
@@ -198,32 +211,42 @@ export function FilterFields({
             autoComplete="off"
             placeholder="To"
             defaultValue={rupees(listing.priceMax)}
-            className="h-11 w-full min-w-0 rounded-lg border-[1.5px] border-input bg-surface px-3 text-base placeholder:text-ink-3 lg:text-sm"
+            className={PRICE_BOX}
           />
           <button
             type="submit"
-            className="h-11 shrink-0 rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-bold hover:bg-ink hover:text-paper"
+            className="h-12 shrink-0 rounded-[10px] border-[1.5px] border-ink px-3 text-[14.5px] font-bold hover:bg-ink hover:text-paper lg:h-[42px]"
           >
             Apply
           </button>
         </div>
-        <ul className="flex flex-wrap gap-1.5">
-          {priceBands(basePath, listing).map((b) => (
-            <li key={b.label}>
-              <Link
-                href={b.href}
-                aria-current={b.current ? 'true' : undefined}
-                className={cn(
-                  'inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap lg:min-h-8',
-                  b.current ? 'border-ink bg-ink text-paper' : 'border-input bg-surface hover:bg-soft',
-                )}
-              >
-                {b.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </fieldset>
+      </Section>
+      {/* The rating the cards show, typed in by staff. */}
+      <Facet
+        title="Goodreads rating"
+        name="rating"
+        single
+        folded
+        options={ratingOptions(facets.rating, listing.rating)}
+      />
+      {/* None on an author's own page: the API lists no authors there. */}
+      <Facet title="Author" name="authors" folded options={options(facets.author, listing.authors, (v) => v)} />
+      <Facet
+        title="Publisher"
+        name="publisher"
+        folded
+        options={options(facets.publisher, listing.publisher, (v) => v)}
+      />
+      <Facet
+        title="Offers"
+        name="sale"
+        folded
+        options={
+          facets.onSale > 0 || listing.sale
+            ? [{ value: 'true', label: 'On sale', count: facets.onSale, checked: !!listing.sale }]
+            : []
+        }
+      />
     </>
   );
 }

@@ -2,7 +2,8 @@ import { MAX_CATEGORY_LEVELS } from '@rp/shared/catalog';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ListingView } from '@/components/store/listing/listing-view';
-import { getListingWorks, orNotFound } from '@/lib/api';
+import { getListingWorks, getNavCategories, orNotFound } from '@/lib/api';
+import { contentsOf } from '@/lib/contents';
 import { listingHref, listingMetadata, listingQuery, readListing, type SearchParams } from '@/lib/listing';
 import { CATEGORIES_HREF, categoryHref } from '@/lib/routes';
 import { breadcrumbJsonLd, jsonLd, siteUrl } from '@/lib/site';
@@ -38,12 +39,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 export default async function CategoryPage(props: Props) {
-  const { path, listing, data, category } = await load(props);
+  // The tree is the menu's, already asked for by the layout: it has the shelves around this one.
+  const [{ path, listing, data, category }, departments] = await Promise.all([load(props), getNavCategories()]);
   const trail = [
     { name: 'Home', path: '/' },
     ...category.breadcrumb.map((c) => ({ name: c.name, path: categoryHref(c.path) })),
   ];
-  const parent = category.breadcrumb.at(-2);
 
   return (
     <>
@@ -60,12 +61,7 @@ export default async function CategoryPage(props: Props) {
         trail={trail}
         listing={listing}
         data={data}
-        nav={{
-          up: parent ? { name: parent.name, href: categoryHref(parent.path) } : { name: 'All books', href: '/books' },
-          items: category.children
-            .filter((c) => c.workCount > 0)
-            .map((c) => ({ name: c.name, nameUr: c.nameUr, href: categoryHref(c.path), count: c.workCount })),
-        }}
+        book={{ path, contents: contentsOf(departments, category) }}
       />
     </>
   );

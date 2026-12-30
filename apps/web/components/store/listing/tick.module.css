@@ -1,0 +1,59 @@
+/* The filters' boxes and dots: drawn here, not by the browser, so they carry the store's red. */
+.tick {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  appearance: none;
+  place-items: center;
+  border: 1.6px solid var(--color-input-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+.tick[type='radio'] {
+  border-radius: 50%;
+}
+.tick:checked {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+}
+.tick:checked::after {
+  content: '';
+  width: 54%;
+  height: 30%;
+  border: solid var(--color-surface);
+  border-width: 0 0 2.4px 2.4px;
+  transform: translateY(-20%) rotate(-45deg);
+}
+.tick[type='radio']:checked::after {
+  width: 36%;
+  height: 36%;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface);
+  transform: none;
+}
+@media (min-width: 64rem) {
+  .tick {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  label:hover > .tick:not(:checked) {
+    border-color: var(--color-brand);
+  }
+}
+/* High contrast modes drop backgrounds: the browser's own boxes work there. */
+@media (forced-colors: active) {
+  .tick {
+    appearance: auto;
+  }
+  .tick:checked::after {
+    content: none;
+  }
+}
