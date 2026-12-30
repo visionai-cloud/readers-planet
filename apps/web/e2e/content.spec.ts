@@ -65,6 +65,22 @@ test('the published page shows in the store and its footer', async ({ page }) =>
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Returns and refunds');
   await expect(page.getByRole('heading', { level: 2, name: 'Wrong or damaged books' })).toBeVisible();
   await expect(page.getByText('Mon–Sat, 10 am – 7 pm').first()).toBeVisible();
+
+  // The guide's index tabs: from here to delivery and back, the open page's tab marked.
+  const tabs = page.getByRole('navigation', { name: 'Help topics' });
+  await expect(tabs.getByRole('link', { name: 'Returns and refunds' })).toHaveAttribute('aria-current', 'page');
+  await tabs.getByRole('link', { name: 'Delivery and charges' }).click();
+  await expect(page).toHaveURL('/delivery');
+  await expect(tabs.getByRole('link', { name: 'Delivery and charges' })).toHaveAttribute('aria-current', 'page');
+  // Phones: one tab, which opens the list; on the next page it is closed again.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tabs).toHaveCount(0);
+  await page.getByText('Help topics').click();
+  await tabs.getByRole('link', { name: 'Returns and refunds' }).click();
+  await expect(page).toHaveURL('/help/returns');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Returns and refunds');
+  await expect(tabs).toHaveCount(0);
+
   // Pages the store has no place for are not found.
   expect((await page.goto('/help/no-such-page'))?.status()).toBe(404);
 });
@@ -73,11 +89,17 @@ test('a request filled in from a search starts the next request blank', async ({
   const title = `E2E requested book prefill ${run}`;
   await page.goto(`/request-a-book?title=${encodeURIComponent(title)}`);
   await expect(page.getByLabel(/Book title/)).toHaveValue(title);
+  // The book on the shelf has the title too, before anything is typed.
+  const wanted = page.getByText(title, { exact: true });
+  await expect(wanted).toBeVisible();
   await page.getByLabel(/Mobile number/).fill(`03${String(run + 1).slice(-9)}`);
   await page.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('heading', { name: 'Request sent' })).toBeFocused();
+  await expect(page.locator('[data-sent]')).toContainText(title);
   await page.getByRole('button', { name: 'Request another book' }).click();
   await expect(page.getByLabel(/Book title/)).toHaveValue('');
+  await expect(wanted).toHaveCount(0);
+  await expect(page.getByText('The book you’re looking for')).toBeVisible();
 });
 
 test('a shopper asks for a book, and staff mark it found', async ({ page }) => {

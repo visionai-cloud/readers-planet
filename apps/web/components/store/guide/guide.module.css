@@ -1,0 +1,159 @@
+/* The reader's guide (guide.tsx): a page, and index tabs at its side. Phones: one tab, on top of the page. */
+.guide {
+  margin-top: 14px;
+}
+.sheet {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  margin-inline: -4px;
+  padding: 26px 26px 34px 20px;
+}
+.sheet::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -5px -8px -12px -4px;
+  border: solid transparent;
+  border-width: 24px 26px 28px 24px;
+  border-image: url('../../../assets/art/guide/sheet.webp') 48 52 56 48 fill stretch;
+}
+.tabs {
+  display: none;
+}
+.menu {
+  position: relative;
+  z-index: 1;
+}
+.menu summary {
+  display: flex;
+  width: fit-content;
+  min-height: 48px;
+  align-items: center;
+  gap: 8px;
+  margin-left: 14px;
+  padding: 0 16px 2px 20px;
+  border: 2px solid #7c414b;
+  border-bottom: 0;
+  border-radius: 13px 15px 0 0 / 12px 14px 0 0;
+  background: var(--color-brand);
+  color: var(--color-surface);
+  font-weight: 700;
+  list-style: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu[open] summary svg {
+  transform: rotate(180deg);
+}
+.menu nav {
+  position: relative;
+  margin-inline: 2px;
+  padding: 14px 20px 10px;
+  border: 2px solid #7c414b;
+  border-bottom: 0;
+  background: var(--color-soft);
+}
+.menu p,
+.tabs p {
+  color: var(--color-ink-3);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.menu ul {
+  margin-bottom: 10px;
+}
+.menu a {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  border-bottom: 1.5px solid var(--color-line);
+  font-size: 17px;
+  font-weight: 600;
+}
+.menu li:last-child a {
+  border-bottom: 0;
+}
+.menu a[aria-current] {
+  color: var(--color-brand-strong);
+  font-weight: 750;
+}
+.bell {
+  width: 78px;
+  height: 58px;
+  flex: none;
+  background: url('../../../assets/art/account/bell.webp') 50% 50% / contain no-repeat;
+}
+
+@media (min-width: 64rem) {
+  .guide {
+    display: grid;
+    align-items: start;
+    margin-top: 28px;
+    grid-template-columns: 262px minmax(0, 1fr);
+  }
+  .menu {
+    display: none;
+  }
+  .sheet {
+    min-height: 480px;
+    margin: 0;
+    padding: 46px 56px 58px 60px;
+  }
+  .tabs {
+    display: grid;
+    gap: 22px;
+    padding: 30px 0 40px;
+  }
+  .tabs p {
+    margin: 0 0 7px 20px;
+  }
+  .tabs ul {
+    display: grid;
+    gap: 7px;
+  }
+  .tab {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-height: 46px;
+    align-items: center;
+    margin-left: 14px;
+    padding: 6px 14px 8px 20px;
+    overflow-wrap: anywhere;
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    transition: margin-left 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  .tab::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -3px 0 -5px -4px;
+    border: solid transparent;
+    border-width: 22px 10px 24px 24px;
+    border-image: url('../../../assets/art/guide/tab.webp') 44 20 48 48 fill stretch;
+  }
+  .tab[aria-current] {
+    z-index: 1;
+    margin-left: 0;
+    /* Red of its own under the drawing: the words are white. */
+    background: linear-gradient(var(--color-brand), var(--color-brand)) 3px 3px / calc(100% - 3px) calc(100% - 8px)
+      no-repeat;
+    border-radius: 10px 0 0 10px;
+    color: var(--color-surface);
+    font-weight: 700;
+  }
+  /* Red up to the page's own edge, and over it: the open page's tab is part of it. */
+  .tab[aria-current]::before {
+    right: -4px;
+    border-image-source: url('../../../assets/art/guide/tab-on.webp');
+  }
+}
+@media (min-width: 64rem) and (hover: hover) and (pointer: fine) {
+  .tab:not([aria-current]):hover {
+    margin-left: 6px;
+  }
+}

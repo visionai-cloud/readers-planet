@@ -1,0 +1,90 @@
+/* An encyclopaedia, a volume for each letter (letter-shelf.tsx). Each has its own piece of the board, so a row of any
+   length stands on a shelf as long as itself. */
+.shelf {
+  display: grid;
+  margin: 20px -6px 0;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 16px;
+}
+.shelf li {
+  position: relative;
+  padding-bottom: 13px;
+}
+.shelf li::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 16px;
+  background: url('../../../assets/art/category/board.webp') 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.shelf a {
+  display: block;
+}
+.volume {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: 80px;
+  font-family: var(--font-serif);
+  font-size: 25px;
+  font-weight: 650;
+  line-height: 1;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.volume::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -1px -3px;
+  border: solid transparent;
+  border-width: 25px 11px 24px;
+  border-image: url('../../../assets/art/author/volume-1.webp') 56 24 52 fill stretch;
+}
+.shelf li:nth-child(3n + 2) .volume::before {
+  border-image-source: url('../../../assets/art/author/volume-2.webp');
+}
+.shelf li:nth-child(5n + 3) .volume::before {
+  border-image-source: url('../../../assets/art/author/volume-3.webp');
+}
+.shelf a:active .volume {
+  color: var(--color-surface);
+}
+.shelf li a:active .volume::before {
+  border-image-source: url('../../../assets/art/author/volume-on.webp');
+}
+@media (min-width: 40rem) {
+  .shelf {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .shelf {
+    display: flex;
+    margin: 26px 0 0;
+  }
+  .shelf li {
+    flex: 0 1 60px;
+    padding-bottom: 16px;
+  }
+  .shelf li::after {
+    height: 20px;
+  }
+  .volume {
+    height: 112px;
+    font-size: 30px;
+  }
+  .volume::before {
+    border-width: 28px 12px 26px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .shelf a:hover .volume {
+    color: var(--color-surface);
+    transform: translateY(-10px);
+  }
+  .shelf li a:hover .volume::before {
+    border-image-source: url('../../../assets/art/author/volume-on.webp');
+  }
+}

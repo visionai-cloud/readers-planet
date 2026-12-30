@@ -1,0 +1,311 @@
+/* A dust jacket laid flat (jacket.tsx). Its pieces are drawn so that their upper and lower edges meet, whatever the
+   height. Phones: the flap alone, with the spine as a strip at its side. */
+.jacket {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  padding: 24px 40px 26px 20px;
+  gap: 16px 18px;
+  grid-template-columns: 104px minmax(0, 1fr);
+}
+.jacket::before,
+.spine::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -7px 0 -15px;
+  border: solid transparent;
+}
+.jacket::before {
+  right: 14px;
+  border-width: 48px 14px 30px 48px;
+  border-image: url('../../../assets/art/author/jacket-flap.webp') 96 40 60 96 fill stretch;
+}
+.flap {
+  align-self: center;
+}
+.photo {
+  --border: 6px;
+  --corner: 22px;
+  transform: rotate(-1.4deg);
+}
+.back {
+  display: contents;
+}
+.who {
+  align-self: center;
+}
+.who h1 {
+  font-family: var(--font-serif);
+  font-size: 31px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  line-height: 1.06;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.urdu {
+  margin-top: 4px;
+  color: var(--color-brand-ink);
+  font-family: var(--font-urdu);
+  font-size: 19px;
+  line-height: 2;
+  overflow-wrap: anywhere;
+  text-align: right;
+  width: fit-content;
+}
+.line {
+  margin-top: 7px;
+  color: var(--color-ink-3);
+  font-size: 15px;
+}
+.about,
+.actions {
+  grid-column: 1 / -1;
+}
+.about h2 {
+  margin-bottom: 5px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* Small phones, and the longest names: the words wrap inside the button. */
+.actions > *,
+.actions :is(a, button) {
+  min-width: 0;
+  max-width: 100%;
+}
+.actions :is(a, button) {
+  height: auto;
+  min-height: 48px;
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.spine {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 0 auto;
+  width: 24px;
+}
+.spine::before {
+  border-width: 24px 7px 22px;
+  border-image: url('../../../assets/art/author/jacket-spine.webp') 76 32 86 fill stretch;
+}
+.spine > *,
+.front {
+  display: none;
+}
+/* Tablets: room for a larger photograph, with everything beside it. */
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .jacket {
+    padding: 34px 58px 36px 32px;
+    column-gap: 32px;
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+  .plain {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+  .flap {
+    align-self: start;
+    grid-row: 1 / span 3;
+  }
+  .photo {
+    --border: 9px;
+    --corner: 30px;
+  }
+  .who h1 {
+    font-size: 40px;
+  }
+  .about,
+  .actions {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 64rem) {
+  .jacket {
+    padding: 0;
+    gap: 0;
+    grid-template-columns: clamp(300px, 24vw, 344px) minmax(0, 1fr) 84px clamp(56px, 8vw, 112px);
+    perspective: 1700px;
+  }
+  .jacket::before {
+    display: none;
+  }
+  .flap,
+  .back,
+  .front {
+    position: relative;
+    isolation: isolate;
+  }
+  .flap::before,
+  .back::before,
+  .front::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7px 0 -15px;
+    border: solid transparent;
+  }
+  .flap {
+    display: grid;
+    align-self: stretch;
+    padding: 40px 32px 38px 34px;
+    place-items: center;
+    transform-origin: 100% 50%;
+  }
+  .flap::before {
+    border-width: 48px 20px 30px 48px;
+    border-image: url('../../../assets/art/author/jacket-flap.webp') 96 40 60 96 fill stretch;
+  }
+  .photo {
+    --border: 11px;
+    --corner: 38px;
+  }
+  .back {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 38px 34px 38px 38px;
+  }
+  .back::before {
+    border-width: 20px;
+    border-image: url('../../../assets/art/author/jacket-back.webp') 40 40 60 fill stretch;
+    border-bottom-width: 30px;
+  }
+  .who {
+    align-self: auto;
+  }
+  .who h1 {
+    font-size: clamp(42px, 4vw, 56px);
+    line-height: 1.03;
+  }
+  .urdu {
+    margin-top: 2px;
+    font-size: 27px;
+  }
+  .line {
+    margin-top: 10px;
+    font-size: 17px;
+  }
+  .about {
+    margin-top: 24px;
+    font-size: 17.5px;
+  }
+  .about h2 {
+    margin-bottom: 7px;
+    font-size: 23px;
+  }
+  .actions {
+    margin-top: 24px;
+  }
+  .spine {
+    position: relative;
+    display: flex;
+    width: auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 50px 0 40px;
+    color: var(--color-surface);
+    --logo-ring: var(--color-surface);
+  }
+  .spine::before {
+    border-width: 38px 14px 43px;
+  }
+  .spine > * {
+    display: block;
+  }
+  .spine > span {
+    max-height: calc(100% - 50px);
+    overflow: hidden;
+    font-family: var(--font-serif);
+    /* A long name in smaller letters, as printers do. */
+    font-size: clamp(14px, calc(640px / var(--letters)), 26px);
+    font-weight: 620;
+    letter-spacing: -0.005em;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
+  .mark {
+    width: 34px;
+    height: 34px;
+  }
+  .mark :first-child {
+    fill: var(--color-surface);
+  }
+  .front {
+    display: block;
+    overflow: clip;
+    overflow-clip-margin: 16px;
+  }
+  .front::before {
+    border-width: 20px 14px 30px 20px;
+    border-image: url('../../../assets/art/author/jacket-front.webp') 40 28 60 40 fill stretch;
+  }
+  /* The front's picture, cut by its edge. */
+  .front::after {
+    content: none;
+    position: absolute;
+    inset: 12% 12px auto 0;
+    height: 230px;
+    background: url('../../../assets/art/author/planet.webp') 14px 0 / 230px no-repeat;
+  }
+
+  /* No photo and no text yet: a smaller jacket. */
+  .plain {
+    grid-template-columns: 236px minmax(0, 1fr) 72px clamp(56px, 8vw, 112px);
+  }
+  .plain .flap {
+    padding: 26px 34px 26px 36px;
+  }
+  .plain .photo {
+    --border: 9px;
+    --corner: 30px;
+  }
+  .plain .back {
+    padding-block: 26px;
+  }
+  .plain .spine {
+    justify-content: center;
+    padding: 38px 0 36px;
+  }
+  .plain .spine > span {
+    max-height: 100%;
+    font-size: clamp(12px, calc(300px / var(--letters)), 23px);
+  }
+  .plain .mark {
+    display: none;
+  }
+  .plain .front::after {
+    inset-block-start: 10%;
+  }
+
+  @media (min-width: 75rem) {
+    .front::after {
+      content: '';
+    }
+  }
+
+  /* The flap opens from behind as the page does, once. */
+  @media (prefers-reduced-motion: no-preference) {
+    .flap {
+      animation: unfold 0.9s cubic-bezier(0.645, 0.045, 0.355, 1) 0.15s backwards;
+    }
+  }
+}
+@keyframes unfold {
+  from {
+    transform: rotateY(-68deg);
+  }
+}

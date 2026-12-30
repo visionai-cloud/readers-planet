@@ -200,9 +200,9 @@ export const getWorkReviews = cache((slug: string, sort: ReviewSort = 'newest', 
 });
 /** Every author with a book on the store, A to Z. */
 export const getAuthors = () =>
-  apiGet<{ authors: { slug: string; name: string; nameUr: string | null; workCount: number }[] }>(
-    'v1/contributors',
-  ).then((r) => r.authors);
+  apiGet<{
+    authors: { slug: string; name: string; nameUr: string | null; photoPath: string | null; workCount: number }[];
+  }>('v1/contributors').then((r) => r.authors);
 
 export const getContributor = cache((slug: string) =>
   apiGet<ContributorProfile>(`v1/contributors/${encodeURIComponent(slug)}`),

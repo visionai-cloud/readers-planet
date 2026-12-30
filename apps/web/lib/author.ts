@@ -28,3 +28,30 @@ export function authorLine({
     .filter(Boolean)
     .join(' · ');
 }
+
+/** The letters shown when an author has no photo: of their first and last names (Bano Qudsia: BQ). */
+export function initialsOf(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w))
+    .map((w) => w[0]!.toUpperCase());
+  return (letters[0] ?? '') + (letters.length > 1 ? letters.at(-1) : '');
+}
+
+/** The letter an author is filed under: A–Z (É under E), or # for names that start otherwise. */
+const letterOf = (name: string) => {
+  const c = name.trim().normalize('NFD').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+};
+
+/** Authors in groups, A to Z then #, each in the order given, with the address of its place on the page. */
+export function byLetter<T extends { name: string }>(authors: T[]): { letter: string; anchor: string; authors: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const a of authors) {
+    const letter = letterOf(a.name);
+    groups.set(letter, [...(groups.get(letter) ?? []), a]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b)))
+    .map(([letter, list]) => ({ letter, anchor: `letter-${letter === '#' ? 'other' : letter}`, authors: list }));
+}

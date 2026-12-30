@@ -263,16 +263,24 @@ describe('GET /api/v1/contributors (Authors A–Z)', () => {
     const atomic = await db.work.findUniqueOrThrow({ where: { slug: 'atomic-habits' } });
     const writer = await db.contributor.create({ data: { slug: 'foreword-writer-az', name: 'Aaron Foreword' } });
     await db.workContributor.create({ data: { workId: atomic.id, contributorId: writer.id, role: 'FOREWORD' } });
+    await db.contributor.update({ where: { slug: 'james-clear' }, data: { photoPath: 'contributors/jc/photo.jpg' } });
     try {
       const { status, body, headers } = await get('/api/v1/contributors');
       expect(status).toBe(200);
       expect(headers['cache-control']).toBe('public, max-age=60');
       const authors = body.authors as { slug: string; name: string; workCount: number }[];
       expect(authors.map((a) => a.slug)).not.toContain('foreword-writer-az');
-      expect(authors.find((a) => a.slug === 'james-clear')).toMatchObject({ name: 'James Clear', workCount: 2 });
+      // Their photo, for the face beside the name; null without one.
+      expect(authors.find((a) => a.slug === 'james-clear')).toMatchObject({
+        name: 'James Clear',
+        workCount: 2,
+        photoPath: 'contributors/jc/photo.jpg',
+      });
+      expect(authors.find((a) => a.slug === 'umera-ahmed')).toMatchObject({ photoPath: null });
       const names = authors.map((a) => a.name.toLowerCase());
       expect(names).toEqual([...names].sort());
     } finally {
+      await db.contributor.update({ where: { slug: 'james-clear' }, data: { photoPath: null } });
       await db.workContributor.deleteMany({ where: { contributorId: writer.id } });
       await db.contributor.delete({ where: { id: writer.id } });
     }

@@ -14,8 +14,9 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 
 const add = () =>
   sql(`WITH c AS (SELECT id FROM "Category" WHERE path = 'children/ages-0-3'),
-            a AS (INSERT INTO "Contributor" (id, slug, name, "updatedAt")
-                  VALUES ('00000000-0000-4000-a000-000000000001'::uuid, 'e2e-more-author', 'E2E more author', now())
+            a AS (INSERT INTO "Contributor" (id, slug, name, tagline, bio, "updatedAt")
+                  VALUES ('00000000-0000-4000-a000-000000000001'::uuid, 'e2e-more-author', 'E2E more author',
+                          'Sample writer', repeat('Sample text about this writer. ', 30) || 'The very end.', now())
                   RETURNING id),
             w AS (INSERT INTO "Work" (id, slug, title, "originalLanguage", "updatedAt")
                   SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid, 'e2e-more-' || n,
@@ -121,6 +122,18 @@ test('an author’s page lists their books under All books, with Sort and no fil
   await expect(page.getByRole('combobox', { name: 'Sort by' }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Filter/ })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'Filters' })).toHaveCount(0);
+});
+
+test('an author’s page tells about them, cut short on phones until Read more', async ({ page }) => {
+  await page.goto('/authors/e2e-more-author');
+  await expect(page.getByText('Sample writer · 130 books')).toBeVisible();
+  const about = page.getByRole('region', { name: 'About the author' });
+  const text = about.getByText(/^Sample text about this writer/);
+  const short = (await text.locator('xpath=..').boundingBox())!.height;
+  expect(short).toBeLessThan(150);
+  await about.getByRole('button', { name: 'Read more' }).click();
+  await expect(about.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+  expect((await text.locator('xpath=..').boundingBox())!.height).toBeGreaterThan(short * 2);
 });
 
 test('an author’s All books chips narrow the list in one tap, counting all their books', async ({ page }) => {

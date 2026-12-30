@@ -8,4 +8,4 @@ export const hasOwnChrome = (path: string) => path === '/checkout';
 
 /** Pages that start with a breadcrumb: on desktop the header's search sits at the end of that line (header-search.tsx). */
 export const hasTrail = (path: string) =>
-  /^\/(categories(\/.*)?|authors(\/[^/]+)?|books(\/[^/]+(\/reviews)?)?|help\/[^/]+|search)$/.test(path);
+  /^\/(categories(\/.*)?|delivery|authors(\/[^/]+)?|books(\/[^/]+(\/reviews)?)?|help\/[^/]+|search)$/.test(path);

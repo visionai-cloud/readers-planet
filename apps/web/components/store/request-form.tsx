@@ -12,8 +12,17 @@ const OPTIONAL = <span className="font-normal text-ink-3">(optional)</span>;
 const REQUIRED = <span className="font-normal text-ink-3">(required)</span>;
 
 /** The request-a-book form (design: RequestBook.dc.html). Sent, it says what happens next and offers another. */
-/** `title`: filled in already (from a search that found nothing). */
-export function RequestForm({ title }: { title?: string }) {
+export function RequestForm({
+  title,
+  onSent,
+  onAnother,
+}: {
+  /** Filled in already (from a search that found nothing). */
+  title?: string;
+  /** For the shelf beside it: the request went, and the next one starts. */
+  onSent?: (sent: true) => void;
+  onAnother?: () => void;
+}) {
   const [sent, setSent] = useState<{ title: string; replyBy: string } | null>(null);
   // The title from the search fills in the first request only: Request another book starts blank.
   const [prefill, setPrefill] = useState(title);
@@ -59,13 +68,14 @@ export function RequestForm({ title }: { title?: string }) {
     }
     setErrors({});
     setSent({ title: text('title').trim(), replyBy });
+    onSent?.(true);
   };
 
   if (sent) {
     const via = REPLY_BY.find((r) => r.value === sent.replyBy)?.label ?? 'WhatsApp';
     return (
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-6">
-        <h2 ref={done} tabIndex={-1} className="font-serif text-2xl font-bold">
+      <section className="flex flex-col gap-3 rounded-3xl bg-soft p-6 lg:p-8">
+        <h2 ref={done} tabIndex={-1} className="font-serif text-[27px] leading-tight font-[650] tracking-[-0.018em]">
           Request sent
         </h2>
         <p>
@@ -78,6 +88,7 @@ export function RequestForm({ title }: { title?: string }) {
           onClick={() => {
             setPrefill(undefined);
             setSent(null);
+            onAnother?.();
           }}
         >
           Request another book
@@ -87,12 +98,7 @@ export function RequestForm({ title }: { title?: string }) {
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={submit}
-      noValidate
-      className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-5 sm:p-6"
-    >
+    <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-5">
       <TextField
         id="title"
         label={<>Book title {REQUIRED}</>}
@@ -101,7 +107,7 @@ export function RequestForm({ title }: { title?: string }) {
         maxLength={300}
         required
       />
-      <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <TextField id="author" label={<>Author {OPTIONAL}</>} error={errors.author} maxLength={200} />
         <TextField
           id="isbn"
@@ -146,11 +152,11 @@ export function RequestForm({ title }: { title?: string }) {
         />
       </div>
       <fieldset className="flex flex-wrap items-center gap-2.5">
-        <legend className="float-left mr-1.5 text-sm font-bold">Reply to me on</legend>
+        <legend className="float-left mr-1.5 font-bold">Reply to me on</legend>
         {REPLY_BY.map((r) => (
           <label
             key={r.value}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-input px-3.5 has-checked:border-ink has-checked:bg-brand-soft"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-input px-4 font-semibold has-checked:border-brand has-checked:bg-brand-soft"
           >
             <input
               type="radio"
@@ -158,7 +164,7 @@ export function RequestForm({ title }: { title?: string }) {
               value={r.value}
               checked={replyBy === r.value}
               onChange={() => setReplyBy(r.value)}
-              className="size-4 accent-ink"
+              className="size-4 accent-brand"
             />
             {r.label}
           </label>

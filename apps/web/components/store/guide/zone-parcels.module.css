@@ -1,0 +1,120 @@
+/* Parcels tied with string, a label and a stamp on each (zone-parcels.tsx). */
+.row {
+  display: none;
+}
+.pile {
+  display: grid;
+  gap: 22px;
+}
+.parcel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  padding: 30px 20px 24px 16px;
+}
+.parcel::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: -4px -5px -9px -4px;
+  border: solid transparent;
+  border-width: 30px 40px 40px 24px;
+  border-image: url('../../../assets/art/guide/parcel.webp') 72 128 104 48 fill stretch;
+}
+/* The string, both ways, under the label. */
+.parcel::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px 2px 1px 1px;
+  background:
+    linear-gradient(90deg, #a37b54 0 1px, #e9cfaf 1px 2.6px, #a37b54 2.6px 4px) 72% 0 / 4px 100% no-repeat,
+    linear-gradient(#a37b54 0 1px, #e9cfaf 1px 2.6px, #a37b54 2.6px 4px) 0 62% / 100% 4px no-repeat;
+}
+.label {
+  position: relative;
+  isolation: isolate;
+  padding: 18px 20px 20px 18px;
+}
+.label::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -5px -5px -3px;
+  border: solid transparent;
+  border-width: 18px;
+  border-image: url('../../../assets/art/guide/label.webp') 36 fill stretch;
+}
+.stamp {
+  float: right;
+  width: 46px;
+  height: 54px;
+  margin: -4px -6px 4px 10px;
+  background: url('../../../assets/art/guide/stamp.webp') 0 0 / 100% 100% no-repeat;
+  transform: rotate(3deg);
+}
+.to {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+h2.to {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+}
+.days {
+  display: block;
+  margin-top: 10px;
+  clear: both;
+  font-family: var(--font-serif);
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.note {
+  display: block;
+  color: var(--color-ink-3);
+  font-size: 14.5px;
+}
+.label dl {
+  display: grid;
+  clear: both;
+  gap: 8px 14px;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-top: 8px;
+}
+.label dt {
+  color: var(--color-ink-3);
+}
+@media (min-width: 64rem) {
+  .row {
+    display: grid;
+    gap: 22px;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .pile {
+    display: none;
+  }
+  .label {
+    display: flex;
+    flex-direction: column;
+  }
+  .stamp {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    margin: 0;
+  }
+  .to {
+    min-height: 58px;
+    padding-right: 52px;
+  }
+  .days {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+}

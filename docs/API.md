@@ -573,8 +573,8 @@ stays cheap per keystroke.
 
 ### `GET /api/v1/contributors`
 
-Authors A–Z: `{ authors: [{ slug, name, nameUr, workCount }] }`, every person with a visible book as author, by
-name (up to 5,000).
+Authors A–Z: `{ authors: [{ slug, name, nameUr, photoPath, workCount }] }`, every person with a visible book as author,
+by name (up to 5,000). `photoPath`: in the covers bucket, or `null` (the store shows initials).
 
 ### `GET /api/v1/contributors/:slug`
 
