@@ -5,16 +5,17 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SaveStatus, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
-import { Button } from '@/components/ui/button';
+import { BookCover } from '@/components/store/book-cover';
+import { WhatsAppGlyph } from '@/components/store/whatsapp-glyph';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { trackOrder } from '@/lib/checkout-client';
 import { whatsappHref } from '@/lib/store';
-import { orderHeadline, progressSteps, trackSummary } from '@/lib/tracking';
-import { cn } from '@/lib/utils';
-import { OrderProgress } from './order-progress';
 import { useHydrated } from '@/lib/use-hydrated';
+import { DateCard } from './date-card';
+import { COVER_SHADOW } from './saved-for-later';
 
 /**
- * Find an order by its number and phone, and show where it is (design: m-track.html). `whatsapp`: the shop's number,
+ * Find an order by its number and phone, and show where it is on its date card. `whatsapp`: the shop's number,
  * for Ask about this order; `returnsHref`: the returns page, once published.
  */
 export function TrackForm({
@@ -60,16 +61,22 @@ export function TrackForm({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <form
-        ref={formRef}
-        onSubmit={submit}
-        noValidate
-        aria-label="Find your order"
-        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:p-6"
-      >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-5">
-          <div className="grid grid-cols-2 gap-2 sm:gap-5 lg:flex-1">
+    <div className="grid gap-9 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-[auto_1fr] lg:gap-x-[72px] lg:gap-y-10">
+      <div className="min-w-0">
+        <h1 className="font-serif text-[58px] leading-[1.03] font-[650] tracking-[-0.022em] text-balance max-lg:sr-only">
+          Track your order
+        </h1>
+        <p className="text-[17px] text-ink-3 lg:mt-[18px] lg:text-[19px]">
+          Enter your order number and the mobile number you ordered with.
+        </p>
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          noValidate
+          aria-label="Find your order"
+          className="mt-5 flex flex-col gap-4 lg:mt-7"
+        >
+          <div className="grid grid-cols-2 items-start gap-3 sm:gap-5">
             <TextField
               id="number"
               error={errors.number}
@@ -93,62 +100,59 @@ export function TrackForm({
               required
             />
           </div>
+          <SaveStatus error={error} saved={null} />
           <Button
             type="submit"
-            variant="dark"
             disabled={pending || !hydrated}
-            className="w-full sm:w-auto sm:self-start sm:px-8 lg:h-(--field-height) lg:self-end"
+            className="h-[52px] w-full text-[17px] sm:w-auto sm:self-start sm:px-8"
           >
             {pending ? 'Finding your order…' : 'Find my order'}
           </Button>
-        </div>
-        <SaveStatus error={error} saved={null} />
-      </form>
+        </form>
+      </div>
+
+      <DateCard
+        order={order}
+        headingRef={result}
+        className="mx-auto w-full max-w-[560px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-none"
+      />
 
       {order && (
-        <section aria-labelledby="tracked" className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <h2 id="tracked" ref={result} tabIndex={-1} className="font-serif text-[26px] leading-tight font-bold">
-                Order <span translate="no">{orderLabel(order.number)}</span>
-              </h2>
-              <span
-                className={cn(
-                  'inline-flex h-6 items-center rounded-md px-2 text-xs font-bold',
-                  order.status === 'CANCELLED' ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok-ink',
-                )}
-              >
-                {orderHeadline(order)}
-              </span>
-            </div>
-            <p className="text-sm text-ink-2">{trackSummary(order)}</p>
-          </div>
-          <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6">
-            <OrderProgress steps={progressSteps(order)} wide />
-            <div className="grid gap-4 border-t border-line pt-4 text-sm lg:grid-cols-2">
-              <div className="flex flex-col gap-1">
-                <h3 className="font-sans text-sm font-bold">Books</h3>
-                <ul className="flex flex-col gap-1">
-                  {order.items.map((i, n) => (
-                    <li key={n}>
-                      {i.title}
-                      <span className="text-ink-3">
-                        {' '}
-                        · {i.formatLabel}
-                        {i.quantity > 1 ? ` · ${i.quantity} copies` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h3 className="font-sans text-sm font-bold">Delivering to</h3>
-                <p>
-                  {order.firstName}, {order.area}, {order.city}
-                </p>
-              </div>
-            </div>
-          </div>
+        <div className="min-w-0">
+          <section aria-labelledby="tracked-books">
+            <h2
+              id="tracked-books"
+              className="font-serif text-2xl leading-tight font-[650] tracking-tight lg:text-[27px]"
+            >
+              {order.items.length === 1 ? 'Your book' : 'Your books'}
+            </h2>
+            <ul className="mt-2">
+              {order.items.map((i, n) => (
+                <li
+                  key={n}
+                  className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-4 border-b border-line py-3"
+                >
+                  <div className={COVER_SHADOW}>
+                    <BookCover
+                      slug={i.cover.slug}
+                      title={i.cover.title}
+                      titleUr={i.cover.titleUr}
+                      coverPath={i.cover.coverPath}
+                      sizes="48px"
+                      bare
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-serif text-[17.5px] leading-[1.22] font-[640] break-words">{i.title}</p>
+                    <p className="text-[14.5px] text-ink-3">
+                      {i.formatLabel}
+                      {i.quantity > 1 ? `, ${i.quantity} copies` : ''}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
           {whatsapp && (
             <a
               href={whatsappHref(
@@ -157,20 +161,21 @@ export function TrackForm({
               )}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-whatsapp px-5 font-bold text-surface hover:brightness-110"
+              className={buttonVariants({ variant: 'outline', className: 'mt-6 h-[52px] px-6 max-sm:w-full' })}
             >
+              <WhatsAppGlyph className="size-[22px] text-whatsapp" />
               Ask about this order on WhatsApp<span className="sr-only"> (opens WhatsApp)</span>
             </a>
           )}
           {returnsHref && (
-            <p className="text-sm text-ink-2">
+            <p className="mt-4 text-ink-3">
               Something wrong with your books?{' '}
-              <Link href={returnsHref} className="font-semibold text-ink underline">
+              <Link href={returnsHref} className="font-bold text-ink underline underline-offset-4 hover:decoration-2">
                 Read the returns policy
               </Link>
             </p>
           )}
-        </section>
+        </div>
       )}
     </div>
   );

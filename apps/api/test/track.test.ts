@@ -97,7 +97,14 @@ describe('tracking an order', () => {
         area: 'Gulberg III',
         paymentMethod: 'COD',
         paymentStatus: 'UNPAID',
-        items: [{ title: 'Mindset', formatLabel: 'Paperback, English', quantity: 1 }],
+        items: [
+          {
+            title: 'Mindset',
+            formatLabel: 'Paperback, English',
+            quantity: 1,
+            cover: { slug: expect.stringMatching(/^mindset/), title: 'Mindset', titleUr: null, coverPath: null },
+          },
+        ],
         totalPaisa: 115_000,
         progress: {
           placedAt: expect.any(String),

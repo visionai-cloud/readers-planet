@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orderHeadline, payByLabel, progressSteps, trackSummary } from './tracking';
+import { journey, orderHeadline, payByLabel, progressSteps, stampOf, trackMoney } from './tracking';
 
 const at = (h: number) => `2026-12-17T0${h}:00:00.000Z`;
 const base = {
@@ -181,30 +181,43 @@ describe('a bank-transfer order', () => {
   });
 });
 
-describe('trackSummary', () => {
+describe('the date card (tracking)', () => {
   const order = (over: object = {}, progress: object = {}) => ({
     status: 'PENDING_CONFIRMATION' as const,
     paymentMethod: 'COD' as const,
+    paymentStatus: 'UNPAID' as const,
     totalPaisa: 160_000,
     progress: { ...base, ...progress },
     ...over,
   });
 
-  it('says when it was placed (Pakistan’s date), how it is paid, and what is left to pay the rider', () => {
-    // 11:30 pm on the 17th in Karachi is still the 17th there, though the 18th has begun nowhere else yet.
-    expect(trackSummary(order({}, { placedAt: '2026-12-17T18:30:00.000Z' }))).toBe(
-      'Placed 17 Dec · Cash on delivery · Rs 1,600 to pay the rider',
-    );
-    expect(trackSummary(order({}, { placedAt: '2026-12-17T19:30:00.000Z' }))).toMatch(/^Placed 18 Dec/);
-    expect(trackSummary(order({ paymentMethod: 'BANK_TRANSFER' }))).toBe('Placed 17 Dec · Bank transfer · Rs 1,600');
+  it('has each step’s time to stamp, and the parcel’s number on its own', () => {
+    const shipped = { confirmedAt: at(5), shippedAt: at(6), courier: 'TCS', trackingNo: '7712345' };
+    expect(journey(order({ status: 'CONFIRMED' }, shipped))).toEqual([
+      { label: 'Order placed', at: at(4), note: null, state: 'done' },
+      { label: 'Confirmed with you', at: at(5), note: null, state: 'done' },
+      { label: 'With the courier', at: at(6), note: 'TCS', trackingNo: '7712345', state: 'current' },
+      { label: 'Delivered', at: null, note: 'You pay the rider when it arrives', state: 'upcoming' },
+    ]);
   });
 
-  it('doesn’t ask the rider to take money once it is delivered or cancelled', () => {
-    expect(trackSummary(order({ status: 'COMPLETED' }, { deliveredAt: at(7) }))).toBe(
-      'Placed 17 Dec · Cash on delivery · Rs 1,600',
+  it('stamps Pakistan’s date and time, wherever the server is', () => {
+    expect(stampOf('2026-12-17T18:30:00.000Z')).toEqual({ day: '17 Dec', time: '11:30 pm' });
+    expect(stampOf('2026-12-17T19:30:00.000Z')).toEqual({ day: '18 Dec', time: '12:30 am' });
+    expect(stampOf('2027-01-03T04:05:00.000Z').day).toBe('03 Jan');
+  });
+
+  it('says what is left to pay, and to whom', () => {
+    expect(trackMoney(order())).toEqual({ label: 'To pay the rider', amount: 'Rs 1,600' });
+    expect(trackMoney(order({ status: 'COMPLETED' }, { deliveredAt: at(7) }))!.label).toBe('Paid to the rider');
+    expect(trackMoney(order({ paymentMethod: 'BANK_TRANSFER' }))!.label).toBe('To pay by bank transfer');
+    expect(trackMoney(order({ paymentMethod: 'BANK_TRANSFER', paymentStatus: 'PAID' }))!.label).toBe(
+      'Paid by bank transfer',
     );
-    expect(trackSummary(order({ status: 'CANCELLED' }, { cancelledAt: at(7) }))).toBe(
-      'Placed 17 Dec · Cash on delivery · Rs 1,600',
-    );
+  });
+
+  it('asks for nothing once the order is cancelled, or when a code covered all of it', () => {
+    expect(trackMoney(order({ totalPaisa: 0 }))).toBeNull();
+    expect(trackMoney(order({ status: 'CANCELLED' }, { cancelledAt: at(7) }))).toBeNull();
   });
 });

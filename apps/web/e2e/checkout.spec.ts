@@ -104,9 +104,18 @@ test('a shopper adds a book, checks out with cash on delivery, and sees the orde
   await page.getByRole('button', { name: 'Find my order' }).click();
   await expect(page.getByRole('heading', { level: 2, name: `Order RP-${number}` })).toBeFocused();
   await expect(page.getByText('E2E, Gulberg III, Lahore', { exact: true })).toBeVisible();
-  await expect(
-    page.getByText(/^Placed \d{1,2} [A-Z][a-z]{2} · Cash on delivery · Rs [\d,]+ to pay the rider$/),
-  ).toBeVisible();
+  // Its date card: stamped as far as it has got, with what comes next and what is left to pay.
+  const card = page.getByRole('region', { name: `Order RP-${number}` });
+  await expect(card.getByRole('list', { name: 'Where your order is' }).getByRole('listitem')).toHaveText([
+    /^Order placed \(done\)\d{2} [A-Z][a-z]{2,3} \d{1,2}:\d{2} [ap]m$/,
+    /^Confirmed with you \(next\)NextWe’ll call or WhatsApp you to confirm before we ship$/,
+    /^With the courier \(to come\)$/,
+    /^Delivered \(to come\)You pay the rider when it arrives$/,
+  ]);
+  await expect(card).toContainText(/To pay the rider Rs [\d,]+/);
+  await expect(page.getByRole('region', { name: 'Your book' }).getByRole('listitem')).toHaveText(
+    'Atomic HabitsPaperback, English, 2 copies',
+  );
   await expect(page.getByRole('link', { name: /^Ask about this order on WhatsApp/ })).toHaveAttribute(
     'href',
     `https://wa.me/923001234567?text=${encodeURIComponent(`Hi Readers Planet, I have a question about order RP-${number}: `)}`,

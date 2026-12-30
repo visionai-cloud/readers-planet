@@ -6,6 +6,7 @@ import { bookCount } from '@/lib/categories';
 import type { Contents } from '@/lib/contents';
 import { filterCount, hasFilters, listingHref, withoutFilters, type Listing } from '@/lib/listing';
 import { requestBookHref } from '@/lib/routes';
+import { cn } from '@/lib/utils';
 import { AppliedFilters } from './applied-filters';
 import { Breadcrumbs } from './breadcrumbs';
 import { FilterFields } from './filter-fields';
@@ -14,6 +15,7 @@ import { ListingBooks, type ListingEmpty } from './listing-books';
 import { ListingForm } from './listing-form';
 import { ListingPendingProvider } from './listing-pending';
 import { OpenBook } from './open-book';
+import { SearchDrawer } from './search-drawer';
 import { SortForm } from './sort-form';
 
 interface ListingViewProps {
@@ -24,7 +26,9 @@ interface ListingViewProps {
   trail: { name: string; path: string }[];
   listing: Listing;
   data: WorkListResponse;
-  /** The open book at the top, for a category (its `path`) or All books. Without it (search) the title stands alone. */
+  /** The words searched for: the results come from a drawer of the card catalogue. */
+  search?: string;
+  /** The open book at the top, for a category (its `path`) or All books. Without either, the title stands alone. */
   book?: { path?: string; contents: Contents };
   /** What a WhatsApp question from this listing is about ("I'm looking for a book in Fiction"). */
   topic?: string;
@@ -52,6 +56,7 @@ export function ListingView({
   trail,
   listing,
   data,
+  search,
   book,
   topic,
   empty = DEFAULT_EMPTY,
@@ -68,8 +73,13 @@ export function ListingView({
     <ListingPendingProvider>
       {topic && <WhatsAppTopic topic={topic} />}
       <div className="mx-auto max-w-[1280px] px-4 pt-1 pb-4 lg:px-8 lg:pt-6">
-        <Breadcrumbs trail={trail} />
-        {book ? (
+        {/* On phones a search has no trail: it would only say "Search", under the search box. */}
+        <div className={cn(search && 'max-lg:hidden')}>
+          <Breadcrumbs trail={trail} />
+        </div>
+        {search ? (
+          <SearchDrawer q={search} authors={data.facets?.author ?? []} />
+        ) : book ? (
           <OpenBook
             path={book.path}
             title={title}

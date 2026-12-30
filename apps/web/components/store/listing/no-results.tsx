@@ -6,24 +6,10 @@ import { GapInShelf } from '@/components/store/empty/scenes';
 import { SearchBox } from '@/components/store/search-box';
 import { buttonVariants } from '@/components/ui/button';
 import { requestBookHref, searchHref } from '@/lib/routes';
-import { inArabicScript } from '@/lib/script';
 import { storeConfig, whatsappHref, whatsappText } from '@/lib/store';
+import { SearchWords } from './search-words';
 
 const count = new Intl.NumberFormat('en');
-
-/** The words searched for, in quotes: Urdu ones in their own face, with the room it needs. */
-const Words = ({ q }: { q: string }) =>
-  inArabicScript(q) ? (
-    <>
-      “
-      <span lang="ur" dir="rtl" className="inline-block max-w-full font-urdu text-[0.7em] leading-[2.1] font-medium">
-        {q}
-      </span>
-      ”
-    </>
-  ) : (
-    <>“{q}”</>
-  );
 
 /**
  * A search that found nothing: the words again, to change; the closest matches from shorter searches, when there are
@@ -36,7 +22,7 @@ export function NoResults({ q, closest }: { q: string; closest: { q: string; tot
       <EmptyPage
         title={
           <>
-            {closest.length ? 'No exact matches for' : 'No books match'} <Words q={q} />
+            {closest.length ? 'No exact matches for' : 'No books match'} <SearchWords q={q} />
           </>
         }
         drawing={<GapInShelf />}
@@ -67,7 +53,7 @@ export function NoResults({ q, closest }: { q: string; closest: { q: string; tot
                 id={`closest-${i}`}
                 className="min-w-0 font-serif text-2xl leading-tight font-[650] tracking-tight break-words lg:text-[32px]"
               >
-                Results for <Words q={c.q} />{' '}
+                Results for <SearchWords q={c.q} />{' '}
                 <span className="font-sans text-[15px] font-normal tracking-normal text-ink-3">
                   {count.format(c.total)}
                 </span>

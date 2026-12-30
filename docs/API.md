@@ -482,7 +482,7 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   (`429 TOO_MANY_ATTEMPTS`). `409` for a cash-on-delivery order, or one already paid or closed; `503
   RECEIPTS_UNAVAILABLE` without storage. Answers the order as `GET /orders/:number` does.
 - `POST /api/v1/orders/track`: `{ number, phone }` (`RP-10532` or `10532`; the phone in any form) → the order's
-  progress (`TrackedOrder`): first name, city and area, the books, the total, and `progress` (placed, confirmed,
+  progress (`TrackedOrder`): first name, city and area, the books (with what their covers are drawn from), the total, and `progress` (placed, confirmed,
   shipped with courier and tracking number, delivered, cancelled). Less than the order page shows, since a number and
   phone could be guessed. A wrong number or phone is the same `404`. Misses are limited to 30 per client address
   (an IPv6 /64 counts as one) and 10 per phone number in 15 minutes, then `429 TOO_MANY_ATTEMPTS`: never per order

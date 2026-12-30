@@ -1,0 +1,272 @@
+/* The inside of a book's back cover, with a date card in its pocket (date-card.tsx). */
+.cover {
+  position: relative;
+  isolation: isolate;
+  align-self: start;
+  padding: 34px 26px 30px;
+}
+.cover::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 30px solid transparent;
+  border-image: url('../../../assets/art/track/back-cover.webp') 60 fill stretch;
+}
+/* What the card slides out of: nothing of it shows under the pocket, whose drawn edge is just above the box's. */
+.window {
+  clip-path: inset(0 0 4px);
+  margin: -14px -6px 0;
+  padding: 14px 6px 0;
+}
+.card {
+  position: relative;
+  isolation: isolate;
+  margin-inline: 8px;
+  padding: 18px 18px 74px;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -5px 0 -3px;
+  border: 15px solid transparent;
+  border-image: url('../../../assets/art/track/date-card.webp') 30 fill stretch;
+}
+.pocket {
+  position: relative;
+  display: grid;
+  min-height: 128px;
+  margin: -62px -2px 0;
+  padding: 40px 18px 18px;
+  background: url('../../../assets/art/track/pocket.webp') 0 0 / 100% 100% no-repeat;
+  place-items: center;
+}
+.pocketLabel {
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+  padding: 12px 22px 14px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  rotate: -0.8deg;
+  text-align: center;
+}
+.pocketLabel::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 15px solid transparent;
+  border-image: url('../../../assets/art/track/pocket-label.webp') 30 fill stretch;
+}
+.pocketLabel span {
+  display: block;
+  color: var(--color-ink-3);
+  font-size: 13.5px;
+}
+.pocketLabel b {
+  font-weight: 700;
+}
+
+/* Before: the top of an empty card. */
+.waiting {
+  padding-bottom: 84px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 86px;
+  padding-bottom: 7px;
+  border-bottom: 2px solid var(--color-brand);
+  color: var(--color-ink-3);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.waiting i {
+  display: block;
+  height: 38px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* After: written and stamped. */
+.out {
+  animation: come-out 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes come-out {
+  from {
+    transform: translateY(62%);
+  }
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: 27px;
+  font-weight: 650;
+  letter-spacing: -0.016em;
+  line-height: 1.12;
+}
+.title:focus-visible {
+  outline-offset: 4px;
+}
+.headline {
+  margin-top: 5px;
+  padding-bottom: 11px;
+  border-bottom: 2px solid var(--color-brand);
+  font-weight: 650;
+}
+.step {
+  display: grid;
+  min-height: 78px;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-inline: -8px;
+  padding: 11px 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+.step[data-state='current'] {
+  background: color-mix(in srgb, var(--color-rose) 45%, transparent);
+}
+.step[data-state='upcoming'] .label {
+  color: var(--color-ink-3);
+}
+.label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 9px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.now {
+  padding: 1px 9px 2px;
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: var(--color-surface);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.note,
+.tracking {
+  margin-top: 2px;
+  color: var(--color-ink-3);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tracking strong {
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.tracking button {
+  min-height: 44px;
+  margin: -12px 0 -12px 8px;
+  padding-inline: 6px;
+  color: var(--color-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 4px;
+}
+/* The librarian's date stamp, each a little askew. */
+.stamp {
+  display: grid;
+  min-width: 82px;
+  padding: 5px 9px 6px;
+  border: 2.4px solid var(--color-brand);
+  border-radius: 7px;
+  outline: 1.2px solid var(--color-brand);
+  outline-offset: -6px;
+  color: var(--color-brand);
+  line-height: 1.12;
+  opacity: 0.93;
+  rotate: -3.5deg;
+  text-align: center;
+  text-transform: uppercase;
+  animation: stamp 0.24s ease-in both;
+  animation-delay: calc(0.62s + var(--n) * 0.17s);
+}
+.step:nth-child(even) .stamp {
+  rotate: 2.6deg;
+}
+.step:nth-child(3) .stamp {
+  rotate: -1.4deg;
+}
+.stamp span {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.stamp small {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+/* Where a stamp will be. */
+.place {
+  width: 82px;
+  height: 46px;
+  border: 1.6px dashed var(--color-line-strong);
+  border-radius: 7px;
+}
+.money {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 14px;
+  font-size: 18px;
+}
+.money strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 64rem) {
+  .cover {
+    padding: 44px 44px 40px;
+  }
+  .card {
+    margin-inline: 14px;
+    padding: 24px 28px 80px;
+  }
+  .waiting {
+    padding-bottom: 96px;
+  }
+  .waiting i {
+    height: 52px;
+  }
+  .pocket {
+    min-height: 148px;
+    padding-top: 48px;
+  }
+  .title {
+    font-size: 34px;
+  }
+  .headline {
+    font-size: 18px;
+  }
+  .step {
+    min-height: 84px;
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  .label {
+    font-size: 18.5px;
+  }
+  .note,
+  .tracking {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp {
+    animation-delay: 0s !important;
+  }
+}
