@@ -1,6 +1,7 @@
 import { formatPakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
 import type { Metadata } from 'next';
+import { AccountTitle } from '@/components/store/account/account-section';
 import { AddressBook } from '@/components/store/account/address-book';
 import { accountGet, customerFor } from '@/lib/account-server';
 import { getDeliveryZones, optional } from '@/lib/api';
@@ -18,7 +19,7 @@ export default async function AddressesPage() {
   ]);
   return (
     <>
-      <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">Addresses</h1>
+      <AccountTitle>Addresses</AccountTitle>
       <AddressBook
         initial={addresses}
         cities={namedCities(zones ?? [])}

@@ -63,7 +63,7 @@ No customer session: `401 UNAUTHENTICATED` (a staff session doesn't count). Chan
 - `GET /api/v1/account` → `{ name, email, phone, wishlistCount }`; `PATCH /api/v1/account` `{ name, phone }` (phone in
   any Pakistani mobile format or empty; `409 PHONE_TAKEN` if another account uses it).
 - `GET /api/v1/account/orders` → `{ orders }`: orders placed while signed in, newest first (100 at most), each with its
-  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`editionId` for Buy again,
+  `token` for the order's own page (`/orders/:number?t=`), its delivery state and its books (`titleUr` and `coverPath` for their covers, `editionId` for Buy again,
   `workSlug` for Write a review).
 - `GET /api/v1/account/print-jobs` → `{ jobs }`: print jobs sent while signed in, newest first (100 at most): `{ number,
   token, title, status, copies, pricePaisa, priceFinal, createdAt }`. `token` opens the job's own page

@@ -97,10 +97,24 @@ describe('reviewableBooks (Write a review on an order)', () => {
     paymentMethod: 'COD' as const,
     paymentStatus: 'PAID' as const,
     items: [
-      { title: 'Atomic Habits', quantity: 1, editionId: 'e1', coverPath: null, workSlug: 'atomic-habits' },
-      { title: 'Atomic Habits (hardcover)', quantity: 1, editionId: 'e2', coverPath: null, workSlug: 'atomic-habits' },
-      { title: 'Gone', quantity: 1, editionId: null, coverPath: null, workSlug: null },
-      { title: 'Raja Gidh', quantity: 2, editionId: 'e3', coverPath: null, workSlug: 'raja-gidh' },
+      {
+        title: 'Atomic Habits',
+        quantity: 1,
+        editionId: 'e1',
+        titleUr: null,
+        coverPath: null,
+        workSlug: 'atomic-habits',
+      },
+      {
+        title: 'Atomic Habits (hardcover)',
+        quantity: 1,
+        editionId: 'e2',
+        titleUr: null,
+        coverPath: null,
+        workSlug: 'atomic-habits',
+      },
+      { title: 'Gone', quantity: 1, editionId: null, titleUr: null, coverPath: null, workSlug: null },
+      { title: 'Raja Gidh', quantity: 2, editionId: 'e3', titleUr: null, coverPath: null, workSlug: 'raja-gidh' },
     ],
     ...state,
   });
@@ -122,9 +136,9 @@ describe('reviewableBooks (Write a review on an order)', () => {
 describe('buyAgain', () => {
   it('adds each book’s copies to the cart, skipping ones no longer sold', () => {
     const items = [
-      { title: 'A', quantity: 2, editionId: 'e1', coverPath: null, workSlug: 'a' },
-      { title: 'Gone', quantity: 1, editionId: null, coverPath: null, workSlug: null },
-      { title: 'B', quantity: 1, editionId: 'e2', coverPath: null, workSlug: 'b' },
+      { title: 'A', quantity: 2, editionId: 'e1', titleUr: null, coverPath: null, workSlug: 'a' },
+      { title: 'Gone', quantity: 1, editionId: null, titleUr: null, coverPath: null, workSlug: null },
+      { title: 'B', quantity: 1, editionId: 'e2', titleUr: null, coverPath: null, workSlug: 'b' },
     ];
     expect(buyAgain([{ editionId: 'e2', quantity: 1 }], items)).toEqual({
       cart: [

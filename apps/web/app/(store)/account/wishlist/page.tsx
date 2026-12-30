@@ -30,11 +30,11 @@ export default async function WishlistPage() {
         </div>
         <WishlistGrid items={items} />
       </WishlistShown>
-      <section aria-labelledby="alerts" className="mt-10 flex flex-col gap-3">
-        <h2 id="alerts" className="font-serif text-2xl font-bold">
+      <section aria-labelledby="alerts" className="mt-6 flex flex-col gap-3 border-t border-line pt-8">
+        <h2 id="alerts" className="font-serif text-[23px] leading-tight font-[650] tracking-tight lg:text-[27px]">
           Alerts
         </h2>
-        <p className="text-sm text-ink-3">
+        <p className="text-ink-3">
           We tell you by WhatsApp when your account has a mobile number, otherwise by email.{' '}
           <Link href={PROFILE_HREF} className="font-semibold underline underline-offset-2 hover:decoration-2">
             Add or change your number

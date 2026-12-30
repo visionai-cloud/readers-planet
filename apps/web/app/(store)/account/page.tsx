@@ -1,5 +1,6 @@
 import type { AccountOrderSummary } from '@rp/shared/account';
 import type { Metadata } from 'next';
+import { AccountTitle } from '@/components/store/account/account-section';
 import Link from 'next/link';
 import order from '@/assets/art/step-order.webp';
 import { AccountEmpty } from '@/components/store/account/account-empty';
@@ -23,7 +24,7 @@ export default async function AccountOrdersPage({ searchParams }: Props) {
 
   return (
     <>
-      <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">Your orders</h1>
+      <AccountTitle>Your orders</AccountTitle>
       {orders.length === 0 ? (
         <AccountEmpty
           drawing={order}
@@ -43,8 +44,9 @@ export default async function AccountOrdersPage({ searchParams }: Props) {
                 href={key === 'all' ? ACCOUNT_HREF : `${ACCOUNT_HREF}?show=${key}`}
                 aria-current={show === key ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-10 shrink-0 items-center rounded-full border border-input bg-surface px-4 text-sm font-semibold whitespace-nowrap hover:bg-soft',
-                  show === key && 'border-ink bg-ink text-paper hover:bg-ink',
+                  'inline-flex min-h-11 shrink-0 items-center rounded-full border border-line-strong/50 bg-soft px-4 text-[15px] font-semibold whitespace-nowrap hover:bg-brand-soft',
+                  show === key &&
+                    'border-brand bg-surface text-brand-ink shadow-[inset_0_0_0_1px_var(--color-brand)] hover:bg-surface',
                 )}
               >
                 {label} ({count(key)})
@@ -52,11 +54,9 @@ export default async function AccountOrdersPage({ searchParams }: Props) {
             ))}
           </nav>
           {shown.length === 0 ? (
-            <p className="rounded-[14px] border border-line bg-surface px-5 py-8 text-center text-ink-2">
-              No orders here.
-            </p>
+            <p className="rounded-3xl bg-soft px-6 py-10 text-center text-ink-3">No orders here.</p>
           ) : (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-8 lg:gap-9">
               {shown.map((o) => (
                 <OrderCard key={o.number} order={o} />
               ))}

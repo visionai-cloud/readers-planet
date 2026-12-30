@@ -19,7 +19,7 @@ function useStillOn(slug: string) {
 
 /** A card on the wishlist page, gone once its heart takes it off. */
 export function WishlistItem({ slug, children }: { slug: string; children: ReactNode }) {
-  return useStillOn(slug) ? <li className="flex min-w-0 flex-col">{children}</li> : null;
+  return useStillOn(slug) ? <li className="flex min-w-0 flex-col px-(--shelf-pad)">{children}</li> : null;
 }
 
 /** "Wishlist (4)", counting what is left on it. */
@@ -27,7 +27,7 @@ export function WishlistHeading({ initial }: { initial: number }) {
   const account = useAccount();
   const n = account.status === 'loading' ? initial : account.wishlist.size;
   return (
-    <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">
+    <h1 className="font-serif text-[34px] leading-[1.05] font-[650] tracking-[-0.022em] lg:text-[46px]">
       Wishlist <span className="font-serif text-xl font-semibold text-ink-3 lg:text-2xl">({n})</span>
     </h1>
   );
@@ -67,16 +67,22 @@ export function WishlistActions({ cards, origin }: { cards: WorkCard[]; origin: 
 
   if (left.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2.5">
+    <div className="flex flex-wrap gap-2">
       <a
         href={`https://wa.me/?text=${encodeURIComponent(wishlistShareText(left, origin))}`}
         target="_blank"
         rel="noopener noreferrer"
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        className={buttonVariants({ variant: 'outline', size: 'sm', className: 'max-sm:px-2.5 max-sm:tracking-tight' })}
       >
         Share list on WhatsApp
       </a>
-      <Button type="button" size="sm" onClick={addAll} disabled={busy || ready.length === 0}>
+      <Button
+        type="button"
+        size="sm"
+        className="max-sm:px-2.5 max-sm:tracking-tight"
+        onClick={addAll}
+        disabled={busy || ready.length === 0}
+      >
         {ready.length === 0 ? 'Nothing in stock yet' : 'Add all in stock to cart'}
       </Button>
     </div>

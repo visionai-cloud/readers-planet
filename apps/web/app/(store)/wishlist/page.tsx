@@ -41,13 +41,13 @@ export default async function WishlistPage() {
       </div>
       <section
         aria-labelledby="keep-it"
-        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[14px] bg-soft px-5 py-4"
+        className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-3xl bg-soft px-6 py-5"
       >
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
           <h2 id="keep-it" className="font-sans text-base font-bold">
             Saved on this device
           </h2>
-          <p className="text-sm text-ink-2">
+          <p className="text-ink-3">
             Sign in or create an account to keep your wishlist for good, on your phone and computer alike. Clearing this
             browser’s data clears it.
           </p>

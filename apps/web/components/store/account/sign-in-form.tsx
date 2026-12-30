@@ -77,12 +77,8 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
   };
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-[26px]">
-      <div
-        role="group"
-        aria-label="Sign in or create an account"
-        className="grid grid-cols-2 rounded-[10px] bg-soft p-1"
-      >
+    <div className="flex flex-col gap-6">
+      <div role="group" aria-label="Sign in or create an account" className="grid grid-cols-2 rounded-full bg-soft p-1">
         {(
           [
             ['sign-in', 'Sign in'],
@@ -95,8 +91,8 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
             aria-pressed={mode === m}
             onClick={() => choose(m)}
             className={cn(
-              'min-h-11 rounded-lg text-[15px] font-semibold text-ink-2',
-              mode === m && 'bg-surface font-bold text-ink shadow-[0_1px_3px_rgb(23_32_51/0.12)]',
+              'min-h-11 rounded-full font-semibold text-ink-3',
+              mode === m && 'bg-surface font-bold text-ink shadow-[0_2px_8px_-3px_rgb(70_20_32/0.35)]',
             )}
           >
             {label}
@@ -132,17 +128,20 @@ export function SignInForm({ next, mode: initial }: { next: string | null; mode:
           error={errors.password}
         />
         {!creating && (
-          <Link href={FORGOT_PASSWORD_HREF} className="-mt-1 self-start text-sm font-semibold underline">
+          <Link
+            href={FORGOT_PASSWORD_HREF}
+            className="-mt-2 inline-flex min-h-11 items-center self-start font-bold underline underline-offset-4 hover:decoration-2"
+          >
             Forgot your password?
           </Link>
         )}
-        <p role="alert" className="rounded-lg bg-bad-soft px-3.5 py-2.5 text-sm font-semibold text-bad empty:hidden">
+        <p role="alert" className="rounded-2xl bg-bad-soft px-5 py-3 font-semibold text-bad empty:hidden">
           {error}
         </p>
-        <Button type="submit" disabled={pending || !hydrated}>
+        <Button type="submit" disabled={pending || !hydrated} className="h-[54px] text-[17px]">
           {pending ? (creating ? 'Creating your account…' : 'Signing in…') : creating ? 'Create account' : 'Sign in'}
         </Button>
       </form>
-    </section>
+    </div>
   );
 }

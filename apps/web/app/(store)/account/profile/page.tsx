@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AccountTitle } from '@/components/store/account/account-section';
 import { PasswordForm, ProfileForm } from '@/components/store/account/profile-forms';
 import { customerFor } from '@/lib/account-server';
 import { PROFILE_HREF } from '@/lib/routes';
@@ -10,7 +11,7 @@ export default async function ProfilePage() {
   const profile = await customerFor(PROFILE_HREF);
   return (
     <>
-      <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">Profile</h1>
+      <AccountTitle>Profile</AccountTitle>
       <ProfileForm profile={profile} />
       <PasswordForm />
     </>

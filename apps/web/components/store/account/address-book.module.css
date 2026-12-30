@@ -1,0 +1,63 @@
+/* An address as the label on a parcel (address-book.tsx), as checkout writes it. */
+.paper {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 186px;
+  flex: 1;
+  align-items: center;
+  padding: 30px 26px 24px 22px;
+}
+.paper::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -6px -6px 0;
+  border: 26px solid transparent;
+  border-image: url('../../../assets/art/account/kraft.webp') 52 fill stretch;
+}
+.label {
+  position: relative;
+  isolation: isolate;
+  min-width: min(100%, 220px);
+  max-width: 100%;
+  padding: 15px 26px 17px 21px;
+  font-style: normal;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  /* Under the drawing, whose pieces don't quite meet when tilted. */
+  background: linear-gradient(var(--color-surface), var(--color-surface)) center / calc(100% - 14px) calc(100% - 14px)
+    no-repeat;
+  rotate: -0.7deg;
+}
+.label::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 15px solid transparent;
+  border-image: url('../../../assets/art/track/pocket-label.webp') 30 fill stretch;
+}
+.label strong,
+.label span {
+  display: block;
+}
+.label strong {
+  font-size: 17.5px;
+}
+/* On the paper, over the label's corner where there is no room beside it. */
+.stamp {
+  position: absolute;
+  right: 20px;
+  bottom: 22px;
+  padding: 5px 11px 6px;
+  border: 2.4px solid var(--color-brand);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  color: var(--color-brand-ink);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  rotate: -7deg;
+  text-transform: uppercase;
+}

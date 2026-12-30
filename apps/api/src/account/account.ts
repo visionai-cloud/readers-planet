@@ -76,7 +76,9 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
           title: true,
           quantity: true,
           editionId: true,
-          edition: { select: { coverPath: true, work: { select: { slug: true } } } },
+          edition: {
+            select: { coverPath: true, titleAsPrintedUr: true, work: { select: { slug: true, titleUr: true } } },
+          },
         },
       },
     },
@@ -92,6 +94,7 @@ export async function accountOrders(db: PrismaClient, userId: string, secret: st
     totalPaisa: o.totalPaisa,
     items: o.items.map((i) => ({
       title: i.title,
+      titleUr: i.edition?.titleAsPrintedUr ?? i.edition?.work.titleUr ?? null,
       quantity: i.quantity,
       editionId: i.editionId,
       coverPath: i.edition?.coverPath ?? null,
