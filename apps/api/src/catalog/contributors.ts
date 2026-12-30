@@ -132,8 +132,10 @@ export async function hasAuthorPage(db: PrismaClient, slug: string, visibleCateg
 
 /** Every author with a visible book (the AUTHOR role), by name, with their number of visible books: Authors A–Z. */
 export async function listAuthors(db: PrismaClient, visibleCategoryIds: string[]) {
-  return db.$queryRaw<{ slug: string; name: string; nameUr: string | null; workCount: number }[]>`
-    SELECT c.slug, c.name, c."nameUr", count(DISTINCT w.id)::int AS "workCount"
+  return db.$queryRaw<
+    { slug: string; name: string; nameUr: string | null; photoPath: string | null; workCount: number }[]
+  >`
+    SELECT c.slug, c.name, c."nameUr", c."photoPath", count(DISTINCT w.id)::int AS "workCount"
     FROM "Contributor" c
     JOIN "WorkContributor" wc ON wc."contributorId" = c.id AND wc.role = 'AUTHOR'
     JOIN "Work" w ON w.id = wc."workId"

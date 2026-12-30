@@ -125,6 +125,30 @@ The account is a reader's card (`components/store/account/reader-card.tsx`), a l
 - The wishlist's books stand on oak boards, as in listings.
 - A drawing that is stretched and tilted needs its own colour under it: its nine pieces don't quite meet.
 
+### Authors
+
+An author's page opens with a book's dust jacket laid flat (`components/store/author/jacket.tsx`): their photograph on its
+flap, and beside it their name and "About the author", where books have them.
+
+- The photograph is a print with a white border, held by four paper corners, in its own colours. It is cropped 5:6 from the
+  foot, so a square photo loses a little at the sides. Without one, their initials in pomegranate on rose; with no text
+  either, the jacket is smaller. The same print, without corners, is in Readers also like; a small round one is in lists.
+- The flap opens from behind as the page does, once. Phones have the flap alone, with the spine as a strip at its side.
+- A series stands on a shelf in reading order, each book's place on a label on the board (`series-shelf.tsx`).
+- Authors A–Z is the index at the back of a book: a face, a name, dots and a number. Its letters are an encyclopaedia on a
+  shelf, a volume each (`letter-shelf.tsx`).
+
+### Help, delivery and requests
+
+The help pages and Delivery are one reader's guide (`components/store/guide/guide.tsx`): a page of paper, with an index
+tab at its side for every other page, the open one pomegranate. Phones have one tab above the page, Help topics.
+
+- Delivery has a parcel for each zone: where it goes and how long it takes on its label (`zone-parcels.tsx`).
+- At the foot of each page is the enquiry desk's bell, with how to ask the shop.
+- Request a book has a shelf with a gap where the book would stand (`request-desk.tsx`). Its outline takes the title and
+  author as they are typed; once the request is sent, it is a red book. It only repeats the form, so screen readers skip it.
+- The admin's preview of a help page keeps its own look (`HelpBody`, `look`).
+
 ### Pages with nothing on them
 
 `EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutFooterLinks, footerLinks, policyLinks, publishedHelpHref } from './site-links';
+import { checkoutFooterLinks, footerLinks, guideGroups, policyLinks, publishedHelpHref } from './site-links';
 
 describe('footerLinks', () => {
   it('links only the store’s own pages until staff publish help pages', () => {
@@ -85,5 +85,33 @@ describe('checkoutFooterLinks (checkout’s own footer)', () => {
       { label: 'Delivery and charges', href: '/delivery' },
       { label: 'Privacy', href: '/help/privacy' },
     ]);
+  });
+});
+
+describe('guideGroups (the help pages’ index tabs)', () => {
+  it('lists delivery and tracking before staff publish anything, and leaves empty groups out', () => {
+    expect(guideGroups([])).toEqual([
+      {
+        title: 'Help',
+        links: [
+          { label: 'Delivery and charges', href: '/delivery' },
+          { label: 'Track your order', href: '/track' },
+        ],
+      },
+    ]);
+  });
+  it('puts each published page in its group, under the title staff gave it', () => {
+    const groups = guideGroups([
+      { slug: 'terms', title: 'Terms' },
+      { slug: 'about', title: 'Who we are' },
+      { slug: 'returns', title: 'Returns' },
+      { slug: 'contact', title: 'Contact us' },
+    ]);
+    expect(groups.map((g) => [g.title, g.links.map((l) => l.label)])).toEqual([
+      ['Help', ['Contact us', 'Returns', 'Delivery and charges', 'Track your order']],
+      ['About us', ['Who we are']],
+      ['Policies', ['Terms']],
+    ]);
+    expect(groups[1]!.links[0]!.href).toBe('/help/about');
   });
 });

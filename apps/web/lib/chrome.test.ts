@@ -29,6 +29,7 @@ describe('hasTrail', () => {
       '/authors/james-clear',
       '/categories',
       '/categories/fiction/classics',
+      '/delivery',
       '/help/returns',
       '/search',
     ]) {

@@ -1,4 +1,4 @@
-import type { HelpSlug, StoreContent } from '@rp/shared/content';
+import { HELP_PAGES, type HelpSlug, type StoreContent } from '@rp/shared/content';
 import { AUTHORS_HREF, booksHref, CATEGORIES_HREF, helpHref, PRINT_HREF, REQUEST_BOOK_HREF } from './routes';
 
 // The footer's links, from the design (design/customer/assets/store.js and desktop/src/SiteFooter.dc.html). The store's
@@ -106,4 +106,25 @@ export function checkoutFooterLinks(pages: StoreContent['pages']): SiteLink[] {
     DELIVERY,
     { label: 'Privacy', href: publishedHelpHref(pages, 'privacy') },
   ].flatMap((l) => (l.href ? [{ label: l.label, href: l.href }] : []));
+}
+
+const GUIDE = [
+  ['help', 'Help'],
+  ['about', 'About us'],
+  ['legal', 'Policies'],
+] as const;
+
+/** The help pages' index tabs: every published page in its group, and the store's own delivery and tracking pages. */
+export function guideGroups(pages: StoreContent['pages']): { title: string; links: SiteLink[] }[] {
+  const titles = new Map(pages.map((p) => [p.slug, p.title]));
+  return GUIDE.map(([group, title]) => ({
+    title,
+    links: [
+      ...HELP_PAGES.filter((p) => p.group === group && titles.has(p.slug)).map((p) => ({
+        label: titles.get(p.slug)!,
+        href: helpHref(p.slug),
+      })),
+      ...(group === 'help' ? [DELIVERY, TRACK] : []),
+    ],
+  })).filter((g) => g.links.length > 0);
 }

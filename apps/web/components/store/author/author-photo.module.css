@@ -1,0 +1,69 @@
+/* An author's photograph (author-photo.tsx): a print with a white border, and a small circle. Without a photo, initials. */
+.print {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  padding: var(--border, 10px);
+  container-type: inline-size;
+}
+.print::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px -5px -5px -3px;
+  border: solid transparent;
+  border-width: 14px;
+  border-image: url('../../../assets/art/author/print.webp') 28 fill stretch;
+}
+.picture {
+  position: relative;
+  display: grid;
+  aspect-ratio: 5 / 6;
+  overflow: hidden;
+  background: var(--color-rose);
+  color: var(--color-brand-strong);
+  font-family: var(--font-serif);
+  font-size: 34cqw;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  place-items: center;
+}
+/* Paper corners that hold the print to the page. */
+.corner {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: var(--corner, 34px);
+  height: var(--corner, 34px);
+  background: url('../../../assets/art/author/corner.webp') 0 0 / 100% 100% no-repeat;
+}
+.corner:nth-of-type(3) {
+  right: -5px;
+  left: auto;
+  transform: rotate(90deg);
+}
+.corner:nth-of-type(4) {
+  inset: auto -5px -5px auto;
+  transform: rotate(180deg);
+}
+.corner:nth-of-type(5) {
+  inset: auto auto -5px -5px;
+  transform: rotate(270deg);
+}
+
+.face {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-rose);
+  color: var(--color-brand-strong);
+  font-family: var(--font-serif);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  place-items: center;
+}

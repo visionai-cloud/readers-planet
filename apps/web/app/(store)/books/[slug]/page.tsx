@@ -4,7 +4,7 @@ import { goodreadsLink, ratingLabel } from '@rp/shared/content';
 import { ExternalLinkIcon, StarIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AuthorAvatar } from '@/components/store/author-avatar';
+import { AuthorFace } from '@/components/store/author/author-photo';
 import { notFound } from 'next/navigation';
 import { Fragment, type ReactNode } from 'react';
 import { AlertButton } from '@/components/store/alerts/alert-button';
@@ -377,9 +377,8 @@ export default async function BookPage(props: Props) {
                 aria-labelledby="author"
                 className="mt-6 grid max-w-[620px] grid-cols-[52px_minmax(0,1fr)] gap-x-3.5 lg:mt-8 lg:grid-cols-[62px_minmax(0,1fr)] lg:gap-x-[18px]"
               >
-                <AuthorAvatar
+                <AuthorFace
                   name={profile.name}
-                  slug={profile.slug}
                   photoPath={profile.photoPath}
                   sizes="62px"
                   className="size-[52px] text-xl lg:size-[62px] lg:text-[23px]"

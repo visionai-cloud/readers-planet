@@ -17,10 +17,10 @@ describe('ReadersAlsoLike', () => {
     expect(html).toContain('Readers also like');
     // The initials are hidden from screen readers: each link is named by the author's name alone.
     expect(html).toMatch(
-      /<a [^>]*href="\/authors\/bano-qudsia"[^>]*><span aria-hidden="true"[^>]*>BQ<\/span>Bano Qudsia<\/a>/,
+      /<a [^>]*href="\/authors\/bano-qudsia"[^>]*><span aria-hidden="true"[^>]*><span[^>]*>BQ<\/span><\/span>Bano Qudsia<\/a>/,
     );
     expect(html).toMatch(
-      /<a [^>]*href="\/authors\/nimra-ahmed"[^>]*><span aria-hidden="true"[^>]*>NA<\/span>Nimra Ahmed<\/a>/,
+      /<a [^>]*href="\/authors\/nimra-ahmed"[^>]*><span aria-hidden="true"[^>]*><span[^>]*>NA<\/span><\/span>Nimra Ahmed<\/a>/,
     );
   });
 

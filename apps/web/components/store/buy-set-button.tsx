@@ -1,8 +1,10 @@
 'use client';
 
+import { buttonVariants } from '@/components/ui/button';
 import { addSetToCart, buySetMessage } from '@/lib/cart';
 import { useCart } from '@/lib/use-cart';
 import { useHydrated } from '@/lib/use-hydrated';
+import { cn } from '@/lib/utils';
 import { showToast } from './toast';
 
 /**
@@ -41,7 +43,7 @@ export function BuySetButton({
       type="button"
       onClick={buy}
       disabled={!hydrated}
-      className="min-h-11 shrink-0 px-1 text-[15px] font-semibold underline underline-offset-4 hover:decoration-2 disabled:opacity-50"
+      className={cn(buttonVariants({ variant: 'outline' }), 'shrink-0 bg-surface')}
     >
       Buy the set<span className="sr-only">: {series}</span>
     </button>
