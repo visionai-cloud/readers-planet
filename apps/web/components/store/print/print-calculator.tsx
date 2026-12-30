@@ -13,14 +13,21 @@ import {
   type PrintSpec,
 } from '@rp/shared/print';
 import { MinusIcon, PlusIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { Slip, SlipRow, SlipTitle } from '@/components/store/checkout/slip';
 import { useBuybar } from '@/components/store/use-buybar';
+import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { Bench } from './bench';
+import { ChoiceMark } from './choice-mark';
+import styles from './print-calculator.module.css';
 import { PrintRequestForm } from './print-request-form';
 
 type Option = { value: string; label: string; note: string };
 
-/** A choice of a few, as large tappable cards (design: m-print.html `.seg`). */
+const LABEL = 'font-serif text-[21px] leading-tight font-[650] tracking-[-0.012em]';
+
+/** A choice of a few, as large tappable cards with a small picture of each (design: m-print.html `.seg`). */
 function Segment<K extends keyof PrintSpec>({
   name,
   label,
@@ -38,21 +45,15 @@ function Segment<K extends keyof PrintSpec>({
   onChange: (v: string) => void;
   disabled?: (v: string) => boolean;
   hint?: string;
-  columns?: 1 | 2 | 3 | 4;
+  columns?: 2 | 3 | 4;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="pb-2 text-sm font-bold">{label}</legend>
+    <fieldset className="min-w-0">
+      <legend className={cn(LABEL, 'pb-3')}>{label}</legend>
       <div
         className={cn(
-          'grid gap-2',
-          columns === 1
-            ? 'grid-cols-1'
-            : columns === 3
-              ? 'grid-cols-3'
-              : columns === 4
-                ? 'grid-cols-2 lg:grid-cols-4'
-                : 'grid-cols-2',
+          'grid gap-2.5',
+          columns === 3 ? 'grid-cols-3' : columns === 4 ? 'grid-cols-2 xl:grid-cols-4' : 'grid-cols-2',
         )}
       >
         {options.map((o) => {
@@ -61,8 +62,9 @@ function Segment<K extends keyof PrintSpec>({
             <label
               key={o.value}
               className={cn(
-                'relative flex min-h-14 cursor-pointer flex-col justify-center rounded-[10px] border-[1.5px] border-input bg-surface px-3.5 py-2',
-                'has-checked:border-2 has-checked:border-ink has-checked:bg-brand-soft has-checked:px-[13px]',
+                'relative flex min-h-14 cursor-pointer flex-col rounded-2xl border-[1.5px] border-line-strong bg-surface px-3.5 pt-3 pb-3 leading-snug max-sm:px-3',
+                'has-checked:border-brand has-checked:bg-brand-soft has-checked:shadow-[inset_0_0_0_1px_var(--color-brand)]',
+                !off && 'hover:border-brand',
                 'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
                 off && 'cursor-not-allowed opacity-45',
               )}
@@ -76,13 +78,14 @@ function Segment<K extends keyof PrintSpec>({
                 onChange={() => onChange(o.value)}
                 className="sr-only"
               />
-              <span className="font-bold">{o.label}</span>
-              <span className="text-[13px] text-ink-3">{o.note}</span>
+              <ChoiceMark name={name} value={o.value} />
+              <span className="mt-2 font-bold break-words">{o.label}</span>
+              <span className="text-[14px] text-ink-3">{o.note}</span>
             </label>
           );
         })}
       </div>
-      {hint && <p className="text-[13px] text-ink-3">{hint}</p>}
+      {hint && <p className="mt-2.5 text-[15px] text-ink-3">{hint}</p>}
     </fieldset>
   );
 }
@@ -117,13 +120,13 @@ function Stepper({
     setDraft(null);
   };
   return (
-    <div className="flex h-[52px] w-full items-center rounded-[10px] border-[1.5px] border-input bg-surface sm:w-[200px]">
+    <div className="flex h-[54px] w-full items-center rounded-full border-[1.5px] border-input bg-surface has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus sm:w-[210px]">
       <button
         type="button"
         aria-label={label[0]}
         aria-disabled={value <= min}
         onClick={() => value > min && onChange(value - step)}
-        className="inline-flex h-full w-12 items-center justify-center rounded-l-[10px] hover:bg-soft aria-disabled:text-faint"
+        className="inline-flex h-full w-12 items-center justify-center rounded-l-full hover:bg-soft aria-disabled:text-faint"
       >
         <MinusIcon aria-hidden className="size-4" />
       </button>
@@ -139,14 +142,14 @@ function Stepper({
           e.preventDefault();
           commit();
         }}
-        className="h-full min-w-0 flex-1 bg-transparent text-center text-lg font-extrabold tabular-nums"
+        className="h-full min-w-0 flex-1 bg-transparent text-center text-lg font-extrabold tabular-nums outline-none"
       />
       <button
         type="button"
         aria-label={label[1]}
         aria-disabled={value >= max}
         onClick={() => value < max && onChange(value + step)}
-        className="inline-flex h-full w-12 items-center justify-center rounded-r-[10px] hover:bg-soft aria-disabled:text-faint"
+        className="inline-flex h-full w-12 items-center justify-center rounded-r-full hover:bg-soft aria-disabled:text-faint"
       >
         <PlusIcon aria-hidden className="size-4" />
       </button>
@@ -158,10 +161,19 @@ const PRESETS = [100, 200, 300, 500];
 const labelOf = (list: readonly Option[], value: string) => list.find((o) => o.value === value)?.label ?? value;
 
 /**
- * The price calculator (design: m-print.html, PrintCalculator.dc.html): every choice reprices at once with the rates
- * staff set, the same sum the server makes. Below it, the form that sends the job.
+ * The price calculator: every choice reprices at once with the rates staff set, the same sum the server makes, and
+ * redraws the book on the binder's bench beside it. Below it, the form that sends the job.
  */
-export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsapp: string | null }) {
+export function PrintCalculator({
+  rates,
+  whatsapp,
+  children,
+}: {
+  rates: PrintRates;
+  whatsapp: string | null;
+  /** The page's title and first words, above the choices. */
+  children: ReactNode;
+}) {
   const ids = { pages: useId(), pagesHint: useId(), copies: useId() };
   const [spec, setSpec] = useState<PrintSpec>({
     pages: fitPages(rates, 'paperback', 200),
@@ -172,6 +184,8 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
     finish: 'matte',
     copies: 1,
   });
+  // The title typed in the form below goes on the drawn book's cover.
+  const [title, setTitle] = useState('');
   useBuybar(true);
   const set = <K extends keyof PrintSpec>(key: K, value: PrintSpec[K]) =>
     setSpec((s) => {
@@ -198,38 +212,80 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
   const discounts = rates.discounts.map((d) => `${d.from}+ copies save ${d.percent}%`).join(', ');
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-      <div className="flex min-w-0 flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <label htmlFor={ids.pages} className="text-sm font-bold">
+    <div className={styles.shop}>
+      <div className={styles.top}>{children}</div>
+      {/* Desktop: the bench and the price stay beside the choices and the form. Phones: the bench stays at the top while
+          the choices go by under it, and the rest slides over it. */}
+      <div className={styles.side}>
+        <Bench spec={spec} title={title} className={styles.bench} />
+        <section aria-labelledby="your-book" className={styles.price}>
+          <Slip main>
+            <SlipTitle id="your-book">Your book</SlipTitle>
+            <p className="mt-1.5 text-[15.5px] text-ink-3">{summary}</p>
+            {/* One short line for screen readers as the price changes, not the whole list each time. */}
+            <p role="status" className="sr-only">
+              {price.ok ? `Total ${formatPKR(price.totalPaisa)}` : price.message}
+            </p>
+            {price.ok ? (
+              <dl className="mt-3">
+                <SlipRow label="Printing, per copy">{formatPKR(price.printingPaisa)}</SlipRow>
+                <SlipRow label="Binding and cover">{formatPKR(price.bindingPaisa)}</SlipRow>
+                {price.discountPaisa > 0 && (
+                  <SlipRow label={<>Quantity discount ({price.discountPercent}%)</>} look="saving">
+                    −{formatPKR(price.discountPaisa)}
+                  </SlipRow>
+                )}
+                <SlipRow label="Total" look="total">
+                  {formatPKR(price.totalPaisa)}
+                </SlipRow>
+              </dl>
+            ) : (
+              <p role="alert" className="mt-3 font-semibold text-bad">
+                {price.message}.
+              </p>
+            )}
+            <p className="mt-2 text-[15px] text-ink-3">
+              Delivery is added when we confirm the price. We check your files first, and you pay before we print.
+            </p>
+            <a href="#send" className={cn(buttonVariants(), 'mt-4 w-full max-lg:hidden')}>
+              Send your files
+            </a>
+          </Slip>
+        </section>
+      </div>
+
+      <div id="price" className={styles.choices}>
+        <div>
+          <label htmlFor={ids.pages} className={cn(LABEL, 'block pb-3')}>
             Number of pages
           </label>
-          <Stepper
-            id={ids.pages}
-            value={spec.pages}
-            step={2}
-            min={min}
-            max={max}
-            label={['2 fewer pages', '2 more pages']}
-            describedBy={ids.pagesHint}
-            onChange={(n) => set('pages', n)}
-          />
-          <p id={ids.pagesHint} className="text-[13px] text-ink-3">
-            {min}–{max} pages for {spec.binding}. Odd numbers round up to the next even page.
-          </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Stepper
+              id={ids.pages}
+              value={spec.pages}
+              step={2}
+              min={min}
+              max={max}
+              label={['2 fewer pages', '2 more pages']}
+              describedBy={ids.pagesHint}
+              onChange={(n) => set('pages', n)}
+            />
             {PRESETS.filter((n) => n >= min && n <= max).map((n) => (
               <button
                 key={n}
                 type="button"
                 aria-pressed={spec.pages === n}
                 onClick={() => set('pages', n)}
-                className="inline-flex min-h-10 items-center rounded-full border border-input bg-surface px-3.5 text-sm font-semibold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface"
+                className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-line-strong/50 bg-soft px-4 text-[15px] font-semibold hover:border-line-strong aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-surface max-sm:flex-1 max-sm:justify-center max-sm:px-2"
               >
-                {n} pages
+                {n}
+                <span className="sr-only sm:not-sr-only sm:whitespace-pre"> pages</span>
               </button>
             ))}
           </div>
+          <p id={ids.pagesHint} className="mt-2.5 text-[15px] text-ink-3">
+            {min}–{max} pages for {spec.binding}. Odd numbers round up to the next even page.
+          </p>
         </div>
         <Segment
           name="size"
@@ -256,7 +312,7 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
           options={INTERIORS}
           value={spec.interior}
           onChange={(v) => set('interior', v as PrintSpec['interior'])}
-          columns={1}
+          columns={3}
         />
         <Segment
           name="paper"
@@ -279,8 +335,8 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
           value={spec.finish}
           onChange={(v) => set('finish', v as PrintSpec['finish'])}
         />
-        <div className="flex flex-col gap-2">
-          <label htmlFor={ids.copies} className="text-sm font-bold">
+        <div>
+          <label htmlFor={ids.copies} className={cn(LABEL, 'block pb-3')}>
             Copies
           </label>
           <Stepper
@@ -292,69 +348,21 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
             label={['One fewer copy', 'One more copy']}
             onChange={(n) => set('copies', Math.min(1000, Math.max(1, n)))}
           />
-          {discounts && <p className="text-[13px] text-ink-3">{discounts}.</p>}
+          {discounts && <p className="mt-2.5 text-[15px] text-ink-3">{discounts}.</p>}
         </div>
       </div>
 
-      <section
-        aria-labelledby="your-book"
-        className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:sticky lg:top-[96px] lg:p-5"
-      >
-        <h2 id="your-book" className="font-sans text-base font-bold">
-          Your book
-        </h2>
-        <p className="text-[15px]">{summary}</p>
-        {/* One short line for screen readers as the price changes, not the whole list each time. */}
-        <p role="status" className="sr-only">
-          {price.ok ? `Total ${formatPKR(price.totalPaisa)}` : price.message}
-        </p>
-        {price.ok ? (
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-[15px]">
-            <dt className="text-ink-3">Printing, per copy</dt>
-            <dd className="text-right font-semibold tabular-nums">{formatPKR(price.printingPaisa)}</dd>
-            <dt className="text-ink-3">Binding and cover</dt>
-            <dd className="text-right font-semibold tabular-nums">{formatPKR(price.bindingPaisa)}</dd>
-            {price.discountPaisa > 0 && (
-              <>
-                <dt className="text-ink-3">Quantity discount ({price.discountPercent}%)</dt>
-                <dd className="text-right font-semibold text-ok tabular-nums">−{formatPKR(price.discountPaisa)}</dd>
-              </>
-            )}
-            <dt className="text-lg font-extrabold">Total</dt>
-            <dd className="text-right text-lg font-extrabold tabular-nums">{formatPKR(price.totalPaisa)}</dd>
-          </dl>
-        ) : (
-          <p role="alert" className="font-semibold text-bad">
-            {price.message}.
-          </p>
-        )}
-        <p className="rounded-[10px] bg-soft px-3 py-2 text-[13px] text-ink-2">
-          Delivery is added when we confirm the price. We check your files first, and you pay before we print.
-        </p>
-        <a
-          href="#send"
-          className="hidden h-12 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground hover:bg-primary-hover lg:inline-flex"
-        >
-          Send your files
-        </a>
-      </section>
-
-      <div className="lg:col-span-2">
-        <PrintRequestForm spec={spec} priceOk={price.ok} whatsapp={whatsapp} summary={summary} />
+      <div className={styles.send}>
+        <PrintRequestForm spec={spec} priceOk={price.ok} whatsapp={whatsapp} summary={summary} onTitle={setTitle} />
       </div>
 
       {/* Phones: the price per copy, the total and the way to send files stay at the foot of the screen. */}
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
         <p className="min-w-0 flex-1">
-          <span className="block text-[13px] text-ink-3">
-            {perCopy != null ? `${formatPKR(perCopy)} per copy` : ' '}
-          </span>
+          <span className="block text-sm text-ink-3">{perCopy != null ? `${formatPKR(perCopy)} per copy` : ' '}</span>
           <strong className="text-xl tabular-nums">{price.ok ? formatPKR(price.totalPaisa) : '—'}</strong>
         </p>
-        <a
-          href="#send"
-          className="inline-flex h-12 min-w-[150px] items-center justify-center rounded-full bg-primary px-4 font-bold text-primary-foreground"
-        >
+        <a href="#send" className={cn(buttonVariants(), 'min-w-[150px]')}>
           Upload files
         </a>
       </div>

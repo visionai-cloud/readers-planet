@@ -27,12 +27,14 @@ const EXAMPLES: { label: string; spec: Omit<PrintSpec, 'copies' | 'paper' | 'fin
  * matte cover, the price of one copy and of each of 25 (after its discount), in paisa, rounded to whole rupees. A book
  * the rates can't make is left out.
  */
-export function examplePrices(rates: PrintRates): { label: string; one: number; each: number }[] {
+export function examplePrices(
+  rates: PrintRates,
+): { label: string; spec: Omit<PrintSpec, 'copies'>; one: number; each: number }[] {
   return EXAMPLES.flatMap(({ label, spec }) => {
     const base = { ...spec, paper: '80w' as const, finish: 'matte' as const };
     const one = printPrice(rates, { ...base, copies: 1 });
     const many = printPrice(rates, { ...base, copies: EXAMPLE_COPIES });
     if (!one.ok || !many.ok) return [];
-    return [{ label, one: one.totalPaisa, each: Math.round(many.totalPaisa / EXAMPLE_COPIES / 100) * 100 }];
+    return [{ label, spec: base, one: one.totalPaisa, each: Math.round(many.totalPaisa / EXAMPLE_COPIES / 100) * 100 }];
   });
 }

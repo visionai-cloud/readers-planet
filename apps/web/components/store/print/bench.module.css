@@ -1,0 +1,32 @@
+/* The binder's bench (bench.tsx). */
+.bench {
+  position: relative;
+  container-type: inline-size;
+}
+.bench svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rule rect {
+  fill: #f6e8cf;
+  stroke: #7c414b;
+  stroke-width: 1.6;
+}
+.rule path {
+  fill: none;
+  stroke: #7c414b;
+  stroke-width: 1.1;
+}
+.rule text {
+  fill: #4b3038;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+.count text {
+  fill: var(--color-ink);
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 650;
+}

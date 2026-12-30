@@ -84,13 +84,20 @@ test('a customer prices a book and sends the PDF', async ({ page }) => {
   await page.getByLabel('Copies').press('Enter');
   await expect(book).toContainText('Quantity discount (10%)');
   await expect(book).toContainText('Rs 5,040');
+  // The book on the bench is drawn from the same choices.
+  const bench = page.getByRole('img', { name: /^Drawing: your book/ });
+  await expect(bench).toContainText('10 copies');
+  await expect(page.getByText('Your book', { exact: true }).first()).toBeVisible();
 
   await page.getByLabel('Book title').fill('E2E Novel');
+  // Written on its cover as it is typed.
+  await expect(page.getByText('E2E Novel', { exact: true })).toBeVisible();
   await page.getByLabel('Inside pages (PDF)').setInputFiles({
     name: 'novel.pdf',
     mimeType: 'application/pdf',
     buffer: Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n'),
   });
+  await expect(page.getByText('novel.pdf')).toBeVisible();
   await page.getByLabel('Full name').fill('E2E print customer');
   await page.getByLabel('Mobile number').fill('0300 7654321');
   await page.getByLabel('City').fill('Lahore');
@@ -100,6 +107,7 @@ test('a customer prices a book and sends the PDF', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/print\/jobs\/\d+\?t=/);
   jobUrl = page.url();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E Novel');
   await expect(page.getByText('Checking your files', { exact: true })).toBeVisible();
   await expect(page.getByText(/Inside pages: received · Cover: not sent yet/)).toBeVisible();
   await expect(page.getByText(/^Rs 5,040 from the calculator/)).toBeVisible();
@@ -114,6 +122,35 @@ test('a customer prices a book and sends the PDF', async ({ page }) => {
   await expect(job).toContainText('10 copies');
   await job.getByRole('link', { name: /^See this job/ }).click();
   await expect(page).toHaveURL(jobUrl);
+});
+
+test('on a phone the bench stays in view over the choices, and nothing scrolls sideways', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.goto('/print');
+  const bench = page.getByRole('img', { name: /^Drawing: your book/ });
+  const finish = page.getByRole('group', { name: 'Cover finish' });
+  await finish.scrollIntoViewIfNeeded();
+  await finish.getByText('Gloss').click();
+  await expect(finish.getByRole('radio', { name: /Gloss/ })).toBeChecked();
+  await expect(bench).toBeInViewport({ ratio: 0.9 });
+  // The form covers it: there it would be in the way.
+  await page.getByLabel('House, street and block').click();
+  const field = (await page.getByLabel('House, street and block').boundingBox())!;
+  const onTop = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x!, y!)?.id,
+    [field.x + field.width / 2, field.y + field.height / 2],
+  );
+  expect(onTop).toBe('line1');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await context.close();
 });
 
 test('staff check the job and ask for payment; the customer sees the final price', async ({ page }) => {
