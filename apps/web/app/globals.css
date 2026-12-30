@@ -122,6 +122,10 @@
     inset: 0 0 0 auto;
     transform: scaleX(-1);
   }
+  /* One search on a page (header-search.tsx). */
+  :root:has([data-own-search]) [data-header-search] {
+    display: none;
+  }
   /* A form's menu with the store's own arrow. The admin keeps the browser's. */
   :root:not(:has([data-admin])) .field-select {
     padding-right: 44px;

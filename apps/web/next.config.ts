@@ -28,6 +28,9 @@ const config: NextConfig = {
       : [],
   },
   reactStrictMode: true,
+  // app/global-not-found.tsx: addresses with no page are drawn by the server. e2e/empty.spec.ts notices if an upgrade of
+  // Next.js changes it.
+  experimental: { globalNotFound: true },
   // The home page's films (lib/hero-film.ts): their names carry a version, so a browser keeps them for a year.
   async headers() {
     return [

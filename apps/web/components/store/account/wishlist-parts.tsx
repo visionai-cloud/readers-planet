@@ -1,6 +1,7 @@
 'use client';
 
 import type { WorkCard } from '@rp/shared/catalog';
+import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -82,19 +83,28 @@ export function WishlistActions({ cards, origin }: { cards: WorkCard[]; origin: 
   );
 }
 
-/** Said once the last book has been taken off, in place of the cards. */
-export function WishlistEmptied() {
+/**
+ * The wishlist page's books (`children`), or `empty` when there are none: from the start, or once the last heart is
+ * taken off. A guest can also save one from the shelf under an empty list: the page is drawn again with its card.
+ */
+export function WishlistShown({ slugs, empty, children }: { slugs: string[]; empty: ReactNode; children: ReactNode }) {
   const account = useAccount();
-  if (account.status === 'loading' || account.wishlist.size > 0) return null;
-  return (
-    <p role="status" className="rounded-[14px] border border-line bg-surface px-5 py-8 text-center text-ink-2">
-      Your wishlist is empty. Tap the heart on any book to keep it here.
-    </p>
-  );
+  const router = useRouter();
+  const left = account.status === 'loading' ? slugs : slugs.filter((s) => account.wishlist.has(s));
+  const added =
+    account.status === 'signed-out' ? [...account.wishlist].filter((s) => !slugs.includes(s)).join('.') : '';
+  useEffect(() => {
+    if (added) router.refresh();
+  }, [added, router]);
+  return left.length === 0 ? empty : children;
 }
 
 /** On a guest's wishlist page: books the shop no longer shows drop off this browser's list, so they stop counting. */
-export function KeepShownOnly({ slugs }: { slugs: string[] }) {
-  useEffect(() => keepShownOnly(slugs), [slugs]);
+export function KeepShownOnly({ asked, shown }: { asked: string[]; shown: string[] }) {
+  const key = JSON.stringify([asked, shown]);
+  useEffect(() => {
+    const [asked, shown] = JSON.parse(key) as [string[], string[]];
+    keepShownOnly(asked, shown);
+  }, [key]);
   return null;
 }

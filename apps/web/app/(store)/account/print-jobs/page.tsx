@@ -2,9 +2,10 @@ import type { AccountPrintJob } from '@rp/shared/account';
 import { printJobLabel } from '@rp/shared/print';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import pages from '@/assets/art/print.webp';
+import { AccountEmpty } from '@/components/store/account/account-empty';
 import { Badge } from '@/components/admin/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { printJobAction, printJobBadge, printJobPrice } from '@/lib/account-print';
 import { accountGet } from '@/lib/account-server';
 import { getPrintOffer } from '@/lib/api';
@@ -35,21 +36,17 @@ export default async function AccountPrintJobsPage() {
         Your print jobs
       </h1>
       {jobs.length === 0 ? (
-        <Empty className="border border-line bg-surface py-12">
-          <EmptyHeader>
-            <EmptyTitle className="text-lg font-bold">No print jobs yet</EmptyTitle>
-            <EmptyDescription>
-              Books you send us to print while signed in show up here, with where each has got to.
-            </EmptyDescription>
-          </EmptyHeader>
+        <AccountEmpty
+          drawing={pages}
+          title="No print jobs yet"
+          text="Books you send us to print while signed in show up here, with where each has got to."
+        >
           {offer.open && (
-            <EmptyContent>
-              <Link href={PRINT_HREF} className={buttonVariants()}>
-                Print a book
-              </Link>
-            </EmptyContent>
+            <Link href={PRINT_HREF} className={buttonVariants()}>
+              Print a book
+            </Link>
           )}
-        </Empty>
+        </AccountEmpty>
       ) : (
         <ul className="flex flex-col gap-5">
           {jobs.map((job) => {

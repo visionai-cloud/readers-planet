@@ -163,13 +163,13 @@ test.describe('on a phone', () => {
     await expect(lines).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
     await page.goto('/wishlist');
-    await expect(page.getByRole('article')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your wishlist is empty');
 
     await page.goto('/cart');
     await page.getByRole('button', { name: 'Save for later Home Fire' }).click();
     await expect(lines).toHaveCount(1);
     await page.goto('/wishlist');
-    await expect(page.getByRole('article').filter({ hasText: 'Home Fire' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Books on your wishlist' })).toContainText('Home Fire');
 
     // Under the cart: Saved for later, and Move to cart puts it back (and takes it off the wishlist).
     await page.goto('/cart');
@@ -179,7 +179,7 @@ test.describe('on a phone', () => {
     await expect(lines).toHaveCount(2);
     await expect(saved).toHaveCount(0);
     await page.goto('/wishlist');
-    await expect(page.getByRole('article')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your wishlist is empty');
 
     // An empty cart still shows what was saved for later, with the way back.
     await page.goto('/cart');

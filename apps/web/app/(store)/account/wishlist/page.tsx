@@ -3,8 +3,9 @@ import type { AccountAlert } from '@rp/shared/alerts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AlertList } from '@/components/store/account/alert-list';
-import { WishlistActions, WishlistHeading } from '@/components/store/account/wishlist-parts';
+import { WishlistEmpty } from '@/components/store/account/wishlist-empty';
 import { WishlistGrid } from '@/components/store/account/wishlist-grid';
+import { WishlistActions, WishlistHeading, WishlistShown } from '@/components/store/account/wishlist-parts';
 import { accountGet } from '@/lib/account-server';
 import { PROFILE_HREF, WISHLIST_HREF } from '@/lib/routes';
 import { siteUrl } from '@/lib/site';
@@ -22,11 +23,13 @@ export default async function WishlistPage() {
   ]);
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <WishlistHeading initial={items.length} />
-        <WishlistActions cards={items} origin={siteUrl()} />
-      </div>
-      <WishlistGrid items={items} />
+      <WishlistShown slugs={items.map((b) => b.slug)} empty={<WishlistEmpty inset />}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <WishlistHeading initial={items.length} />
+          <WishlistActions cards={items} origin={siteUrl()} />
+        </div>
+        <WishlistGrid items={items} />
+      </WishlistShown>
       <section aria-labelledby="alerts" className="mt-10 flex flex-col gap-3">
         <h2 id="alerts" className="font-serif text-2xl font-bold">
           Alerts

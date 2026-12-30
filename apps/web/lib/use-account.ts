@@ -120,13 +120,13 @@ export async function setWishlisted(slug: string, on: boolean): Promise<Wishlist
 }
 
 /**
- * The guest wishlist page's books that the shop still shows: hidden or removed ones drop off the browser's list, so
- * they stop counting. Nothing changes for a signed-in customer.
+ * The guest wishlist page asked for these books, and the shop still shows some: hidden or removed ones drop off the
+ * browser's list, so they stop counting. Nothing changes for a signed-in customer.
  */
-export function keepShownOnly(shown: string[]) {
+export function keepShownOnly(asked: string[], shown: string[]) {
   if (state.status === 'signed-in') return;
   const list = readGuestWishlist();
-  const kept = stillShown(list, shown);
+  const kept = stillShown(list, asked, shown);
   if (kept.length === list.length) return;
   writeGuestWishlist(kept);
   set({ ...state, profile: null, wishlist: new Set(kept) } as AccountState);

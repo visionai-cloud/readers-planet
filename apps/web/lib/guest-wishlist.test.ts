@@ -50,6 +50,9 @@ describe('after signing in, and on the wishlist page', () => {
   });
 
   it('keeps only books the shop still shows, in their order', () => {
-    expect(stillShown(['gone', 'dune', 'hidden', 'ikigai'], ['ikigai', 'dune'])).toEqual(['dune', 'ikigai']);
+    const asked = ['gone', 'dune', 'hidden', 'ikigai'];
+    expect(stillShown(asked, asked, ['ikigai', 'dune'])).toEqual(['dune', 'ikigai']);
+    // Saved since the page asked: not dropped for not being on it.
+    expect(stillShown(['new', ...asked], asked, ['dune'])).toEqual(['new', 'dune']);
   });
 });
