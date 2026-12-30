@@ -5,13 +5,12 @@ import { MAX_QUANTITY } from '@rp/shared/cart';
 import type { QuoteLine } from '@rp/shared/checkout';
 import { MinusIcon, PlusIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
-import { cartSavings, removeFromCart, restoreToCart, setQuantity, type CartItem } from '@/lib/cart';
+import { cartSavings, plural, removeFromCart, restoreToCart, setQuantity, type CartItem } from '@/lib/cart';
 import { editionLabel } from '@/lib/edition';
-import { bookHref } from '@/lib/routes';
+import { bookHref, booksHref } from '@/lib/routes';
 import { stockStatus, STOCK_DOT } from '@/lib/stock';
 import { setWishlisted, useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
@@ -21,7 +20,9 @@ import { orderBlocked } from '@/lib/checkout-client';
 import { showToast } from '../toast';
 import { useDiscountCode } from '@/lib/use-discount-code';
 import { DiscountCode, DiscountLine, freeDeliveryCode } from './discount-code';
-import { SavedForLater } from './saved-for-later';
+import { COVER_SHADOW, SavedForLater } from './saved-for-later';
+import { Slip, SlipRow, SlipTitle } from './slip';
+import { Trolley } from './trolley';
 import { useQuote } from './use-quote';
 
 const DOT = STOCK_DOT;
@@ -35,8 +36,11 @@ function focusWhenShown(selector: string, tries = 30) {
   });
 }
 
-/** The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout. */
-export function CartView() {
+/**
+ * The cart: each book at today's price with its stock, quantities, and the subtotal. Delivery comes at checkout.
+ * `children` (books to add) show under it once it has loaded: sooner, the cart would push them down the page.
+ */
+export function CartView({ children }: { children?: ReactNode }) {
   const { cart, ready, update } = useCart();
   const { code, setCode } = useDiscountCode();
   const { quote: current, latest, retry, removed } = useQuote(cart, ready, update, undefined, code);
@@ -103,149 +107,184 @@ export function CartView() {
     }
   };
 
-  if (!ready || (cart.length > 0 && quote === undefined)) {
-    return <p className="py-10 text-ink-2">Loading your cart…</p>;
-  }
-  const removedNote = removed > 0 && (
-    <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
-      {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we took{' '}
-      {removed === 1 ? 'it' : 'them'} out.
-    </p>
-  );
-  if (cart.length === 0) {
-    return (
-      <>
-        {removedNote}
-        <Empty className="border border-line bg-surface py-12">
-          <EmptyHeader>
-            <EmptyTitle className="text-lg font-bold">Your cart is empty</EmptyTitle>
-            <EmptyDescription>Books you add show up here.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Link href="/books" className={buttonVariants()}>
-              Browse books
-            </Link>
-          </EmptyContent>
-        </Empty>
-        {/* The way back from Save for later stays when the cart is empty. */}
-        <SavedForLater cart={cart} update={update} />
-      </>
-    );
-  }
-  if (quote === null) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 py-6">
-        <p className="font-semibold">Your cart’s prices couldn’t be loaded. Check your connection and try again.</p>
-        <Button onClick={retry}>Try again</Button>
-      </div>
-    );
-  }
-  const books = quote!.lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
-  const saved = cartSavings(quote!.lines.filter((l) => !l.problem));
+  // The book pointed at in the list lifts on the trolley; the trolley rolls off on the way to checkout.
+  const [lifted, setLifted] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const loading = !ready || (cart.length > 0 && quote === undefined);
+  const empty = ready && cart.length === 0;
+  const lines = empty || loading ? [] : (quote?.lines ?? []);
+  const books = lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
+  const saved = cartSavings(lines.filter((l) => !l.problem));
   const blocked = updating || orderBlocked(quote);
-  const groups = GROUPS.map((g) => ({ ...g, lines: quote!.lines.filter((l) => groupOf(l) === g.key) })).filter(
+  const groups = GROUPS.map((g) => ({ ...g, lines: lines.filter((l) => groupOf(l) === g.key) })).filter(
     (g) => g.lines.length > 0,
   );
-  const free = quote!.freeOverPaisa;
+  const free = lines.length > 0 ? quote!.freeOverPaisa : null;
   const checkout = blocked ? (
-    <Button disabled className="min-w-[190px]">
+    <Button disabled className="min-w-[166px] text-[17px] lg:h-14 lg:w-full">
       Checkout
     </Button>
   ) : (
-    <Link href="/checkout" className={buttonVariants({ className: 'min-w-[190px]' })}>
+    <Link
+      href="/checkout"
+      onClick={(e: MouseEvent) => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) setLeaving(true);
+      }}
+      className={buttonVariants({ className: 'min-w-[166px] text-[17px] lg:h-14 lg:w-full' })}
+    >
       Checkout
     </Link>
   );
 
   return (
-    <div className="grid gap-6 pb-20 lg:grid-cols-[1fr_360px] lg:items-start lg:gap-8 lg:pb-0">
-      <div className="flex min-w-0 flex-col gap-4">
-        {removedNote}
-        {free != null && (
-          <div className="flex flex-col gap-1.5">
-            {quote!.subtotalPaisa >= free ? (
-              <p className="text-[15px] font-semibold text-ok-ink">Your order has free delivery.</p>
-            ) : (
-              <p className="text-[15px]">
-                Add <strong>{formatPKR(free - quote!.subtotalPaisa)}</strong> more for free delivery
-              </p>
-            )}
-            <div aria-hidden className="h-2 overflow-hidden rounded bg-soft">
-              <i
-                className="block h-full rounded bg-ok"
-                style={{ width: `${Math.min(100, Math.round((quote!.subtotalPaisa / free) * 100))}%` }}
-              />
-            </div>
-          </div>
+    <>
+      <div
+        className={cn(
+          'mx-auto grid max-w-[1280px] px-4 pt-2 pb-20 lg:items-start lg:px-8 lg:pt-[18px] lg:pb-0',
+          !empty && 'gap-9 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 xl:grid-cols-[minmax(0,1fr)_384px] xl:gap-16',
         )}
-        {groups.map((g) => (
-          <section key={g.key} aria-label={g.title} className="flex flex-col">
-            <div className="flex items-center justify-between gap-3 py-2.5">
-              <h2 className="text-[15px] font-bold">{g.title}</h2>
-              <span className={cn('inline-flex h-6 items-center rounded-md px-2 text-xs font-bold', g.tag)}>
-                {g.count(g.lines.reduce((n, l) => n + l.quantity, 0))}
-              </span>
-            </div>
-            <ul
-              aria-label={`Books in your cart: ${g.title.toLowerCase()}`}
-              className="-mx-4 flex flex-col border-y border-line bg-surface lg:mx-0 lg:rounded-xl lg:border"
-            >
-              {g.lines.map((line) => (
-                <CartLine
-                  key={line.editionId}
-                  line={line}
-                  onQuantity={(q) => update((c) => setQuantity(c, line.editionId, q))}
-                  onRemove={(byKeyboard) => remove(line, byKeyboard)}
-                  onSaveForLater={(byKeyboard) => void saveForLater(line, byKeyboard)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-        <SavedForLater cart={cart} update={update} />
-      </div>
-      <aside
-        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-[96px]"
-        aria-label="Order summary"
       >
-        <DiscountCode quote={current} code={code} setCode={setCode} />
-        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2">
-          <dt>Subtotal ({books === 1 ? '1 book' : `${books} books`})</dt>
-          <dd className="text-right font-semibold tabular-nums">{formatPKR(quote!.subtotalPaisa)}</dd>
-          {saved > 0 && (
+        {/* The trolley keeps its place in the page whatever the cart holds, so books come and go on the same one. */}
+        <div className={cn('min-w-0', empty && 'mx-auto w-full max-w-[720px] text-center')}>
+          <div className={cn('flex items-baseline gap-[18px]', empty ? 'justify-center' : 'max-lg:sr-only')}>
+            <h1 className="font-serif text-[34px] leading-[1.05] font-[660] tracking-[-0.022em] lg:text-[54px]">
+              {empty ? 'Your cart is empty' : 'Your cart'}
+            </h1>
+            <p aria-live="polite" className="text-lg text-ink-3">
+              {lines.length > 0 &&
+                plural(
+                  cart.reduce((n, c) => n + c.quantity, 0),
+                  'book',
+                )}
+            </p>
+          </div>
+          {removed > 0 && (
+            <p role="status" className="mt-3 rounded-2xl bg-soft px-4 py-3 text-[15px]">
+              {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we
+              took {removed === 1 ? 'it' : 'them'} out.
+            </p>
+          )}
+          <Trolley
+            lines={lines}
+            ready={!loading && quote !== null}
+            lifted={lifted}
+            leaving={leaving}
+            className={cn('mt-1.5 mb-2 max-lg:-mx-3 max-lg:w-[calc(100%+24px)]', empty && 'lg:mx-auto')}
+          />
+
+          {/* As tall as a cart, so the footer doesn't come up for a moment. */}
+          {loading && <p className="min-h-[70svh] py-6 text-ink-3">Loading your cart…</p>}
+          {empty && (
             <>
-              <dt className="text-ink-2">You save</dt>
-              <dd className="text-right font-semibold text-bad tabular-nums">{formatPKR(saved)}</dd>
+              <p className="mb-5 text-lg text-ink-3">Books you add will wait here. You pay in cash when they arrive.</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link href="/books" className={buttonVariants()}>
+                  Browse books
+                </Link>
+                <Link href={booksHref({ sort: 'bestselling' })} className={buttonVariants({ variant: 'outline' })}>
+                  See bestsellers
+                </Link>
+              </div>
             </>
           )}
-          <DiscountLine quote={quote} />
-          <dt className="text-ink-2">Delivery</dt>
-          <dd className="text-right text-ink-3">
-            {freeDeliveryCode(quote) ? `Free with ${freeDeliveryCode(quote)}` : 'Worked out at checkout'}
-          </dd>
-          <dt className="text-lg font-extrabold">Total</dt>
-          <dd className="text-right text-lg font-extrabold tabular-nums">{formatPKR(quote!.totalPaisa)}</dd>
-        </dl>
-        <p role="status" className="text-sm text-ink-3 empty:hidden">
-          {updating ? 'Updating prices…' : ''}
-        </p>
-        {!updating && blocked && (
-          <p role="alert" className="text-sm font-semibold text-bad">
-            {quote!.problems[0]} Change or remove the books marked above.
-          </p>
+          {!empty && quote === null && (
+            <div role="alert" className="flex flex-col items-start gap-3 py-6">
+              <p className="font-semibold">
+                Your cart’s prices couldn’t be loaded. Check your connection and try again.
+              </p>
+              <Button onClick={retry}>Try again</Button>
+            </div>
+          )}
+          {free != null && (
+            <div className="mt-3 flex flex-col gap-2 rounded-2xl bg-soft px-4 py-3.5">
+              {quote!.subtotalPaisa >= free ? (
+                <p className="font-semibold text-ok-ink">Your order has free delivery.</p>
+              ) : (
+                <p>
+                  Add <strong>{formatPKR(free - quote!.subtotalPaisa)}</strong> more for free delivery
+                </p>
+              )}
+              <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-rose">
+                <i
+                  className={cn(
+                    'block h-full rounded-full transition-[width] duration-300',
+                    quote!.subtotalPaisa >= free ? 'bg-ok' : 'bg-brand',
+                  )}
+                  style={{ width: `${Math.min(100, Math.round((quote!.subtotalPaisa / free) * 100))}%` }}
+                />
+              </div>
+            </div>
+          )}
+          {groups.map((g) => (
+            <section key={g.key} aria-label={g.title} className="mt-[22px]">
+              {/* One group needs no name, unless its name is the news. */}
+              <h2 className={cn('mb-2.5 font-bold', groups.length < 2 && g.key !== 'problem' && 'sr-only', g.tone)}>
+                {g.title}
+              </h2>
+              <ul aria-label={`Books in your cart: ${g.title.toLowerCase()}`} className="border-b border-line">
+                {g.lines.map((line) => (
+                  <CartLine
+                    key={line.editionId}
+                    line={line}
+                    onQuantity={(q) => update((c) => setQuantity(c, line.editionId, q))}
+                    onRemove={(byKeyboard) => remove(line, byKeyboard)}
+                    onSaveForLater={(byKeyboard) => void saveForLater(line, byKeyboard)}
+                    onPoint={(on) => setLifted(on ? line.editionId : null)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+          {/* The way back from Save for later stays when the cart is empty. */}
+          {ready && <SavedForLater cart={cart} update={update} />}
+        </div>
+
+        {lines.length > 0 && (
+          <>
+            <Slip aria-label="Order summary" className="mx-1 lg:sticky lg:top-[100px] lg:mt-3">
+              <SlipTitle>Order summary</SlipTitle>
+              <dl className="mt-3.5 mb-2.5">
+                <SlipRow label={`Subtotal (${plural(books, 'book')})`}>{formatPKR(quote!.subtotalPaisa)}</SlipRow>
+                {saved > 0 && (
+                  <SlipRow label="You save" look="saving">
+                    {formatPKR(saved)}
+                  </SlipRow>
+                )}
+                <DiscountLine quote={quote} />
+                <SlipRow label="Delivery" look="quiet">
+                  {freeDeliveryCode(quote) ? `Free with ${freeDeliveryCode(quote)}` : 'Worked out at checkout'}
+                </SlipRow>
+                <SlipRow label="Total" look="total">
+                  {formatPKR(quote!.totalPaisa)}
+                </SlipRow>
+              </dl>
+              <p role="status" className="mb-2.5 text-sm text-ink-3 empty:hidden">
+                {updating ? 'Updating prices…' : ''}
+              </p>
+              <DiscountCode quote={current} code={code} setCode={setCode} />
+              {!updating && blocked && (
+                <p role="alert" className="mt-3.5 font-semibold text-bad">
+                  {quote!.problems[0]} Change or remove the books marked in red.
+                </p>
+              )}
+              <div className="mt-[18px] hidden lg:block">{checkout}</div>
+              <p className="mt-3 text-[14.5px] leading-snug text-ink-3">
+                Pay in cash when your books arrive. We confirm every order by phone or WhatsApp first.
+              </p>
+            </Slip>
+            {/* Phones: the total and Checkout stay at the foot of the screen. */}
+            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3.5 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-18px_rgb(70_20_32/0.5)] lg:hidden">
+              <p className="min-w-0 flex-1">
+                <span className="block text-[13.5px] leading-tight text-ink-3">Total</span>
+                <strong className="text-xl font-extrabold tabular-nums">{formatPKR(quote!.totalPaisa)}</strong>
+              </p>
+              {checkout}
+            </div>
+          </>
         )}
-        <div className="hidden lg:contents">{checkout}</div>
-        <p className="text-sm text-ink-3">Pay by cash on delivery. We confirm every order by phone or WhatsApp.</p>
-      </aside>
-      {/* Phones: the total and Checkout stay at the foot of the screen. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
-        <p className="min-w-0 flex-1">
-          <span className="block text-[13px] text-ink-3">Total</span>
-          <strong className="text-lg tabular-nums">{formatPKR(quote!.totalPaisa)}</strong>
-        </p>
-        {checkout}
       </div>
-    </div>
+      {!loading && children}
+    </>
   );
 }
 
@@ -258,13 +297,12 @@ const groupOf = (l: QuoteLine): GroupKey =>
       : l.availability.state === 'preorder'
         ? 'pre'
         : 'ready';
-const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
 /** The cart's books by when they can ship (design: m-cart.html). */
-const GROUPS: { key: GroupKey; title: string; tag: string; count: (n: number) => string }[] = [
-  { key: 'ready', title: 'In stock', tag: 'bg-ok-soft text-ok-ink', count: (n) => `${n} in stock` },
-  { key: 'order', title: 'On order', tag: 'bg-brand-soft text-brand-ink', count: (n) => plural(n, 'book') },
-  { key: 'pre', title: 'Pre-order', tag: 'bg-soft text-ink-2', count: (n) => plural(n, 'book') },
-  { key: 'problem', title: 'Can’t be ordered as it is', tag: 'bg-bad-soft text-bad', count: (n) => plural(n, 'book') },
+const GROUPS: { key: GroupKey; title: string; tone?: string }[] = [
+  { key: 'ready', title: 'In stock' },
+  { key: 'order', title: 'On order' },
+  { key: 'pre', title: 'Pre-order' },
+  { key: 'problem', title: 'Can’t be ordered as it is', tone: 'text-bad' },
 ];
 
 /** One book in the cart (exported for its tests). */
@@ -273,6 +311,7 @@ export function CartLine({
   onQuantity,
   onRemove,
   onSaveForLater,
+  onPoint,
 }: {
   line: QuoteLine;
   onQuantity: (quantity: number) => void;
@@ -280,37 +319,52 @@ export function CartLine({
   onRemove: (byKeyboard: boolean) => void;
   /** Moves it to the wishlist (design: m-cart.html). */
   onSaveForLater?: (byKeyboard: boolean) => void;
+  /** The mouse came onto this line, or left it. */
+  onPoint?: (on: boolean) => void;
 }) {
   const stock = stockStatus(line.availability);
   const max = Math.min(MAX_QUANTITY, line.maxQuantity ?? MAX_QUANTITY);
   return (
-    <li className="grid grid-cols-[64px_1fr] gap-4 border-b border-line px-4 py-4 last:border-b-0">
-      <Link href={bookHref(line.slug)} tabIndex={-1} aria-hidden>
-        <BookCover slug={line.slug} title={line.title} titleUr={line.titleUr} coverPath={line.coverPath} sizes="64px" />
+    <li
+      onPointerEnter={(e) => e.pointerType === 'mouse' && onPoint?.(true)}
+      onPointerLeave={() => onPoint?.(false)}
+      className="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-x-[15px] gap-y-3 border-t border-line py-[18px] lg:grid-cols-[84px_minmax(0,1fr)_auto] lg:gap-x-[22px] lg:py-[22px]"
+    >
+      <Link
+        href={bookHref(line.slug)}
+        tabIndex={-1}
+        aria-hidden
+        className={cn(COVER_SHADOW, 'self-start lg:row-span-2')}
+      >
+        <BookCover slug={line.slug} title={line.title} titleUr={line.titleUr} coverPath={line.coverPath} sizes="84px" />
       </Link>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <Link href={bookHref(line.slug)} className="font-serif text-base font-bold break-words hover:underline">
-            {line.title}
-          </Link>
-          <span className="tabular-nums">
-            <span className="font-bold">{formatPKR(line.unitPricePaisa)}</span>
-            {line.wasPaisa != null && (
-              <s className="ml-2 text-sm text-faint">
-                <span className="sr-only">was </span>
-                {formatPKR(line.wasPaisa)}
-              </s>
-            )}
+      <div className="min-w-0">
+        <Link
+          href={bookHref(line.slug)}
+          className="-my-1.5 inline-block max-w-full py-1.5 font-serif text-[17.5px] leading-[1.22] font-[640] break-words underline-offset-4 hover:underline lg:text-xl"
+        >
+          {line.title}
+        </Link>
+        {line.titleUr && (
+          <span
+            lang="ur"
+            dir="rtl"
+            className="mx-1.5 inline-block font-urdu leading-normal whitespace-nowrap text-brand"
+          >
+            {line.titleUr}
           </span>
-        </div>
-        <p className="text-sm text-ink-3">
-          {[line.authors.join(', '), editionLabel(line.format, line.languageCode)].filter(Boolean).join(' · ')}
+        )}
+        {line.authors.length > 0 && (
+          <p className="mt-0.5 text-[14.5px] text-ink-3 lg:text-[15.5px]">{line.authors.join(', ')}</p>
+        )}
+        <p className="mt-0.5 text-[14.5px] text-ink-3 lg:text-[15.5px]">
+          {editionLabel(line.format, line.languageCode)}
         </p>
         {/* A book that can't be bought has its stock line in red: the mark the cart's message points to. */}
         <p
           className={cn(
-            'flex items-center gap-2 text-sm',
-            line.problemCode === 'OUT_OF_STOCK' && 'font-semibold text-bad',
+            'mt-1.5 flex items-center gap-2 text-[14.5px] lg:text-[15.5px]',
+            line.problemCode === 'OUT_OF_STOCK' ? 'font-semibold text-bad' : 'text-ink-3',
           )}
         >
           <span aria-hidden className={cn('size-2 shrink-0 rounded-full', DOT[stock.tone])} />
@@ -318,65 +372,80 @@ export function CartLine({
         </p>
         {/* Other problems ("Only 2 left") on their own line; out of stock is already said above. */}
         {line.problem && line.problemCode !== 'OUT_OF_STOCK' && (
-          <p className="text-sm font-semibold text-bad">{line.problem}</p>
+          <p className="mt-1 font-semibold text-bad">{line.problem}</p>
         )}
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          {line.problemCode !== 'OUT_OF_STOCK' && (
-            <div className="inline-flex h-11 items-center rounded-[10px] border-[1.5px] border-input">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-11 aria-disabled:opacity-40"
-                aria-label={`One fewer ${line.title}`}
-                aria-disabled={line.quantity <= 1}
-                onClick={() => line.quantity > 1 && onQuantity(line.quantity - 1)}
-              >
-                <MinusIcon aria-hidden />
-              </Button>
-              <span aria-live="polite" className="min-w-8 text-center font-semibold tabular-nums">
-                {line.quantity}
-                <span className="sr-only"> {line.quantity === 1 ? 'copy' : 'copies'}</span>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-11 aria-disabled:opacity-40"
-                aria-label={`One more ${line.title}`}
-                aria-disabled={line.quantity >= max}
-                onClick={() => line.quantity < max && onQuantity(line.quantity + 1)}
-              >
-                <PlusIcon aria-hidden />
-              </Button>
-            </div>
-          )}
-          {line.maxQuantity != null && line.quantity > line.maxQuantity && line.maxQuantity > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={() => onQuantity(line.maxQuantity!)}>
-              Change to {line.maxQuantity}
-            </Button>
-          )}
-          <div className="ml-auto flex flex-col items-end gap-2">
-            {onSaveForLater && (
-              <button
-                type="button"
-                onClick={(e) => onSaveForLater(e.detail === 0)}
-                className="inline-flex min-h-11 items-center text-sm font-semibold hover:underline lg:min-h-9"
-              >
-                Save for later<span className="sr-only"> {line.title}</span>
-              </button>
-            )}
+      </div>
+      <div className="text-right tabular-nums">
+        <strong className="block text-[17px] font-bold lg:text-[19px]">
+          {formatPKR(line.unitPricePaisa * line.quantity)}
+        </strong>
+        {line.quantity > 1 && (
+          <span className="block text-[14.5px] text-ink-3">{formatPKR(line.unitPricePaisa)} each</span>
+        )}
+        {line.wasPaisa != null && (
+          <s className="block text-[14.5px] text-faint">
+            <span className="sr-only">was </span>
+            {formatPKR(line.wasPaisa)}
+          </s>
+        )}
+      </div>
+      <div className="col-span-3 flex flex-wrap items-center gap-x-[18px] gap-y-1 lg:col-span-2 lg:col-start-2 lg:gap-x-[22px]">
+        {line.problemCode !== 'OUT_OF_STOCK' && (
+          <div
+            role="group"
+            aria-label={`Copies of ${line.title}`}
+            className="inline-flex h-[46px] items-center rounded-full border-[1.5px] border-input"
+          >
             <button
               type="button"
-              onClick={(e) => onRemove(e.detail === 0)}
-              data-remove={line.editionId}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-bad hover:underline lg:min-h-9"
+              className={STEP}
+              aria-label={`One fewer ${line.title}`}
+              aria-disabled={line.quantity <= 1}
+              onClick={() => line.quantity > 1 && onQuantity(line.quantity - 1)}
             >
-              Remove<span className="sr-only"> {line.title}</span>
+              <MinusIcon aria-hidden className="size-4" strokeWidth={2.6} />
+            </button>
+            <span aria-live="polite" className="min-w-6 text-center font-bold tabular-nums">
+              {line.quantity}
+              <span className="sr-only"> {line.quantity === 1 ? 'copy' : 'copies'}</span>
+            </span>
+            <button
+              type="button"
+              className={STEP}
+              aria-label={`One more ${line.title}`}
+              aria-disabled={line.quantity >= max}
+              onClick={() => line.quantity < max && onQuantity(line.quantity + 1)}
+            >
+              <PlusIcon aria-hidden className="size-4" strokeWidth={2.6} />
             </button>
           </div>
+        )}
+        {line.maxQuantity != null && line.quantity > line.maxQuantity && line.maxQuantity > 0 && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onQuantity(line.maxQuantity!)}>
+            Change to {line.maxQuantity}
+          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-x-[18px] lg:gap-x-[22px]">
+          {onSaveForLater && (
+            <button type="button" onClick={(e) => onSaveForLater(e.detail === 0)} className={LINK}>
+              Save for later<span className="sr-only"> {line.title}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => onRemove(e.detail === 0)}
+            data-remove={line.editionId}
+            className={cn(LINK, 'text-bad')}
+          >
+            Remove<span className="sr-only"> {line.title}</span>
+          </button>
         </div>
       </div>
     </li>
   );
 }
+
+const STEP =
+  'inline-flex h-full w-11 items-center justify-center rounded-full hover:bg-soft aria-disabled:cursor-default aria-disabled:opacity-35 aria-disabled:hover:bg-transparent';
+const LINK =
+  'inline-flex min-h-11 items-center text-[15.5px] font-semibold underline decoration-line-strong underline-offset-[5px] hover:decoration-current';

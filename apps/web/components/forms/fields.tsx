@@ -1,11 +1,12 @@
 import { cn } from 'cn';
 import type { ComponentProps, ReactNode } from 'react';
 
-// The admin's form controls: native elements (selects and dates open the phone's own pickers), at the design system's
-// input size (16 px text, 48 px tall), with the label, hint and error wired to the control for screen readers.
+// The form controls of the store and the admin: native elements (selects and dates open the phone's own pickers), with
+// the label, hint and error wired to the control for screen readers. Their size and corners differ between the two
+// (--field-*, globals.css).
 
 export const inputClass =
-  'h-12 w-full min-w-0 rounded-[10px] border-[1.5px] border-input bg-surface px-3.5 text-base aria-invalid:border-bad';
+  'h-(--field-height) w-full min-w-0 rounded-(--field-radius) border-[1.5px] border-input bg-surface px-3.5 text-base aria-invalid:border-bad';
 
 const describedBy = (id: string, hint?: ReactNode, error?: string) =>
   [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
@@ -28,7 +29,7 @@ export function FieldShell({
 }) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-bold">
+      <label htmlFor={id} className="text-(length:--field-label) leading-(--field-label-line) font-bold">
         {label}
       </label>
       {children}
@@ -97,7 +98,7 @@ export function SelectField({
         name={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
-        className={inputClass}
+        className={cn(inputClass, 'field-select')}
         {...select}
       >
         {options.map((o) => (
@@ -125,7 +126,7 @@ export function CheckboxField({
           name={id}
           type="checkbox"
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className="size-5 shrink-0 accent-ink"
+          className="size-5 shrink-0 accent-(--field-tick)"
           {...input}
         />
         {label}

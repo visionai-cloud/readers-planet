@@ -488,7 +488,7 @@ Request schemas and answers: `@rp/shared/checkout`. The cart lives in the browse
   (an IPv6 /64 counts as one) and 10 per phone number in 15 minutes, then `429 TOO_MANY_ATTEMPTS`: never per order
   number, which would let anyone lock an order's owner out. Counts are kept in the database (`RateLimit`, keys
   `track:…`), so restarts don't reset them; each lookup is counted before it runs, and a correct one is given back.
-- `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked, with its `progress`), only with the secret from
+- `GET /api/v1/orders/:number?token=`: the order as its customer sees it (phone masked, with its `progress`, and what each book's cover is drawn from), only with the secret from
   their link (stored as a SHA-256 hash); `404` otherwise.
 - `progress` (on both) also has `payBy`: for a bank-transfer order not paid yet and not sent a receipt, the time to
   pay by (48 hours from the order, or from a rejected receipt), else `null`; and `notPaidInTime`: the order was

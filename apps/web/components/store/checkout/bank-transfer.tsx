@@ -52,13 +52,13 @@ export function BankTransfer({
   return (
     <section
       aria-labelledby="pay"
-      className="flex flex-col gap-4 rounded-xl border-[1.5px] border-brand bg-brand-soft p-5"
+      className="mt-5 flex flex-col gap-3 rounded-[22px] bg-soft p-5 lg:mt-[26px] lg:px-7 lg:pt-6 lg:pb-[26px]"
     >
-      <h2 id="pay" className="font-serif text-xl font-bold">
+      <h2 id="pay" className="font-sans text-xl font-bold">
         Pay by bank transfer
       </h2>
       {lastRejection && (
-        <p role="alert" className="rounded-[10px] bg-surface px-3.5 py-3 text-sm">
+        <p role="alert" className="rounded-[14px] bg-surface px-[18px] py-3">
           <strong className="text-bad">We couldn’t match your last receipt:</strong> {lastRejection} Send another one
           below.
         </p>
@@ -74,25 +74,25 @@ export function BankTransfer({
         </p>
       )}
       {accounts.length === 0 && (
-        <p className="rounded-[10px] bg-surface px-3.5 py-3 text-sm">
+        <p className="rounded-[14px] bg-surface px-[18px] py-3">
           Our bank details are being updated. Message us on WhatsApp with your order number for them, then send the
           receipt here.
         </p>
       )}
       <ul className="flex flex-col gap-3 empty:hidden" aria-label="Our bank accounts">
         {accounts.map((a) => (
-          <li key={a.id} className="rounded-[10px] bg-surface p-4">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <li key={a.id} className="rounded-[14px] bg-surface px-[18px] py-3">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5">
               <dt className="text-ink-3">Bank</dt>
-              <dd className="font-semibold">{a.bankName}</dd>
+              <dd className="font-bold">{a.bankName}</dd>
               <dt className="text-ink-3">Account title</dt>
-              <dd className="font-semibold">{a.accountTitle}</dd>
+              <dd className="font-bold">{a.accountTitle}</dd>
               <dt className="text-ink-3">Account number</dt>
-              <dd className="font-semibold tabular-nums select-all">{a.accountNumber}</dd>
+              <dd className="font-bold tabular-nums select-all">{a.accountNumber}</dd>
               {a.iban && (
                 <>
                   <dt className="text-ink-3">IBAN</dt>
-                  <dd className="font-semibold break-all tabular-nums select-all">{formatIban(a.iban)}</dd>
+                  <dd className="font-bold break-all tabular-nums select-all">{formatIban(a.iban)}</dd>
                 </>
               )}
             </dl>
@@ -104,13 +104,13 @@ export function BankTransfer({
           Receipt sent. We’re checking it, and we’ll confirm your order once the payment shows in our account.
         </p>
       ) : (
-        <p className="text-sm text-ink-2">Then send us the receipt: a screenshot or a PDF from your banking app.</p>
+        <p className="text-ink-3">Then send us the receipt: a screenshot or a PDF from your banking app.</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <label
           className={cn(
             buttonVariants({ variant: receiptSentAt ? 'outline' : 'default' }),
-            'cursor-pointer has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50',
+            'h-[54px] cursor-pointer px-[26px] text-[17px] has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50',
           )}
         >
           {pending ? 'Sending…' : receiptSentAt ? 'Send a different receipt' : 'Send the receipt'}
@@ -127,7 +127,7 @@ export function BankTransfer({
           />
         </label>
       </div>
-      <p role="alert" className="text-sm font-semibold text-bad empty:hidden">
+      <p role="alert" className="font-semibold text-bad empty:hidden">
         {error}
       </p>
     </section>

@@ -26,13 +26,13 @@ export function SaveForNextTime({ number, token, inAccount }: { number: number; 
   return (
     <section
       aria-labelledby="save-details"
-      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5"
+      className="mt-8 flex flex-col items-start gap-3 rounded-[22px] bg-soft p-5 lg:px-7 lg:py-6"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="save-details" className="font-sans text-base font-bold">
+        <h2 id="save-details" className="font-sans text-lg font-bold">
           Save your details for next time?
         </h2>
-        <p className="text-sm text-ink-2">
+        <p className="text-ink-3">
           Create an account and this order goes into it, with the ones after it. Next time, checkout fills in your
           details.
         </p>
@@ -40,7 +40,7 @@ export function SaveForNextTime({ number, token, inAccount }: { number: number; 
       <Link href={`${back}&mode=create`} className={buttonVariants({ variant: 'outline' })}>
         Create my account
       </Link>
-      <p className="text-sm text-ink-2">
+      <p className="text-ink-3">
         Have one?{' '}
         <Link href={back} className="font-semibold text-ink underline">
           Sign in
@@ -115,9 +115,9 @@ export function OrderClaim({ number, token, phone }: { number: number; token: st
       onSubmit={submit}
       noValidate
       aria-labelledby="claim-title"
-      className="flex flex-col gap-3 rounded-xl border-[1.5px] border-ink bg-surface p-5"
+      className="mb-8 flex max-w-xl flex-col gap-3 rounded-[22px] border-[1.5px] border-brand bg-surface p-5 lg:p-7"
     >
-      <h2 id="claim-title" className="font-sans text-base font-bold">
+      <h2 id="claim-title" className="font-sans text-lg font-bold">
         Add this order to your account
       </h2>
       <TextField

@@ -242,7 +242,16 @@ describe('placing an order', () => {
       status: 'PENDING_CONFIRMATION',
       phone: '0300 •••• 567',
       address: { city: 'Lahore', area: 'Gulberg III', line1: 'House 12, Street 4', landmark: null },
-      items: [{ title: 'Mindset', formatLabel: 'Paperback, English', quantity: 1, unitPricePaisa: 155_000 }],
+      items: [
+        {
+          title: 'Mindset',
+          formatLabel: 'Paperback, English',
+          quantity: 1,
+          unitPricePaisa: 155_000,
+          // What its cover is drawn from.
+          cover: { slug: expect.stringMatching(/^mindset/), title: 'Mindset', titleUr: null, coverPath: null },
+        },
+      ],
       shippingPaisa: 15_000,
       totalPaisa: 170_000,
     });

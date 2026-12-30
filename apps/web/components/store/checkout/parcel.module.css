@@ -1,0 +1,196 @@
+/* The parcel (parcel.tsx), drawn 400 × 300: --u is one of its units. Closed, the empty space over it is left out. */
+.scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 400 / 300;
+  container-type: inline-size;
+}
+.scene[data-short] {
+  aspect-ratio: 400 / 212;
+}
+.parcel {
+  --u: calc(100cqw / 400);
+  position: absolute;
+  inset: auto 0 0;
+  aspect-ratio: 400 / 300;
+}
+.parcel > * {
+  position: absolute;
+}
+.layer {
+  inset: 0;
+  background: 0 0 / 100% 100% no-repeat;
+}
+.inside {
+  background-image: url('../../../assets/art/checkout/parcel-inside.webp');
+}
+.front {
+  background-image: url('../../../assets/art/checkout/parcel-front.webp');
+}
+.ribbon {
+  background-image: url('../../../assets/art/checkout/parcel-ribbon.webp');
+}
+.bow {
+  background-image: url('../../../assets/art/checkout/parcel-bow.webp');
+}
+.labelPaper {
+  background-image: url('../../../assets/art/checkout/parcel-label.webp');
+}
+/* The flap turns on the parcel's upper edge: up and open, then flat on the front. */
+.flapOpen,
+.flapClosed {
+  transform-origin: 50% 36.2%;
+  transition: transform 0.17s ease-in;
+}
+.flapOpen {
+  background-image: url('../../../assets/art/checkout/flap-open.webp');
+}
+.flapClosed {
+  background-image: url('../../../assets/art/checkout/flap-closed.webp');
+  transform: scaleY(0);
+}
+.seal {
+  top: calc(var(--u) * 110);
+  left: calc(var(--u) * 180);
+  width: calc(var(--u) * 44);
+  height: calc(var(--u) * 44);
+  background: url('../../../assets/art/checkout/seal.webp') 0 0 / 100% 100%;
+  opacity: 0;
+  scale: 1.5;
+  transition:
+    opacity 0.12s ease,
+    scale 0.18s ease-out;
+}
+.parcel[data-closed] .flapOpen {
+  transform: scaleY(0);
+  transition-delay: 0.42s;
+}
+.parcel[data-closed] .flapClosed {
+  transform: none;
+  transition: transform 0.2s ease-out 0.59s;
+}
+.parcel[data-closed] .seal {
+  opacity: 1;
+  scale: 1;
+  transition-delay: 0.76s;
+}
+
+.book {
+  top: calc(var(--u) * 42);
+  left: calc(var(--u) * (var(--x) - 32));
+  width: calc(var(--u) * 64);
+  rotate: calc((var(--n) * 2 - 1) * 2.7deg);
+  box-shadow:
+    0 0 0 1.4px #7c414b,
+    2px 1px 5px rgb(90 40 40 / 0.28);
+  transition:
+    transform 0.4s cubic-bezier(0.645, 0.045, 0.355, 1),
+    rotate 0.4s ease;
+  animation: rise 0.5s cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.parcel[data-closed] .book {
+  rotate: 0deg;
+  transform: translateY(calc(var(--u) * 82));
+}
+@keyframes rise {
+  from {
+    rotate: 0deg;
+    transform: translateY(calc(var(--u) * 82));
+  }
+}
+
+/* The address, written on the label as it is typed. --size is lib/parcel.ts, labelFit(). */
+.address {
+  top: calc(var(--u) * 174);
+  left: calc(var(--u) * 66);
+  display: flex;
+  width: calc(var(--u) * 194);
+  height: calc(var(--u) * 88);
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * var(--gap));
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: calc(var(--u) * var(--size));
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  rotate: -1.15deg;
+}
+.address > :first-child {
+  font-size: 1.12em;
+  font-weight: 700;
+}
+.address > :last-child {
+  font-weight: 600;
+}
+.address[data-cut] > :not(.blank) {
+  display: -webkit-box;
+  overflow: hidden;
+  flex: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.address > .blank {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 7);
+  color: #7d5a64;
+  font-size: calc(var(--u) * 12);
+  font-weight: 500;
+}
+.blank::after {
+  content: '';
+  flex: 1;
+  border-bottom: 2px dotted var(--color-line-strong);
+}
+
+.stamp {
+  top: calc(var(--u) * 197);
+  left: calc(var(--u) * 289);
+  display: grid;
+  width: calc(var(--u) * 66);
+  height: calc(var(--u) * 66);
+  place-content: center;
+  border: calc(var(--u) * 2.6) solid var(--color-brand);
+  border-radius: 50%;
+  outline: calc(var(--u) * 1.2) solid var(--color-brand);
+  outline-offset: calc(var(--u) * -6.5);
+  color: var(--color-brand);
+  font-size: calc(var(--u) * 11.5);
+  font-weight: 750;
+  line-height: 1.12;
+  opacity: 0.92;
+  rotate: 9deg;
+  text-align: center;
+  animation: stamp 0.26s ease-in 0.65s both;
+}
+.parcel[data-gift] .stamp {
+  left: calc(var(--u) * 310);
+  scale: 0.76;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+/* The parcel feels it. */
+.parcel[data-stamped] {
+  animation: thump 0.19s ease-out 0.9s;
+}
+@keyframes thump {
+  50% {
+    transform: translateY(3px) rotate(0.35deg);
+  }
+}
+
+/* Without motion (globals.css), nothing is left to wait for either. */
+@media (prefers-reduced-motion: reduce) {
+  .parcel,
+  .parcel * {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
+  }
+}

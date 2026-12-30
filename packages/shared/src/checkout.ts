@@ -233,7 +233,15 @@ export interface CustomerOrder {
   /** Where to pay: the shop's accounts, for a bank-transfer order not paid yet (empty otherwise). */
   bankAccounts: PublicBankAccount[];
   address: { city: string; area: string; line1: string; landmark: string | null };
-  items: { title: string; formatLabel: string; quantity: number; unitPricePaisa: number; lineTotalPaisa: number }[];
+  items: {
+    title: string;
+    formatLabel: string;
+    quantity: number;
+    unitPricePaisa: number;
+    lineTotalPaisa: number;
+    /** What the book's cover is drawn from, as it is in the store today. */
+    cover: { slug: string; title: string; titleUr: string | null; coverPath: string | null };
+  }[];
   subtotalPaisa: number;
   shippingPaisa: number;
   /** Gift wrap was asked for, and its fee as charged (0 when free). */

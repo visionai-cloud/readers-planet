@@ -122,6 +122,10 @@ describe('the admin keeps the look it had before the store was redesigned', () =
   it('dark text on its buttons, which keep their corners, and its own headline face', () => {
     expect(adminCss).toMatch(/--primary-foreground: var\(--color-ink\);/);
     expect(adminCss).toMatch(/--button-radius: 10px;/);
+    expect(adminCss).toMatch(
+      /--field-height: 48px;\n\s*--field-radius: 10px;\n\s*--field-label: 0\.875rem;\n\s*--field-label-line: calc\(1\.25 \/ 0\.875\);/,
+    );
+    expect(adminCss).toMatch(/--field-tick: var\(--color-ink\);/);
     expect(adminCss).toMatch(/--logo-ring: var\(--color-ink\);/);
     expect(adminCss).toMatch(/--font-serif: var\(--font-literata\)/);
   });

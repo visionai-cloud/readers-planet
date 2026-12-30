@@ -73,6 +73,26 @@ draws it right before any script runs.
 - On phones the price and Add to cart stay on the first screen: the scene gives way on short ones.
 - The added book's cover flies to the cart. With reduced motion nothing flies, and the book turns and opens at once.
 
+### Cart, checkout and order
+
+One order, drawn three times (`components/store/checkout/`, pictures in `assets/art/checkout`): the books stand on the
+library's trolley, go into a parcel, and the parcel comes back closed on the order page. Each drawing repeats what the
+page says in words, so it is one picture with one line for screen readers.
+
+- **Trolley** (`trolley.tsx`): every book of the cart, on two shelves (`lib/trolley.ts`). Books are set down and rise off
+  as the cart changes; pointing at a line lifts its book; Checkout rolls it away without holding up the page. Empty, it
+  has dashed gaps.
+- **Slip** (`slip.tsx`): the order's sums on torn paper, the same in the cart, at checkout and on the order page. One
+  drawing stretched by `border-image`. It is the only summary: no boxes beside it.
+- **Parcel** (`parcel.tsx`): the label is written as the address is typed, smaller for a long one (`lib/parcel.ts`), with
+  a ribbon for gift wrap. Placing the order packs and closes it, about a second, while the order is sent. On the order
+  page it is stamped with how the order is paid; a cancelled or returned order shows no parcel.
+- Checkout's steps are numbered, since they are a sequence. A number becomes a tick when its step would be accepted
+  (`lib/checkout-steps.ts`, the order's own rules).
+- The order page's four steps use the home page's drawings: ticked, ringed now, pale to come. Cancelled and returned
+  orders keep the timeline.
+- On phones the total and the main button stay at the foot of the screen, with what stands in the way of the order.
+
 ## Colour
 
 | Token | Hex | Use | Contrast |
@@ -135,8 +155,9 @@ so utilities like `text-amber-600` don't exist; a test checks the reset. Colour 
 ## Spacing, radius, elevation
 
 - 4 px base (Tailwind's scale). Page gutter 16 px on phones, 24–32 px on desktop; max content width 1280 px.
-- Radius: full for buttons, chips and the search box; 6 px tags, 10 px other inputs, 16 px small cards, 24–32 px large
-  cards and bands. The admin keeps 10 px buttons (`--button-radius`).
+- Radius: full for buttons, chips and the search box; 6 px tags, 14 px form fields, 16 px small cards, 22–32 px large
+  cards and bands. Form fields are 54 px tall. The admin keeps its 10 px buttons and 48 px fields (`--button-radius`,
+  `--field-*` in `globals.css`).
 - Elevation: borders first; shadows only for floating layers (sheets, drawers, toasts, the WhatsApp button).
   No `backdrop-filter` blur on large or always-visible surfaces (costly on low-end Android).
 

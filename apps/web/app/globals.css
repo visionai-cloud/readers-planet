@@ -122,6 +122,14 @@
     inset: 0 0 0 auto;
     transform: scaleX(-1);
   }
+  /* A form's menu with the store's own arrow. The admin keeps the browser's. */
+  :root:not(:has([data-admin])) .field-select {
+    padding-right: 44px;
+    appearance: none;
+    background: var(--color-surface)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2369515a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      right 15px center / 19px no-repeat;
+  }
   /* Books on a shelf: each cover stands on its piece of an oak board, as wide as its place in the row, so a row of
      cards makes one shelf. --shelf-pad is the card's own padding at the sides. */
   .on-board {
@@ -221,8 +229,13 @@
   --input: var(--color-input-border);
   --ring: var(--color-focus);
   --radius: 0.625rem;
-  /* The store's buttons are pills. */
+  /* The store's buttons are pills; its form fields are tall and round-cornered. */
   --button-radius: 999px;
+  --field-height: 54px;
+  --field-radius: 14px;
+  --field-label: 1rem;
+  --field-label-line: 1.5;
+  --field-tick: var(--color-brand);
   /* The ring of the planet in the logo. */
   --logo-ring: var(--color-rose-line);
 }
@@ -258,6 +271,11 @@
   --font-serif: var(--font-literata), Georgia, serif;
   --primary-foreground: var(--color-ink);
   --button-radius: 10px;
+  --field-height: 48px;
+  --field-radius: 10px;
+  --field-label: 0.875rem;
+  --field-label-line: calc(1.25 / 0.875);
+  --field-tick: var(--color-ink);
   --logo-ring: var(--color-ink);
 }
 

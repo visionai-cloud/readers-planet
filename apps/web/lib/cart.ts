@@ -141,3 +141,6 @@ export function buySetMessage({
     .filter(Boolean)
     .join(' ');
 }
+
+/** `1 book`, `2 books`. */
+export const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);

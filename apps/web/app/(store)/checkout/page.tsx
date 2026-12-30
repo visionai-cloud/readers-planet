@@ -23,8 +23,7 @@ export default async function CheckoutPage() {
           </span>
         }
       />
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-4 pt-3 pb-8 lg:gap-6 lg:px-8 lg:py-8">
-        <h1 className="font-serif text-3xl font-bold max-lg:sr-only">Checkout</h1>
+      <div className="mx-auto max-w-[1280px] px-4 pb-8 lg:px-8 lg:pt-[30px]">
         <CheckoutView policies={policyLinks(pages)} />
       </div>
     </>

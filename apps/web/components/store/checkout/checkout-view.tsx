@@ -8,13 +8,10 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { formatPakistaniMobile, normalizePakistaniMobile } from '@rp/shared';
 import type { AccountAddress } from '@rp/shared/account';
-import { CheckboxField, FormSection, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
+import { CheckboxField, SaveStatus, SelectField, TextArea, TextField } from '@/components/forms/fields';
 import { useFocusFirstError } from '@/components/forms/form-guard';
-import { BookCover } from '@/components/store/book-cover';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { isSavedAddress } from '@/lib/account';
-import { cartSavings } from '@/lib/cart';
-import { editionLabel } from '@/lib/edition';
 import { accountSend } from '@/lib/account-client';
 import {
   checkoutTotal,
@@ -24,6 +21,7 @@ import {
   orderBlocked,
   submitOrder,
 } from '@/lib/checkout-client';
+import { stepsDone } from '@/lib/checkout-steps';
 import { codeForOrder } from '@/lib/discount-code';
 import { useDiscountCode } from '@/lib/use-discount-code';
 import { deliveryDays } from '@/lib/delivery';
@@ -33,11 +31,17 @@ import { useAccount } from '@/lib/use-account';
 import { useCart } from '@/lib/use-cart';
 import { cn } from '@/lib/utils';
 import { useBuybar } from '@/components/store/use-buybar';
+import { CheckoutStep, Note, PaymentOption, type PayMethod } from './checkout-step';
+import { bookCount, CheckoutSummary } from './checkout-summary';
 import { DiscountCode } from './discount-code';
+import { Parcel } from './parcel';
+import { Trolley } from './trolley';
 import { useQuote } from './use-quote';
 import { useHydrated } from '@/lib/use-hydrated';
 
 const OTHER = 'other';
+/** The parcel's closing (parcel.module.css). */
+const PACKING_MS = 950;
 const EMPTY = {
   phone: '',
   customerName: '',
@@ -60,6 +64,8 @@ type Form = typeof EMPTY;
 export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
+  const parcelRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
   const focusFirstError = useFocusFirstError(formRef);
   const { cart, ready, update } = useCart();
   // Once per cart: submitting it twice (a double tap, a retry after a lost answer) places one order; a changed cart
@@ -72,7 +78,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const [pending, setPending] = useState(false);
   // Sent before the page's script runs, the form would go as a plain GET with its fields in the address.
   const hydrated = useHydrated();
-  const [placed, setPlaced] = useState(false);
+  // The order as it was placed: the page keeps showing it, packed, while the order's own page opens.
+  const [placed, setPlaced] = useState<CheckoutQuote | null>(null);
 
   const city = form.cityChoice === OTHER ? form.otherCity.trim() : form.cityChoice;
   // A typed city is priced once typing pauses.
@@ -83,7 +90,9 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   }, [city, form.cityChoice]);
   const { code, setCode } = useDiscountCode();
   const [giftWrap, setGiftWrap] = useState(false);
-  const { quote, latest, retry, removed } = useQuote(cart, ready, update, quotedCity || undefined, code, giftWrap);
+  const current = useQuote(cart, ready, update, quotedCity || undefined, code, giftWrap);
+  const { latest, retry, removed } = current;
+  const quote = placed ?? current.quote;
   // Gift wrap, while the shop offers it: from the last quote, so the box stays put while a new total loads.
   const wrapOffer = (quote ?? latest)?.giftWrap ?? null;
   // How to pay: bank transfer while the shop has an account; cash on delivery unless the city's zone doesn't allow it.
@@ -99,7 +108,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
   const payFirst = payFirstFor !== null && normalizePakistaniMobile(form.phone) === payFirstFor;
   const cityTakesCod = quote?.delivery?.codAllowed ?? true;
   const codAvailable = cityTakesCod && !payFirst;
-  const [chosen, setChosen] = useState<'COD' | 'BANK_TRANSFER'>('COD');
+  const [chosen, setChosen] = useState<PayMethod>('COD');
   // What is offered decides first: a choice of bank transfer lapses if staff hide the last account meanwhile.
   const method = !bankAvailable ? 'COD' : !codAvailable ? 'BANK_TRANSFER' : chosen;
   // The city typed or chosen isn't priced yet: the total shown would be the old city's.
@@ -175,11 +184,14 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
 
   // The Place order bar shows on phones while the form does.
   useBuybar(!placed && !(ready && cart.length === 0));
-  if (placed) return <p className="py-10 text-ink-2">Opening your order…</p>;
-  if (ready && cart.length === 0) {
+  if (!placed && ready && cart.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-4 py-6">
-        <p>Your cart is empty.</p>
+      <div className="mx-auto max-w-[720px] text-center">
+        <h1 className="font-serif text-[34px] leading-[1.05] font-[660] tracking-[-0.022em] lg:text-[54px]">
+          Checkout
+        </h1>
+        <Trolley lines={[]} ready lifted={null} className="mt-2.5 mb-3.5 lg:mx-auto" />
+        <p className="mb-5 text-lg text-ink-3">Your cart is empty.</p>
         <Link href="/books" className={buttonVariants()}>
           Browse books
         </Link>
@@ -220,9 +232,14 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     }
     setErrors({});
     setPending(true);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const show = (el: HTMLElement | null) =>
+      el?.scrollIntoView({ block: 'nearest', behavior: still ? 'instant' : 'smooth' });
+    const packed = new Promise((done) => setTimeout(done, still ? 0 : PACKING_MS));
+    show(parcelRef.current);
     const result = await submitOrder(parsed.data);
     if (result.ok) {
-      setPlaced(true);
+      setPlaced(quote ?? latest ?? null);
       // A new address the customer chose to keep: saved before leaving; the order stands whatever happens to it.
       if (newAddress && saveAddress) {
         const d = parsed.data;
@@ -239,6 +256,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
       }
       update(() => []);
       setCode(null);
+      await packed;
       router.replace(`/orders/${result.order.number}?t=${encodeURIComponent(result.order.token)}`);
       return;
     }
@@ -255,7 +273,8 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
       retry();
       loadPaymentMethods();
     }
-    focusFirstError();
+    if (Object.keys(result.errors).length > 0) focusFirstError();
+    else show(errorRef.current);
   };
 
   // A code that covers the whole order: nothing to pay or collect, so no way to pay is asked for.
@@ -264,25 +283,49 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
     !hydrated || pending || pricing || orderBlocked(quote) || (!codAvailable && !bankAvailable && !nothingToPay);
   // Why Place order waits, said beside it on phones (the full list is in the summary, far below).
   const waitReason = !pricing && quote && quote.problems.length > 0 ? quote.problems[0]! : null;
+  // Then why the way to pay changed, or what stopped the order (both in full in the summary).
+  const payFirstReason = `No cash on delivery for this number: ${bankAvailable ? 'bank transfer' : 'message us'}`;
+  const barProblem = waitReason ?? (payFirst ? payFirstReason : error);
   // A city with no delivery: said at the City field too, where it was chosen.
   const cityProblem = !pricing && quote && quotedCity && !quote.delivery ? (quote.problems.at(-1) ?? null) : null;
+  const done = stepsDone(
+    { ...form, city },
+    { delivers: cityProblem === null, payable: codAvailable || bankAvailable || nothingToPay },
+  );
+  const packing = pending || placed !== null;
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:items-start">
-      <div className="flex flex-col gap-6 pb-20 lg:pb-0">
+    <form
+      ref={formRef}
+      onSubmit={submit}
+      noValidate
+      className="grid gap-[30px] lg:grid-cols-[minmax(0,1fr)_356px] lg:items-start lg:gap-11 xl:grid-cols-[minmax(0,1fr)_416px] xl:gap-[72px]"
+    >
+      {/* Placed: phones see the parcel, which is below the form, while the order's page opens. */}
+      <div className={cn('min-w-0', placed && 'max-lg:hidden')}>
+        <h1 className="font-serif text-[54px] leading-[1.05] font-[660] tracking-[-0.022em] max-lg:sr-only">
+          Checkout
+        </h1>
         {quote && (
-          <details className="group rounded-xl border border-line bg-surface lg:hidden">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 whitespace-nowrap [&::-webkit-details-marker]:hidden">
+          <details className="group mt-4 rounded-2xl border-[1.5px] border-rose lg:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-4 whitespace-nowrap max-[379px]:gap-1.5 max-[379px]:px-3 [&::-webkit-details-marker]:hidden">
               <strong>Order summary</strong>
               {quote.problems.length > 0 && <span className="sr-only">: {quote.problems[0]}</span>}
-              <span className="text-sm text-ink-3">{bookCount(quote)}</span>
+              <span className="text-sm text-ink-3 max-[379px]:hidden">{bookCount(quote)}</span>
               <ChevronDownIcon
                 aria-hidden
-                className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180"
+                className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180 motion-reduce:transition-none"
               />
-              <strong className="ml-auto text-[15px] tabular-nums">{checkoutTotal(quote)}</strong>
+              {/* "Rs 24,450 + delivery" goes on two lines where it has to. */}
+              <strong className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-1 text-right text-[15px] leading-tight tabular-nums">
+                {checkoutTotal(quote)
+                  .split(/ (?=\+)/)
+                  .map((part) => (
+                    <span key={part}>{part}</span>
+                  ))}
+              </strong>
             </summary>
-            <ul className="flex flex-col gap-1.5 border-t border-line px-4 py-3 text-sm">
+            <ul className="flex flex-col gap-[7px] border-t border-rose px-4 pt-2.5 pb-3.5 text-[15.5px]">
               {quote.lines.map((l) => (
                 <li key={l.editionId} className="flex justify-between gap-3">
                   <span className="min-w-0">
@@ -301,7 +344,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (
                 <li className="flex justify-between gap-3">
                   <span>Discount ({quote.code.code})</span>
-                  <span className="shrink-0 font-semibold text-ok tabular-nums">
+                  <span className="shrink-0 font-semibold text-brand-ink tabular-nums">
                     −{formatPKR(quote.code.discountPaisa)}
                   </span>
                 </li>
@@ -310,27 +353,27 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
           </details>
         )}
         {signedIn ? (
-          <p className="text-sm text-ink-2">
-            Signed in as <strong className="font-semibold text-ink">{account.profile.name}</strong>. This order will
-            show in your account.
+          <p className="mt-2 text-ink-3 max-lg:mt-4">
+            Signed in as <strong className="font-bold text-ink">{account.profile.name}</strong>. This order will show in
+            your account.
           </p>
         ) : (
-          <p className="text-sm text-ink-2">
+          <p className="mt-2 text-ink-3 max-lg:mt-4">
             Checking out as a guest.{' '}
-            <Link href={signInHref('/checkout')} className="font-semibold text-ink underline">
+            <Link href={signInHref('/checkout')} className="font-bold text-ink underline underline-offset-4">
               Sign in
             </Link>{' '}
             to use a saved address.
           </p>
         )}
         {removed > 0 && (
-          <p role="status" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
+          <p role="status" className="mt-4 rounded-2xl bg-soft px-5 py-[15px]">
             {removed === 1 ? 'A book in your cart is' : `${removed} books in your cart are`} no longer sold, so we took{' '}
             {removed === 1 ? 'it' : 'them'} out. Check your order summary.
           </p>
         )}
-        <FormSection title="Your details" step={1} className={FLAT_ON_PHONES}>
-          <div className="grid gap-5 lg:grid-cols-2">
+        <CheckoutStep step={1} title="Your details" done={done.details}>
+          <div className="grid gap-5 xl:grid-cols-2">
             <TextField
               {...field('phone')}
               label="Mobile number"
@@ -350,9 +393,9 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
             spellCheck={false}
             maxLength={200}
           />
-        </FormSection>
+        </CheckoutStep>
 
-        <FormSection title="Delivery address" step={2} className={FLAT_ON_PHONES}>
+        <CheckoutStep step={2} title="Delivery address" done={done.address}>
           {saved && saved.length > 1 && (
             <SelectField
               id="savedAddress"
@@ -371,7 +414,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
               ]}
             />
           )}
-          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-5 xl:grid-cols-2 xl:items-start">
             <div className="flex flex-col gap-5">
               <SelectField
                 id="cityChoice"
@@ -417,23 +460,26 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
             />
           )}
           {quote?.delivery && !pricing && (
-            <p aria-live="polite" className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
-              <strong>
+            <Note live>
+              <strong className="text-ink">
                 Delivery to {quote.delivery.city}:{' '}
                 {quote.delivery.feePaisa === 0 ? 'free' : formatPKR(quote.delivery.feePaisa)}
               </strong>
               <br />
-              Books in stock usually arrive in {deliveryDays(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)}.
-            </p>
+              Books in stock usually arrive in{' '}
+              <span className="whitespace-nowrap">
+                {deliveryDays(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)}.
+              </span>
+            </Note>
           )}
-        </FormSection>
+        </CheckoutStep>
 
-        <FormSection title="Payment" step={3} className={FLAT_ON_PHONES}>
+        <CheckoutStep step={3} title="Payment" done={done.payment}>
           {nothingToPay && (
-            <p className="rounded-[10px] bg-soft px-3.5 py-3 text-sm">
-              <strong>Nothing to pay:</strong> your code covers the whole order. We’ll call or WhatsApp you to confirm
-              it before we send it.
-            </p>
+            <Note>
+              <strong className="text-ink">Nothing to pay:</strong> your code covers the whole order. We’ll call or
+              WhatsApp you to confirm it before we send it.
+            </Note>
           )}
           <fieldset className={cn('flex flex-col gap-3', nothingToPay && 'hidden')}>
             <legend className="sr-only">Payment method</legend>
@@ -456,7 +502,7 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
             )}
           </fieldset>
           {!codAvailable && !bankAvailable && !nothingToPay && (
-            <p role="alert" className="text-sm font-semibold text-bad">
+            <p role="alert" className="font-semibold text-bad">
               {cityTakesCod
                 ? 'We can’t take payment for this number right now.'
                 : `We can’t take payment for ${quote?.delivery?.city} right now.`}{' '}
@@ -478,64 +524,93 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
             rows={3}
             maxLength={500}
           />
-        </FormSection>
+        </CheckoutStep>
       </div>
 
       {/* Phones: how they pay, the total and Place order stay at the foot of the screen. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-6px_16px_color-mix(in_srgb,var(--color-ink)_6%,transparent)] lg:hidden">
+      <div
+        className={cn(
+          'fixed inset-x-0 bottom-0 z-20 flex items-center gap-3.5 border-t border-line bg-surface px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] shadow-[0_-10px_24px_-18px_rgb(70_20_32/0.5)] lg:hidden',
+          placed && 'hidden',
+        )}
+      >
         <p className="min-w-0 flex-1">
-          {waitReason ? (
-            <span className="block text-[13px] leading-snug font-semibold text-bad">{waitReason}</span>
-          ) : payFirst ? (
-            // Why the way to pay changed, where phones see it (the full message is beside the summary's button).
-            <span className="block text-[13px] leading-snug font-semibold text-bad">
-              {bankAvailable
-                ? 'No cash on delivery for this number: bank transfer'
-                : 'No cash on delivery for this number: message us'}
-            </span>
+          {barProblem ? (
+            <span className="block text-[13px] leading-snug font-semibold text-bad">{barProblem}</span>
           ) : (
-            <span className="block text-[13px] text-ink-3">
+            <span className="block text-[13.5px] leading-tight text-ink-3">
               {nothingToPay ? 'Nothing to pay' : method === 'COD' ? 'Pay on delivery' : 'Pay by bank transfer'}
             </span>
           )}
-          <strong className="text-lg tabular-nums">{quote ? checkoutTotal(quote) : '…'}</strong>
+          <strong className="text-xl font-extrabold tabular-nums">{quote ? checkoutTotal(quote) : '…'}</strong>
         </p>
-        <Button type="submit" disabled={submitDisabled} className="min-w-[150px]">
-          {pending ? 'Placing…' : 'Place order'}
+        <Button type="submit" disabled={submitDisabled} className="min-w-[150px] text-[17px]">
+          {pending ? (
+            'Placing…'
+          ) : (
+            <>
+              Place order
+              {!pricing && quote?.delivery && <span className="sr-only"> · {formatPKR(quote.totalPaisa)}</span>}
+            </>
+          )}
         </Button>
       </div>
 
-      <Summary
-        quote={quote}
-        city={quotedCity}
-        retry={retry}
-        codeBox={<DiscountCode quote={quote} code={code} setCode={setCode} />}
-      >
-        <SaveStatus error={error} saved={null} />
-        <Button type="submit" disabled={submitDisabled}>
-          {pending
-            ? 'Placing your order…'
-            : pricing
-              ? 'Pricing delivery…'
-              : quote?.delivery
-                ? `Place order · ${formatPKR(quote.totalPaisa)}`
-                : 'Place order'}
-        </Button>
-        {policies.length > 0 && (
-          <p className="text-[13px] text-ink-3">
-            By placing the order you agree to our{' '}
-            {policies.map((p, i) => (
-              <Fragment key={p.href}>
-                {i > 0 && ' and '}
-                <Link href={p.href} className="text-ink underline">
-                  {p.label}
-                </Link>
-              </Fragment>
-            ))}
-            .
-          </p>
-        )}
-      </Summary>
+      <div className="min-w-0 lg:sticky lg:top-[18px]">
+        <div ref={parcelRef} className="scroll-mt-20 lg:scroll-mt-[18px]">
+          <Parcel
+            label={{ ...form, name: form.customerName, city }}
+            books={(quote?.lines ?? latest?.lines ?? []).filter((l) => !l.problem)}
+            gift={giftWrap && wrapOffer !== null}
+            closed={packing}
+            description="Drawing: your books going into a parcel. Its label shows the name and address you type"
+            className="mx-auto max-w-[400px] lg:max-w-none"
+          />
+        </div>
+        <p aria-live="polite" className="mb-5 text-center text-[14.5px] text-balance text-ink-3 lg:mb-3.5">
+          {placed
+            ? 'Opening your order…'
+            : pending
+              ? 'Placing your order…'
+              : 'Your label fills in as you type. Check it before you order.'}
+        </p>
+        <div className={cn(placed && 'max-lg:hidden')}>
+          <CheckoutSummary
+            quote={quote}
+            city={quotedCity}
+            retry={retry}
+            codeBox={<DiscountCode quote={quote} code={code} setCode={setCode} />}
+          >
+            <div ref={errorRef} className="flex scroll-mb-28 flex-col gap-3 lg:scroll-mb-4">
+              <SaveStatus error={error} saved={null} />
+              {/* Phones have it in the bar at the foot of the screen. */}
+              <Button type="submit" disabled={submitDisabled} className="text-[17px] max-lg:hidden lg:h-14">
+                {pending
+                  ? 'Placing your order…'
+                  : pricing
+                    ? 'Pricing delivery…'
+                    : quote?.delivery
+                      ? `Place order · ${formatPKR(quote.totalPaisa)}`
+                      : 'Place order'}
+              </Button>
+            </div>
+            {policies.length > 0 && (
+              <p className="text-[14.5px] leading-snug text-ink-3">
+                By placing the order you agree to our{' '}
+                {policies.map((p, i) => (
+                  <Fragment key={p.href}>
+                    {i > 0 && ' and '}
+                    <Link href={p.href} className="text-ink underline underline-offset-[3px]">
+                      {p.label}
+                    </Link>
+                  </Fragment>
+                ))}
+                .
+              </p>
+            )}
+          </CheckoutSummary>
+        </div>
+      </div>
     </form>
   );
 }
@@ -543,181 +618,6 @@ export function CheckoutView({ policies = [] }: { policies?: SiteLink[] }) {
 /** A field's label with "(optional)" in lighter type (design: m-checkout.html). */
 const OPTIONAL = (label: string) => (
   <>
-    {label} <span className="font-normal text-ink-3">(optional)</span>
+    {label} <span className="font-medium text-ink-3">(optional)</span>
   </>
 );
-
-function Summary({
-  quote,
-  city,
-  retry,
-  codeBox,
-  children,
-}: {
-  quote: CheckoutQuote | null | undefined;
-  city: string;
-  retry: () => void;
-  codeBox: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  if (quote === null) {
-    return (
-      <aside role="alert" className="flex flex-col items-start gap-3 rounded-xl border border-line bg-surface p-5">
-        <p className="font-semibold">Prices couldn’t be loaded. Check your connection and try again.</p>
-        <Button type="button" onClick={retry}>
-          Try again
-        </Button>
-      </aside>
-    );
-  }
-  const lines = quote?.lines ?? [];
-  const books = lines.reduce((n, l) => n + (l.problem ? 0 : l.quantity), 0);
-  const saved = cartSavings(lines.filter((l) => !l.problem));
-  return (
-    <aside
-      aria-label="Order summary"
-      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-6"
-    >
-      <h2 className="font-serif text-xl font-bold">Order summary</h2>
-      {quote === undefined ? (
-        <p className="text-ink-2">Loading prices…</p>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-3 text-sm">
-            {lines.map((l) => (
-              <li key={l.editionId} className="flex gap-3">
-                <span className="w-9 shrink-0">
-                  <BookCover
-                    slug={l.slug}
-                    title={l.title}
-                    titleUr={l.titleUr}
-                    coverPath={l.coverPath}
-                    sizes="36px"
-                    bare
-                  />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold break-words">{l.title}</span>
-                  <span className="text-ink-3">
-                    {[editionLabel(l.format, l.languageCode), l.quantity > 1 ? `qty ${l.quantity}` : null]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  {l.problem && <span className="font-semibold text-bad">{l.problem}</span>}
-                </span>
-                <span className="tabular-nums">{formatPKR(l.unitPricePaisa * l.quantity)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="flex justify-between gap-4 border-t border-line pt-3">
-            <span>Subtotal ({books === 1 ? '1 book' : `${books} books`})</span>
-            <span className="tabular-nums">{formatPKR(quote.subtotalPaisa)}</span>
-          </p>
-          {saved > 0 && (
-            <p className="flex justify-between gap-4">
-              <span>You save</span>
-              <span className="font-semibold text-bad tabular-nums">{formatPKR(saved)}</span>
-            </p>
-          )}
-          <p className="flex justify-between gap-4">
-            <span>Delivery{quote.delivery ? ` to ${quote.delivery.city}` : ''}</span>
-            <span className="tabular-nums">
-              {quote.delivery
-                ? quote.delivery.feePaisa === 0
-                  ? 'Free'
-                  : formatPKR(quote.delivery.feePaisa)
-                : 'Choose your city'}
-            </span>
-          </p>
-          {quote.delivery && (
-            <p className="text-sm text-ink-3">
-              Usually {deliveryDays(quote.delivery.etaMinDays, quote.delivery.etaMaxDays)} for books in stock.
-              {quote.delivery.feePaisa > 0 && quote.delivery.freeOverPaisa != null
-                ? ` Free delivery on orders over ${formatPKR(quote.delivery.freeOverPaisa)}.`
-                : ''}
-            </p>
-          )}
-          {quote.giftWrap?.chosen && (
-            <p className="flex justify-between gap-4">
-              <span>Gift wrap</span>
-              <span className="tabular-nums">{giftWrapFee(quote.giftWrap.feePaisa)}</span>
-            </p>
-          )}
-          {quote.code && !quote.code.problem && quote.code.discountPaisa > 0 && (
-            <p className="flex justify-between gap-4">
-              <span>Discount ({quote.code.code})</span>
-              <span className="font-semibold text-ok tabular-nums">−{formatPKR(quote.code.discountPaisa)}</span>
-            </p>
-          )}
-          <p className="flex justify-between gap-4 border-t border-line pt-3 text-lg font-extrabold">
-            <span>Total</span>
-            <span className="tabular-nums">{formatPKR(quote.totalPaisa)}</span>
-          </p>
-          {quote.problems.map((p) => (
-            <p key={p} role="alert" className="text-sm font-semibold text-bad">
-              {p}{' '}
-              {p === quote.problems[0] && lines.some((l) => l.problemCode) && (
-                <Link href="/cart" className="underline underline-offset-4">
-                  Review your cart
-                </Link>
-              )}
-            </p>
-          ))}
-          {city && !quote.delivery && quote.problems.length === 0 && (
-            <p className="text-sm text-ink-3">Pricing delivery…</p>
-          )}
-        </>
-      )}
-      {/* Outside the prices: it stays while they reload, keeping what is typed and what it said. */}
-      {quote !== null && codeBox}
-      {children}
-    </aside>
-  );
-}
-
-/** One way to pay, as a large tappable choice. */
-function PaymentOption({
-  value,
-  checked,
-  disabled,
-  onChange,
-  title,
-  detail,
-}: {
-  value: 'COD' | 'BANK_TRANSFER';
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (value: 'COD' | 'BANK_TRANSFER') => void;
-  title: string;
-  detail: string;
-}) {
-  return (
-    <label
-      className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-[10px] border-[1.5px] border-input p-4 has-[:checked]:border-ink has-[:checked]:bg-brand-soft has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
-      )}
-    >
-      <input
-        type="radio"
-        name="paymentMethod"
-        value={value}
-        checked={checked}
-        disabled={disabled}
-        onChange={() => onChange(value)}
-        className="mt-1 size-5 shrink-0 accent-ink"
-      />
-      <span className="flex flex-col">
-        <span className="font-bold">{title}</span>
-        <span className="text-sm text-ink-2">{detail}</span>
-      </span>
-    </label>
-  );
-}
-
-/** Checkout's sections on phones: one flat column, as in the design (m-checkout.html), not boxed. */
-const FLAT_ON_PHONES = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0';
-
-const bookCount = (quote: CheckoutQuote) => {
-  const n = quote.lines.reduce((sum, l) => sum + (l.problem ? 0 : l.quantity), 0);
-  return n === 1 ? '1 book' : `${n} books`;
-};

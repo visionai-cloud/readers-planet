@@ -1,0 +1,20 @@
+/* An order's paper slip with a torn lower edge (slip.tsx): one drawing, its sides stretched and its teeth repeated. */
+.slip {
+  isolation: isolate;
+  padding: 20px 22px 32px;
+}
+.slip::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4px -8px -12px -4px;
+  border-style: solid;
+  border-width: 20px 29px 34px 27px;
+  /* Between the corners the lower edge is 19 teeth of 20 px: any whole number of them joins up. */
+  border-image: url('../../../assets/art/checkout/slip.webp') 40 58 68 54 fill round stretch;
+}
+@media (min-width: 70rem) {
+  .slip {
+    padding: 22px 28px 34px;
+  }
+}
