@@ -5,3 +5,7 @@ export const hasBackBar = (path: string) => /^\/(books\/[^/]+|authors\/[^/]+|car
 
 /** Pages with their own quiet header and footer instead of the store's (design: Checkout.dc.html): the checkout. */
 export const hasOwnChrome = (path: string) => path === '/checkout';
+
+/** Pages that start with a breadcrumb: on desktop the header's search sits at the end of that line (header-search.tsx). */
+export const hasTrail = (path: string) =>
+  /^\/(categories(\/.*)?|authors(\/[^/]+)?|books(\/[^/]+(\/reviews)?)?|help\/[^/]+|search)$/.test(path);

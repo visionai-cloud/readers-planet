@@ -3,12 +3,11 @@ import { CheckoutFooter, CheckoutHeader } from '@/components/store/checkout-chro
 import { ChromeSwitch } from '@/components/store/chrome-switch';
 import { SiteFooter } from '@/components/store/site-footer';
 import { PhoneChrome } from '@/components/store/phone-chrome';
-import { SiteHeader, StoreStrip } from '@/components/store/site-header';
+import { SiteHeader } from '@/components/store/site-header';
 import { QuickViewHost } from '@/components/store/quick-view';
 import { Toaster } from '@/components/store/toast';
 import { WhatsAppButton } from '@/components/store/whatsapp-button';
 import { getNavCategories, getPaymentMethods, getPrintOffer, getStoreContent } from '@/lib/api';
-import { helpLink } from '@/lib/site-links';
 import { storeConfig } from '@/lib/store';
 
 export default async function StoreLayout({ children }: { children: ReactNode }) {
@@ -30,7 +29,6 @@ export default async function StoreLayout({ children }: { children: ReactNode })
       </a>
       <ChromeSwitch checkout={<CheckoutHeader whatsapp={whatsapp} />}>
         <PhoneChrome>
-          <StoreStrip whatsapp={whatsapp} help={helpLink(content.pages)} />
           <SiteHeader categories={categories} print={print.open} />
         </PhoneChrome>
       </ChromeSwitch>

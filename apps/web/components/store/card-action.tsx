@@ -27,10 +27,13 @@ export function CardAction({
   editionId,
   title,
   state,
+  primary = false,
 }: {
   editionId: string;
   title: string;
   state: Availability['state'];
+  /** The one button that leads its section (the home page's top bestseller): filled, and only as wide as it needs. */
+  primary?: boolean;
 }) {
   const { update } = useCart();
   const [added, setAdded] = useState(false);
@@ -63,7 +66,12 @@ export function CardAction({
       onClick={add}
       className={cn(
         CARD_BUTTON,
-        added ? 'border-ok bg-ok-soft text-ok-ink' : 'border-ink bg-surface hover:bg-ink hover:text-paper',
+        primary && 'w-auto px-7',
+        added
+          ? 'border-ok bg-ok-soft text-ok-ink'
+          : primary
+            ? 'border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover'
+            : 'border-line-strong bg-surface hover:border-primary hover:bg-primary hover:text-primary-foreground',
       )}
     >
       {added ? (

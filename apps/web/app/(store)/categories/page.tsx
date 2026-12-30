@@ -37,7 +37,10 @@ export default async function AllCategoriesPage() {
             {categoryCount(categories)} categories in {categories.length} departments
           </p>
         </div>
-        <CategoryFinder categories={categories} />
+        {/* Clear of the header's search, which ends the breadcrumb's line. */}
+        <div className="max-lg:basis-full lg:pt-6">
+          <CategoryFinder categories={categories} />
+        </div>
       </div>
 
       <nav aria-label="Jump to department" className="flex flex-wrap gap-2 border-y border-line py-3.5">

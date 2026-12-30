@@ -10,14 +10,15 @@ import { cn } from '@/lib/utils';
 import { BookCover } from './book-cover';
 import { CardAction } from './card-action';
 import { QuickViewButton } from './quick-view';
+import { StandingBook } from './standing-book';
 import { WishlistButton } from './wishlist-button';
 
 const DOT = STOCK_DOT;
 
 /**
- * A book in a shelf or listing: cover on its shelf line, title, authors, Goodreads rating, edition (desktop), price,
- * stock, and the button to add it to the cart. `eager` for cards in the first screen of a list: their covers load at
- * once, with high priority (the page's largest paint), not lazily.
+ * A book in a shelf or listing: the cover as a standing book with its heart, title, authors, Goodreads rating, edition
+ * (desktop), price, stock, and the button to add it to the cart. `eager` for cards in the first screen of a list:
+ * their covers load at once, with high priority (the page's largest paint), not lazily.
  */
 export function BookCard({ book, eager = false }: { book: WorkCard; eager?: boolean }) {
   const href = bookHref(book.slug);
@@ -28,40 +29,38 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
   const rating = book.rating && ratingLabel(book.rating);
 
   return (
-    <article className="flex min-w-0 flex-col">
+    <article className="flex h-full min-w-0 flex-col">
       {/* The title link below is the one in the tab order; the cover is a larger tap target for the same page. */}
       <div className="group relative">
-        <Link href={href} tabIndex={-1} aria-hidden className="flex px-1.5 lg:px-2.5">
-          <BookCover
-            slug={book.slug}
-            title={book.title}
-            titleUr={book.titleUr}
-            author={book.authors[0]?.name}
-            coverPath={edition.coverPath}
-            sizes="(min-width: 1024px) 190px, 128px"
-            eager={eager}
-          />
+        <Link href={href} tabIndex={-1} aria-hidden className="flex">
+          <StandingBook languageCode={edition.languageCode}>
+            <BookCover
+              slug={book.slug}
+              title={book.title}
+              titleUr={book.titleUr}
+              author={book.authors[0]?.name}
+              coverPath={edition.coverPath}
+              sizes="(min-width: 1024px) 190px, 156px"
+              eager={eager}
+            />
+          </StandingBook>
         </Link>
         <QuickViewButton slug={book.slug} title={book.title} author={author} editionId={edition.id} />
         <WishlistButton
           slug={book.slug}
           title={book.title}
           variant="overlay"
-          className="absolute top-1.5 right-3 lg:top-2 lg:right-[18px]"
+          className="absolute right-2.5 bottom-2.5"
         />
       </div>
-      <div
-        aria-hidden
-        className="-mx-2 h-2 bg-shelf shadow-[0_8px_10px_-8px_color-mix(in_srgb,var(--color-ink)_40%,transparent)] lg:-mx-3 lg:h-2.5"
-      />
-      <div className="flex flex-col gap-[3px] pt-3 lg:gap-[5px] lg:pt-3.5">
-        <h3 className="font-serif text-[15px] leading-[1.3] font-semibold lg:text-base">
-          <Link href={href} className="line-clamp-2 min-h-[2.6em] hover:underline">
+      <div className="flex flex-1 flex-col gap-1 pt-[18px]">
+        <h3 className="font-serif text-[16.5px] leading-[1.24] font-[620] lg:text-[17.5px]">
+          <Link href={href} className="line-clamp-2 hover:underline">
             {book.title}
           </Link>
         </h3>
         {book.authors.length > 0 && (
-          <p className="truncate text-[13px] text-ink-3 lg:text-sm">
+          <p className="truncate text-sm text-ink-3 lg:text-[14.5px]">
             {book.authors.map((a, i) => (
               <Fragment key={a.slug}>
                 {i > 0 && ', '}
@@ -76,7 +75,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
         {/* Says whose rating it is where shoppers see it: a bare "3.87" reads as the shop's own score. One star and the
             exact average, since a row of stars and the count leave no room for "on Goodreads" on a phone's card. */}
         {rating && (
-          <p className="flex items-center gap-1 text-xs text-ink-2 lg:text-[13px]">
+          <p className="flex items-center gap-1 text-[13px] text-ink-3 lg:text-sm">
             <span aria-hidden className="text-star">
               ★
             </span>
@@ -87,7 +86,7 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
           </p>
         )}
         <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
-          <span className="text-base font-extrabold lg:text-[17px]">{formatPKR(price.pricePaisa)}</span>
+          <span className="text-[17px] font-extrabold lg:text-lg">{formatPKR(price.pricePaisa)}</span>
           {price.wasPaisa != null && (
             <s className="text-[13px] text-faint">
               <span className="sr-only">was </span>
@@ -96,11 +95,13 @@ export function BookCard({ book, eager = false }: { book: WorkCard; eager?: bool
           )}
           {price.percentOff != null && <span className="text-[13px] font-bold text-bad">−{price.percentOff}%</span>}
         </p>
-        <p className="flex items-start gap-1.5 text-xs leading-snug text-ink-2 lg:text-[13px]">
+        <p className="flex items-start gap-1.5 text-[13px] leading-snug text-ink-3 lg:text-sm">
           <span aria-hidden className={cn('mt-[5px] size-[7px] shrink-0 rounded-full', DOT[stock.tone])} />
           {stock.label}
         </p>
-        <CardAction editionId={edition.id} title={book.title} state={edition.availability.state} />
+        <div className="mt-auto pt-1">
+          <CardAction editionId={edition.id} title={book.title} state={edition.availability.state} />
+        </div>
       </div>
     </article>
   );

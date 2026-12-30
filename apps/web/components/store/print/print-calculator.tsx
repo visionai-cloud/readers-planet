@@ -62,7 +62,7 @@ function Segment<K extends keyof PrintSpec>({
               key={o.value}
               className={cn(
                 'relative flex min-h-14 cursor-pointer flex-col justify-center rounded-[10px] border-[1.5px] border-input bg-surface px-3.5 py-2',
-                'has-checked:border-2 has-checked:border-ink has-checked:bg-marigold-soft has-checked:px-[13px]',
+                'has-checked:border-2 has-checked:border-ink has-checked:bg-brand-soft has-checked:px-[13px]',
                 'has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
                 off && 'cursor-not-allowed opacity-45',
               )}
@@ -298,7 +298,7 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
 
       <section
         aria-labelledby="your-book"
-        className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:sticky lg:top-6 lg:p-5"
+        className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:sticky lg:top-[96px] lg:p-5"
       >
         <h2 id="your-book" className="font-sans text-base font-bold">
           Your book
@@ -333,7 +333,7 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
         </p>
         <a
           href="#send"
-          className="hidden h-12 items-center justify-center rounded-[10px] bg-primary font-bold hover:brightness-95 lg:inline-flex"
+          className="hidden h-12 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground hover:bg-primary-hover lg:inline-flex"
         >
           Send your files
         </a>
@@ -353,7 +353,7 @@ export function PrintCalculator({ rates, whatsapp }: { rates: PrintRates; whatsa
         </p>
         <a
           href="#send"
-          className="inline-flex h-12 min-w-[150px] items-center justify-center rounded-[10px] bg-primary px-4 font-bold"
+          className="inline-flex h-12 min-w-[150px] items-center justify-center rounded-full bg-primary px-4 font-bold text-primary-foreground"
         >
           Upload files
         </a>

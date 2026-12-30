@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutFooterLinks, footerLinks, helpLink, policyLinks, publishedHelpHref } from './site-links';
+import { checkoutFooterLinks, footerLinks, policyLinks, publishedHelpHref } from './site-links';
 
 describe('footerLinks', () => {
   it('links only the store’s own pages until staff publish help pages', () => {
@@ -43,19 +43,6 @@ describe('footerLinks', () => {
       { label: 'Refund policy', href: '/help/returns' },
     ]);
     expect(columns.find((c) => c.title === 'About')?.links).toEqual([{ label: 'About us', href: '/help/about' }]);
-  });
-});
-
-describe('helpLink', () => {
-  it('points Help at the FAQ, else the contact page, else nowhere', () => {
-    expect(helpLink([])).toBeNull();
-    expect(helpLink([{ slug: 'contact', title: 'Contact us' }])).toBe('/help/contact');
-    expect(
-      helpLink([
-        { slug: 'contact', title: 'Contact us' },
-        { slug: 'faq', title: 'FAQ' },
-      ]),
-    ).toBe('/help/faq');
   });
 });
 

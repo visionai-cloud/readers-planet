@@ -86,7 +86,7 @@ export default async function HelpPage({ params }: Props) {
                   aria-current={current ? 'page' : undefined}
                   className={cn(
                     'rounded-lg px-3 py-2 text-[15px] hover:bg-soft',
-                    current && 'bg-soft font-bold shadow-[inset_3px_0_0_var(--color-marigold)]',
+                    current && 'bg-soft font-bold shadow-[inset_3px_0_0_var(--color-brand)]',
                   )}
                 >
                   {l.label}

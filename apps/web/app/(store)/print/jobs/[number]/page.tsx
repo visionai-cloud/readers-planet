@@ -101,7 +101,7 @@ export default async function PrintJobPage({ params, searchParams }: Props) {
             const now = i === at && !delivered;
             return (
               <li key={step.status} aria-current={now ? 'step' : undefined} className="flex flex-col gap-1.5">
-                <span className={cn('h-1.5 rounded-full', done ? 'bg-ok' : now ? 'bg-marigold' : 'bg-line')} />
+                <span className={cn('h-1.5 rounded-full', done ? 'bg-ok' : now ? 'bg-brand' : 'bg-line')} />
                 <span className={cn('text-xs', done || now ? 'font-bold' : 'text-ink-3')}>
                   {i + 1}. {step.label}
                   <span className="sr-only">{done ? ', done' : now ? ', now' : ''}</span>

@@ -243,7 +243,7 @@ export default async function AdminHome() {
                   title="Book requests"
                   end={
                     requests.counts.NEW > 0 && (
-                      <span className="inline-flex h-6 items-center rounded-md bg-marigold-soft px-2 text-xs font-bold text-marigold-ink">
+                      <span className="inline-flex h-6 items-center rounded-md bg-brand-soft px-2 text-xs font-bold text-brand-ink">
                         {requests.counts.NEW} new
                       </span>
                     )
@@ -308,7 +308,7 @@ function Task({
         <span
           className={cn(
             'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-bold',
-            urgent ? 'bg-marigold-soft text-marigold-ink' : 'bg-soft text-ink-2',
+            urgent ? 'bg-brand-soft text-brand-ink' : 'bg-soft text-ink-2',
           )}
         >
           <span aria-hidden className={cn('size-1.5 rounded-full', urgent ? 'bg-warn' : 'bg-faint')} />
@@ -354,7 +354,7 @@ function Legend() {
         Cash on delivery
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span aria-hidden className="size-2.5 rounded-sm bg-marigold" />
+        <span aria-hidden className="size-2.5 rounded-sm bg-brand" />
         Bank transfer
       </span>
     </span>
@@ -369,7 +369,7 @@ function Chart({ daily }: { daily: AdminDashboard['daily'] }) {
       <div aria-hidden className="flex h-40 items-end gap-1.5 border-b border-line">
         {daily.map((d) => (
           <div key={d.date} className="flex h-full flex-1 flex-col justify-end">
-            <div className="bg-marigold" style={{ height: `${(d.online / max) * 100}%` }} />
+            <div className="bg-brand" style={{ height: `${(d.online / max) * 100}%` }} />
             <div className="bg-ink" style={{ height: `${(d.cod / max) * 100}%` }} />
           </div>
         ))}

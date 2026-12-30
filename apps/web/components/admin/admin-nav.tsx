@@ -63,7 +63,7 @@ const ICONS: Record<string, LucideIcon> = {
   chart: ChartColumnIcon,
 };
 
-/** The sidebar's links, grouped; the current one marked (aria-current) with a marigold edge. */
+/** The sidebar's links, grouped; the current one marked (aria-current) with a brand edge. */
 function NavLinks({ counts, onNavigate }: { counts: AdminCounts | null; onNavigate?: () => void }) {
   const path = usePathname();
   const view = useSearchParams().get('view');
@@ -83,13 +83,13 @@ function NavLinks({ counts, onNavigate }: { counts: AdminCounts | null; onNaviga
                 aria-current={current ? 'page' : undefined}
                 className={cn(
                   'flex min-h-11 items-center gap-2.5 rounded-[7px] lg:min-h-9 px-2.5 text-sm font-medium text-side-ink hover:bg-surface/6 hover:text-surface',
-                  current && 'bg-marigold/14 font-bold text-surface shadow-[inset_3px_0_0_var(--color-marigold)]',
+                  current && 'bg-brand/14 font-bold text-surface shadow-[inset_3px_0_0_var(--color-brand)]',
                 )}
               >
                 <Icon aria-hidden className="size-4 shrink-0 opacity-90" />
                 <span className="min-w-0 flex-1">{l.label}</span>
                 {!!l.count && (
-                  <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-marigold px-1.5 text-[11px] font-extrabold text-ink tabular-nums">
+                  <span className="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-extrabold text-ink tabular-nums">
                     {l.count}
                     <span className="sr-only"> waiting</span>
                   </span>

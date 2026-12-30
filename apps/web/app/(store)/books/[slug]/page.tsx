@@ -504,7 +504,7 @@ function Choices({ choices }: { choices: ReturnType<typeof editionChoices> }) {
                   aria-current={o.current ? 'true' : undefined}
                   className={cn(
                     'relative flex min-h-[52px] flex-col justify-center rounded-lg border border-input bg-surface px-3.5 py-1.5 hover:border-ink',
-                    o.current && 'border-2 border-ink bg-marigold-soft px-[13px]',
+                    o.current && 'border-2 border-ink bg-brand-soft px-[13px]',
                   )}
                 >
                   <span className="text-sm font-bold">{o.label}</span>
@@ -547,7 +547,7 @@ function PhoneEditions({ rows }: { rows: EditionRow[] }) {
                 aria-current={r.current ? 'true' : undefined}
                 className={cn(
                   'relative flex items-center gap-3 border-t border-line px-4 py-3 hover:bg-soft',
-                  r.current && 'bg-[#fffbf0]',
+                  r.current && 'bg-soft',
                 )}
               >
                 <Thumb row={r} />
@@ -606,7 +606,7 @@ function DesktopEditions({ rows }: { rows: EditionRow[] }) {
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full border-collapse text-[15px]">
           <thead>
-            <tr className="bg-[#f7f8fa] text-left text-[13px] font-bold text-ink-2">
+            <tr className="bg-soft text-left text-[13px] font-bold text-ink-2">
               <th scope="col" className="px-4 py-3">
                 Edition
               </th>
@@ -639,7 +639,7 @@ function DesktopEditions({ rows }: { rows: EditionRow[] }) {
               const s = stockStatus(r.availability);
               const outOfStock = r.availability.state === 'out_of_stock' && !r.current;
               return (
-                <tr key={r.id} className={cn('border-t border-line', r.current && 'bg-[#fffbf0]')}>
+                <tr key={r.id} className={cn('border-t border-line', r.current && 'bg-soft')}>
                   <td className="px-4 py-3.5">
                     <span className="flex items-center gap-3">
                       <span className="w-[30px] shrink-0">

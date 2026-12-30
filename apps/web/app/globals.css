@@ -7,36 +7,40 @@
 @theme {
   /* Drop Tailwind's stock palette: only the tokens below (and their tested contrast pairs) exist as utilities. */
   --color-*: initial;
-  --color-paper: #fbfbf9;
+  --color-paper: #ffffff;
   --color-surface: #ffffff;
-  --color-soft: #f0f2f6;
-  --color-ink: #172033;
-  --color-ink-2: #3a4356;
-  --color-ink-3: #4a5468;
-  --color-faint: #6b7280;
-  --color-line: #e3e5ea;
-  --color-line-strong: #c5cbd6;
-  --color-input-border: #7a8599;
-  --color-marigold: #f2b33d;
-  --color-marigold-soft: #fff4dc;
-  --color-marigold-ink: #8a5a00;
-  --color-ok: #1e7b4f;
-  --color-ok-soft: #e3f1ea;
-  --color-ok-ink: #14603a;
+  --color-soft: #fdf1f2;
+  --color-ink: #2e151b;
+  --color-ink-2: #4b3038;
+  --color-ink-3: #69515a;
+  --color-faint: #7d636c;
+  --color-line: #f2e1e3;
+  --color-line-strong: #dfa3aa;
+  --color-input-border: #96707a;
+  /* Pomegranate leads: what you press, ranks, Urdu names. Rose, mixed from the same red, supports. */
+  --color-brand: #cc2b3e;
+  --color-brand-strong: #ae1f31;
+  --color-brand-soft: #fce9eb;
+  --color-brand-ink: #8e1626;
+  --color-rose: #fad9dd;
+  --color-rose-line: #d68f98;
+  --color-ok: #12805c;
+  --color-ok-soft: #e6f4ec;
+  --color-ok-ink: #0d5f44;
   --color-warn: #9a5c00;
-  --color-bad: #a32019;
-  --color-bad-soft: #fbe7e5;
+  --color-bad: #a81b2e;
+  --color-bad-soft: #fad9dd;
   --color-pre: #2457a6;
   --color-info: #1d4a8f;
   --color-info-soft: #e3edfb;
   --color-whatsapp: #17804a;
-  --color-shelf: #e8e1d3;
+  --color-shelf: #c8a27c;
   --color-star: #c98a0b;
-  --color-on-dark: #e6e9f0;
-  --color-on-dark-2: #c9d0dd;
-  --color-marigold-light: #f2c66b;
-  --color-focus: #a47020;
-  --color-on-dark-border: #8c96ab;
+  --color-on-dark: #fbe9eb;
+  --color-on-dark-2: #e8cfd4;
+  --color-brand-light: #f3b3ba;
+  --color-focus: #d0374a;
+  --color-on-dark-border: #b08a93;
   /* The admin's sidebar and page background (design/admin/assets/admin.css). */
   --color-side: #121a2b;
   --color-side-ink: #c9d0dd;
@@ -44,7 +48,7 @@
   --color-admin-bg: #f4f5f8;
 
   --font-sans: var(--font-hanken), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-serif: var(--font-literata), Georgia, serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
   --font-urdu: var(--font-nastaliq), serif;
 
   /* MASTER.md motion: sheets, drawers and press feedback. */
@@ -59,13 +63,84 @@
   }
 }
 
+@layer components {
+  /* A section below the first screen: laid out, painted and given its fonts and pictures only as the reader nears it.
+     Until then it holds about its own height, so the page doesn't jump. */
+  .below-fold {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
+  }
+  /* A cover as a book standing at an angle (components/store/standing-book.tsx): its spine shaded, its pages and back
+     cover showing at the far edge. One flat, tilted layer, not a 3D scene, so a page of forty stays light on a phone. */
+  .standing-book {
+    position: relative;
+    padding-right: 4%;
+    transform: perspective(900px) rotateY(-14deg);
+    transform-origin: 20% 50%;
+    transition: transform 0.42s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .standing-book::before {
+    content: '';
+    position: absolute;
+    inset: 40% 3% 0 5%;
+    border-radius: 4px;
+    box-shadow: 0 16px 22px -7px rgb(70 20 32 / 0.5);
+  }
+  .standing-book::after {
+    content: '';
+    position: absolute;
+    inset: 1.1% 0 1.1% auto;
+    width: 4.4%;
+    border-radius: 0 3px 3px 0;
+    background: linear-gradient(90deg, #cdbf9f, #fbf4e6 24%, #eee2c9 64%, #6b4a50 68%, #6b4a50);
+  }
+  .standing-book-spine {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 9%;
+    background: linear-gradient(
+      90deg,
+      rgb(8 6 30 / 0.3),
+      rgb(8 6 30 / 0.04) 45%,
+      rgb(8 6 30 / 0.28) 62%,
+      rgb(255 255 255 / 0.2) 82%,
+      transparent
+    );
+  }
+  /* Urdu, Arabic and Persian books are bound on the right. */
+  .standing-book[data-bound='right'] {
+    padding-right: 0;
+    padding-left: 4%;
+    transform: perspective(900px) rotateY(14deg);
+    transform-origin: 80% 50%;
+  }
+  .standing-book[data-bound='right']::after {
+    inset: 1.1% auto 1.1% 0;
+    transform: scaleX(-1);
+  }
+  .standing-book[data-bound='right'] .standing-book-spine {
+    inset: 0 0 0 auto;
+    transform: scaleX(-1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover > .standing-book,
+    .group:hover > * > .standing-book {
+      transform: perspective(900px) translateY(-7px) rotateY(-24deg);
+    }
+    .group:hover > .standing-book[data-bound='right'],
+    .group:hover > * > .standing-book[data-bound='right'] {
+      transform: perspective(900px) translateY(-7px) rotateY(24deg);
+    }
+  }
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    /* Keyboard focus and in-page links stop below the sticky phone header (it is static on desktop). */
-    scroll-padding-top: 8rem;
+    /* Keyboard focus and in-page links stop below the sticky header. */
+    scroll-padding-top: 5rem;
     @media (width >= 64rem) {
-      scroll-padding-top: 0;
+      scroll-padding-top: 6.5rem;
     }
     /* No grey flash over the press feedback, and no double-tap zoom delay. */
     -webkit-tap-highlight-color: transparent;
@@ -81,7 +156,7 @@
   * {
     @apply border-border;
   }
-  /* One outline for every surface: the deep amber is at least 3:1 on both light and dark backgrounds, and it uses
+  /* One outline for every surface: this red is at least 3:1 on both light and dark backgrounds, and it uses
      outline (not box-shadow), so component shadows can't hide it. */
   :focus-visible {
     outline: 3px solid var(--color-focus);
@@ -110,19 +185,58 @@
   --card-foreground: var(--color-ink);
   --popover: var(--color-surface);
   --popover-foreground: var(--color-ink);
-  --primary: var(--color-marigold);
-  --primary-foreground: var(--color-ink);
+  --primary: var(--color-brand);
+  --primary-hover: var(--color-brand-strong);
+  --primary-foreground: var(--color-surface);
   --secondary: var(--color-soft);
   --secondary-foreground: var(--color-ink);
   --muted: var(--color-soft);
   --muted-foreground: var(--color-ink-3);
-  --accent: var(--color-marigold-soft);
+  --accent: var(--color-brand-soft);
   --accent-foreground: var(--color-ink);
   --destructive: var(--color-bad);
   --border: var(--color-line);
   --input: var(--color-input-border);
   --ring: var(--color-focus);
   --radius: 0.625rem;
+  /* The store's buttons are pills. */
+  --button-radius: 999px;
+  /* The ring of the planet in the logo. */
+  --logo-ring: var(--color-rose-line);
+}
+
+/* The admin keeps the look it had before the store was redesigned (December 2026): its own palette, button corners and
+   headline face. Set on :root, not on the admin's own element, so its dialogs and menus (rendered at the end of
+   <body>) get it too. lib/design-tokens.test.ts checks these values. */
+:root:has([data-admin]) {
+  --color-paper: #fbfbf9;
+  --color-soft: #f0f2f6;
+  --color-ink: #172033;
+  --color-ink-2: #3a4356;
+  --color-ink-3: #4a5468;
+  --color-faint: #6b7280;
+  --color-line: #e3e5ea;
+  --color-line-strong: #c5cbd6;
+  --color-input-border: #7a8599;
+  --color-brand: #f2b33d;
+  --color-brand-strong: #e6aa3a;
+  --color-brand-soft: #fff4dc;
+  --color-brand-ink: #8a5a00;
+  --color-brand-light: #f2c66b;
+  --color-ok: #1e7b4f;
+  --color-ok-soft: #e3f1ea;
+  --color-ok-ink: #14603a;
+  --color-bad: #a32019;
+  --color-bad-soft: #fbe7e5;
+  --color-shelf: #e8e1d3;
+  --color-on-dark: #e6e9f0;
+  --color-on-dark-2: #c9d0dd;
+  --color-on-dark-border: #8c96ab;
+  --color-focus: #a47020;
+  --font-serif: var(--font-literata), Georgia, serif;
+  --primary-foreground: var(--color-ink);
+  --button-radius: 10px;
+  --logo-ring: var(--color-ink);
 }
 
 @theme inline {
@@ -134,6 +248,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

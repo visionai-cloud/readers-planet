@@ -22,11 +22,11 @@ const FULL_SCREEN = '(max-width: 1023.98px)';
 /**
  * The site search with suggestions while typing: books, authors, and the full search. An ARIA combobox: arrow keys
  * move through the suggestions, Enter opens one (or searches), Escape closes them. Without JavaScript it is a plain
- * GET form to /search. The field and the marigold button are one control, so the group carries the focus ring and
- * no part of it is drawn on marigold (MASTER.md). On phones it opens as a full screen with a Back arrow while in use
- * (design: m-search.html): the same field, so nothing typed is lost.
+ * GET form to /search. The field and the red button are one control, so the group carries the focus ring and
+ * no part of it is drawn on the button (MASTER.md). On phones it opens as a full screen with a Back arrow while in use
+ * (design: m-search.html): the same field, so nothing typed is lost. `large`: the home page's hero.
  */
-export function SearchBox({ className }: { className?: string }) {
+export function SearchBox({ className, large = false }: { className?: string; large?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -202,7 +202,13 @@ export function SearchBox({ className }: { className?: string }) {
             <span className="sr-only">Close search</span>
           </button>
         )}
-        <div className="flex min-w-0 flex-1 rounded-lg focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus [&_:focus-visible]:outline-none">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 items-center rounded-full border-[1.5px] border-input bg-surface p-[3px] pl-4 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus [&_:focus-visible]:outline-none',
+            large && !fullScreen && 'shadow-[0_18px_40px_-26px_var(--color-ink)] lg:p-1.5 lg:pl-6',
+          )}
+        >
+          <SearchIcon aria-hidden className="size-5 shrink-0 text-ink-3" strokeWidth={2} />
           <input
             ref={input}
             id={inputId}
@@ -233,14 +239,19 @@ export function SearchBox({ className }: { className?: string }) {
             placeholder="Title, author, ISBN or publisher"
             autoComplete="off"
             enterKeyHint="search"
-            className="h-12 min-w-0 flex-1 rounded-l-lg border-[1.5px] border-r-0 border-input bg-surface px-3.5 text-base placeholder:text-ink-3 lg:h-[50px] lg:px-4"
+            className={cn(
+              'h-11 min-w-0 flex-1 bg-transparent px-2.5 text-base placeholder:text-ink-3',
+              large && !fullScreen && 'lg:h-[52px] lg:px-3 lg:text-[17px]',
+            )}
           />
           <button
             type="submit"
-            className="inline-flex h-12 w-[54px] shrink-0 items-center justify-center gap-2 rounded-r-lg bg-primary font-semibold text-primary-foreground hover:brightness-95 lg:h-[50px] lg:w-auto lg:px-[22px]"
+            className={cn(
+              'inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-[15px] font-bold text-primary-foreground transition-[transform,background-color] duration-160 ease-spring hover:bg-primary-hover active:scale-[.97]',
+              large && !fullScreen && 'lg:h-[52px] lg:px-7 lg:text-base',
+            )}
           >
-            <SearchIcon aria-hidden className="size-[22px] lg:size-5" strokeWidth={2.2} />
-            <span className="sr-only lg:not-sr-only">Search</span>
+            Search
           </button>
         </div>
       </div>

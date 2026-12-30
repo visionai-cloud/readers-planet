@@ -205,7 +205,7 @@ export function CartView() {
         <SavedForLater cart={cart} update={update} />
       </div>
       <aside
-        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-6"
+        className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 lg:sticky lg:top-[96px]"
         aria-label="Order summary"
       >
         <DiscountCode quote={current} code={code} setCode={setCode} />
@@ -262,7 +262,7 @@ const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s
 /** The cart's books by when they can ship (design: m-cart.html). */
 const GROUPS: { key: GroupKey; title: string; tag: string; count: (n: number) => string }[] = [
   { key: 'ready', title: 'In stock', tag: 'bg-ok-soft text-ok-ink', count: (n) => `${n} in stock` },
-  { key: 'order', title: 'On order', tag: 'bg-marigold-soft text-marigold-ink', count: (n) => plural(n, 'book') },
+  { key: 'order', title: 'On order', tag: 'bg-brand-soft text-brand-ink', count: (n) => plural(n, 'book') },
   { key: 'pre', title: 'Pre-order', tag: 'bg-soft text-ink-2', count: (n) => plural(n, 'book') },
   { key: 'problem', title: 'Can’t be ordered as it is', tag: 'bg-bad-soft text-bad', count: (n) => plural(n, 'book') },
 ];

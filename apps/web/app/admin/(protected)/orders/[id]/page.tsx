@@ -138,7 +138,7 @@ export default async function OrderPage({ params }: Props) {
 
           <FormSection title="Books">
             {order.giftWrap && (
-              <p className="rounded-[10px] bg-marigold-soft px-3.5 py-2.5 text-sm font-semibold">
+              <p className="rounded-[10px] bg-brand-soft px-3.5 py-2.5 text-sm font-semibold">
                 Gift wrap this order: the customer asked for it
                 {order.giftWrapPaisa ? ` (${formatPKR(order.giftWrapPaisa)})` : ' (free)'}.
               </p>

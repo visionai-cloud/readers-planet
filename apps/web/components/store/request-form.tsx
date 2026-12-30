@@ -150,7 +150,7 @@ export function RequestForm({ title }: { title?: string }) {
         {REPLY_BY.map((r) => (
           <label
             key={r.value}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-input px-3.5 has-checked:border-ink has-checked:bg-marigold-soft"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-input px-3.5 has-checked:border-ink has-checked:bg-brand-soft"
           >
             <input
               type="radio"

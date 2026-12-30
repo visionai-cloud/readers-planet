@@ -1,71 +1,75 @@
 # Readers Planet design system (master)
 
 The single source of truth for colour, type, spacing, motion and accessibility on the storefront and admin.
-Built from the approved mockups (`design/`), checked with the `ui-ux-pro-max` skill on 15 Dec 2026.
 Code uses the tokens in `apps/web/app/globals.css`, the only copy code may use; `apps/web/lib/design-tokens.test.ts`
-checks every pair below against it. The mockups in `design/` keep their own copies of these values for reference;
-they were brought in line on 15 Dec 2026 but hard-code values across many files and aren't tested. Never copy
-hex values from a mockup; when they differ, `globals.css` wins.
+checks every pair below against it. Never copy hex values from a mockup; when they differ, `globals.css` wins.
 Page-specific rules, when needed, go in `pages/<page>.md` and override this file.
+
+The store was redesigned in December 2026 ("Every book is a world"): the owner approved each page as a local prototype,
+and pages move over one PR at a time. The mockups in `design/customer/` show the look before that; `design/admin/` is
+still current, because **the admin keeps its earlier look** (its own palette below, its button corners and Literata).
 
 ## Direction
 
-- **Style:** minimal and editorial: clean surfaces, high contrast, books and covers carry the colour.
-  The skill's matching style is "Minimalism & Swiss Style" (low performance cost, low accessibility risk).
+- **Style:** a library drawn in ink. White pages, thin rose lines, flat pale colour, and drawings of things that belong to
+  reading: shelves, a ladder, a lamp, books. No 3D shading, no space scenes, nothing childish.
+- **Colour:** pomegranate leads and rose supports. Pomegranate is for what you press, ranks and Urdu names; rose, mixed
+  from the same red, is for lines, tags and the odd band. Pages stay mostly white: large pale tints of red read as pink.
+- **Books carry the rest of the colour.** They stand at a slight angle (`StandingBook`), and those in Urdu, Arabic or
+  Persian have their spine on the right, where they are bound.
 - **Density:** standard. **Motion:** subtle, purposeful, always with a reduced-motion fallback.
-- **Brand:** navy ink, marigold accent, warm paper background. Serif headings for a bookshop feel; a Nastaliq face
-  for Urdu.
-- Not adopted from the skill's generated system: its green/orange palette and Rubik/Nunito Sans type (a generic
-  e-commerce default that doesn't match the approved brand), and GSAP scroll reveals (a JavaScript animation
-  library we don't need; CSS is enough and costs nothing on low-end Android).
+
+## Drawings
+
+- One hand: every drawing comes from the same pen as the hero (thin, slightly wobbly rose or plum line, flat fill).
+- They are picture files (`apps/web/assets/art`, WebP), so they cost no script. Decorative ones have empty alt text.
+- The hero is a still picture first (the page's largest paint). A small silent film of it follows once the page is
+  quiet (`public/art`, H.264, 760 or 1120 px); it has a pause button, and never loads for people who turn motion off, on
+  a data saver or on a slow connection (`apps/web/lib/hero-film.ts`). A changed film gets a new version in its name.
 
 ## Colour
 
 | Token | Hex | Use | Contrast |
 |---|---|---|---|
-| `paper` | `#FBFBF9` | Page background | ink on paper 15.70:1 |
-| `surface` | `#FFFFFF` | Cards, inputs, sheets | |
-| `soft` | `#F0F2F6` | Secondary panels, notes | ink-3 on soft 6.79:1 |
-| `ink` | `#172033` | Text, dark buttons, dark surfaces (header strip, footer, toasts) | |
-| `ink-2` | `#3A4356` | Secondary text | 9.57:1 on paper |
-| `ink-3` | `#4A5468` | Hints, captions | 7.35:1 on paper |
-| `faint` | `#6B7280` | Struck-through old price, out-of-stock dot | 4.83:1 on white |
-| `line` | `#E3E5EA` | Dividers (decorative) | |
-| `line-strong` | `#C5CBD6` | Card borders, dividers (decorative) | |
-| `input-border` | `#7A8599` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 3.72:1 on white, 3.59:1 on paper, 3.32:1 on soft (WCAG 1.4.11) |
-| `marigold` | `#F2B33D` | Primary buttons, badges, accents | ink on marigold 8.75:1 |
-| `marigold-soft` | `#FFF4DC` | Selected options, highlights | |
-| `marigold-ink` | `#8A5A00` | Text on marigold-soft | 5.43:1 |
-| `ok` | `#1E7B4F` | In stock, success | 5.25:1 on white |
-| `ok-soft` | `#E3F1EA` | Background of a confirmed button (Added) | |
-| `ok-ink` | `#14603A` | Text on `ok-soft` | 6.53:1 on ok-soft |
-| `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.80:1 on soft |
-| `bad` | `#A32019` | Errors, out-of-stock notices, sale % | 7.56:1 on white |
-| `bad-soft` | `#FBE7E5` | Background of the sale badge on a book page | 6.36:1 for bad on it |
+| `paper` / `surface` | `#FFFFFF` | Page background / cards, inputs, sheets | ink on it 16.95:1 |
+| `soft` | `#FDF1F2` | The footer, the tinted shelf, notes | ink-3 on soft 6.51:1 |
+| `ink` | `#2E151B` | Text, dark buttons, toasts | |
+| `ink-2` | `#4B3038` | Secondary text | |
+| `ink-3` | `#69515A` | Hints, captions, small icons | 7.18:1 on paper |
+| `faint` | `#7D636C` | Struck-through old price, out-of-stock dot | 5.42:1 on white |
+| `line` | `#F2E1E3` | Dividers (decorative) | |
+| `line-strong` | `#DFA3AA` | Edges of quiet buttons and cards (decorative) | |
+| `input-border` | `#96707A` | Borders of inputs, selects, steppers, option buttons, filter chips, drop zones | 4.29:1 on white, 3.89:1 on soft, 3.68:1 on brand-soft (WCAG 1.4.11) |
+| `brand` | `#CC2B3E` | Pomegranate: primary buttons (white text), the cart, ranks, Urdu names, icons that lead | white on it 5.27:1; as text 5.27:1 on white, 4.78:1 on soft |
+| `brand-strong` | `#AE1F31` | Primary buttons under the pointer | white on it 6.91:1 |
+| `brand-soft` | `#FCE9EB` | Selected options, highlights, the print band | ink-3 on it 6.15:1 |
+| `brand-ink` | `#8E1626` | Text on brand-soft and rose | 6.99:1 on rose |
+| `rose` | `#FAD9DD` | Tags | |
+| `rose-line` | `#D68F98` | Drawn lines, the ring of the logo's planet (decorative) | |
+| `ok` / `ok-soft` / `ok-ink` | `#12805C` / `#E6F4EC` / `#0D5F44` | In stock, success / a confirmed button (Added) / its text | 4.92:1 on white; 6.76:1 |
+| `warn` | `#9A5C00` | On order, warnings | 5.38:1 on white, 4.88:1 on soft |
+| `bad` / `bad-soft` | `#A81B2E` / `#FAD9DD` | Errors, sale % / the sale badge | 7.34:1 on white, 5.60:1 on bad-soft |
 | `pre` | `#2457A6` | Pre-order dot (beside its label) | 7.03:1 on white |
-| `info` / `info-soft` | `#1D4A8F` / `#E3EDFB` | Admin badges for states in progress (with the courier, receipt sent) | 7.32:1 |
+| `info` / `info-soft` | `#1D4A8F` / `#E3EDFB` | Admin badges for states in progress | 7.32:1 |
 | `whatsapp` | `#17804A` | WhatsApp button (white text) | 4.97:1 |
-| `shelf` | `#E8E1D3` | The shelf line under covers (decorative) | |
-| `star` | `#C98A0B` | Rating stars (decorative: the number beside them is the information) | 2.85:1 on paper |
-| `on-dark` | `#E6E9F0` | Text on the header strip and footer | 13.39:1 on ink |
-| `marigold-light` | `#F2C66B` | Links on the header strip (Track order) | 10.12:1 on ink |
-| `on-dark-2` | `#C9D0DD` | Secondary text on `ink` (hero, footer) | 10.50:1 on ink |
-| `side` | `#121A2B` | The admin's sidebar | |
-| `side-ink` | `#C9D0DD` | Links in the admin’s sidebar | 11.21:1 on side |
-| `side-muted` | `#8A93A6` | Group names in the admin’s sidebar | 5.63:1 on side |
-| `admin-bg` | `#F4F5F8` | The admin's page background | |
-| `on-dark-border` | `#8C96AB` | Borders of ghost buttons on `ink` surfaces | 5.47:1 on ink |
-| `focus` | `#A47020` | Focus outline on every surface except marigold fills | 4.12:1 paper, 4.27:1 white, 3.81:1 soft, 3.91:1 marigold-soft, 3.81:1 ink; only 2.30:1 on marigold |
+| `shelf` | `#C8A27C` | Light oak: shelf boards (decorative) | |
+| `star` | `#C98A0B` | Rating stars (decorative: the number beside them is the information) | |
+| `on-dark` / `on-dark-2` / `brand-light` | `#FBE9EB` / `#E8CFD4` / `#F3B3BA` | Text, secondary text and links on `ink` | 14.49, 11.54, 9.66:1 |
+| `on-dark-border` | `#B08A93` | Borders of ghost buttons on `ink` | 5.57:1 on ink |
+| `focus` | `#D0374A` | Focus outline on every surface except brand fills | 4.85:1 white, 4.40:1 soft, 4.16:1 brand-soft, 3.49:1 ink |
 
-Fixed during the check (the mockups used these; code must not): amber text `#B26A00` was 4.2:1 (now `warn`
-`#9A5C00`); input borders in `#C5CBD6` were 1.6:1 (now `input-border`); a marigold focus ring on white was 1.9:1
-(now the deep-amber `focus` outline below); chevrons `#8C96AB` were 2.97:1 (now `ink-3`).
+### The admin's palette
+
+Pages under `/admin` carry `data-admin`, and `:root:has([data-admin])` in `globals.css` gives them the colours the whole
+site had before the redesign: warm paper `#FBFBF9`, navy ink `#172033`, a marigold `brand` `#F2B33D` with ink text on
+it, amber focus `#A47020`, 10 px button corners and Literata headlines. The tests pin every value. `side`, `side-ink`,
+`side-muted` and `admin-bg` are used only there.
 
 Stock dots: `ok` in stock, `warn` on order, `pre` pre-order, `faint` out of stock, always beside their text label.
 Fallback covers (books without a cover image) use the fixed palette in `apps/web/lib/covers.ts`, tested at 4.5:1 for
 their text; like real cover art, they are content rather than interface colour.
 
-Chevrons and other small icons use `ink-3` (7.35:1), not `input-border`, so retuning control borders never changes them.
+Chevrons and other small icons use `ink-3` (7.18:1), not `input-border`, so retuning control borders never changes them.
 
 Rules: never put raw hex in components, only tokens. `globals.css` resets Tailwind's stock palette (`--color-*: initial`),
 so utilities like `text-amber-600` don't exist; a test checks the reset. Colour is never the only signal: stock states always have text
@@ -75,7 +79,7 @@ so utilities like `text-amber-600` don't exist; a test checks the reset. Colour 
 
 | Role | Family | Weights | Sizes (mobile → desktop) |
 |---|---|---|---|
-| Headings, book titles | Literata (serif) | 600, 700 | h1 26–28 → 40; h2 20–22 → 28; card title 15–16 |
+| Headings, book titles | Fraunces (serif, variable; SOFT 50) | 620–650, 700 | home h1 44 → 80, other h1 26–28 → 40; h2 on redesigned pages 27–29 → 34–40, others 20–22 → 28; card title 16.5 → 17.5 |
 | Body, UI | Hanken Grotesk (sans) | 400–800 | body 16 (never below 16 in inputs); small 13–14; minimum 12 |
 | Urdu | Noto Nastaliq Urdu | 500 | 1.1–1.2× the Latin size beside it, line-height 1.9 |
 
@@ -85,8 +89,8 @@ so utilities like `text-amber-600` don't exist; a test checks the reset. Colour 
 ## Spacing, radius, elevation
 
 - 4 px base (Tailwind's scale). Page gutter 16 px on phones, 24–32 px on desktop; max content width 1280 px.
-- Radius: 6 px tags and chips' inner parts, 8 px small buttons, 10 px buttons and inputs, 12–14 px cards,
-  16 px sheet tops, full for chips and avatars.
+- Radius: full for buttons, chips and the search box; 6 px tags, 10 px other inputs, 16 px small cards, 24–32 px large
+  cards and bands. The admin keeps 10 px buttons (`--button-radius`).
 - Elevation: borders first; shadows only for floating layers (sheets, drawers, toasts, the WhatsApp button).
   No `backdrop-filter` blur on large or always-visible surfaces (costly on low-end Android).
 
@@ -99,10 +103,10 @@ so utilities like `text-amber-600` don't exist; a test checks the reset. Colour 
 - Cart and filter sheets on mobile; the product page's sticky buy bar appears only after the main Add to cart
   button scrolls away. No entry popups.
 - Focus is always visible, on any surface, with no opt-in class: `outline: 3px solid focus; outline-offset: 2px`.
-  The deep amber is at least 3:1 against every light and dark surface we use, but only 2.30:1 against marigold, so
-  never place a focusable element flush on a marigold fill: the 2 px offset must land on paper, white, soft or ink.
-  Where a field is joined to a marigold button (the search bar), ring the whole group with `:focus-within` and drop
-  the field's own outline, so no part of the ring is drawn on marigold. Use `outline`, never `box-shadow`, for
+  The store's focus red is at least 3:1 against every light and dark surface we use, but not against the brand red, so
+  never place a focusable element flush on a brand fill: the 2 px offset must land on paper, white, soft or ink.
+  Where a field is joined to a brand button (the search box), ring the whole group with `:focus-within` and drop
+  the field's own outline, so no part of the ring is drawn on the button. Use `outline`, never `box-shadow`, for
   focus: components use box-shadow for elevation, and it would silently replace a shadow-based ring.
   Inside clipped rows (for example search suggestions) use an inset outline (`outline-offset: -3px`). Controls that
   float on images or cover art (the wishlist button) use `outline-offset: 0`, so the ring sits against the control
@@ -123,10 +127,10 @@ When shadcn/ui is added (`apps/web`, pinned CLI), its variables map to these tok
 |---|---|
 | `--background` / `--foreground` | `paper` / `ink` |
 | `--card`, `--popover` / `--card-foreground` | `surface` / `ink` |
-| `--primary` / `--primary-foreground` | `marigold` / `ink` |
+| `--primary` / `--primary-hover` / `--primary-foreground` | `brand` / `brand-strong` / `surface` (admin: `ink`) |
 | `--secondary` / `--secondary-foreground` | `soft` / `ink` |
 | `--muted` / `--muted-foreground` | `soft` / `ink-3` |
-| `--accent` / `--accent-foreground` | `marigold-soft` / `ink` |
+| `--accent` / `--accent-foreground` | `brand-soft` / `ink` |
 | `--destructive` | `bad` |
 | `--border` / `--input` / `--ring` | `line` / `input-border` / `focus` |
 | `--radius` | 10 px |

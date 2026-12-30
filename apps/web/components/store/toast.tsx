@@ -49,7 +49,7 @@ function runAction(toast: Toast) {
   }
 }
 
-const ACTION = 'inline-flex min-h-11 shrink-0 items-center font-extrabold text-marigold-light hover:underline';
+const ACTION = 'inline-flex min-h-11 shrink-0 items-center font-extrabold text-brand-light hover:underline';
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

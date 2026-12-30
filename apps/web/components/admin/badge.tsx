@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 const TONE: Record<BadgeTone, string> = {
   ok: 'bg-ok-soft text-ok-ink',
-  warn: 'bg-marigold-soft text-marigold-ink',
+  warn: 'bg-brand-soft text-brand-ink',
   info: 'bg-info-soft text-info',
   neutral: 'bg-soft text-ink-2',
   bad: 'bg-bad-soft text-bad',

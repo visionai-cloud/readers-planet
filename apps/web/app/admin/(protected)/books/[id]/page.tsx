@@ -80,7 +80,7 @@ export default async function EditBookPage({ params, searchParams }: Props) {
           </div>
           <ul className="flex flex-col gap-1.5 text-sm">
             {checks.map((c) => (
-              <li key={c.text} className={cn('flex gap-2', c.ok ? 'text-ink-2' : 'font-semibold text-marigold-ink')}>
+              <li key={c.text} className={cn('flex gap-2', c.ok ? 'text-ink-2' : 'font-semibold text-brand-ink')}>
                 <span aria-hidden className="shrink-0">
                   {c.ok ? '✓' : '!'}
                 </span>

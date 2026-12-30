@@ -134,7 +134,7 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
         </p>
         <Link
           href={SIGN_IN_HREF}
-          className="inline-flex h-12 items-center justify-center rounded-[10px] border-[1.5px] border-primary bg-primary px-5 font-bold text-primary-foreground hover:brightness-95"
+          className="inline-flex h-12 items-center justify-center rounded-full border-[1.5px] border-primary bg-primary px-5 font-bold text-primary-foreground hover:brightness-95"
         >
           Sign in
         </Link>

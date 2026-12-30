@@ -202,13 +202,13 @@ export function ListingView({
           </div>
         )}
 
-        {/* Phones: Filter and Sort stay in reach under the header (121 px tall at every phone width) while the list
+        {/* Phones: Filter and Sort stay in reach under the header (65 px tall at every phone width) while the list
             scrolls (design: m-category.html). */}
         <div
           className={cn(
             'sticky z-10 -mx-4 mt-4 flex gap-2.5 border-b border-line bg-paper px-4 py-2.5 lg:hidden',
-            // Right under the phone's header (121 px), or the shorter back bar on pages that have one (57 px).
-            hasBackBar(basePath) ? 'top-[57px]' : 'top-[121px]',
+            // Right under the phone's header (65 px), or the back bar on pages that have one (57 px).
+            hasBackBar(basePath) ? 'top-[57px]' : 'top-[65px]',
           )}
         >
           {data.facets && (

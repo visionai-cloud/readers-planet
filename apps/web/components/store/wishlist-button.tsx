@@ -31,14 +31,14 @@ export function WishlistButton({
   const overlay = variant !== 'full';
   const look =
     variant === 'overlay'
-      ? 'inline-flex size-10 items-center justify-center rounded-full bg-surface/95 text-ink shadow-[0_1px_4px_rgb(23_32_51/0.25)] hover:bg-surface active:scale-[.94]'
+      ? 'inline-flex size-11 items-center justify-center rounded-full bg-surface/95 text-ink shadow-[0_3px_10px_rgb(40_20_28/0.18)] hover:bg-surface active:scale-[.94]'
       : variant === 'icon'
         ? 'inline-flex size-[52px] shrink-0 items-center justify-center rounded-[10px] border-[1.5px] border-ink bg-surface text-ink hover:bg-soft active:scale-[.96]'
         : 'inline-flex min-h-11 items-center gap-2 rounded-[10px] px-2 text-[15px] font-semibold hover:bg-soft';
   const heart = (
     <HeartIcon
       aria-hidden
-      className={cn(overlay ? 'size-5' : 'size-[18px]', on && 'fill-bad text-bad')}
+      className={cn(overlay ? 'size-5' : 'size-[18px]', on && 'fill-brand text-brand')}
       strokeWidth={2}
     />
   );
