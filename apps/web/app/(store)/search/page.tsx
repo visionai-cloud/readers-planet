@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
+import { EmptyPage, EmptyText } from '@/components/store/empty/empty-page';
+import { GapInShelf } from '@/components/store/empty/scenes';
 import { ListingView } from '@/components/store/listing/listing-view';
 import { NoResults } from '@/components/store/listing/no-results';
+import { SearchBox } from '@/components/store/search-box';
 import { getListingWorks, getWorks, optional, orNotFound } from '@/lib/api';
 import { hasFilters, listingQuery, readListing, type SearchParams } from '@/lib/listing';
 import { closestMatches } from '@/lib/suggest';
@@ -26,13 +29,13 @@ export default async function SearchPage({ searchParams }: Props) {
 
   if (!listing.q) {
     return (
-      <div className="mx-auto flex max-w-xl flex-col gap-3 px-4 py-12">
-        <h1 className="font-serif text-3xl font-bold">Search</h1>
-        <p className="text-lg text-ink-2">
-          Type at least 2 letters in the search box above: a title, an author, a publisher or an ISBN. Urdu titles can
-          be typed in Urdu or Roman Urdu.
-        </p>
-      </div>
+      <EmptyPage title="Search" drawing={<GapInShelf />} ownSearch>
+        <EmptyText>
+          Type at least 2 letters: a title, an author, a publisher or an ISBN. Urdu titles can be typed in Urdu or Roman
+          Urdu.
+        </EmptyText>
+        <SearchBox large className="mt-5 max-w-[520px] lg:mt-[26px]" />
+      </EmptyPage>
     );
   }
 

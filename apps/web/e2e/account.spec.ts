@@ -61,6 +61,9 @@ test('a sign-out that doesn’t reach the shop says so, and stays signed in rath
   await expect(page.getByRole('link', { name: 'Sign in', exact: true }).first()).toBeVisible();
 });
 
+/** The wishlist itself: a guest's page has a shelf of new releases under it. */
+const onList = (page: Page) => page.getByRole('list', { name: 'Books on your wishlist' });
+
 test('a guest keeps a wishlist on the device, and creating an account keeps it for good', async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto('/categories/non-fiction');
@@ -75,7 +78,7 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   await page.getByRole('link', { name: 'Wishlist, 1 book' }).click();
   await expect(page).toHaveURL('/wishlist');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
-  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(onList(page)).toContainText('Atomic Habits');
   await expect(page.getByRole('heading', { name: 'Saved on this device' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Share list on WhatsApp' })).toHaveAttribute(
     'href',
@@ -87,7 +90,7 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   await createAccount(page, 'wishlist');
   await expect(page).toHaveURL('/account/wishlist');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
-  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(onList(page)).toContainText('Atomic Habits');
   expect((await page.context().cookies()).find((c) => c.name === 'rp-wishlist')).toBeUndefined();
   // The public address now leads to the account's.
   await page.goto('/wishlist');
@@ -96,7 +99,7 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   // If the store can't tell who is signed in (a bad connection), the account's list stays as the page showed it.
   await page.route('**/api/v1/session', (route) => route.abort('internetdisconnected'));
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeVisible();
+  await expect(onList(page)).toContainText('Atomic Habits');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (1)');
   await page.unroute('**/api/v1/session');
   await page.reload();
@@ -105,9 +108,9 @@ test('a guest keeps a wishlist on the device, and creating an account keeps it f
   await page.getByRole('button', { name: 'Save Atomic Habits to wishlist' }).click();
   await expect(page.getByText('Removed Atomic Habits from your wishlist')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Atomic Habits', exact: true })).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishlist (0)');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your wishlist is empty');
   await page.reload();
-  await expect(page.getByText('Your wishlist is empty')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your wishlist is empty');
   expect(errors).toEqual([]);
 });
 

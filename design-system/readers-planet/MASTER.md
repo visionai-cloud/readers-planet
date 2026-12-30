@@ -93,6 +93,24 @@ page says in words, so it is one picture with one line for screen readers.
   orders keep the timeline.
 - On phones the total and the main button stay at the foot of the screen, with what stands in the way of the order.
 
+### Pages with nothing on them
+
+`EmptyPage` (`components/store/empty/`): what happened and the ways on at the left, a drawing at the right; on phones the
+drawing comes first. Never only an apology: every one has a button, a search or a request form.
+
+- **Empty wishlist:** a book whose pages curl into a heart, then new releases whose hearts can be tried at once.
+- **Nothing found:** a magnifying glass over a gap in a shelf, the search box with the same words, and Request this book.
+  With closest matches, those come first: phones go without the drawing.
+- **No such page:** a giant book with page 404 torn out, and someone climbing up to catch it.
+- An empty cart is the trolley; an empty listing is the board with dashed gaps. A list in the account that has nothing
+  yet uses one of the home page's small drawings on a rose panel (`account-empty.tsx`).
+- The drawings (`scenes.tsx`) are layers of pictures (`assets/art/empty`) moved by styles alone. Each plays once, in
+  under five seconds, and then rests: anything that moves longer needs a pause button. Without motion they are still.
+- A page with its own search box (`data-own-search`) hides the header's: one search on a page.
+- An address with no page at all is drawn by the server (`app/global-not-found.tsx`), so it works without
+  scripts.
+- Urdu words in a headline are set in the Urdu face, smaller and with twice the line height.
+
 ## Colour
 
 | Token | Hex | Use | Contrast |

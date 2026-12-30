@@ -1,9 +1,10 @@
 import type { AccountOrderSummary } from '@rp/shared/account';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import order from '@/assets/art/step-order.webp';
+import { AccountEmpty } from '@/components/store/account/account-empty';
 import { OrderCard } from '@/components/store/account/order-card';
 import { buttonVariants } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { ORDER_FILTERS, orderGroup, parseOrderFilter } from '@/lib/account';
 import { accountGet } from '@/lib/account-server';
 import { ACCOUNT_HREF } from '@/lib/routes';
@@ -24,19 +25,15 @@ export default async function AccountOrdersPage({ searchParams }: Props) {
     <>
       <h1 className="font-serif text-[30px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[40px]">Your orders</h1>
       {orders.length === 0 ? (
-        <Empty className="border border-line bg-surface py-12">
-          <EmptyHeader>
-            <EmptyTitle className="text-lg font-bold">No orders yet</EmptyTitle>
-            <EmptyDescription>
-              Orders you place while signed in show up here, with where each has got to.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Link href="/books" className={buttonVariants()}>
-              Browse books
-            </Link>
-          </EmptyContent>
-        </Empty>
+        <AccountEmpty
+          drawing={order}
+          title="No orders yet"
+          text="Orders you place while signed in show up here, with where each has got to."
+        >
+          <Link href="/books" className={buttonVariants()}>
+            Browse books
+          </Link>
+        </AccountEmpty>
       ) : (
         <>
           <nav aria-label="Show orders" className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">

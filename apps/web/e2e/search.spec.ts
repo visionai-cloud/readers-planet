@@ -41,8 +41,9 @@ test('an address the store has no page for is a real 404, with the store around 
   expect(res?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page isn’t on our shelves');
   await expect(page.getByRole('contentinfo')).toBeVisible();
-  await page.getByRole('main').getByRole('searchbox', { name: 'Search books' }).fill('atomic');
-  await page.getByRole('main').getByRole('button', { name: 'Search' }).click();
+  // One search box: the page's own, in place of the header's.
+  await page.getByRole('combobox', { name: 'Search books' }).fill('atomic');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL('/search?q=atomic');
 });
 
