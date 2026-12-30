@@ -32,10 +32,10 @@ export function AlertButton({
   /** Once set: "We’ll tell you when it’s back". */
   setLabel: string;
   /**
-   * A full button (`button`, `primary`), a text link beside other text (`link`), the editions table's small button
-   * (`small`), or the button under a book's card (`card`).
+   * A full button (`button`, `primary`), a text link beside other text (`link`), a line in the book page's list of
+   * small things to do (`line`), or the button under a book's card (`card`).
    */
-  look?: 'button' | 'primary' | 'link' | 'small' | 'card';
+  look?: 'button' | 'primary' | 'link' | 'line' | 'card';
   /** Said after the label to screen readers, when the label alone doesn't say which edition. */
   detail?: string;
   /** The buy box's height (52 px). */
@@ -52,13 +52,15 @@ export function AlertButton({
   const style =
     look === 'link'
       ? 'inline-flex min-h-11 items-center gap-1.5 font-semibold underline underline-offset-4 hover:decoration-2 disabled:opacity-60'
-      : look === 'small'
-        ? 'inline-flex min-h-10 items-center rounded-lg border-[1.5px] border-ink px-3.5 text-sm font-semibold whitespace-nowrap hover:bg-ink hover:text-paper disabled:opacity-60'
+      : look === 'line'
+        ? 'inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold underline-offset-4 hover:underline disabled:opacity-60'
         : look === 'card'
           ? cn(CARD_BUTTON, 'border-line-strong hover:bg-soft disabled:opacity-60')
           : cn(buttonVariants({ variant: look === 'primary' ? 'default' : 'outline' }), big && 'h-[52px] lg:px-8');
   const icon =
-    look === 'link' || look === 'small' || look === 'card' ? null : <BellIcon aria-hidden data-icon="inline-start" />;
+    look === 'link' || look === 'card' ? null : (
+      <BellIcon aria-hidden data-icon="inline-start" className={cn(look === 'line' && 'size-5 text-brand')} />
+    );
   const more = detail ? <span className="sr-only">: {detail}</span> : null;
 
   if (account.status === 'signed-out') {

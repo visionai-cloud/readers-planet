@@ -1,5 +1,5 @@
 import type { WorkReviews } from '@rp/shared/reviews';
-import { formatPKR, paisaToRupees } from '@rp/shared';
+import { paisaToRupees } from '@rp/shared';
 import type { Availability, AvailabilityState, ContributorRole, Price, WorkDetail } from '@rp/shared/catalog';
 import { formatLabel, languageName } from './edition';
 import { authorHref, bookHref } from './routes';
@@ -182,8 +182,6 @@ export interface EditionRow {
   year: string | null;
   price: Price;
   availability: Availability;
-  /** What its thumbnail shows. */
-  cover: { slug: string; title: string; titleUr: string | null; coverPath: string | null };
 }
 
 /**
@@ -206,7 +204,6 @@ export function editionRows(work: WorkDetail, current: Edition): EditionRow[] {
     year: e.publishedOn?.slice(0, 4) ?? null,
     price: e.price,
     availability: e.availability,
-    cover: { slug: work.slug, title: work.title, titleUr: e.titleAsPrintedUr, coverPath: e.coverPath },
   }));
   const linked = work.translations.flatMap((t) =>
     t.editions.map((e) => ({
@@ -220,89 +217,7 @@ export function editionRows(work: WorkDetail, current: Edition): EditionRow[] {
       year: null,
       price: e.price,
       availability: e.availability,
-      cover: { slug: t.slug, title: t.title, titleUr: t.titleUr, coverPath: null },
     })),
   );
   return [...own, ...linked];
-}
-
-export interface Choice {
-  label: string;
-  note: string;
-  href: string;
-  current: boolean;
-}
-
-const STOCK_NOTE: Record<AvailabilityState, string> = {
-  in_stock: 'in stock',
-  on_order: 'on order',
-  preorder: 'pre-order',
-  out_of_stock: 'out of stock',
-  unavailable: 'not available',
-};
-const cheapest = (prices: { price: Price }[]) => Math.min(...prices.map((p) => p.price.pricePaisa));
-const unique = <T>(items: T[]) => [...new Set(items)];
-
-/**
- * The desktop page's choices (design: Product.dc.html): the language (this book's, its original and translations),
- * the format in that language, and the publisher of that format. Each choice links to the edition that fits best,
- * keeping the other choices where it can (the editions come in order: buyable, default, cheapest).
- */
-export function editionChoices(work: WorkDetail, edition: Edition) {
-  const inLanguage = work.editions.filter((e) => e.languageCode === edition.languageCode);
-  const inFormat = inLanguage.filter((e) => e.format === edition.format);
-
-  const languages: Choice[] = [
-    ...(work.original
-      ? [
-          {
-            label: work.original.originalLanguage ? languageName(work.original.originalLanguage) : work.original.title,
-            note: 'Original',
-            href: bookHref(work.original.slug),
-            current: false,
-          },
-        ]
-      : []),
-    ...unique(work.editions.map((e) => e.languageCode)).map((lang) => {
-      const eds = work.editions.filter((e) => e.languageCode === lang);
-      const best = eds.find((e) => e.format === edition.format) ?? eds[0]!;
-      return {
-        label: languageName(lang),
-        note: work.original ? 'Translation' : lang === work.originalLanguage ? 'Original' : '',
-        href: editionHref(work, best.id),
-        current: lang === edition.languageCode,
-      };
-    }),
-    ...work.translations
-      .filter((t) => t.editions.length > 0)
-      .map((t) => ({
-        label: languageName(t.editions[0]!.languageCode),
-        note: `${t.relationType === 'TRANSLATION' || t.relationType == null ? 'Translation' : versionLabel(t)}, from ${formatPKR(cheapest(t.editions))}`,
-        href: bookHref(t.slug),
-        current: false,
-      })),
-  ];
-
-  const formats: Choice[] = unique(inLanguage.map((e) => e.format)).map((format) => {
-    const eds = inLanguage.filter((e) => e.format === format);
-    const best = eds.find((e) => e.publisher?.slug === edition.publisher?.slug) ?? eds[0]!;
-    return {
-      label: formatLabel(format),
-      note:
-        eds.length > 1
-          ? `From ${formatPKR(cheapest(eds))}`
-          : `${formatPKR(best.price.pricePaisa)}${best.availability.state === 'in_stock' ? '' : `, ${STOCK_NOTE[best.availability.state]}`}`,
-      href: editionHref(work, best.id),
-      current: format === edition.format,
-    };
-  });
-
-  const publishers: Choice[] = inFormat.map((e) => ({
-    label: [e.publisher?.name ?? 'Publisher not listed', e.editionStatement].filter(Boolean).join(', '),
-    note: `${formatPKR(e.price.pricePaisa)}, ${STOCK_NOTE[e.availability.state]}`,
-    href: editionHref(work, e.id),
-    current: e.id === edition.id,
-  }));
-
-  return { languages, formats, publishers };
 }

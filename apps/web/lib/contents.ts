@@ -100,6 +100,7 @@ const WIDTH = new Map(LETTERS.flatMap(([w, letters]) => [...letters].map((l) => 
 /** Letters set a little closer than the font has them (open-book.module.css, .title). */
 const TRACKING = -0.022;
 const SPACE = 0.24 + TRACKING;
+/** A word's width in ems. */
 const ems = (word: string) => [...word].reduce((w, l) => w + (WIDTH.get(l) ?? 0.6) + TRACKING, 0);
 
 /** How many lines words this wide take in a column `room` wide. */
@@ -128,3 +129,10 @@ export function titleFit(title: string): number {
   while (lines(words, room) > MOST_LINES) room *= 1.03;
   return Math.floor(1000 / room) / 10;
 }
+
+/** How wide a line of this text is, in ems: what lettering has to fit (the spine of the book on a book page). */
+export const lineEms = (text: string) =>
+  text
+    .split(/\s+/)
+    .filter(Boolean)
+    .reduce((w, word, i) => w + (i && SPACE) + ems(word), 0);

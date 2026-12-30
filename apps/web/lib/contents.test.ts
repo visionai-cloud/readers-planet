@@ -1,6 +1,6 @@
 import type { CategoryNode, ListingCategory } from '@rp/shared/catalog';
 import { describe, expect, it } from 'vitest';
-import { contentsOf, titleFit } from './contents';
+import { contentsOf, lineEms, titleFit } from './contents';
 
 const node = (
   path: string,
@@ -114,5 +114,13 @@ describe('titleFit', () => {
       expect(titleFit(name)).toBeGreaterThan(1);
       expect(titleFit(name)).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe('lineEms', () => {
+  it('measures a whole line, spaces included', () => {
+    expect(lineEms('')).toBe(0);
+    expect(lineEms('Moth Smoke')).toBeGreaterThan(lineEms('Moth') + lineEms('Smoke'));
+    expect(lineEms('Illicit')).toBeLessThan(lineEms('Mammoth'));
   });
 });

@@ -25,7 +25,7 @@ export function ReviewCard({ review: r }: { review: PublicReview }) {
         </time>
       </p>
       {r.reply && (
-        <div className="mt-1 rounded-lg bg-soft px-4 py-3 text-[15px]">
+        <div className="mt-1 rounded-xl bg-rose/50 px-4 py-3 text-[15px]">
           <p className="text-[13px] font-bold">Reply from Readers Planet</p>
           <p className="break-words whitespace-pre-line text-ink-2">{r.reply}</p>
         </div>

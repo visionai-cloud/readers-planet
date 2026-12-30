@@ -18,12 +18,24 @@ interface ShelfProps {
   books: WorkCard[];
   /** On a band of rose across the page, to set one shelf apart (the home page's Urdu literature). */
   tinted?: boolean;
+  /** The books stand on oak boards, as in listings (the book page). */
+  onBoards?: boolean;
   /** Never on a first screen (the home page): drawn, with its covers and fonts, only as the reader nears it. */
   belowFold?: boolean;
 }
 
 /** A shelf of books (homepage, book page): a swipeable row on phones, a row of six on desktop. Nothing when empty. */
-export function Shelf({ id, title, titleUr, note, href, books, tinted = false, belowFold = false }: ShelfProps) {
+export function Shelf({
+  id,
+  title,
+  titleUr,
+  note,
+  href,
+  books,
+  tinted = false,
+  onBoards = false,
+  belowFold = false,
+}: ShelfProps) {
   if (books.length === 0) return null;
   return (
     <section
@@ -34,13 +46,22 @@ export function Shelf({ id, title, titleUr, note, href, books, tinted = false, b
         <ShelfHeading id={id} title={title} titleUr={titleUr} note={note} href={href} />
         {/* `relative` keeps the cards' screen-reader text (positioned) inside the scroll box: outside it, that text
             widened the page on phones. */}
-        <ul className="relative flex snap-x snap-mandatory scroll-px-4 gap-[18px] overflow-x-auto px-4 pt-2 pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-6 lg:gap-x-[26px] lg:gap-y-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+        <ul
+          className={cn(
+            'relative flex snap-x snap-mandatory scroll-px-4 overflow-x-auto px-4 pt-2 pb-2 [scrollbar-width:none] lg:grid lg:grid-cols-6 lg:gap-y-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden',
+            onBoards ? '[--shelf-pad:10px] lg:[--shelf-pad:13px]' : 'gap-[18px] lg:gap-x-[26px]',
+          )}
+        >
           {books.map((book, i) => (
             <li
               key={book.slug}
-              className={cn('w-[156px] shrink-0 snap-start lg:w-auto', i >= DESKTOP_COLUMNS && 'lg:hidden')}
+              className={cn(
+                'shrink-0 snap-start lg:w-auto',
+                onBoards ? 'w-[172px] px-(--shelf-pad)' : 'w-[156px]',
+                i >= DESKTOP_COLUMNS && 'lg:hidden',
+              )}
             >
-              <BookCard book={book} />
+              <BookCard book={book} onBoard={onBoards} />
             </li>
           ))}
         </ul>
@@ -50,7 +71,13 @@ export function Shelf({ id, title, titleUr, note, href, books, tinted = false, b
 }
 
 /** A section's title with its Urdu name, a line about it, and the way to the full list. */
-export function ShelfHeading({ id, title, titleUr, note, href }: Omit<ShelfProps, 'books' | 'tinted' | 'belowFold'>) {
+export function ShelfHeading({
+  id,
+  title,
+  titleUr,
+  note,
+  href,
+}: Omit<ShelfProps, 'books' | 'tinted' | 'onBoards' | 'belowFold'>) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3.5 px-4 pb-3 lg:px-0 lg:pb-6">
       <h2

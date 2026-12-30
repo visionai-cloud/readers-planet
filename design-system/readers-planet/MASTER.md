@@ -57,6 +57,22 @@ The home page's "Pick a world" (`components/store/home/bookcase*.tsx`) shows the
 - Filters: Availability, Language, Format and Price start open; the long ones (rating, author, publisher, offers) start
   folded unless in use.
 
+### The book page
+
+The book stands on a reading table as a real box (`components/store/book/stage/`), sized by its styles, so the server
+draws it right before any script runs.
+
+- Dragging it, or "See the back", turns it. Its cover is the edition's own, or our typographic one; the back has the
+  start of the description. With a photographed cover the spine and the back take the colours of its left edge.
+- "Look inside" opens it, only when staff added sample pages: their pages, never drawn ones. "Larger" shows one full
+  size. A book with none only turns. `lib/book-pages.ts` puts the pages on leaves and names what is open.
+- Books read from the right are bound on the right: spine, turning, pages, arrows and arrow keys follow.
+- A hardback is thicker, and its covers reach past the pages.
+- The table, lamp and pile of books are pictures at the sides (`assets/art/book`), so the scene fits any width.
+- Every other edition is a card with its price and stock (`edition-cards.tsx`). Details are on a drawn catalogue card.
+- On phones the price and Add to cart stay on the first screen: the scene gives way on short ones.
+- The added book's cover flies to the cart. With reduced motion nothing flies, and the book turns and opens at once.
+
 ## Colour
 
 | Token | Hex | Use | Contrast |

@@ -25,6 +25,7 @@ export function CartLink() {
   return (
     <Link
       href="/cart"
+      data-cart
       aria-label={count ? `Cart, ${count === 1 ? '1 book' : `${count} books`}` : 'Cart, empty'}
       className="inline-flex h-11 shrink-0 items-center gap-2.5 rounded-full bg-primary pr-2 pl-[18px] text-[15px] font-bold text-primary-foreground transition-[transform,background-color] duration-160 ease-spring hover:bg-primary-hover active:scale-[.97]"
     >

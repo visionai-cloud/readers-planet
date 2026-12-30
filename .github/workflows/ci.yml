@@ -66,6 +66,9 @@ jobs:
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
       E2E_DATABASE_URL: postgresql://rp:rp@localhost:5432/readers_planet_e2e
+      # Baked into the build, so books can show covers and sample pages: a reserved name that leads nowhere, whose
+      # pictures the tests answer themselves (e2e/look-inside.spec.ts).
+      COVERS_BASE_URL: https://covers.example.test/covers
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
